@@ -29,6 +29,7 @@ import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.health.HealthStatus
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.domain.SearchText
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
@@ -102,7 +103,7 @@ class ScreenshotTest {
         MealSlotEntity(4, "Snacks", MealKind.Snack, 930), MealSlotEntity(3, "Dinner", MealKind.Dinner, 1110),
     )
 
-    private fun food(query: String): Food = runBlocking { catalog.search(query).hits.map { it.food }.first { food -> query.split(' ').all { it in food.name.lowercase() } } }
+    private fun food(query: String): Food = runBlocking { catalog.search(SearchText.queryWords(query)).hits.map { it.food }.first { food -> query.split(' ').all { it in food.name.lowercase() } } }
 
     private var nextId = 1L
 
@@ -206,7 +207,7 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search("chicken breast").hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
+        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
         shoot("search") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState("chicken breast", "chicken breast", hits), ShelfState(), null, 0.0, false, addNavigation, AddActions(lastUse = { if (it == hits.first()) entries[3] else null }))
         }

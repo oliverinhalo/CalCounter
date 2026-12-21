@@ -305,7 +305,11 @@ object TypicalServings {
         "white-sugar" to Serving(4.0), "milk-semi-skimmed" to Serving(150.0), "milk-whole" to Serving(150.0), "milk-skimmed" to Serving(150.0), "greek-yogurt" to Serving(150.0),
         "porridge-oats" to Serving(40.0, "Dry"), "parmesan" to Serving(10.0), "cheddar-cheese" to Serving(30.0), "feta" to Serving(40.0), "soft-cheese-full-fat" to Serving(30.0),
         "korma-or-tikka-masala-sauce" to Serving(125.0), "tomato-pasta-sauce" to Serving(125.0), "kidney-beans" to Serving(80.0), "mushy-peas" to Serving(80.0), "king-prawns" to Serving(100.0, "Raw"),
-        "natural-yogurt-low-fat" to Serving(50.0), "egg-noodles" to Serving(150.0, "Boiled"), "garlic-bread" to Serving(60.0),
+        "natural-yogurt-low-fat" to Serving(50.0), "egg-noodles" to Serving(150.0, "Boiled"), "garlic-bread" to Serving(60.0), "scrambled-egg-with-milk" to Serving(120.0), "chips-chip-shop" to Serving(240.0),
+        "poppadom-fried" to Serving(26.0), "olives-green" to Serving(30.0), "granola" to Serving(45.0), "roast-chicken-meat-only" to Serving(120.0, "Roasted"), "roast-beef-topside-lean" to Serving(90.0),
+        "roast-lamb-leg" to Serving(90.0), "roast-pork-leg" to Serving(90.0), "smoked-salmon" to Serving(50.0),
+        "strawberries" to Serving(80.0), "blueberries" to Serving(80.0), "raspberries" to Serving(80.0), "grapes-red" to Serving(80.0), "grapes-green" to Serving(80.0), "raisins" to Serving(30.0),
+        "almonds" to Serving(25.0), "cashew-nuts" to Serving(25.0), "walnuts" to Serving(25.0), "mixed-nuts" to Serving(25.0), "peanuts-roasted-and-salted" to Serving(25.0), "peanuts-plain" to Serving(25.0),
     )
 
     val keys: Set<String> get() = servings.keys.map(FoodGroup::key).toSet()

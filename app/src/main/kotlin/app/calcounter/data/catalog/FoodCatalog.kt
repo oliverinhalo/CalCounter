@@ -14,6 +14,7 @@ import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.SpellingCorrector
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.Synonyms
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -22,7 +23,11 @@ import kotlinx.coroutines.withContext
 /** A catalogue food together with its search prior. */
 data class CatalogHit(val food: Food, val prior: Double)
 
-data class CatalogSearch(val hits: List<CatalogHit>, val correctedQuery: String?)
+/**
+ * @property corrected the words that were really searched for, when the ones given look misspelt.
+ * @property isPartial true when no food has every word, so these have only some of them.
+ */
+data class CatalogSearch(val hits: List<CatalogHit>, val corrected: List<String>?, val isPartial: Boolean = false)
 
 /**
  * The read-only food database shipped with the app: UK staples and products, searchable offline.
@@ -47,24 +52,23 @@ class FoodCatalog(private val openFile: () -> File) {
         Unit
     }
 
-    suspend fun search(query: String, limit: Int = 200): CatalogSearch = withContext(dispatcher) {
-        val words = SearchText.queryWords(query)
+    suspend fun search(words: List<String>, limit: Int = 200): CatalogSearch = withContext(dispatcher) {
         if (words.isEmpty()) return@withContext CatalogSearch(emptyList(), null)
         val direct = match(words, limit)
         if (direct.isNotEmpty()) {
             val respelt = words.map { corrector.correctRare(it) ?: it }
             val hits = if (respelt == words) emptyList() else match(respelt, limit)
-            return@withContext if (hits.isEmpty()) CatalogSearch(direct, null) else CatalogSearch(hits + direct, respelt.joinToString(" "))
+            return@withContext if (hits.isEmpty()) CatalogSearch(direct, null) else CatalogSearch(hits + direct, respelt)
         }
 
         ensureActive()
         val corrected = words.map { word -> if (hasPrefix(word)) word else corrector.correct(word) ?: word }
         if (corrected != words) {
             val hits = match(corrected, limit)
-            if (hits.isNotEmpty()) return@withContext CatalogSearch(hits, corrected.joinToString(" "))
+            if (hits.isNotEmpty()) return@withContext CatalogSearch(hits, corrected)
         }
         // Nothing holds every word: fall back to foods that hold the most telling ones.
-        CatalogSearch(if (words.size > 1) matchAny(corrected, limit / 4) else emptyList(), null)
+        CatalogSearch(if (words.size > 1) matchAny(corrected, limit / 4) else emptyList(), null, isPartial = true)
     }
 
     suspend fun byBarcode(codes: List<String>): Food? = withContext(dispatcher) {
@@ -85,7 +89,13 @@ class FoodCatalog(private val openFile: () -> File) {
     }
 
     private fun match(words: List<String>, limit: Int): List<CatalogHit> =
-        ftsSelect(words.joinToString(" ") { "\"$it\"*" }, words, limit)
+        ftsSelect(words.joinToString(" AND ", transform = ::anySpelling), words, limit)
+
+    /** "Yoghurt" also finds yogurt. */
+    private fun anySpelling(word: String): String {
+        val spellings = Synonyms.of(word)
+        return if (spellings.size == 1) "\"$word\"*" else spellings.joinToString(" OR ", "(", ")") { "\"$it\"*" }
+    }
 
     private fun matchAny(words: List<String>, limit: Int): List<CatalogHit> =
         ftsSelect(words.filter { it.length > 2 }.joinToString(" OR ") { "\"$it\"*" }, words, limit)

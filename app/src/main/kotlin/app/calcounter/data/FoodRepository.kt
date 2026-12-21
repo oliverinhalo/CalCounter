@@ -8,6 +8,8 @@ import app.calcounter.data.db.FavouriteEntity
 import app.calcounter.data.db.OwnFoodEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.domain.CommonNames
+import app.calcounter.domain.Condition
 import app.calcounter.domain.CookingRules
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
@@ -21,7 +23,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-data class SearchResults(val foods: List<Food>, val correctedQuery: String? = null)
+/**
+ * @property states the state that was asked for, by food key: "grilled" in "grilled salmon".
+ * @property everyday keys of the staples and the user's own foods, as opposed to products and rarities.
+ */
+data class SearchResults(
+    val foods: List<Food>,
+    val correctedQuery: String? = null,
+    val states: Map<String, FoodState> = emptyMap(),
+    val everyday: Set<String> = emptySet(),
+    /** True when nothing has all the words, so these are only the nearest. */
+    val isPartial: Boolean = false,
+)
 
 /** One place to find any food: the shipped catalogue, the user's own foods, saved meals and online lookups. */
 class FoodRepository(
@@ -34,22 +47,51 @@ class FoodRepository(
         val words = SearchText.queryWords(query)
         if (words.isEmpty()) return@withContext SearchResults(emptyList())
         val uses = database.diary().useCounts().associate { it.foodKey to it.times }
-        val catalogue = catalog.search(query)
-        val rankingWords = catalogue.correctedQuery?.let(SearchText::queryWords) ?: words
+        val whole = find(words, uses)
+        val (condition, rest) = Condition.split(words) ?: return@withContext whole
+        // "Grilled salmon" is salmon weighed grilled, unless there's an everyday food by that whole name, like roast chicken.
+        val described = CommonNames.of(words).isNotEmpty() ||
+            whole.foods.firstOrNull()?.let { it.key in whole.everyday && FoodRanker.covers(words, it.name) && FoodRanker.isThatKind(words, it.name) } == true
+        val states = LinkedHashMap<String, FoodState>()
+        val inState = find(rest, uses).foods.filter { food ->
+            Condition.state(food, condition)?.takeIf { FoodRanker.covers(rest, food.name) || food.key in CommonNames.of(rest) }?.let { states[food.key] = it } != null
+        }
+        whole.foods.forEach { food -> Condition.state(food, condition)?.let { states[food.key] = it } }
+        val foods = if (described) whole.foods.take(1) + inState + whole.foods else inState + whole.foods
+        SearchResults(foods.distinctBy { it.key }, whole.correctedQuery.takeIf { inState.isEmpty() }, states, whole.everyday, whole.isPartial && inState.isEmpty())
+    }
+
+    private suspend fun find(words: List<String>, uses: Map<String, Int>): SearchResults {
+        val catalogue = catalog.search(words)
+        val rankingWords = catalogue.corrected ?: words
+        val common = CommonNames.of(rankingWords)
 
         val personal = (database.foods().allOwn().map { it.toFood() } + savedMeals.asFoods()).filter { food ->
             val text = SearchText.words("${food.name} ${food.brand.orEmpty()}")
             rankingWords.all { word -> text.any { it.startsWith(word) } }
         }
-        val candidates = personal.map { it to PERSONAL_PRIOR } + catalogue.hits.map { it.food to it.prior }
+        val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to PERSONAL_PRIOR } + catalogue.hits.map { it.food to it.prior }
         val ranked = candidates
             .distinctBy { it.first.key }
-            .map { (food, prior) -> food to FoodRanker.score(rankingWords, SearchCandidate(food.name, food.brand, prior, uses[food.key] ?: 0)) }
+            .map { (food, prior) ->
+                val candidate = SearchCandidate(food.name, food.brand, prior, uses[food.key] ?: 0, common.indexOf(food.key).takeIf { it >= 0 })
+                food to FoodRanker.score(rankingWords, candidate)
+            }
             .sortedByDescending { it.second }
             .map { it.first }
             .distinctBy(::looksTheSame)
             .take(RESULT_LIMIT)
-        SearchResults(ranked, catalogue.correctedQuery)
+        val everyday = candidates.filter { it.second >= 1.0 }.map { it.first.key }.toSet()
+        return SearchResults(regularFirst(ranked, rankingWords, common, uses), catalogue.corrected?.joinToString(" "), everyday = everyday, isPartial = catalogue.isPartial && common.isEmpty() && personal.isEmpty())
+    }
+
+    /** Whoever always has oat milk means that by "milk", whatever everyone else means. */
+    private fun regularFirst(ranked: List<Food>, words: List<String>, common: List<String>, uses: Map<String, Int>): List<Food> {
+        if (common.isEmpty()) return ranked
+        fun times(key: String) = uses[key] ?: 0
+        val regular = ranked.filter { it.category != MIXED_DISH && FoodRanker.covers(words, "${it.name} ${it.brand.orEmpty()}") }.maxByOrNull { times(it.key) } ?: return ranked
+        val isRegular = times(regular.key) >= REGULAR && times(regular.key) > common.maxOf(::times)
+        return if (isRegular) listOf(regular) + (ranked - regular) else ranked
     }
 
     /** Open Food Facts holds many copies of popular products; showing one of each is enough. */
@@ -103,6 +145,8 @@ class FoodRepository(
 
     companion object {
         private const val PERSONAL_PRIOR = 1.0
+        private const val REGULAR = 2
+        private const val MIXED_DISH = "MR"
         private const val RESULT_LIMIT = 80
 
         /** The same product may be stored as UPC-A (12 digits) or EAN-13 with a leading zero. */

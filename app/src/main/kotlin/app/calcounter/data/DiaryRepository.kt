@@ -39,15 +39,16 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
 
     companion object {
         /** What to offer for a food that was never logged before: a normal helping, else one natural piece, else 100 g. */
-        fun initial(food: Food, preferred: StateKind): Portion {
-            val state = food.states.takeIf { food.hasCookingChoice }?.firstOrNull { it.kind == preferred } ?: food.defaultState
+        fun initial(food: Food, preferred: StateKind): Portion =
+            initial(food, food.states.takeIf { food.hasCookingChoice }?.firstOrNull { it.kind == preferred } ?: food.defaultState)
+
+        fun initial(food: Food, state: FoodState): Portion {
             val measures = MeasureCatalog.forFood(food, state)
             TypicalServings.of(food.key)?.let { typical ->
                 val grams = food.convertGrams(typical.grams, food.state(typical.state), state)?.let(::toNearestFive) ?: typical.grams
                 return Portion(food, state, measures.first(), grams)
             }
-            val pieces = measures.filter { it.id.startsWith("piece:") }
-            val natural = pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == "serving" }
+            val natural = MeasureCatalog.naturalPiece(measures)
             return if (natural != null) Portion(food, state, natural, 1.0) else Portion(food, state, measures.first(), 100.0)
         }
 
