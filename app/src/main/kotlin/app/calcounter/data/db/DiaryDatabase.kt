@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.room.Upsert
 import androidx.sqlite.SQLiteConnection
@@ -21,6 +22,9 @@ import kotlinx.coroutines.flow.Flow
 data class DayTotal(val date: Long, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
 
 data class FoodUse(val foodKey: String, val times: Int)
+
+/** The part of an entry that says what was eaten together. */
+data class EatenItem(val date: Long, val mealId: Long, val foodKey: String, val name: String, val cooking: CookingRecord?)
 
 @Dao
 interface DiaryDao {
@@ -62,6 +66,12 @@ interface DiaryDao {
         """,
     )
     fun observeTotals(from: Long, to: Long): Flow<List<DayTotal>>
+
+    @Query("SELECT date, mealId, foodKey, name, cooking FROM diary_entry WHERE date >= :from ORDER BY date, mealId, loggedAt, id")
+    suspend fun eatenSince(from: Long): List<EatenItem>
+
+    @Query("SELECT * FROM diary_entry WHERE cooking IS NOT NULL ORDER BY loggedAt DESC LIMIT :limit")
+    suspend fun lastCooked(limit: Int): List<DiaryEntryEntity>
 
     @Query("SELECT DISTINCT date FROM diary_entry WHERE date >= :from")
     suspend fun loggedDates(from: Long): List<Long>
@@ -199,6 +209,26 @@ interface HealthDao {
     suspend fun clear(date: Long, changedAt: Long)
 }
 
+@Dao
+interface SuggestionDao {
+    @Query("SELECT * FROM suggestion WHERE `trigger` = :trigger")
+    suspend fun after(trigger: String): List<SuggestionEntity>
+
+    @Upsert
+    suspend fun upsert(rows: List<SuggestionEntity>)
+
+    @Transaction
+    suspend fun record(trigger: String, shown: List<String>, taken: String) {
+        val known = after(trigger).associateBy { it.candidate }
+        upsert(
+            shown.map { key ->
+                val before = known[key] ?: SuggestionEntity(trigger, key, 0, 0)
+                before.copy(shown = before.shown + 1, taken = before.taken + if (key == taken) 1 else 0)
+            },
+        )
+    }
+}
+
 /** Whole-table access for backup and restore. */
 @Dao
 interface BackupDao {
@@ -209,6 +239,7 @@ interface BackupDao {
     @Query("SELECT * FROM favourite") suspend fun favourites(): List<FavouriteEntity>
     @Query("SELECT * FROM saved_meal") suspend fun savedMeals(): List<SavedMealEntity>
     @Query("SELECT * FROM saved_meal_item") suspend fun savedMealItems(): List<SavedMealItemEntity>
+    @Query("SELECT * FROM suggestion") suspend fun suggestions(): List<SuggestionEntity>
 
     @Query("DELETE FROM meal_slot") suspend fun clearMealSlots()
     @Query("DELETE FROM diary_entry") suspend fun clearDiary()
@@ -217,6 +248,7 @@ interface BackupDao {
     @Query("DELETE FROM favourite") suspend fun clearFavourites()
     @Query("DELETE FROM saved_meal") suspend fun clearSavedMeals()
     @Query("DELETE FROM saved_meal_item") suspend fun clearSavedMealItems()
+    @Query("DELETE FROM suggestion") suspend fun clearSuggestions()
 
     @Insert suspend fun insertMealSlots(rows: List<MealSlotEntity>)
     @Insert suspend fun insertDiary(rows: List<DiaryEntryEntity>)
@@ -225,6 +257,7 @@ interface BackupDao {
     @Insert suspend fun insertFavourites(rows: List<FavouriteEntity>)
     @Insert suspend fun insertSavedMeals(rows: List<SavedMealEntity>)
     @Insert suspend fun insertSavedMealItems(rows: List<SavedMealItemEntity>)
+    @Insert suspend fun insertSuggestions(rows: List<SuggestionEntity>)
 
     @Transaction
     suspend fun replaceAll(
@@ -235,6 +268,7 @@ interface BackupDao {
         favourites: List<FavouriteEntity>,
         savedMeals: List<SavedMealEntity>,
         savedMealItems: List<SavedMealItemEntity>,
+        suggestions: List<SuggestionEntity>,
     ) {
         clearMealSlots(); insertMealSlots(mealSlots)
         clearDiary(); insertDiary(diary)
@@ -243,22 +277,25 @@ interface BackupDao {
         clearFavourites(); insertFavourites(favourites)
         clearSavedMeals(); insertSavedMeals(savedMeals)
         clearSavedMealItems(); insertSavedMealItems(savedMealItems)
+        clearSuggestions(); insertSuggestions(suggestions)
     }
 }
 
 @Database(
     entities = [
         MealSlotEntity::class, DiaryEntryEntity::class, OwnFoodEntity::class, CalibrationEntity::class,
-        FavouriteEntity::class, SavedMealEntity::class, SavedMealItemEntity::class, HealthPendingEntity::class,
+        FavouriteEntity::class, SavedMealEntity::class, SavedMealItemEntity::class, HealthPendingEntity::class, SuggestionEntity::class,
     ],
     version = 1,
 )
+@TypeConverters(CookingConverter::class)
 abstract class DiaryDatabase : RoomDatabase() {
     abstract fun diary(): DiaryDao
     abstract fun mealSlots(): MealSlotDao
     abstract fun foods(): FoodDao
     abstract fun savedMeals(): SavedMealDao
     abstract fun health(): HealthDao
+    abstract fun suggestions(): SuggestionDao
     abstract fun backup(): BackupDao
 
     companion object {

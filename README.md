@@ -6,6 +6,8 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
   <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,153 kcal left, with breakfast, lunch and snacks listed">
   <img src="docs/screenshots/search.webp" width="200" alt="Search results for chicken breast, each tagged raw or cooked">
   <img src="docs/screenshots/portion.webp" width="200" alt="Portion screen: 180 g raw chicken, same as about 135 g grilled">
+  <img src="docs/screenshots/cooking.webp" width="200" alt="Cooking a chicken breast in a stainless steel pan with 7 g of olive oil, salt, pepper and a splash of water">
+  <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
   <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme">
 </p>
 
@@ -22,6 +24,7 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 - Every food says whether its values are for the raw or the cooked weight, and shows the matching weight the other way.
 - Lab-measured values, pack labels, conversions and photo estimates are each labelled as what they are.
 - Spoons, handfuls and chunks always show their weight in grams. Set your own once and it is used from then on.
+- Oil, butter, salt and sauces are added by weight when you say how a food was cooked, and are listed with it.
 - Diary entries are snapshots: correcting a food later doesn't change past days.
 
 Your diary stays on the phone. What is stored and sent is described in the app under Settings, **Privacy and data sources**.

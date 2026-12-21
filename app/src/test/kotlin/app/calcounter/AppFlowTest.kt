@@ -3,27 +3,35 @@ package app.calcounter
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.view.KeyCharacterMap
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyPress
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.StateKind
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -49,7 +57,11 @@ class AppFlowTest {
 
     /** Says what was on the screen when something never appears. */
     private fun await(what: String, condition: () -> Boolean) = try {
-        compose.waitUntil(8_000, condition)
+        compose.waitUntil(8_000) {
+            // Lets the app's own main thread carry on between looks.
+            compose.waitForIdle()
+            condition()
+        }
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("Never saw: $what\n" + compose.onAllNodes(isRoot()).printToString(maxDepth = 40), e)
     }
@@ -149,6 +161,75 @@ class AppFlowTest {
             see(hasText("Save,", substring = true))
             assertEquals(1, diary().size)
         }
+    }
+
+    @Test
+    fun `fast typing keeps every letter in order`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            typeFast("chicken breast")
+            see(hasSetTextAction() and hasText("chicken breast"))
+            tap("Chicken breast, skinless")
+            see(hasText("Add,", substring = true))
+            // Tapping the amount selects it, so typing replaces it.
+            tap(hasSetTextAction())
+            typeFast("1875")
+            see(hasSetTextAction() and hasText("1875"))
+        }
+    }
+
+    /** A key every frame through the keyboard, without waiting for the app to catch up. */
+    private fun typeFast(text: String) {
+        see(hasSetTextAction() and isFocused())
+        val keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray())
+        compose.mainClock.autoAdvance = false
+        keys.forEach { key ->
+            compose.onNode(hasSetTextAction()).performKeyPress(KeyEvent(key))
+            if (key.action == android.view.KeyEvent.ACTION_UP) compose.mainClock.advanceTimeByFrame()
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `cooking adds the oil and the next food is suggested`() {
+        skipSetup()
+        launch().use {
+            find("chicken breast", "Chicken breast, skinless")
+            compose.onNode(hasSetTextAction()).performTextReplacement("180")
+            tap("Use 180 g")
+            scrollTo("Stainless steel pan")
+            tap("Stainless steel pan")
+            scrollTo("15 g")
+            tap("15 g")
+            tap(addButton())
+            await("diary change") { diary().isNotEmpty() }
+            val chicken = diary().single()
+            assertEquals("stainless", chicken.cooking?.method)
+            assertEquals(listOf(AdditionRole.Fat to 7.0, AdditionRole.Baste to 15.0, AdditionRole.Salt to 0.9, AdditionRole.Pepper to 0.2), chicken.cooking?.additions?.map { it.role to it.grams })
+            assertEquals(chicken.nutrients.kcal, chicken.foodNutrients.kcal + chicken.cooking!!.toPlan().cooking.nutrients.kcal, 1e-6)
+
+            see("Goes with chicken breast")
+            tap(hasContentDescription("Add White rice, basmati", substring = true))
+            await("diary change") { diary().size == 2 }
+            val rice = diary().last()
+            assertEquals("White rice, basmati" to StateKind.Uncooked, rice.name to rice.stateKind)
+            assertTrue(rice.grams in 50.0..80.0, "a normal helping, weighed dry, not ${rice.grams} g")
+
+            // Opening it again shows the same choices, and saving changes nothing.
+            tap(hasContentDescription("Back"))
+            tap("Chicken breast, skinless")
+            see("What did you cook it in?")
+            tap(hasText("Save,", substring = true))
+            await("diary") { compose.onAllNodes(hasText("Add food")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(chicken.cooking, diary().first().cooking)
+            assertEquals(chicken.nutrients.kcal, diary().first().nutrients.kcal, 1e-6)
+        }
+    }
+
+    private fun scrollTo(text: String) {
+        see(hasText(text))
+        compose.onAllNodes(hasText(text)).onFirst().performScrollTo()
     }
 
     @Test

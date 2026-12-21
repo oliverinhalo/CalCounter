@@ -3,7 +3,7 @@ package app.calcounter.ui
 import app.calcounter.AppContainer
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.Portion
-import app.calcounter.data.SavedMealRepository.Companion.toItem
+import app.calcounter.data.SavedMealRepository.Companion.toItems
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import java.time.LocalDate
@@ -39,11 +39,12 @@ class TargetWriter(private val app: AppContainer) {
     /** Adds a copy of [entry]; its own date and meal are replaced by the target's. */
     suspend fun add(entry: DiaryEntryEntity, target: Target) {
         if (!target.isDiary) {
-            app.savedMeals.addItem(target.savedMealId, entry.toItem())
+            app.savedMeals.addItems(target.savedMealId, entry.toItems())
             app.messages.show("Added ${entry.name}")
             return
         }
         val meal = meal(target) ?: return
+        app.predictor.learn(target.day, meal.id, entry.foodKey)
         val id = app.diary.repeat(entry, target.day, meal.id)
         val day = if (target.day == LocalDate.now()) "" else ", ${target.day.label()}"
         app.messages.show("Added ${entry.name} to ${meal.name}$day", "Undo") { app.diary.entry(id)?.let { app.diary.delete(it) } }

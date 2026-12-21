@@ -4,10 +4,17 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.TypeConverter
+import app.calcounter.domain.Addition
+import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.Cooking
+import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.CookingPlan
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class NutrientColumns(
@@ -39,6 +46,39 @@ data class MealSlotEntity(
     val minuteOfDay: Int,
 )
 
+@Serializable
+data class AdditionRecord(val role: AdditionRole, val key: String, val name: String, val grams: Double, val per100: NutrientColumns)
+
+/**
+ * How a logged food was cooked and what was added to it.
+ *
+ * @property raw the uncooked weight the additions were chosen for.
+ * @property food the nutrients of the food alone, so the entry can be taken apart again.
+ */
+@Serializable
+data class CookingRecord(val method: String?, val splash: Boolean, val raw: Double, val additions: List<AdditionRecord>, val food: NutrientColumns) {
+    fun toPlan() = CookingPlan(
+        Cooking(CookingMethod.of(method), splash, additions.map { Addition(it.role, it.key, it.name, it.per100.toDomain(), it.grams) }), raw,
+    )
+
+    companion object {
+        fun of(cooking: Cooking, raw: Double, food: Nutrients): CookingRecord? = if (cooking.isEmpty) null else CookingRecord(
+            cooking.method?.id, cooking.splash, raw, cooking.additions.map { AdditionRecord(it.role, it.key, it.name, it.grams, it.per100.toColumns()) }, food.toColumns(),
+        )
+    }
+}
+
+/** Cooking is stored as JSON: it is only ever read together with its entry. */
+class CookingConverter {
+    @TypeConverter fun toText(cooking: CookingRecord?): String? = cooking?.let(json::encodeToString)
+
+    @TypeConverter fun fromText(text: String?): CookingRecord? = text?.let(json::decodeFromString)
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+    }
+}
+
 /**
  * One line in the diary. Everything needed to show and total it is copied in, so later changes to a food never alter
  * what was logged.
@@ -61,10 +101,14 @@ data class DiaryEntryEntity(
     val quantity: Double,
     val measureId: String,
     val measureLabel: String,
-    /** Nutrients in the logged amount, not per 100 g. */
+    /** Nutrients in the logged amount, not per 100 g, including everything in [cooking]. */
     @Embedded val nutrients: NutrientColumns,
     val loggedAt: Long,
-)
+    val cooking: CookingRecord? = null,
+) {
+    /** The food alone, without anything added while cooking. */
+    val foodNutrients: NutrientColumns get() = cooking?.food ?: nutrients
+}
 
 /** A food added by the user, read from a label or link, or fetched online and kept for offline use. */
 @Serializable
@@ -120,6 +164,11 @@ data class SavedMealItemEntity(
     val measureLabel: String,
     @Embedded val nutrients: NutrientColumns,
 )
+
+/** How often [candidate] was suggested after [trigger] when something else was logged next, and how often it was that something. */
+@Serializable
+@Entity(tableName = "suggestion", primaryKeys = ["trigger", "candidate"])
+data class SuggestionEntity(val trigger: String, val candidate: String, val shown: Int, val taken: Int)
 
 /** A day whose totals still have to be written to Health Connect. */
 @Entity(tableName = "health_pending")

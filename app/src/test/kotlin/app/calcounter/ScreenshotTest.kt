@@ -2,7 +2,9 @@ package app.calcounter
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -12,8 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import app.calcounter.data.SavedMeal
-import app.calcounter.data.SavedMealRepository.Companion.toItem
+import app.calcounter.data.SuggestedFood
+import app.calcounter.data.Suggestions
+import app.calcounter.data.SavedMealRepository.Companion.toItems
 import app.calcounter.data.Portion
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DayTotal
@@ -24,6 +29,12 @@ import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.health.HealthStatus
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.CookedAs
+import app.calcounter.domain.Cooking
+import app.calcounter.domain.CookingGuide
+import app.calcounter.domain.CookingGuide.asAddition
+import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.PhotoItem
@@ -40,6 +51,9 @@ import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.food.CookingActions
+import app.calcounter.ui.food.CookingChoices
+import app.calcounter.ui.food.CookingSection
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.food.FoodEditorContent
 import app.calcounter.ui.food.PortionActions
@@ -138,14 +152,63 @@ class ScreenshotTest {
 
     @Test
     fun add() = shoot("add") {
-        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), 540.0, false, addNavigation, AddActions())
+        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), null, 540.0, false, addNavigation, AddActions())
     }
+
+    private fun suggestions(meal: Long, after: DiaryEntryEntity) = Suggestions(
+        today, meal, after,
+        listOf(entry("oven chips", meal, 150.0), entry("tortilla wrap", meal, 1.0, "medium"), entry("lettuce", meal, 40.0), entry("mayonnaise", meal, 15.0)).map { SuggestedFood(it, 3) },
+    )
+
+    @Test
+    fun addNext() {
+        val after = entry("breaded chicken", 3, 130.0)
+        shoot("add-next") {
+            AddContent(Target(today.toEpochDay(), 3), slots, SearchState(), ShelfState(entries, ready = true), suggestions(3, after), 304.0, false, addNavigation, AddActions())
+        }
+    }
+
+    @Test
+    fun diaryNext() {
+        val cooked = cooking("chicken breast", CookingMethod.StainlessSteel, "180", CookedAs.Poultry) { cooking -> cooking.with(addition("butter", AdditionRole.Baste, 15.0)) }
+        val chicken = cooked.portion!!.toEntry(today, 2).copy(id = nextId++)
+        shoot("diary-next") {
+            DiaryContent(
+                DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, if (slot.id == 2L) listOf(chicken) else entries.filter { it.mealId == slot.id && slot.id == 1L }) }, Settings(goalKcal = 2150)),
+                DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}), suggestions(2, chicken),
+            )
+        }
+    }
+
+    private val pantry by lazy { runBlocking { (CookingGuide.fats + CookingGuide.SALT + CookingGuide.PEPPER + CookingGuide.sauces).mapNotNull { catalog.get(it) }.associateBy { it.key } } }
+
+    private fun addition(slug: String, role: AdditionRole, grams: Double) = pantry.getValue("cofid:$slug").asAddition(role, grams)
+
+    private fun cooking(query: String, method: CookingMethod, amount: String, type: CookedAs, change: (Cooking) -> Cooking = { it }): PortionState {
+        val portion = portion(query, StateKind.Uncooked, "g", amount)
+        val plan = CookingGuide.plan(type, method, portion.state, amount.toDouble(), emptyList(), pantry)
+        return portion.copy(cooking = CookingChoices(type, plan.copy(cooking = change(plan.cooking)), pantry = pantry))
+    }
+
+    private fun shootCooking(name: String, state: PortionState) = shoot(name) { Column(Modifier.padding(top = 24.dp)) { CookingSection(state, CookingActions()) } }
+
+    @Test
+    fun cookingChicken() = shootCooking("cooking-chicken", cooking("chicken breast", CookingMethod.StainlessSteel, "180", CookedAs.Poultry) { it.copy(splash = true) })
+
+    @Test
+    fun cookingSteak() = shootCooking(
+        "cooking-steak",
+        cooking("rump steak", CookingMethod.CastIron, "225", CookedAs.Steak) { it.with(addition("butter", AdditionRole.Baste, 15.0)).with(addition("mustard", AdditionRole.Sauce, 5.0)) },
+    )
+
+    @Test
+    fun cookingNotSaid() = shootCooking("cooking-none", cooking("salmon fillet", CookingMethod.NonStick, "130", CookedAs.Fish).let { it.copy(cooking = it.cooking!!.copy(plan = null)) })
 
     @Test
     fun search() {
         val hits = runBlocking { catalog.search("chicken breast").hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("chicken breast", "chicken breast", hits), ShelfState(), 0.0, false, addNavigation, AddActions(lastUse = { if (it == hits.first()) entries[3] else null }))
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("chicken breast", "chicken breast", hits), ShelfState(), null, 0.0, false, addNavigation, AddActions(lastUse = { if (it == hits.first()) entries[3] else null }))
         }
     }
 
@@ -169,12 +232,12 @@ class ScreenshotTest {
 
     @Test
     fun library() = shoot("library") {
-        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).map { it.toItem() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}, {})) {}
+        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toItems() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}, {})) {}
     }
 
     @Test
     fun savedMeal() = shoot("saved-meal") {
-        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).mapIndexed { i, it -> it.toItem().copy(id = i.toLong()) }), SavedMealActions())
+        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toItems() }.mapIndexed { i, item -> item.copy(id = i.toLong()) }), SavedMealActions())
     }
 
     @Test
@@ -194,7 +257,7 @@ class ScreenshotTest {
         val chicken = food("chicken breast")
         val rice = PhotoItem("White rice", "white rice", true, 140.0, 180.0, 230.0, 130.0, 2.7, 28.0, 0.3)
         val meat = PhotoItem("Grilled chicken", "chicken breast", true, 110.0, 140.0, 175.0, 150.0, 31.0, 0.0, 2.5)
-        PhotoContent(PhotoState(guesses = listOf(Guess(meat, chicken to chicken.states[1]), Guess(rice, null))), {}, {}, {}, { _, _ -> }, {}, {})
+        PhotoContent(PhotoState(guesses = listOf(Guess(meat, chicken to chicken.states[1]), Guess(rice, null))), "", {}, {}, {}, { _, _ -> }, {}, {})
     }
 
     @Test

@@ -6,6 +6,7 @@ Unit tests run unshrunk code against fakes. This catches what only shows on a ph
 and barcode libraries that don't load, and whether Health Connect accepts what the app writes. It needs an emulator image
 that allows `adb root`, to read the databases. Screenshots go to build/smoke.
 """
+import json
 import os
 import re
 import shlex
@@ -52,7 +53,7 @@ def words(node: ET.Element) -> str:
 def find(text: str) -> ET.Element | None:
     """The node that says exactly [text], or else one that contains it."""
     screen = nodes()
-    exact = [n for n in screen if words(n) == text]
+    exact = [n for n in screen if text in (n.get("text"), n.get("content-desc"))]
     return next(iter(exact or [n for n in screen if text in words(n)]), None)
 
 
@@ -165,6 +166,7 @@ def log_chicken(diary: str) -> None:
     tap("Add food")
     tap("Food, brand or meal")
     type_text("chicken breast")
+    see("chicken breast")  # every letter, in the order it was typed
     see("Chicken breast, skinless")
     shot("2-search")
     tap("Chicken breast, skinless")
@@ -172,18 +174,51 @@ def log_chicken(diary: str) -> None:
     shot("3-portion")
     tap("Add,")
     eventually("the diary has the chicken", lambda: rows(diary, "SELECT stateLabel FROM diary_entry") == [("Grilled",)])
+
+
+def take_a_suggestion(diary: str) -> None:
+    step("Add what goes with it")
+    see("Goes with chicken breast")
+    shot("4-suggestions")
+    tap("Add White rice")
+    eventually("the diary has the rice", lambda: rows(diary, "SELECT name FROM diary_entry ORDER BY id")[1:] == [("White rice, basmati",)])
+    eventually("the suggestion was learned from", lambda: rows(diary, "SELECT candidate FROM suggestion WHERE taken = 1") == [("cofid:white-rice-basmati",)])
+
+
+def cook_salmon(diary: str) -> None:
+    step("Say how something was cooked")
+    tap("Food, brand or meal")
+    type_text("salmon fillet")
+    tap("Salmon fillet")
+    tap("How many")
+    type_text("180")
+    shell("input keyevent BACK")  # closes the keyboard
+    tap("Use 180 g")
+    scroll_to("Stainless steel pan")
+    tap("Stainless steel pan")
+    scroll_to("Any sauce?")
+    shot("5-cooking")
+    tap("Add,")
+    eventually("180 g of salmon is in the diary", lambda: rows(diary, "SELECT grams FROM diary_entry WHERE name = 'Salmon fillet'") == [(180.0,)])
+    eventually("the oil, salt and pepper are in the diary", lambda: cooked_with(diary) == ["Fat", "Salt", "Pepper"])
     back_to("Add food")
-    see("Chicken breast, skinless")
-    shot("4-diary")
+    see("Stainless steel pan, olive oil")
+    see("Goes with salmon fillet")
+    shot("6-diary")
+
+
+def cooked_with(diary: str) -> list[str]:
+    [(cooking,)] = rows(diary, "SELECT cooking FROM diary_entry WHERE cooking IS NOT NULL")
+    return [addition["role"] for addition in json.loads(cooking)["additions"]]
 
 
 def scan(diary: str) -> None:
     step("Scan a barcode with the camera")
     tap("Scan a barcode or label")
     see(BEANS, 90)
-    shot("5-scanned")
+    shot("7-scanned")
     tap("Add,")
-    eventually("the diary has the beans", lambda: len(rows(diary, "SELECT id FROM diary_entry")) == 2)
+    eventually("the diary has the beans", lambda: len(rows(diary, "SELECT id FROM diary_entry")) == 4)
 
 
 def share_with_health(diary: str) -> None:
@@ -197,12 +232,12 @@ def share_with_health(diary: str) -> None:
     tap("Share meal totals")
     eventually("Health Connect has the meals", lambda: len(rows(health[0], records)) >= 1)
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
-    shot("6-settings")
+    shot("8-settings")
     print(f"  stored: {rows(health[0], records)}")
 
     step("Take the food out again")
     tap("Diary")
-    for name in ("Chicken breast, skinless", BEANS):
+    for name in ("Chicken breast, skinless", "White rice, basmati", "Salmon fillet", BEANS):
         tap(name)
         tap("Remove from diary")
         see("Removed")
@@ -216,16 +251,16 @@ def look_around() -> None:
     for tab in ("Meals", "Trends", "Diary"):
         tap(tab)
         time.sleep(1)
-        shot(f"7-{tab.lower()}")
+        shot(f"9-{tab.lower()}")
     shell("cmd uimode night yes")
     time.sleep(3)
     see("Add food")
-    shot("8-dark")
+    shot("10-dark")
     shell("cmd uimode night no")
     shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "
           f"{shlex.quote('https://www.ocado.com/products/heinz-baked-beans-415g-1234')} -n {APP}/.MainActivity")
     see("From Ocado")
-    shot("9-link")
+    shot("11-link")
 
 
 def main() -> None:
@@ -241,6 +276,8 @@ def main() -> None:
     try:
         first_run()
         log_chicken(diary)
+        take_a_suggestion(diary)
+        cook_salmon(diary)
         scan(diary)
         share_with_health(diary)
         look_around()

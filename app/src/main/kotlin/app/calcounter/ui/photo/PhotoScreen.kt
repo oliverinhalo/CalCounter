@@ -25,7 +25,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,10 +63,10 @@ import app.calcounter.ui.TargetWriter
 import app.calcounter.ui.components.AppBar
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Gutter
-import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.StateTag
+import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.energy
 import app.calcounter.ui.theme.Figures
 import kotlin.math.abs
@@ -97,7 +99,6 @@ data class Guess(
 
 data class PhotoState(
     val photo: Bitmap? = null,
-    val note: String = "",
     val progress: String? = null,
     val problem: String? = null,
     /** Null until the first estimate has come back. */
@@ -107,6 +108,9 @@ data class PhotoState(
 class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri) -> Bitmap?, private val target: Target) : ViewModel() {
     private val _state = MutableStateFlow(PhotoState())
     val state: StateFlow<PhotoState> = _state
+
+    /** What the photo doesn't show. Compose state, because a flow would reach the text field a frame late. */
+    var note by mutableStateOf("")
     private var running: Job? = null
     private var saved = false
 
@@ -118,8 +122,6 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
         }
     }
 
-    fun setNote(note: String) = _state.update { it.copy(note = note) }
-
     fun estimate() {
         val current = _state.value
         val photo = current.photo ?: return
@@ -127,7 +129,7 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
         running = viewModelScope.launch {
             _state.update { it.copy(progress = "Getting ready", problem = null) }
             try {
-                val request = PhotoRequest(photo, app.settings.current().plateCm, current.note)
+                val request = PhotoRequest(photo, app.settings.current().plateCm, note)
                 val items = app.photoEstimator().estimate(request) { step -> _state.update { it.copy(progress = step) } }
                 _state.update { state -> state.copy(guesses = items.map { Guess(it, match(it)) }, progress = null) }
             } catch (e: EstimateException) {
@@ -167,12 +169,12 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
 @Composable
 fun PhotoScreen(viewModel: PhotoViewModel, onBack: () -> Unit, onSaved: () -> Unit, onSettings: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    PhotoContent(state, onBack, viewModel::setNote, viewModel::estimate, viewModel::change, { viewModel.save(onSaved) }, onSettings)
+    PhotoContent(state, viewModel.note, onBack, { viewModel.note = it }, viewModel::estimate, viewModel::change, { viewModel.save(onSaved) }, onSettings)
 }
 
 @Composable
 fun PhotoContent(
-    state: PhotoState, onBack: () -> Unit, onNote: (String) -> Unit, onEstimate: () -> Unit, onChange: (Int, Guess) -> Unit,
+    state: PhotoState, note: String, onBack: () -> Unit, onNote: (String) -> Unit, onEstimate: () -> Unit, onChange: (Int, Guess) -> Unit,
     onSave: () -> Unit, onSettings: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -204,7 +206,7 @@ fun PhotoContent(
                         GuessRow(guess) { onChange(index, it) }
                     }
                 }
-                if (state.photo != null) item { Hint(state, onNote, onEstimate) }
+                if (state.photo != null) item { Hint(note, onNote, onEstimate) }
             }
         }
         val chosen = state.guesses.orEmpty().filter { it.included }
@@ -231,13 +233,13 @@ private fun Problem(state: PhotoState, onEstimate: () -> Unit, onSettings: () ->
 
 /** Asks for what a camera can't see, which improves an estimate more than a better picture. */
 @Composable
-private fun Hint(state: PhotoState, onNote: (String) -> Unit, onEstimate: () -> Unit) {
+private fun Hint(note: String, onNote: (String) -> Unit, onEstimate: () -> Unit) {
     Column(Modifier.padding(horizontal = Gutter, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
-            state.note, onNote, Modifier.fillMaxWidth(), label = { Text("Anything the photo doesn't show?") },
+            note, onNote, Modifier.fillMaxWidth(), label = { Text("Anything the photo doesn't show?") },
             supportingText = { Text("For example: fried in a tablespoon of oil, skimmed milk") }, shape = MaterialTheme.shapes.small,
         )
-        if (state.note.isNotBlank()) SecondaryButton("Estimate again", onEstimate)
+        if (note.isNotBlank()) SecondaryButton("Estimate again", onEstimate)
     }
 }
 

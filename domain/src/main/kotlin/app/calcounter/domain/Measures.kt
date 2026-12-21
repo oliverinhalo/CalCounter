@@ -173,7 +173,8 @@ object MeasureCatalog {
 
     private val chunkable = setOf(FoodForm.Solid, FoodForm.Cheese, FoodForm.Vegetables)
     private val uncookedPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
-    private val cookedPiece = Regex("\\bcooked\\b", RegexOption.IGNORE_CASE)
+    /** Rice in a microwave pouch is sold cooked. */
+    private val cookedPiece = Regex("\\b(cooked|pouch)\\b", RegexOption.IGNORE_CASE)
     private val dryPiece = Regex("\\bdry\\b", RegexOption.IGNORE_CASE)
 
     /**

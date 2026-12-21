@@ -3,9 +3,12 @@ package app.calcounter
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.calcounter.data.Backup
 import app.calcounter.data.DiaryRepository
+import app.calcounter.data.FoodPredictor
+import app.calcounter.data.FoodRepository
 import app.calcounter.data.Portion
 import app.calcounter.data.SavedMealRepository
-import app.calcounter.data.SavedMealRepository.Companion.toItem
+import app.calcounter.data.SavedMealRepository.Companion.toItems
+import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
@@ -13,14 +16,21 @@ import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.health.HealthSync
 import app.calcounter.data.photo.ClaudeEstimator
 import app.calcounter.data.photo.EstimateException
+import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.domain.Addition
+import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.CookedAs
+import app.calcounter.domain.Cooking
+import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasurePrecision
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.cookingText
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -31,10 +41,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
@@ -112,7 +124,7 @@ class DiaryTest {
 
     @Test
     fun `a weighed pot spreads its energy over the cooked weight`() = runBlocking {
-        val items = listOf(portion(400.0).toEntry(today, 0).toItem())
+        val items = portion(400.0).toEntry(today, 0).toItems()
         val id = meals.save(SavedMealEntity(name = "Curry", servings = 2.0, cookedGrams = 300.0, updatedAt = 0), items)
         val food = assertNotNull(meals.asFood("meal:$id"))
         assertEquals(424.0 / 3, food.defaultState.per100.kcal, 1e-6)
@@ -125,15 +137,85 @@ class DiaryTest {
         meals.saveFromDiary("Lunch", diary.observeDay(today).first())
         settings.update { it.copy(goalKcal = 1850) }
         val backup = Backup(database, settings, context.contentResolver)
+        diary.add(fried.toEntry(today.minusDays(1), 2))
+        database.suggestions().record("a", listOf("b"), taken = "b")
         val saved = backup.export()
+        database.suggestions().record("a", listOf("b"), taken = "c")
         diary.delete(diary.observeDay(today).first().single())
         settings.update { it.copy(goalKcal = 1000) }
         backup.import(saved)
         assertEquals(123.0, diary.observeDay(today).first().single().grams)
+        assertEquals(fried.cooking, diary.observeDay(today.minusDays(1)).first().single().cooking?.toPlan()?.cooking)
+        assertEquals(1, database.suggestions().after("a").single().shown)
         assertEquals("Lunch", meals.observe().first().single().entity.name)
         assertEquals(1850, settings.current().goalKcal)
         assertFailsWith<IllegalArgumentException> { backup.import("{\"hello\": 1}") }
         assertEquals(1, diary.observeDay(today).first().size, "a bad file must not clear the diary")
+    }
+
+    private val oil = Addition(AdditionRole.Fat, "cofid:olive-oil", "Olive oil", Nutrients(899.0, 0.0, 0.0, 99.9), 10.0)
+    private val salt = Addition(AdditionRole.Salt, "cofid:salt", "Salt", Nutrients(0.0, 0.0, 0.0, 0.0, salt = 98.25), 1.0)
+    private val fried = portion(200.0).copy(cooking = Cooking(CookingMethod.StainlessSteel, splash = true, listOf(oil, salt)))
+
+    @Test
+    fun `what a food was cooked in counts and is remembered`() = runBlocking {
+        val entry = assertNotNull(diary.entry(diary.add(fried.toEntry(today, 2))))
+        assertEquals(212.0 + 89.9, entry.nutrients.kcal, 1e-6)
+        assertEquals(212.0, entry.foodNutrients.kcal, 1e-6)
+        assertEquals("Stainless steel pan, olive oil 10 g", entry.cookingText())
+        val plan = diary.cookedBefore(CookedAs.Poultry).single()
+        assertEquals(fried.cooking, plan.cooking)
+        assertEquals(200.0, plan.raw)
+        assertTrue(diary.cookedBefore(CookedAs.Fish).isEmpty())
+        assertTrue("\"Stainless steel pan; Splash of water; Olive oil 10 g; Salt 1 g\"" in Backup.csv(listOf(entry), emptyMap()))
+    }
+
+    @Test
+    fun `a saved meal keeps the oil as its own ingredient`() = runBlocking {
+        val meal = assertNotNull(meals.get(meals.saveFromDiary("Chicken", listOf(fried.toEntry(today, 2)))))
+        assertEquals(listOf("Chicken breast", "Olive oil", "Salt"), meal.items.map { it.name })
+        assertEquals(212.0 + 89.9, meal.total.kcal, 1e-6)
+        assertEquals(211.0, meal.ingredientGrams)
+    }
+
+    @Test
+    fun `suggestions count how often they were shown and taken`() = runBlocking {
+        database.suggestions().record("cofid:egg", listOf("a", "b"), taken = "b")
+        database.suggestions().record("cofid:egg", listOf("b"), taken = "c")
+        assertEquals(mapOf("a" to (1 to 0), "b" to (2 to 1)), database.suggestions().after("cofid:egg").associate { it.candidate to (it.shown to it.taken) })
+    }
+
+    @Test
+    fun `suggestions learn from the diary and from being passed over`() = runBlocking {
+        val catalog = FoodCatalog { File("src/main/assets/foods.db") }
+        val predictor = FoodPredictor(database, FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), meals), settings)
+        val breaded = assertNotNull(catalog.get("cofid:breaded-chicken"))
+        val slaw = assertNotNull(catalog.get("cofid:coleslaw"))
+        suspend fun log(food: Food, day: LocalDate, grams: Double = 60.0) = diary.add(Portion(food, food.defaultState, this@DiaryTest.grams, grams).toEntry(day, 3))
+        suspend fun suggest() = predictor.suggest(today, 3, diary.observeDay(today).first())
+
+        assertNull(suggest(), "an empty meal has no last food")
+        log(breaded, today, 130.0)
+        val first = assertNotNull(suggest())
+        assertEquals(listOf("Oven chips", "Tortilla wrap"), first.foods.take(2).map { it.entry.name })
+        assertEquals(150.0, first.foods.first().entry.grams)
+        assertEquals("Medium wrap", first.foods[1].entry.measureLabel)
+
+        predictor.learn(today, 3, slaw.key)
+        assertEquals(4, database.suggestions().after(breaded.key).count { it.shown == 1 })
+        predictor.learn(today, 3, slaw.key)
+        assertEquals(4, database.suggestions().after(breaded.key).sumOf { it.shown }, "nothing was on screen the second time")
+
+        for (back in 1L..5L) {
+            log(breaded, today.minusDays(back))
+            log(slaw, today.minusDays(back), 75.0)
+        }
+        val learned = assertNotNull(suggest()).foods.first()
+        assertEquals("Coleslaw" to 5, learned.entry.name to learned.timesTogether)
+        assertEquals(75.0, learned.entry.grams, "one tap adds the usual amount")
+
+        settings.update { it.copy(suggestFoods = false) }
+        assertNull(suggest())
     }
 
     @Test

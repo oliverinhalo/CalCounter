@@ -24,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Food
@@ -62,10 +64,12 @@ import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.SecondaryButton
+import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.StateTag
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.label
+import app.calcounter.ui.shortName
 import app.calcounter.ui.stateTag
 import app.calcounter.ui.theme.Figures
 import java.time.LocalDate
@@ -83,9 +87,10 @@ data class AddNavigation(
 fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavigation) {
     val target by viewModel.target.collectAsStateWithLifecycle()
     val meals by viewModel.meals.collectAsStateWithLifecycle()
-    val search by viewModel.search.collectAsStateWithLifecycle()
+    val search = viewModel.search
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     // Offline results come first; the network is only used by itself when they're nearly empty.
     LaunchedEffect(search.answered) {
         if (search.answered.length < 3 || search.answered != search.query || search.results.size >= 3) return@LaunchedEffect
@@ -94,7 +99,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
         viewModel.searchOnline()
     }
     AddContent(
-        target, meals, search, shelves, mealKcal, focusSearch, navigation,
+        target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
             query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain,
             lastUse = viewModel::lastUse, open = { food -> viewModel.open(food, navigation.portion) },
@@ -115,7 +120,7 @@ data class AddActions(
 
 @Composable
 fun AddContent(
-    target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, mealKcal: Double,
+    target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, suggestions: Suggestions?, mealKcal: Double,
     focusSearch: Boolean, navigation: AddNavigation, actions: AddActions,
 ) {
     var shelf by rememberSaveable { mutableStateOf(Shelf.Usual) }
@@ -127,6 +132,7 @@ fun AddContent(
         LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (search.isBlank) {
                 item { Shortcuts(target, navigation) }
+                if (suggestions != null) goesWith(suggestions, actions, navigation, target)
                 item { ShelfChips(shelf) { shelf = it } }
                 if (shelves.ready) shelf(shelf, shelves, actions, navigation, target)
             } else {
@@ -173,13 +179,6 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by rememberSaveable { mutableStateOf(false) }
-    // Kept here as well as in the view model so typing is never a frame behind the keyboard.
-    var text by rememberSaveable { mutableStateOf(query) }
-    val change = { new: String ->
-        text = new
-        onQuery(new)
-    }
-    LaunchedEffect(query) { if (query != text) text = query }
     LaunchedEffect(Unit) {
         if (focus && !focused) {
             focused = true
@@ -187,11 +186,11 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean
         }
     }
     OutlinedTextField(
-        text, change,
+        query, onQuery,
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).focusRequester(requester),
         placeholder = { Text("Food, brand or meal") },
         leadingIcon = { AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingIcon = { if (text.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { change(""); requester.requestFocus() }) },
+        trailingIcon = { if (query.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() }) },
         singleLine = true, shape = MaterialTheme.shapes.large,
         colors = OutlinedTextFieldDefaults.colors(
             unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -226,6 +225,17 @@ private fun ShelfChips(selected: Shelf, onSelect: (Shelf) -> Unit) {
     }
 }
 
+/** The likeliest next foods, one tap away. */
+private fun LazyListScope.goesWith(suggestions: Suggestions, actions: AddActions, navigation: AddNavigation, target: Target) {
+    item(key = "goes-with") {
+        SectionTitle("Goes with ${suggestions.after.name.shortName()}")
+    }
+    items(suggestions.foods, key = { "with-${it.entry.foodKey}" }) { food ->
+        UsualRow(food.entry, { navigation.portion(target, food.entry.foodKey) }, { actions.logAgain(food.entry) }, Modifier.animateItem())
+    }
+    item(key = "goes-with-end") { HorizontalDivider(Modifier.padding(horizontal = Gutter, vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+}
+
 private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddActions, navigation: AddNavigation, target: Target) {
     when (shelf) {
         Shelf.Usual -> if (state.usual.isEmpty()) {
@@ -249,9 +259,9 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
 
 /** A food logged before: tapping the row changes the amount, the plus logs the same again. */
 @Composable
-private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit) {
+private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Change amount", role = Role.Button, onClick = onOpen).heightIn(min = 60.dp)
+        modifier.fillMaxWidth().clickable(onClickLabel = "Change amount", role = Role.Button, onClick = onOpen).heightIn(min = 60.dp)
             .padding(start = Gutter, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -272,13 +272,20 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
         item { SectionTitle("Meals", Modifier.padding(top = 14.dp)) { IconAction(R.drawable.ic_add, "Add a meal", { editing = MealSlotEntity(name = "", kind = MealKind.Snack, minuteOfDay = 16 * 60) }) } }
         state.meals.forEach { meal -> item(key = "meal-${meal.id}") { ActionRow(meal.name, { editing = meal }, value = clock(meal.minuteOfDay)) } }
 
-        item { SectionTitle("Weighing", Modifier.padding(top = 14.dp)) }
+        item { SectionTitle("Adding food", Modifier.padding(top = 14.dp)) }
         item {
             Labelled("I usually weigh food") {
                 Choice(listOf("Before cooking", "After cooking"), if (settings.preferredState == StateKind.Cooked) 1 else 0) { index ->
                     change { it.copy(preferredState = if (index == 1) StateKind.Cooked else StateKind.Uncooked) }
                 }
             }
+        }
+
+        item {
+            SwitchRow(
+                "Suggest what goes with it", settings.suggestFoods, { on -> change { it.copy(suggestFoods = on) } },
+                body = "After each food, shows what you're likely to have with it. Learns from your diary, on this phone.",
+            )
         }
 
         item { SectionTitle("Photo estimates", Modifier.padding(top = 14.dp)) }

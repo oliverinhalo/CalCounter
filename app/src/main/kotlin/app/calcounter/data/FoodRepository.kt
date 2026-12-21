@@ -64,6 +64,8 @@ class FoodRepository(
         else -> database.foods().own(key)?.toFood() ?: catalog.get(key)
     }
 
+    suspend fun getAll(keys: Collection<String>): Map<String, Food> = keys.mapNotNull { get(it) }.associateBy { it.key }
+
     /** Looks on the phone first and online only when that fails. Throws IOException when offline and unknown. */
     suspend fun byBarcode(raw: String): Food? {
         val codes = barcodeForms(raw)

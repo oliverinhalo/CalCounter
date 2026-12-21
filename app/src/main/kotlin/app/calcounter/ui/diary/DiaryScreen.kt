@@ -10,6 +10,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +55,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Amounts
@@ -73,9 +79,11 @@ import app.calcounter.ui.components.MacroGoals
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.StateTag
 import app.calcounter.ui.components.extra
+import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.number
+import app.calcounter.ui.shortName
 import app.calcounter.ui.stateTag
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
@@ -94,9 +102,10 @@ data class DiaryNavigation(
 @Composable
 fun DiaryScreen(viewModel: DiaryViewModel, navigation: DiaryNavigation) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     Box(Modifier.fillMaxSize()) {
-        state?.let { DiaryContent(it, viewModel.actions(), navigation) }
+        state?.let { DiaryContent(it, viewModel.actions(), navigation, suggestions) }
     }
 }
 
@@ -108,12 +117,13 @@ data class DiaryActions(
     val copyFrom: (LocalDate, Long?) -> Unit = { _, _ -> },
     val saveAsMeal: (String, List<DiaryEntryEntity>) -> Unit = { _, _ -> },
     val toggleRemaining: () -> Unit = {},
+    val add: (DiaryEntryEntity, Long) -> Unit = { _, _ -> },
 )
 
-private fun DiaryViewModel.actions() = DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining)
+private fun DiaryViewModel.actions() = DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add)
 
 @Composable
-fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation) {
+fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null) {
     Column(Modifier.fillMaxSize()) {
         DateBar(state, actions)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -124,6 +134,9 @@ fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavi
                 }
                 items(meal.entries, key = { it.id }, contentType = { "entry" }) { entry ->
                     EntryRow(entry, state, actions, onClick = { navigation.edit(entry) }, modifier = Modifier.animateItem())
+                }
+                if (suggestions != null && suggestions.date == state.date && suggestions.mealId == meal.slot.id) {
+                    item(key = "goes-with", contentType = "goes-with") { GoesWith(suggestions, { actions.add(it, meal.slot.id) }, Modifier.animateItem()) }
                 }
             }
         }
@@ -306,6 +319,9 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
                             Text("estimate", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    entry.cookingText()?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Text(LocalEnergyUnit.current.number(entry.nutrients.kcal), Modifier.padding(start = 12.dp), style = Figures.Small, textAlign = TextAlign.End)
             }
@@ -315,6 +331,31 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
                     DropdownMenuItem({ Text("Move to ${other.slot.name}") }, { menu = false; actions.move(entry, other.slot) })
                 }
                 DropdownMenuItem({ Text("Delete") }, { menu = false; actions.delete(entry) }, leadingIcon = { AppIcon(R.drawable.ic_delete, null) })
+            }
+        }
+    }
+}
+
+/** The likeliest next foods. A tap adds one, with the usual message to undo it. */
+@Composable
+private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    Column(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            "Goes with ${suggestions.after.name.shortName()}", Modifier.padding(horizontal = Gutter),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.foods.forEach { (entry) ->
+                AssistChip(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onAdd(entry)
+                    },
+                    label = { Text("${entry.name}, ${Amounts.grams(entry.grams)} ${if (entry.isLiquid) "ml" else "g"}") },
+                    modifier = Modifier.semantics { contentDescription = "Add ${entry.name}, ${entry.amountText()}" },
+                    leadingIcon = { AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp)) }, shape = MaterialTheme.shapes.small,
+                )
             }
         }
     }

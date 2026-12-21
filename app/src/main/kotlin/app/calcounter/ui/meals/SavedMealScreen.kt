@@ -80,7 +80,7 @@ class SavedMealViewModel(private val app: AppContainer, private val id: Long) : 
 
     fun remove(item: SavedMealItemEntity) {
         change { meal -> meal.copy(items = meal.items.filter { it.id != item.id }) }
-        app.messages.show("Removed ${item.name}", "Undo") { app.savedMeals.addItem(id, item) }
+        app.messages.show("Removed ${item.name}", "Undo") { app.savedMeals.addItems(id, listOf(item)) }
     }
 
     fun delete(then: () -> Unit) {

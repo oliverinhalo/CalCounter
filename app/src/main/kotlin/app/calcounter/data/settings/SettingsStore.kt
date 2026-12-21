@@ -50,6 +50,8 @@ data class Settings(
     val extraNutrients: Set<ExtraNutrient> = setOf(ExtraNutrient.Fibre),
     /** Which state is preselected for a food that hasn't been logged before. */
     val preferredState: StateKind = StateKind.Uncooked,
+    /** Predict what goes with the food just added. */
+    val suggestFoods: Boolean = true,
     val photoEngine: PhotoEngine = PhotoEngine.OnDevice,
     val claudeModel: ClaudeModel = ClaudeModel.Opus,
     val plateCm: Int = 27,
@@ -93,6 +95,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             showRemaining = p[REMAINING] ?: d.showRemaining,
             extraNutrients = p[EXTRAS]?.mapNotNull { name -> ExtraNutrient.entries.find { it.name == name } }?.toSet() ?: d.extraNutrients,
             preferredState = enumOf(p[STATE], d.preferredState),
+            suggestFoods = p[SUGGEST] ?: d.suggestFoods,
             photoEngine = enumOf(p[ENGINE], d.photoEngine),
             claudeModel = enumOf(p[MODEL], d.claudeModel),
             plateCm = p[PLATE] ?: d.plateCm,
@@ -114,6 +117,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[REMAINING] = s.showRemaining
         p[EXTRAS] = s.extraNutrients.map { it.name }.toSet()
         p[STATE] = s.preferredState.name
+        p[SUGGEST] = s.suggestFoods
         p[ENGINE] = s.photoEngine.name
         p[MODEL] = s.claudeModel.name
         p[PLATE] = s.plateCm
@@ -137,6 +141,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val REMAINING = booleanPreferencesKey("show_remaining")
         val EXTRAS = stringSetPreferencesKey("extra_nutrients")
         val STATE = stringPreferencesKey("preferred_state")
+        val SUGGEST = booleanPreferencesKey("suggest_foods")
         val ENGINE = stringPreferencesKey("photo_engine")
         val MODEL = stringPreferencesKey("claude_model")
         val PLATE = intPreferencesKey("plate_cm")

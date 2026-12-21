@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,9 +32,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -152,6 +154,24 @@ fun StateTag(label: String, kind: StateKind, modifier: Modifier = Modifier) {
         color = if (filled) colours.onPrimaryContainer else colours.onSurfaceVariant,
         maxLines = 1,
     )
+}
+
+/** One of several options, with an optional [detail] such as its weight. */
+@Composable
+fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, detail: String? = null) {
+    val colours = MaterialTheme.colorScheme
+    Surface(
+        Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
+        shape = MaterialTheme.shapes.small,
+        color = if (selected) colours.primaryContainer else colours.surface,
+        contentColor = if (selected) colours.onPrimaryContainer else colours.onSurface,
+        border = BorderStroke(1.dp, if (selected) colours.primary else colours.outlineVariant),
+    ) {
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.labelLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = if (selected) colours.onPrimaryContainer else colours.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable

@@ -3,11 +3,14 @@ package app.calcounter.ui.diary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.total
+import app.calcounter.ui.Target
+import app.calcounter.ui.TargetWriter
 import app.calcounter.ui.label
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,7 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +48,20 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
         val byMeal = entries.groupBy { it.mealId }
         DiaryState(day, now, meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What goes with the food just added, for as long as the meal is likely to be going on. */
+    val suggestions: StateFlow<Suggestions?> = state.map { it?.takeIf { state -> state.date == state.today }?.mealInProgress() }.distinctUntilChanged()
+        .mapLatest { meal -> meal?.let { app.predictor.suggest(today.value, it.slot.id, it.entries) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private fun DiaryState.mealInProgress(): DiaryMeal? {
+        val latest = meals.filter { it.entries.isNotEmpty() }.maxByOrNull { it.entries.last().loggedAt } ?: return null
+        return latest.takeIf { System.currentTimeMillis() - it.entries.last().loggedAt < MEAL_LASTS_MS }
+    }
+
+    fun add(suggested: DiaryEntryEntity, mealId: Long) {
+        viewModelScope.launch { TargetWriter(app).add(suggested, Target(date.value.toEpochDay(), mealId)) }
+    }
 
     /** Moves on to the new day when the app is reopened after midnight, unless another day was being looked at. */
     fun onResume() {
@@ -92,5 +112,9 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
 
     fun toggleRemaining() {
         viewModelScope.launch { app.settings.update { it.copy(showRemaining = !it.showRemaining) } }
+    }
+
+    private companion object {
+        const val MEAL_LASTS_MS = 90 * 60_000L
     }
 }

@@ -1,7 +1,6 @@
 package app.calcounter.ui.food
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +70,7 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.ExtraNutrients
 import app.calcounter.ui.components.Gutter
@@ -103,13 +102,13 @@ data class PortionActions(
     val calibrate: (Measure, Double?) -> Unit = { _, _ -> },
     val save: () -> Unit = {},
     val delete: () -> Unit = {},
+    val cooking: CookingActions = CookingActions(),
 )
 
 @Composable
 fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
     val favourite by viewModel.isFavourite.collectAsStateWithLifecycle()
-    when (val current = state) {
+    when (val current = viewModel.state) {
         PortionScreenState.Loading -> Unit
         PortionScreenState.Missing -> Column {
             IconAction(R.drawable.ic_arrow_back, "Back", navigation.back)
@@ -120,6 +119,7 @@ fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
             PortionActions(
                 viewModel::setState, viewModel::useEquivalent, viewModel::useAsGrams, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
                 viewModel::setFavourite, viewModel::calibrate, { viewModel.save(navigation.saved) }, { viewModel.delete(navigation.saved) },
+                CookingActions(viewModel::setMethod, viewModel::setSplash, viewModel::setFat, viewModel::removeFat, viewModel::setAddition, viewModel::findSauces),
             ),
         )
     }
@@ -152,6 +152,7 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
             Plate(state, actions)
             Measures(state, actions.setMeasure)
             if (!state.measure.isWeight) MeasureNote(state.measure, food.isLiquid) { calibrating = state.measure }
+            CookingSection(state, actions.cooking)
             HorizontalDivider(Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.outlineVariant)
             Nutrition(state)
         }
@@ -259,15 +260,16 @@ private fun PlateLink(question: String, answer: String, onUse: () -> Unit) {
 private fun AmountField(amount: String, onChange: (String) -> Unit, label: String) {
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    var field by remember { mutableStateOf(TextFieldValue(amount)) }
-    LaunchedEffect(amount) { if (field.text != amount) field = TextFieldValue(amount, TextRange(amount.length)) }
+    var typed by remember { mutableStateOf(TextFieldValue(amount)) }
+    // Choosing another measure changes the amount from outside.
+    val field = if (typed.text == amount) typed else TextFieldValue(amount, TextRange(amount.length))
     // Tapping selects everything, so typing a new weight replaces the old one.
-    LaunchedEffect(focused) { if (focused) field = field.copy(selection = TextRange(0, field.text.length)) }
+    LaunchedEffect(focused) { if (focused) typed = field.copy(selection = TextRange(0, field.text.length)) }
     BasicTextField(
         field,
         { new ->
             val text = new.text.filter { it.isDigit() || it in ".,/ ½¼¾" }.take(7)
-            field = new.copy(text = text)
+            typed = new.copy(text = text)
             if (text != amount) onChange(text)
         },
         Modifier.width(IntrinsicSize.Min).widthIn(min = 60.dp).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
@@ -281,28 +283,16 @@ private fun AmountField(amount: String, onChange: (String) -> Unit, label: Strin
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Measures(state: PortionState, onSelect: (Measure) -> Unit) {
-    val colours = MaterialTheme.colorScheme
     val unit = if (state.food.isLiquid) "ml" else "g"
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = Gutter).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         state.measures.forEach { measure ->
-            val selected = measure.id == state.measure.id
-            Surface(
-                Modifier.selectable(selected, role = Role.RadioButton) { onSelect(measure) },
-                shape = MaterialTheme.shapes.small,
-                color = if (selected) colours.primaryContainer else colours.surface,
-                contentColor = if (selected) colours.onPrimaryContainer else colours.onSurface,
-                border = BorderStroke(1.dp, if (selected) colours.primary else colours.outlineVariant),
-            ) {
-                Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    Text(if (measure.isWeight) (if (unit == "g") "Grams" else "Millilitres") else measure.label, style = MaterialTheme.typography.labelLarge)
-                    if (!measure.isWeight) {
-                        Text("${Amounts.grams(measure.grams)} $unit", style = MaterialTheme.typography.bodySmall, color = if (selected) colours.onPrimaryContainer else colours.onSurfaceVariant)
-                    }
-                }
-            }
+            ChoiceChip(
+                if (measure.isWeight) (if (unit == "g") "Grams" else "Millilitres") else measure.label, measure.id == state.measure.id, { onSelect(measure) },
+                if (measure.isWeight) null else "${Amounts.grams(measure.grams)} $unit",
+            )
         }
     }
 }
@@ -343,7 +333,7 @@ private fun CalibrationDialog(measure: Measure, isLiquid: Boolean, isCalibrated:
 @Composable
 private fun Nutrition(state: PortionState) {
     val unit = LocalEnergyUnit.current
-    val nutrients = state.portion?.let { it.state.per100.forGrams(it.grams) } ?: Nutrients.Zero
+    val nutrients = state.portion?.nutrients ?: Nutrients.Zero
     Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row {
             Text(unit.number(nutrients.kcal), Modifier.alignByBaseline(), style = Figures.Large)
@@ -364,7 +354,7 @@ private fun SaveBar(state: PortionState, actions: PortionActions) {
     var menu by remember { mutableStateOf(false) }
     val portion = state.portion
     val meal = state.meals.find { it.id == state.target.mealId }
-    val kcal = portion?.let { LocalEnergyUnit.current.text(it.state.per100.forGrams(it.grams).kcal) }
+    val kcal = portion?.let { LocalEnergyUnit.current.text(it.nutrients.kcal) }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (state.target.isDiary && meal != null) {

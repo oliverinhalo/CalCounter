@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
@@ -49,6 +50,13 @@ fun amountText(quantity: Double, measureId: String, measureLabel: String, grams:
 
 fun DiaryEntryEntity.amountText() = amountText(quantity, measureId, measureLabel, grams, isLiquid)
 
+/** "Stainless steel pan, olive oil 6 g, butter 15 g". Salt and pepper go without saying. */
+fun DiaryEntryEntity.cookingText(): String? {
+    val cooking = cooking?.toPlan()?.cooking ?: return null
+    val added = cooking.additions.filter { it.role != AdditionRole.Salt && it.role != AdditionRole.Pepper }.map { "${it.name} ${Amounts.format(it.grams)} g" }
+    return (listOfNotNull(cooking.method?.label) + added).joinToString(", ") { it.lowercaseFirst() }.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { null }
+}
+
 /** The state worth showing beside a weight; null when nobody could confuse it. */
 fun DiaryEntryEntity.stateTag(): String? = stateLabel?.takeIf { stateKind != StateKind.AsEaten }
 
@@ -74,5 +82,8 @@ fun Food.title(): String {
     val first = SearchText.words(maker).firstOrNull() ?: return name
     return if (first in SearchText.words(name)) name else "$maker $name"
 }
+
+/** "chicken breast" for "Chicken breast, skinless": enough to say which food is meant in a title. */
+fun String.shortName() = substringBefore(',').lowercaseFirst()
 
 fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }

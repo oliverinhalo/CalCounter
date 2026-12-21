@@ -1,5 +1,7 @@
 # Curated staple foods. One food per line:
 #   name | search aliases | state=CoFID code; ... | piece=grams; ...
+# A code can also be a name after ~, or values per 100 g after * (kcal, protein, carbohydrate, fat, sugars, saturates,
+# fibre, salt) for the rare food that CoFID leaves incomplete. Black pepper is from the USDA table CoFID cites for it.
 # States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. Anything else is a cooked state.
 # The first state listed is the default. Piece weights are for the edible part, typical UK sizes.
 
@@ -71,6 +73,10 @@ Celery | stick | Raw=13-636; Boiled=13-637 | Stick=40
 Beetroot | beet | Raw=13-164; Boiled=13-633; Pickled=13-166 | Small beetroot=50
 Avocado | hass guacamole | As eaten=14-386 | Half=75; Whole=150
 
+Coleslaw | slaw salad side | As eaten=15-635 | Heaped spoon=50
+Garlic | clove | As eaten=~Garlic, raw | Clove=4
+Mushy peas | chip shop peas canned | As eaten=~Peas, mushy, canned, re-heated | Half tin=150
+
 # Beans and pulses
 Baked beans | heinz beans tomato sauce tinned | As eaten=13-532 | Half tin=207; Whole tin=415
 Baked beans, reduced sugar | beans tomato sauce tinned low sugar | As eaten=13-535 | Half tin=207; Whole tin=415
@@ -112,6 +118,9 @@ Roast chicken, meat only | sunday roast rotisserie | Raw=18-488; Roasted=18-331 
 Chicken slices | sandwich chicken cooked wafer deli | As eaten=19-538 | Slice=15
 Turkey breast | turkey steak fillet | Raw=18-349; Grilled=18-356; Roasted=18-359 | Steak=125; Slice=25
 
+Breaded chicken | chicken goujons nuggets strips tenders dippers escalope schnitzel breadcrumbs coated | As eaten=18-504 | Nugget=18; Goujon=30; Breaded breast=130
+Fried chicken, takeaway | kfc coated southern fried chicken pieces | As eaten=18-501 | Piece=90
+
 # Beef, lamb, pork
 Beef mince, standard | minced ground beef 15% 20% fat | Raw=18-469; Stewed=18-470 | Quarter of 500 g pack=125
 Beef mince, lean 5% fat | minced ground beef extra lean | Raw=18-508; Stewed=18-507 | Quarter of 500 g pack=125
@@ -141,6 +150,7 @@ Cod fillet | white fish pollock | Raw=16-372; Baked=16-373; Grilled=16-466; Stea
 Haddock fillet | white fish | Raw=16-375; Grilled=16-376; Poached=16-473; Steamed=16-377 | Fillet, raw=125
 Cod in batter, chip shop | fish and chips fried takeaway | As eaten=16-426 | Small=170; Large=280
 Breaded cod, baked | fish in breadcrumbs | As eaten=16-370 | Fillet=125
+Fish fingers | cod fingers birds eye | As eaten=16-405 | Fish finger=28
 Sea bass fillet | seabass | Raw=16-385; Baked=16-386 | Fillet, raw=90
 Tuna in brine, drained | tinned canned tuna spring water | As eaten=16-416 | Tin, drained=102
 Tuna in oil, drained | tinned canned tuna sunflower | As eaten=16-417 | Tin, drained=102
@@ -167,6 +177,10 @@ Ciabatta | italian bread roll | As eaten=11-969 | Roll=90
 Garlic bread | baguette | As eaten=11-937 | Slice=20; Half baguette=100
 Naan | nan bread indian | As eaten=11-973 | Mini naan=65; Naan=130
 Pitta bread, white | pita | As eaten=11-974 | Pitta=60
+Tortilla wrap | wraps flour wheat fajita burrito | As eaten=11-925 | Mini wrap=35; Medium wrap=62; Large wrap=90
+White roll, soft | burger bun bap barm bread roll | As eaten=11-1006 | Medium roll=55; Large roll=80
+Bagel | plain bagels | As eaten=~Bagels, plain | Bagel=85
+Crumpets | crumpet | As eaten=~Crumpets, toasted | Crumpet=50
 
 # Dairy and fats
 Milk, semi-skimmed | green milk 2% cows | As eaten=~Milk, semi-skimmed, pasteurised, average | Splash in tea=30; Glass=200
@@ -194,6 +208,9 @@ Sunflower oil | vegetable cooking | As eaten=17-045 |
 Vegetable oil | cooking frying | As eaten=17-686 |
 Coconut oil | | As eaten=17-031 |
 
+Double cream | fresh | As eaten=12-334 |
+Single cream | fresh | As eaten=12-332 |
+
 # Nuts, spreads, condiments, sweet things
 Almonds | whole nuts | As eaten=14-896 | Almond=1.2; Handful=30
 Cashew nuts | cashews plain | As eaten=14-811 | Cashew=1.5; Handful=30
@@ -210,6 +227,22 @@ Mayonnaise | mayo hellmanns | As eaten=17-654 |
 Mayonnaise, reduced fat | light mayo hellmanns | As eaten=17-679 |
 Tomato ketchup | heinz sauce red | As eaten=17-709 | Sachet=9
 Soy sauce | shoyu dark light | As eaten=17-721 |
+Barbecue sauce | bbq | As eaten=17-705 | Sachet=20
+Brown sauce | hp daddies | As eaten=17-706 | Sachet=9
+Chilli sauce | hot sauce sriracha | As eaten=17-719 |
+Curry sauce | chip shop sweet katsu | As eaten=15-751 | Small pot=120
+Gravy | instant granules bisto | As eaten=17-725 |
+Mint sauce | lamb | As eaten=~Mint sauce |
+Mustard | english smooth | As eaten=17-364 |
+Pesto, green | basil sauce | As eaten=~Pesto, green |
+Salad cream | heinz | As eaten=~Salad cream |
+Tartare sauce | tartar fish | As eaten=~Tartare sauce |
+Tomato pasta sauce | bolognese napoletana dolmio | As eaten=17-618 | Quarter jar=125
+Korma or tikka masala sauce | curry cook in sauce jar | As eaten=17-626 | Quarter jar=125
+Salt | table sea flakes | As eaten=17-367 | Pinch=0.4
+Black pepper | ground peppercorns | As eaten=*251,10.4,38.7,3.3,0.6,1.4,25.3,0.05 | Pinch=0.1
+Potato crisps | ready salted walkers | As eaten=~Potato crisps, fried in sunflower oil | Small bag=25; Grab bag=40
+Digestive biscuits | mcvities biscuit | As eaten=~Biscuits, digestive, plain | Biscuit=15
 Plain flour | white wheat | As eaten=11-886 |
 Self-raising flour | white wheat | As eaten=11-888 |
 Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Square=5; Small bar=45

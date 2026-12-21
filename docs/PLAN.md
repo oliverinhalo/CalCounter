@@ -17,6 +17,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 2. **Two taps for anything eaten before.** Recents remember the amount, unit and state.
 3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated.
 4. **Diary entries are snapshots.** Editing a food later never rewrites history.
+5. **Ask, don't assume.** Oil, salt and pepper are only added once a cooking method is chosen, and basting butter and sauces only when picked. Values measured on fried food never get the oil twice.
 
 ## Data
 
@@ -41,6 +42,8 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Share a link from Ocado and other shops
 - [x] Custom foods, saved meals, recipes with cooked pot weight
 - [x] Recents, favourites, copy a day
+- [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
+- [x] Cooking methods with oil, salt, pepper, basting butter and sauces in proportion to the uncooked weight
 - [x] Health Connect sync (Samsung Health and Google read from it)
 - [x] Customisable goals, meals, units, theme
 - [x] Trends

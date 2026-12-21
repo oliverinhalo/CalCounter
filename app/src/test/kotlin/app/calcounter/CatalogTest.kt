@@ -6,7 +6,11 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.domain.CookingGuide
+import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.FoodGroup
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.TypicalServings
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -105,5 +109,16 @@ class CatalogTest {
         val meals = database.mealSlots().all()
         assertEquals("Breakfast", DiaryRepository.mealFor(meals, java.time.LocalTime.of(7, 30))?.name)
         assertEquals("Dinner", DiaryRepository.mealFor(meals, java.time.LocalTime.of(19, 15))?.name)
+    }
+
+    @Test
+    fun `everything the cooking guide and the suggestions refer to exists`() = runBlocking {
+        val pairs = FoodGroup.entries.flatMap { it.sides.keys }.map(FoodGroup::key)
+        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.fat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + TypicalServings.keys).toSet().filter { foods.get(it) == null }
+        assertEquals(emptyList(), missing)
+        TypicalServings.keys.forEach { key ->
+            val state = TypicalServings.of(key)!!.state ?: return@forEach
+            assertTrue(foods.get(key)!!.states.any { it.label == state }, "$key has no state $state")
+        }
     }
 }
