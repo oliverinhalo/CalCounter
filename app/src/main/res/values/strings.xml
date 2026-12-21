@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CalCounter</string>
+    <string name="share_add_food">Add food from link</string>
+    <string name="share_estimate_photo">Estimate meal</string>
+    <string name="shortcut_scan">Scan barcode</string>
+    <string name="shortcut_search">Add food</string>
+    <string name="shortcut_photo">Estimate from photo</string>
+    <string name="widget_name">Today</string>
+    <string name="widget_description">Energy left today, with quick add and scan</string>
+</resources>

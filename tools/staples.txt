@@ -1,0 +1,229 @@
+# Curated staple foods. One food per line:
+#   name | search aliases | state=CoFID code; ... | piece=grams; ...
+# States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. Anything else is a cooked state.
+# The first state listed is the default. Piece weights are for the edible part, typical UK sizes.
+
+# Rice, pasta, grains
+White rice, long grain | rice plain boiled american | Dry=11-861; Boiled=11-862 | Microwave pouch=250
+White rice, basmati | rice boiled indian | Dry=11-857; Boiled=11-858 | Microwave pouch=250
+White rice, easy cook | rice long grain | Dry=11-863; Boiled=11-864 |
+Jasmine rice | thai fragrant rice sticky | Dry=11-874; Boiled=11-875 | Microwave pouch=250
+Brown rice | wholegrain rice | Dry=11-868; Boiled=11-869 | Microwave pouch=250
+Brown basmati rice | wholegrain rice | Dry=11-866; Boiled=11-867 | Microwave pouch=250
+Arborio rice | risotto rice | Dry=11-878; Boiled=11-879 |
+Wild rice | rice | Dry=11-872; Boiled=11-873 |
+Egg fried rice, takeaway | chinese rice | As eaten=11-444 | Takeaway tub=300
+Pilau rice | pilaf indian rice | As eaten=11-968 | Takeaway tub=300
+White pasta | penne fusilli macaroni farfalle rigatoni shells twists tagliatelle linguine | Dry=11-716; Boiled=11-1129 |
+Spaghetti | pasta white | Dry=11-716; Boiled=11-722 |
+Wholewheat pasta | wholemeal brown spaghetti penne fusilli | Dry=11-718; Boiled=11-723 |
+Fresh egg pasta | tagliatelle fettuccine lasagne sheets | Raw=11-726; Boiled=11-727 |
+Egg noodles | chinese medium noodles | Dry=11-719; Boiled=11-724 | Nest, dry=60
+Couscous | cous cous | Dry=11-901; Cooked=11-902 |
+Porridge oats | rolled oats oatmeal porridge jumbo | Dry=11-788; Made with water=11-1107; Made with semi-skimmed milk=11-789; Made with whole milk=11-1108 |
+
+# Potatoes and roots
+Potatoes, white | potato old maris piper king edward | Raw=13-489; Boiled=13-490; Baked with skin=13-491; Baked, flesh only=13-620; Roasted in oil=13-534 | Small potato=100; Medium potato=175; Large potato=280
+New potatoes | baby salad potato jersey royals | Raw=13-618; Boiled=13-495 | Baby potato=40
+Mashed potato | mash potatoes butter milk | As eaten=13-553 |
+Jacket potato | baked potato | As eaten=13-491 | Small=160; Medium=220; Large=350
+Oven chips | chips fries baked frozen | As eaten=13-487 |
+Fries, fast food | chips french mcdonalds | As eaten=13-486 | Medium fries=115
+Potato wedges | wedges chips | As eaten=13-483 |
+Sweet potato | yam | Raw=13-463; Boiled=13-646; Baked=13-672; Steamed=13-671 | Small=130; Medium=200; Large=300
+Parsnips | parsnip | Raw=13-312; Boiled=13-631; Roasted in oil=13-632 | Medium parsnip=120
+
+# Vegetables
+Carrots | carrot | Raw=13-496; Boiled=13-497 | Baby carrot=10; Medium carrot=80; Large carrot=120
+Broccoli | broccoli florets | Raw=13-502; Boiled=13-503; Steamed=13-504 | Floret=15; Whole head=350
+Tenderstem broccoli | purple sprouting long stem | Raw=13-174; Boiled=13-176 | Spear=20
+Cauliflower | cauli | Raw=13-512; Boiled=13-513 | Floret=20; Whole head=600
+Peas, frozen | garden peas petits pois | Raw=13-527; Boiled=13-536 |
+Peas, fresh | garden peas | Raw=13-438; Boiled=13-439 |
+Sugar snap peas | sugarsnap | Raw=13-143; Boiled=13-594 |
+Mangetout | mange tout snow peas | Raw=13-122; Boiled=13-641; Stir-fried=13-642 |
+Green beans | french fine runner beans | Raw=13-514; Boiled=13-515 |
+Spinach | baby spinach leaves | Raw=13-521; Boiled=13-550 | Handful=30
+Cabbage | white green savoy cabbage | Raw=13-582; Boiled=13-581 |
+Red cabbage | cabbage | Raw=13-190; Boiled=13-540 |
+Brussels sprouts | sprout | Raw=13-177; Boiled=13-630 | Sprout=15
+Courgette | zucchini | Raw=13-627; Boiled=13-628; Roasted in oil=13-629; Fried in oil=13-587 | Medium courgette=200
+Aubergine | eggplant | Raw=13-161; Boiled=13-651; Roasted in oil=~Aubergine, flesh and skin, roasted in rapeseed oil; Fried in oil=13-577 | Medium aubergine=300
+Mushrooms | white button chestnut mushroom | Raw=13-505; Fried in oil=13-507; Stewed=13-506 | Button mushroom=10; Medium mushroom=18; Portobello=85
+Onions | onion brown white red | Raw=13-499; Fried in oil=13-591; Boiled=13-500; Baked=13-589 | Small onion=80; Medium onion=150; Large onion=230
+Leeks | leek | Raw=13-624; Boiled=13-625; Roasted in oil=13-626 | Medium leek=150
+Red pepper | bell pepper capsicum sweet | Raw=13-524; Boiled=13-525 | Half=80; Whole pepper=160
+Yellow pepper | bell pepper capsicum sweet orange | Raw=13-526; Boiled=13-537 | Half=80; Whole pepper=160
+Green pepper | bell pepper capsicum | Raw=13-318; Boiled=13-548 | Half=80; Whole pepper=160
+Red chilli | chili pepper hot | As eaten=13-317 | Chilli=13
+Tomatoes | tomato salad vine | Raw=13-517; Grilled=13-518; Fried in oil=13-602 | Slice=15; Medium tomato=85; Large beef tomato=180
+Cherry tomatoes | baby plum tomato | As eaten=13-519 | Tomato=12
+Chopped tomatoes, canned | tinned plum tomatoes | As eaten=13-530 | Half tin=200; Whole tin=400
+Sweetcorn, canned | corn tinned | As eaten=13-529 | Small tin, drained=165
+Corn on the cob | sweetcorn | Raw=13-622; Boiled=13-508 | Cob, kernels only=125
+Baby corn | babycorn sweetcorn | Boiled=13-634; Stir-fried in oil=13-635 | Baby corn=15
+Asparagus | spears | Raw=13-157; Steamed=13-638; Grilled=13-639; Roasted in oil=13-640 | Spear=16
+Butternut squash | pumpkin | Raw=13-355; Boiled=13-643; Baked=13-644 |
+Cucumber | salad | As eaten=13-523 | Slice=6; Quarter=90; Whole=360
+Lettuce | iceberg romaine salad leaves | As eaten=13-520 | Leaf=10; Handful=25
+Watercress | salad | As eaten=~Watercress, raw | Handful=20
+Celery | stick | Raw=13-636; Boiled=13-637 | Stick=40
+Beetroot | beet | Raw=13-164; Boiled=13-633; Pickled=13-166 | Small beetroot=50
+Avocado | hass guacamole | As eaten=14-386 | Half=75; Whole=150
+
+# Beans and pulses
+Baked beans | heinz beans tomato sauce tinned | As eaten=13-532 | Half tin=207; Whole tin=415
+Baked beans, reduced sugar | beans tomato sauce tinned low sugar | As eaten=13-535 | Half tin=207; Whole tin=415
+Kidney beans | red beans | Canned, drained=13-660; Dry=13-109; Boiled=13-659 | Tin, drained=240
+Butter beans | lima | Canned, drained=13-559; Dry=13-070; Boiled=13-663 | Tin, drained=235
+Red lentils | split dal daal dahl | Dry=13-657; Boiled=13-658 |
+Green lentils | brown puy lentil | Dry=13-089; Boiled=13-661 |
+Houmous | hummus dip | As eaten=13-556 | Quarter tub=50
+Tofu | soya bean curd | As eaten=13-570 | Quarter block=100
+Quorn pieces | vegetarian chicken chunks mycoprotein | As eaten=13-574 |
+
+# Fruit
+Banana | bananas | As eaten=14-318 | Small banana=80; Medium banana=100; Large banana=120
+Apple | apples gala braeburn pink lady granny smith | As eaten=14-319 | Small apple=100; Medium apple=150; Large apple=200
+Orange | oranges | As eaten=14-327 | Small orange=120; Medium orange=160
+Pear | pears conference | As eaten=14-321 | Medium pear=150
+Grapes, green | white grape | As eaten=14-322 | Grape=5; Handful=80
+Grapes, red | black grape | As eaten=14-323 | Grape=5; Handful=80
+Strawberries | strawberry | As eaten=14-324 | Strawberry=12; Handful=80
+Blueberries | blueberry | As eaten=14-325 | Handful=50; Punnet=150
+Raspberries | raspberry | As eaten=14-375 | Raspberry=4; Handful=50
+Mango | mangoes | As eaten=14-378 | Whole, flesh=200
+Pineapple | fresh | As eaten=14-376 | Slice=80
+Kiwi | kiwifruit | As eaten=14-371 | Kiwi=60
+Peach | peaches nectarine | As eaten=14-299 | Medium peach=110
+Plum | plums | As eaten=14-372 | Plum=55
+Melon | honeydew galia cantaloupe | As eaten=14-354 | Slice=150
+Watermelon | melon | As eaten=14-296 | Slice=200
+Raisins | sultanas dried grapes | As eaten=14-393 | Small box=14; Handful=30
+Dates, dried | medjool | As eaten=14-394 | Date=16
+
+# Poultry
+Chicken breast, skinless | chicken breasts fillet mini fillets | Raw=18-290; Grilled=18-323; Roasted or baked=18-330; Casseroled=18-307; Stir-fried in oil=18-326 | Mini fillet=45; Small breast=125; Medium breast=165; Large breast=220
+Chicken breast, with skin | chicken breasts | Grilled=18-325; Casseroled=18-308 | Medium breast=175
+Chicken thighs, skinless | chicken thigh fillets dark meat boneless | Raw=18-289; Roasted=18-329; Casseroled=18-319 | Boneless thigh=90
+Chicken drumsticks | chicken leg drumstick | Roasted, meat and skin=18-335; Roasted, meat only=18-334; Casseroled, meat and skin=18-311 | Drumstick, no bone=60
+Whole roast chicken, with skin | roast chicken | Raw=18-297; Roasted=18-341 | Slice=30
+Roast chicken, meat only | sunday roast rotisserie | Raw=18-488; Roasted=18-331 | Slice=30
+Chicken slices | sandwich chicken cooked wafer deli | As eaten=19-538 | Slice=15
+Turkey breast | turkey steak fillet | Raw=18-349; Grilled=18-356; Roasted=18-359 | Steak=125; Slice=25
+
+# Beef, lamb, pork
+Beef mince, standard | minced ground beef 15% 20% fat | Raw=18-469; Stewed=18-470 | Quarter of 500 g pack=125
+Beef mince, lean 5% fat | minced ground beef extra lean | Raw=18-508; Stewed=18-507 | Quarter of 500 g pack=125
+Rump steak, lean | beef steak | Raw=18-043; Grilled=18-474 | Steak, raw=225
+Sirloin steak, lean | beef steak | Raw=18-064; Grilled rare=18-068; Grilled medium-rare=18-070; Grilled well done=18-072 | Steak, raw=225
+Fillet steak, lean | beef steak tenderloin | Raw=18-016; Grilled=18-020 | Steak, raw=170
+Stewing beef, lean | diced braising casserole steak | Raw=18-076; Stewed=18-080 |
+Roast beef, topside, lean | beef joint silverside | Raw=18-084; Roasted medium-rare=18-088; Roasted well done=18-090 | Slice=45
+Beef burger | burger patty quarter pounder hamburger | Raw=19-651; Grilled=19-546 | Patty, raw=113
+Lamb mince | minced ground lamb | Raw=18-481; Stewed=18-159 | Quarter of 500 g pack=125
+Pork mince | minced ground pork | Raw=18-606; Stewed=18-607 | Quarter of 500 g pack=125
+Pork loin steak, lean | pork chop | Raw=18-521; Grilled=18-524; Fried in oil=18-538; Stewed=18-605 | Steak=140
+Pork fillet | tenderloin medallions | Raw=18-510; Grilled=18-531; Stir-fried in oil=18-533 |
+Back bacon | bacon rasher | Raw=19-497; Grilled=19-500; Dry-fried=19-498; Grilled crispy=19-501 | Rasher, raw=38; Rasher, cooked=25
+Back bacon, fat trimmed | bacon medallions lean rasher | Raw=19-646; Grilled=19-499 | Medallion, raw=28; Medallion, cooked=18
+Streaky bacon | bacon rasher | Raw=19-016; Grilled=19-018 | Rasher, raw=20; Rasher, cooked=10
+Pork sausages | sausage banger | Raw=19-510; Grilled=19-509 | Chipolata, cooked=28; Sausage, raw=57; Sausage, cooked=45
+Pork sausages, reduced fat | sausage lean low fat | Raw=19-658; Grilled=19-511 | Sausage, raw=57; Sausage, cooked=45
+Vegetarian sausages | veggie vegan sausage | As eaten=15-658 | Sausage=45
+Ham | sliced sandwich cooked wafer | As eaten=19-496 | Wafer-thin slice=10; Slice=25
+Gammon | ham joint | Raw=19-020; Boiled=19-021; Rashers, grilled=19-505 | Steak=170
+
+# Fish
+Salmon fillet | farmed salmon | Raw=16-356; Baked=16-359; Grilled=16-357; Steamed=16-358 | Fillet, raw=125
+Smoked salmon | cold smoked | As eaten=16-412 | Slice=25
+Cod fillet | white fish pollock | Raw=16-372; Baked=16-373; Grilled=16-466; Steamed=16-467 | Fillet, raw=125
+Haddock fillet | white fish | Raw=16-375; Grilled=16-376; Poached=16-473; Steamed=16-377 | Fillet, raw=125
+Cod in batter, chip shop | fish and chips fried takeaway | As eaten=16-426 | Small=170; Large=280
+Breaded cod, baked | fish in breadcrumbs | As eaten=16-370 | Fillet=125
+Sea bass fillet | seabass | Raw=16-385; Baked=16-386 | Fillet, raw=90
+Tuna in brine, drained | tinned canned tuna spring water | As eaten=16-416 | Tin, drained=102
+Tuna in oil, drained | tinned canned tuna sunflower | As eaten=16-417 | Tin, drained=102
+Tuna steak | fresh tuna | Raw=16-399; Baked=16-400 | Steak, raw=120
+Mackerel fillet | | Raw=16-393; Grilled=16-394 | Fillet, raw=100
+Smoked mackerel | peppered | As eaten=16-414 | Fillet=75
+King prawns | shrimp jumbo tiger | Raw=16-387; Grilled=16-388; Bought cooked=16-389 | Prawn=10
+Prawns, small, cooked | shrimp cold water | As eaten=16-384 | Handful=40
+
+# Eggs
+Egg | eggs chicken whole hen | Raw=12-937; Boiled=12-940; Poached=12-943; Fried in oil=12-944; Dry-fried=12-962; Scrambled, no milk=12-963 | Medium egg=50; Large egg=57
+Scrambled egg with milk | scrambled eggs | As eaten=12-945 | 2 eggs=120
+Egg white | whites | Raw=12-938; Boiled=12-941 | From 1 egg=35
+Egg yolk | yolks | Raw=12-939; Boiled=12-942 | From 1 egg=17
+
+# Bread
+White bread, sliced | toast loaf warburtons hovis | Fresh=11-980; Toasted=11-1001 | Medium slice=36; Thick slice=44
+Wholemeal bread, sliced | brown toast loaf wholewheat | Fresh=11-981; Toasted=11-982 | Medium slice=36; Thick slice=44
+Brown bread | toast loaf | Fresh=11-971; Toasted=11-1136 | Medium slice=36; Thick slice=44
+Seeded bread | multiseed loaf | As eaten=11-947 | Slice=44
+Granary bread | malted wheat loaf | As eaten=11-972 | Slice=44
+Baguette | french stick bread | As eaten=11-978 | 10 cm piece=60
+Ciabatta | italian bread roll | As eaten=11-969 | Roll=90
+Garlic bread | baguette | As eaten=11-937 | Slice=20; Half baguette=100
+Naan | nan bread indian | As eaten=11-973 | Mini naan=65; Naan=130
+Pitta bread, white | pita | As eaten=11-974 | Pitta=60
+
+# Dairy and fats
+Milk, semi-skimmed | green milk 2% cows | As eaten=~Milk, semi-skimmed, pasteurised, average | Splash in tea=30; Glass=200
+Milk, whole | blue full fat milk cows | As eaten=~Milk, whole, pasteurised, average | Splash in tea=30; Glass=200
+Milk, skimmed | red milk fat free cows | As eaten=~Milk, skimmed, pasteurised, average | Splash in tea=30; Glass=200
+Cheddar cheese | mature mild cathedral city | As eaten=12-346 | Matchbox piece=30; Slice=20; Handful, grated=25
+Cheddar, reduced fat | light cheese | As eaten=12-548 | Matchbox piece=30; Slice=20; Handful, grated=25
+Mozzarella | cheese fresh ball | As eaten=12-360 | Slice=20; Ball=125
+Feta | greek salad cheese | As eaten=12-525 | Quarter block=50
+Halloumi | grilling cheese | As eaten=12-496 | Slice=30
+Parmesan | parmigiano grana padano | As eaten=12-526 | Grated tablespoon=5
+Brie | camembert cheese | As eaten=12-344 | Wedge=30
+Edam | cheese | As eaten=12-355 | Slice=20
+Cottage cheese | plain | As eaten=12-539 | Half tub=150
+Soft cheese, full fat | philadelphia cream cheese spread | As eaten=12-551 |
+Soft cheese, light | philadelphia cream cheese spread low fat | As eaten=12-541 |
+Greek yogurt | yoghurt greek style fage plain natural | As eaten=12-555 | Small pot=150
+Natural yogurt, whole milk | yoghurt plain | As eaten=12-184 | Small pot=125
+Natural yogurt, low fat | yoghurt plain | As eaten=12-379 | Small pot=125
+Butter | salted lurpak | As eaten=17-685 | Thin spread per slice=7; Thick spread per slice=12; Knob=10
+Butter, spreadable | lurpak anchor | As eaten=17-655 | Thin spread per slice=7; Thick spread per slice=12
+Olive oil | extra virgin | As eaten=17-038 |
+Rapeseed oil | canola vegetable cooking | As eaten=17-041 |
+Sunflower oil | vegetable cooking | As eaten=17-045 |
+Vegetable oil | cooking frying | As eaten=17-686 |
+Coconut oil | | As eaten=17-031 |
+
+# Nuts, spreads, condiments, sweet things
+Almonds | whole nuts | As eaten=14-896 | Almond=1.2; Handful=30
+Cashew nuts | cashews plain | As eaten=14-811 | Cashew=1.5; Handful=30
+Peanuts, roasted and salted | nuts ktc | As eaten=14-834 | Handful=30
+Peanuts, plain | nuts unsalted | As eaten=14-877 | Handful=30
+Walnuts | nuts halves | As eaten=14-879 | Half=3; Handful=30
+Mixed nuts | nut mix | As eaten=14-880 | Handful=30
+Peanut butter | smooth crunchy whole earth sunpat | As eaten=14-892 | Spread per slice=15
+Honey | runny clear | As eaten=17-050 |
+Jam | strawberry raspberry preserve | As eaten=17-073 | Spread per slice=15
+White sugar | granulated caster | As eaten=17-063 | Cube=4
+Brown sugar | demerara muscovado soft | As eaten=17-060 |
+Mayonnaise | mayo hellmanns | As eaten=17-654 |
+Mayonnaise, reduced fat | light mayo hellmanns | As eaten=17-679 |
+Tomato ketchup | heinz sauce red | As eaten=17-709 | Sachet=9
+Soy sauce | shoyu dark light | As eaten=17-721 |
+Plain flour | white wheat | As eaten=11-886 |
+Self-raising flour | white wheat | As eaten=11-888 |
+Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Square=5; Small bar=45
+Dark chocolate | plain | As eaten=17-491 | Square=8
+
+# Drinks
+Tea with semi-skimmed milk | builders brew cup of tea | As eaten=17-169 | Mug=260; Cup=190
+Tea, black | cup of tea no milk | As eaten=17-165 | Mug=260
+Green tea | cup of tea herbal | As eaten=17-171 | Mug=260
+Coffee, black | americano filter instant | As eaten=17-833 | Espresso=30; Mug=260
+Coffee with semi-skimmed milk | white americano filter instant | As eaten=17-157 | Mug=260
+Orange juice | oj fresh smooth | As eaten=14-329 | Small glass=150; Glass=200
+Cola | coke pepsi coca | As eaten=17-175 | Can=330; Bottle=500
+Cola, diet | coke zero pepsi max coca | As eaten=17-505 | Can=330; Bottle=500
+Red wine | merlot shiraz malbec | As eaten=17-752 | Small glass=125; Medium glass=175; Large glass=250
+White wine, dry | sauvignon blanc pinot grigio | As eaten=17-755 | Small glass=125; Medium glass=175; Large glass=250
+Sparkling white wine | prosecco champagne cava | As eaten=17-757 | Flute=125

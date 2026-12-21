@@ -1,0 +1,52 @@
+# CalCounter plan
+
+A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ultra and UK food.
+
+## What it has to fix
+
+| Problem in Samsung Health | What CalCounter does |
+| --- | --- |
+| No idea if a weight is cooked or uncooked | One result per food with a **Raw / Cooked** switch. Each state uses its own measured values, and the other state's weight is always shown ("75 g dry = about 218 g cooked"). Every diary line says which was used. |
+| Can't find food, even by exact name | An on-device database of UK products and staple foods. Exact names rank first, word order doesn't matter, spelling mistakes are corrected. |
+| Slow | Search and barcodes run on the phone. The network is only used when something isn't found locally. |
+| Unreliable | Works offline. The diary is stored locally and Health Connect sync retries by itself. |
+
+## Principles
+
+1. **Never hide a guess.** Measured, label, converted and estimated values are labelled as such.
+2. **Two taps for anything eaten before.** Recents remember the amount, unit and state.
+3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated.
+4. **Diary entries are snapshots.** Editing a food later never rewrites history.
+
+## Data
+
+- **Staples:** McCance & Widdowson's Composition of Foods 2021 (UK government, Open Government Licence). Raw and cooked rows are grouped into one food.
+- **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
+- `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly.
+
+## Structure
+
+- `:domain` is pure Kotlin with no Android code: nutrition maths, cooking states, measures, label parsing, link parsing, search ranking. Fully unit tested.
+- `:app` holds storage, camera, Health Connect, photo estimation and the Compose UI.
+
+## Features
+
+- [ ] Diary with meals, daily totals and goals
+- [ ] Offline search with ranking and spelling correction
+- [ ] Barcode scan
+- [ ] Nutrition label scan
+- [ ] Raw / cooked switch
+- [ ] Household measures with calibration
+- [ ] Photo estimate with weight range (on-device Gemini Nano, or Claude with own key)
+- [ ] Share a link from Ocado and other shops
+- [ ] Custom foods, saved meals, recipes with cooked pot weight
+- [ ] Recents, favourites, copy a day
+- [ ] Health Connect sync (Samsung Health and Google read from it)
+- [ ] Customisable goals, meals, units, theme
+- [ ] Trends
+- [ ] Home screen widget and app shortcuts
+- [ ] Backup and restore, update check
+
+## Releases
+
+Every change is reviewed, tested, built and published as a GitHub release with a signed APK.

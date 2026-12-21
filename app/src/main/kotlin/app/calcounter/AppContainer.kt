@@ -1,0 +1,54 @@
+package app.calcounter
+
+import android.content.Context
+import app.calcounter.data.Backup
+import app.calcounter.data.DiaryRepository
+import app.calcounter.data.FoodRepository
+import app.calcounter.data.SavedMealRepository
+import app.calcounter.data.catalog.FoodCatalog
+import app.calcounter.data.db.DiaryDatabase
+import app.calcounter.data.health.HealthSync
+import app.calcounter.data.photo.ClaudeEstimator
+import app.calcounter.data.photo.LabelReader
+import app.calcounter.data.photo.OnDeviceEstimator
+import app.calcounter.data.photo.PhotoEstimator
+import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.remote.Updates
+import app.calcounter.data.settings.PhotoEngine
+import app.calcounter.data.settings.SecretStore
+import app.calcounter.data.settings.SettingsStore
+import app.calcounter.widget.TodayWidget
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+
+/** Creates and holds the app's single instances. Built by hand: there are few of them and it keeps start-up fast. */
+class AppContainer(
+    private val context: Context,
+    val database: DiaryDatabase = DiaryDatabase.create(context),
+    val catalog: FoodCatalog = FoodCatalog.fromAssets(context, BuildConfig.VERSION_CODE),
+) {
+    /** For work that has to finish even if the screen that started it closes. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val http by lazy {
+        OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+    }
+
+    val settings = SettingsStore(context)
+    val secrets by lazy { SecretStore(context) }
+    val healthSync = HealthSync(context, database, settings)
+    val savedMeals = SavedMealRepository(database.savedMeals())
+    val foods by lazy { FoodRepository(database, catalog, OpenFoodFacts(http), savedMeals) }
+    val diary = DiaryRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
+    val backup by lazy { Backup(database, settings, context.contentResolver) }
+    val labelReader by lazy { LabelReader() }
+    val updates by lazy { Updates(http) }
+
+    suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
+        PhotoEngine.OnDevice -> OnDeviceEstimator()
+        PhotoEngine.Claude -> ClaudeEstimator(http, secrets::claudeKey) { settings.current().claudeModel.id }
+    }
+}

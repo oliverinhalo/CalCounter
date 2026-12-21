@@ -1,0 +1,126 @@
+package app.calcounter.data.db
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Provenance
+import app.calcounter.domain.StateKind
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class NutrientColumns(
+    val kcal: Double,
+    val protein: Double,
+    val carbs: Double,
+    val fat: Double,
+    val sugar: Double? = null,
+    val saturates: Double? = null,
+    val fibre: Double? = null,
+    val salt: Double? = null,
+) {
+    fun toDomain() = Nutrients(kcal, protein, carbs, fat, sugar, saturates, fibre, salt)
+}
+
+fun Nutrients.toColumns() = NutrientColumns(kcal, protein, carbs, fat, sugar, saturates, fibre, salt)
+
+/** The four kinds Health Connect understands. */
+enum class MealKind { Breakfast, Lunch, Dinner, Snack }
+
+/** A meal the user has set up, such as "Breakfast" or "Post-gym". */
+@Serializable
+@Entity(tableName = "meal_slot")
+data class MealSlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val kind: MealKind,
+    /** Minutes after midnight; decides which meal is suggested and the time written to Health Connect. */
+    val minuteOfDay: Int,
+)
+
+/**
+ * One line in the diary. Everything needed to show and total it is copied in, so later changes to a food never alter
+ * what was logged.
+ */
+@Serializable
+@Entity(tableName = "diary_entry", indices = [Index("date"), Index("foodKey")])
+data class DiaryEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Days since 1970-01-01 in local time. */
+    val date: Long,
+    val mealId: Long,
+    val foodKey: String,
+    val name: String,
+    val brand: String?,
+    val stateLabel: String?,
+    val stateKind: StateKind,
+    val provenance: Provenance,
+    val isLiquid: Boolean,
+    val grams: Double,
+    val quantity: Double,
+    val measureId: String,
+    val measureLabel: String,
+    /** Nutrients in the logged amount, not per 100 g. */
+    @Embedded val nutrients: NutrientColumns,
+    val loggedAt: Long,
+)
+
+/** A food added by the user, read from a label or link, or fetched online and kept for offline use. */
+@Serializable
+@Entity(tableName = "own_food", indices = [Index("barcode")])
+data class OwnFoodEntity(
+    @PrimaryKey val key: String,
+    val name: String,
+    val brand: String?,
+    val barcode: String?,
+    val category: String,
+    val isLiquid: Boolean,
+    val provenance: Provenance,
+    @Embedded val per100: NutrientColumns,
+    val servingGrams: Double?,
+    val servingLabel: String?,
+    val packGrams: Double?,
+    val updatedAt: Long,
+)
+
+/** The user's own weight for a measure of one food, such as "my large spoon of rice is 85 g". */
+@Serializable
+@Entity(tableName = "calibration", primaryKeys = ["foodKey", "measureId"])
+data class CalibrationEntity(val foodKey: String, val measureId: String, val grams: Double)
+
+@Serializable
+@Entity(tableName = "favourite")
+data class FavouriteEntity(@PrimaryKey val foodKey: String, val addedAt: Long)
+
+/** A combination eaten repeatedly: a recipe cooked in one pot, or things always eaten together. */
+@Serializable
+@Entity(tableName = "saved_meal")
+data class SavedMealEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val servings: Double,
+    /** Weight of everything once cooked. When set, portions can be weighed straight from the pot. */
+    val cookedGrams: Double?,
+    val updatedAt: Long,
+)
+
+@Serializable
+@Entity(tableName = "saved_meal_item", indices = [Index("mealId")])
+data class SavedMealItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val mealId: Long,
+    val position: Int,
+    val foodKey: String,
+    val name: String,
+    val brand: String?,
+    val stateLabel: String?,
+    val grams: Double,
+    val quantity: Double,
+    val measureLabel: String,
+    @Embedded val nutrients: NutrientColumns,
+)
+
+/** A day whose totals still have to be written to Health Connect. */
+@Entity(tableName = "health_pending")
+data class HealthPendingEntity(@PrimaryKey val date: Long, val changedAt: Long)

@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""Builds app/src/main/assets/foods.db, the read-only food database shipped with the app.
+
+Sources
+  * CoFID 2021 (McCance & Widdowson), Crown copyright, Open Government Licence v3.0
+  * Open Food Facts product export, Open Database Licence (ODbL) 1.0
+
+Usage: build_food_db.py --cofid cofid.xlsx --off en.openfoodfacts.org.products.csv.gz --out foods.db
+Requires: pip install openpyxl
+"""
+import argparse
+import gzip
+import math
+import re
+import sqlite3
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import openpyxl
+
+SCHEMA_VERSION = 1
+SOURCE_COFID, SOURCE_OFF = 0, 1
+KIND_AS_EATEN, KIND_UNCOOKED, KIND_COOKED = 0, 1, 2
+
+SCHEMA = """
+CREATE TABLE food(
+  id INTEGER PRIMARY KEY,
+  group_id INTEGER NOT NULL,        -- variants of one food (raw, boiled...) share the id of the primary row
+  is_primary INTEGER NOT NULL,
+  source INTEGER NOT NULL,
+  code TEXT NOT NULL,               -- barcode, or a stable slug for CoFID foods
+  name TEXT NOT NULL,
+  brand TEXT,
+  state_kind INTEGER NOT NULL,      -- 0 as eaten, 1 uncooked, 2 cooked
+  state_label TEXT,
+  yield_factor REAL,                -- weight of this state per gram of the uncooked state
+  category TEXT NOT NULL,           -- CoFID food group, or coarse product category
+  is_liquid INTEGER NOT NULL,
+  kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
+  sugar REAL, saturates REAL, fibre REAL, salt REAL,
+  serving_g REAL, serving_label TEXT, pack_g REAL,
+  pieces TEXT,                      -- "Medium egg=50;Large egg=57"
+  rank REAL NOT NULL                -- 0..1 prior for search ranking
+);
+"""
+
+# ---------------------------------------------------------------- CoFID
+
+COOKED = re.compile(
+    r"^(boiled|grilled|baked|roast|fried|stewed|steamed|poached|casseroled|braised|microwaved|barbecued|"
+    r"stir-fried|dry-fried|toasted|cooked|pot-roasted|pressure cooked|deep-fried|scrambled|griddled|re-?heated)", re.I)
+UNCOOKED = re.compile(r"^(raw|uncooked)$", re.I)
+SKIP_ROW = re.compile(
+    r"weighed (with|as|whole)|^Milk, human|salted water(?!.*unsalted)|\bfat only\b|^Giblets|boiled in salted", re.I)
+
+
+def number(value):
+    """CoFID uses Tr for trace, N for present-but-unknown, and brackets for estimates."""
+    if value is None:
+        return None
+    text = str(value).strip().strip("[]()")
+    if text == "Tr":
+        return 0.0
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+@dataclass
+class Row:
+    code: str
+    name: str
+    group: str
+    water: float
+    kcal: float
+    protein: float
+    carbs: float
+    fat: float
+    sugar: float = None
+    saturates: float = None
+    fibre: float = None
+    salt: float = None
+
+
+def label_carbohydrate(carbs, starch, sugars, disaccharides):
+    """CoFID states carbohydrate as monosaccharide equivalents; food labels state actual weight.
+
+    Converting keeps staples comparable with packets: starch / 1.10, disaccharides / 1.05.
+    """
+    if carbs is None or starch is None:
+        return carbs, sugars
+    starch_like = min(starch, carbs)
+    other = max(0.0, carbs - starch_like)
+    pairs = min(disaccharides, other)
+    label_carbs = starch_like / 1.10 + (other - pairs) + pairs / 1.05
+    label_sugars = None if sugars is None else max(0.0, sugars - pairs) + pairs / 1.05
+    return label_carbs, label_sugars
+
+
+def read_cofid(path):
+    book = openpyxl.load_workbook(path, read_only=True)
+
+    def sheet(title):
+        rows = list(book[title].iter_rows(values_only=True))
+        header = [str(h).strip() if h else "" for h in rows[0]]
+        return header, [r for r in rows[3:] if r[0]]
+
+    header, minerals = sheet("1.4 Inorganics")
+    sodium_col = next(i for i, h in enumerate(header) if h.startswith("Sodium"))
+    sodium = {(r[0], r[1]): number(r[sodium_col]) for r in minerals}
+
+    header, proximates = sheet("1.3 Proximates")
+    col = {h: i for i, h in enumerate(header)}
+    result = []
+    for r in proximates:
+        get = lambda title: number(r[col[title]])
+        kcal, protein, fat, carbs = (get(t) for t in (
+            "Energy (kcal) (kcal)", "Protein (g)", "Fat (g)", "Carbohydrate (g)"))
+        if None in (kcal, protein, fat, carbs):
+            # Tea and herbal infusions list energy as trace; anything else incomplete is unusable.
+            continue
+        disaccharides = sum(get(t) or 0 for t in ("Sucrose (g)", "Maltose (g)", "Lactose (g)"))
+        carbs, sugar = label_carbohydrate(carbs, get("Starch (g)"), get("Total sugars (g)"), disaccharides)
+        fibre = get("AOAC fibre (g)")
+        if fibre is None and get("NSP (g)") is not None:
+            fibre = get("NSP (g)") * 1.33  # published NSP to AOAC approximation
+        na = sodium.get((r[0], r[1]))
+        result.append(Row(r[0], re.sub(r"\s+", " ", r[1]).strip(), r[3], get("Water (g)") or 0, kcal, protein, carbs,
+                          fat, sugar, get("Satd FA /100g fd (g)"), fibre, None if na is None else na * 2.5 / 1000))
+    return result
+
+
+@dataclass
+class Group:
+    name: str
+    aliases: str
+    category: str
+    states: list            # (label, kind, Row)
+    pieces: str = None
+    rank: float = 0.3
+
+
+def state_kind(label):
+    if label in ("Raw", "Dry"):
+        return KIND_UNCOOKED
+    if label in ("As eaten", "Fresh", "Canned, drained", "Pickled"):
+        return KIND_AS_EATEN
+    return KIND_COOKED
+
+
+def read_staples(path, rows):
+    by_code, by_name = {}, {}
+    for row in rows:
+        by_code.setdefault(row.code, row)
+        by_name[row.name] = row
+    groups = []
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, aliases, states, pieces = (part.strip() for part in line.split("|"))
+        parsed = []
+        for state in states.split(";"):
+            label, ref = (s.strip() for s in state.split("=", 1))
+            row = by_name[ref[1:]] if ref.startswith("~") else by_code[ref]
+            parsed.append((label, state_kind(label), row))
+        pieces = ";".join(p.strip() for p in pieces.split(";") if p.strip()) or None
+        groups.append(Group(name, aliases, parsed[0][2].group, parsed, pieces, rank=1.0))
+    return groups
+
+
+def auto_group(rows, used):
+    """Groups remaining CoFID rows that differ only by cooking method."""
+    buckets = defaultdict(list)
+    for row in rows:
+        if (row.code, row.name) in used or SKIP_ROW.search(row.name):
+            continue
+        base, method = [], None
+        for segment in row.name.split(", "):
+            if method is None and base and (COOKED.match(segment) or UNCOOKED.match(segment)):
+                method = segment
+            else:
+                base.append(segment)
+        buckets[", ".join(base)].append((method, row))
+    groups = []
+    for base, members in buckets.items():
+        states = []
+        for method, row in members:
+            if method is None:
+                label, kind = "As eaten", KIND_AS_EATEN
+            elif UNCOOKED.match(method):
+                label, kind = "Raw", KIND_UNCOOKED
+            else:
+                label = re.sub(r" in unsalted water|, medium-rare", "", method)
+                label = label[0].upper() + label[1:]
+                kind = KIND_COOKED
+            states.append((label, kind, row))
+        states.sort(key=lambda s: ({KIND_UNCOOKED: 0, KIND_AS_EATEN: 1, KIND_COOKED: 2}[s[1]], len(s[0])))
+        if len(states) == 1 and states[0][1] == KIND_UNCOOKED and states[0][2].group[0] in "FGHDO":
+            # Fruit, nuts, herbs: "raw" is simply how it is eaten unless a cooked row exists.
+            if states[0][2].group[0] in "FGH":
+                states = [("As eaten", KIND_AS_EATEN, states[0][2])]
+        groups.append(Group(base, "", states[0][2].group, states))
+    return groups
+
+
+def yield_factor(uncooked, cooked, category):
+    """Grams of cooked food made by one gram of uncooked food.
+
+    Meat, fish and eggs lose water and fat but keep protein; plants keep their non-fat dry matter.
+    """
+    if category[0] in "MJC":
+        ratio = uncooked.protein / cooked.protein if cooked.protein > 3 else None
+    else:
+        dry = lambda r: 100 - r.water - r.fat
+        ratio = dry(uncooked) / dry(cooked) if dry(cooked) > 1 else None
+    if ratio is None or not 0.35 <= ratio <= 4.5:
+        return None
+    return round(ratio, 3)
+
+
+# ---------------------------------------------------------------- Open Food Facts
+
+def clean_text(text, limit):
+    if not text:
+        return None
+    text = unicodedata.normalize("NFC", text)
+    for entity, char in (("&quot;", '"'), ("&amp;", "&"), ("&#39;", "'"), ("&lt;", "<"), ("&gt;", ">")):
+        text = text.replace(entity, char)
+    text = re.sub(r"\s+", " ", text).strip(" ,;-.")
+    if len(text) > 6 and (text.isupper() or text.islower()):
+        text = re.sub(r"[^\W\d_]+('[a-z]+)?", lambda m: m.group(0).capitalize(), text.lower())
+    return text[:limit].strip() or None
+
+
+CATEGORIES = [  # first match wins; values reuse CoFID's first-letter scheme where one fits
+    ("Q", r"en:(alcoholic-beverages|beers|wines|spirits|ciders)"),
+    ("AD", r"en:(pastas|noodles)"),
+    ("AC", r"en:rices"),
+    ("AI", r"en:(breakfast-cereals|mueslis|porridge)"),
+    ("AF", r"en:breads"),
+    ("AM", r"en:(biscuits|biscuits-and-cakes|cakes|pastries)"),
+    ("SN", r"en:(crisps|salty-snacks|chips-and-fries)"),
+    ("SEA", r"en:(chocolates|confectioneries|candies|chocolate-candies)"),
+    ("P", r"en:(beverages|plant-based-milk-alternatives|juices)"),
+    ("BA", r"en:milks"),
+    ("BL", r"en:cheeses"),
+    ("BN", r"en:(yogurts|fermented-milk-products)"),
+    ("WC", r"en:(sauces|condiments|dressings)"),
+    ("OC", r"en:(vegetable-oils|olive-oils)"),
+    ("OA", r"en:(butters|margarines|spreadable-fats)"),
+    ("MA", r"en:(meats|sausages|hams|poultries|chickens)"),
+    ("JA", r"en:(seafood|fishes)"),
+    ("WA", r"en:soups"),
+    ("MR", r"en:meals"),
+    ("DB", r"en:(legumes|pulses)"),
+    ("F", r"en:fruits(,|$)"),
+    ("DG", r"en:vegetables(,|$)"),
+    ("GA", r"en:nuts(,|$)"),
+]
+CATEGORIES = [(c, re.compile(p)) for c, p in CATEGORIES]
+QUANTITY = re.compile(r"([\d.,]+)\s*(kg|g|ml|cl|l|litres?|grams?)\b", re.I)
+
+
+def product_category(tags):
+    for code, pattern in CATEGORIES:
+        if pattern.search(tags or ""):
+            return code
+    return "X"
+
+
+def parse_quantity(text):
+    """'4 x 125 g' -> 500, '1.5L' -> 1500."""
+    if not text:
+        return None, False
+    m = QUANTITY.search(text)
+    if not m:
+        return None, False
+    try:
+        amount = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None, False
+    unit = m.group(2).lower()
+    scale = {"kg": 1000, "cl": 10}.get(unit, 1000 if unit.startswith("l") else 1)
+    amount *= scale
+    multi = re.search(r"(\d+)\s*[x×]\s*$", text[:m.start()], re.I)
+    if multi:
+        amount *= int(multi.group(1))
+    return (amount if 0 < amount <= 20000 else None), unit in ("ml", "cl") or unit.startswith("l")
+
+
+def plausible(kcal, protein, carbs, fat, fibre, category):
+    if not (0 <= kcal <= 905 and all(0 <= x <= 100.5 for x in (protein, carbs, fat))):
+        return False
+    if protein + carbs + fat > 104:
+        return False
+    if category == "Q":
+        return True
+    expected = 4 * protein + 4 * carbs + 9 * fat + 2 * (fibre or 0)
+    # Polyols and rounding explain small gaps; larger ones are almost always typing errors.
+    return abs(expected - kcal) <= max(25, 0.2 * max(expected, kcal))
+
+
+OFF_COLUMNS = (
+    "code", "product_name", "brands", "quantity", "categories_tags", "serving_size", "serving_quantity",
+    "product_quantity", "unique_scans_n", "energy-kcal_100g", "energy-kj_100g", "energy_100g", "proteins_100g",
+    "carbohydrates_100g", "fat_100g", "sugars_100g", "saturated-fat_100g", "fiber_100g", "salt_100g")
+
+
+def uk_rows(path):
+    """Streams UK products from the export (plain or gzipped) without loading it into memory."""
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rb") as lines:
+        header = next(lines).decode().rstrip("\n").split("\t")
+        wanted = [header.index(c) for c in OFF_COLUMNS]
+        countries = header.index("countries_tags")
+        for line in lines:
+            if b"en:united-kingdom" not in line:
+                continue
+            cells = line.decode("utf-8", "replace").rstrip("\n").split("\t")
+            if len(cells) == len(header) and "en:united-kingdom" in cells[countries]:
+                yield [cells[i] or None for i in wanted]
+
+
+def read_off(path):
+    stats = defaultdict(int)
+
+    def num(value):
+        try:
+            out = float(value)
+            return out if math.isfinite(out) and out >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    products = {}
+    for (code, name, brand, quantity, tags, serving, serving_q, product_q, scans, kcal, kj, energy,
+         protein, carbs, fat, sugar, saturates, fibre, salt) in uk_rows(path):
+        stats["uk"] += 1
+        code = (code or "").strip()
+        name, brand = clean_text(name, 90), clean_text((brand or "").split(",")[0], 40)
+        if not code.isdigit() or not 7 <= len(code) <= 14 or not name or len(name) < 3:
+            stats["bad name or code"] += 1
+            continue
+        protein, carbs, fat = num(protein), num(carbs), num(fat)
+        kcal = num(kcal)
+        if kcal is None:
+            kilojoules = num(kj) or num(energy)
+            kcal = kilojoules / 4.184 if kilojoules is not None else None
+        fibre = num(fibre)
+        category = product_category(tags)
+        if None in (kcal, protein, carbs, fat) or not plausible(kcal, protein, carbs, fat, fibre, category):
+            stats["implausible nutrition"] += 1
+            continue
+        sugar, saturates, salt = num(sugar), num(saturates), num(salt)
+        pack, pack_liquid = parse_quantity(quantity)
+        serving_g = num(serving_q)
+        if serving_g is not None and not 0.5 <= serving_g <= 1500:
+            serving_g = None
+        liquid = pack_liquid or bool(re.search(r"\d\s*(ml|cl)\b", serving or "", re.I))
+        products[code] = dict(
+            code=code, name=name, brand=brand, category=category, liquid=liquid, kcal=kcal, protein=protein,
+            carbs=carbs, fat=fat,
+            sugar=sugar if sugar is not None and sugar <= carbs + 0.5 else None,
+            saturates=saturates if saturates is not None and saturates <= fat + 0.5 else None,
+            fibre=fibre if fibre is not None and fibre <= 100 else None,
+            salt=salt if salt is not None and salt <= 100 else None,
+            serving_g=serving_g, serving_label=clean_text(serving, 40) if serving_g else None,
+            pack_g=num(product_q) if num(product_q) and num(product_q) <= 20000 else pack,
+            scans=num(scans) or 0)
+    stats["kept"] = len(products)
+    print("Open Food Facts:", dict(stats))
+    return list(products.values())
+
+
+# ---------------------------------------------------------------- output
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def unique_by_slug(groups):
+    """Slugs identify foods in the user's diary, so they must be unique. Staples come first and win."""
+    seen, result = {}, []
+    for group in groups:
+        if slug(group.name) in seen:
+            print(f"Skipping duplicate {group.name!r} {[s[2].name for s in group.states]}")
+            continue
+        seen[slug(group.name)] = group
+        result.append(group)
+    return result
+
+
+def rounded(value, digits=2):
+    return None if value is None else round(value, digits)
+
+
+def build(cofid_path, off_path, staples_path, out_path):
+    rows = read_cofid(cofid_path)
+    staples = read_staples(staples_path, rows)
+    used = {(r.code, r.name) for g in staples for _, _, r in g.states}
+    groups = unique_by_slug(staples + auto_group(rows, used))
+    products = read_off(off_path) if off_path else []
+
+    out_path.unlink(missing_ok=True)
+    db = sqlite3.connect(out_path)
+    db.executescript("PRAGMA page_size=4096; PRAGMA journal_mode=OFF;" + SCHEMA)
+    placeholders = ",".join("?" * 25)
+    insert = f"INSERT INTO food VALUES({placeholders})"
+    next_id, search_rows = 1, []
+
+    for group in groups:
+        primary = next_id
+        uncooked = next((r for _, kind, r in group.states if kind == KIND_UNCOOKED), None)
+        for index, (label, kind, r) in enumerate(group.states):
+            factor = 1.0 if kind == KIND_UNCOOKED else (
+                yield_factor(uncooked, r, group.category) if uncooked and kind == KIND_COOKED else None)
+            db.execute(insert, (
+                next_id, primary, int(index == 0), SOURCE_COFID, slug(group.name), group.name, None, kind,
+                None if label == "As eaten" else label, factor, group.category, int(r.group[0] in "PQ" or r.group.startswith("BA")),
+                rounded(r.kcal, 1), rounded(r.protein), rounded(r.carbs), rounded(r.fat), rounded(r.sugar),
+                rounded(r.saturates), rounded(r.fibre), rounded(r.salt), None, None, None, group.pieces, group.rank))
+            next_id += 1
+        search_rows.append((primary, group.name, "", group.aliases))
+
+    top = max((p["scans"] for p in products), default=1) or 1
+    for p in sorted(products, key=lambda p: (-p["scans"], p["code"])):
+        rank = 0.65 * math.log1p(p["scans"]) / math.log1p(top)
+        db.execute(insert, (
+            next_id, next_id, 1, SOURCE_OFF, p["code"], p["name"], p["brand"], KIND_AS_EATEN, None, None,
+            p["category"], int(p["liquid"]), rounded(p["kcal"], 1), rounded(p["protein"]), rounded(p["carbs"]),
+            rounded(p["fat"]), rounded(p["sugar"]), rounded(p["saturates"]), rounded(p["fibre"]), rounded(p["salt"]),
+            p["serving_g"], p["serving_label"], p["pack_g"], None, round(rank, 3)))
+        search_rows.append((next_id, p["name"], p["brand"] or "", ""))
+        next_id += 1
+
+    db.executescript("""
+      CREATE INDEX food_code ON food(code) WHERE source = 1;
+      CREATE UNIQUE INDEX food_slug ON food(code) WHERE source = 0 AND is_primary = 1;
+      CREATE INDEX food_group ON food(group_id) WHERE is_primary = 0;
+      CREATE VIRTUAL TABLE food_search USING fts5(
+        name, brand, aliases, content='', columnsize=1, detail=column,
+        tokenize="unicode61 remove_diacritics 2", prefix='2 3');
+      CREATE TABLE word(text TEXT PRIMARY KEY, uses INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+    """)
+    db.executemany("INSERT INTO food_search(rowid, name, brand, aliases) VALUES(?,?,?,?)", search_rows)
+    db.execute("INSERT INTO food_search(food_search) VALUES('optimize')")
+    # Vocabulary for spelling correction: words common enough not to be typos themselves.
+    db.executescript("""
+      CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, food_search, row);
+      INSERT INTO word SELECT term, doc FROM temp.vocab
+        WHERE length(term) >= 4 AND term GLOB '[a-z]*' AND NOT term GLOB '*[^a-z]*'
+          AND doc >= 4;
+    """)
+    curated = {w for g in groups for w in re.findall(r"[a-z]{4,}", f"{g.name} {g.aliases}".lower())}
+    db.executemany("INSERT OR IGNORE INTO word VALUES(?, 4)", [(w,) for w in sorted(curated)])
+    db.executemany("INSERT INTO meta VALUES(?,?)", [("schema", str(SCHEMA_VERSION)), ("foods", str(next_id - 1))])
+    db.commit()
+    db.execute("VACUUM")
+    db.close()
+    grouped = sum(len(g.states) > 1 for g in groups)
+    print(f"Staples {len(staples)}, CoFID foods {len(groups)} ({grouped} with several states), products {len(products)}")
+    print(f"{out_path}: {out_path.stat().st_size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--cofid", required=True, type=Path)
+    parser.add_argument("--off", type=Path)
+    parser.add_argument("--staples", type=Path, default=Path(__file__).with_name("staples.txt"))
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    build(args.cofid, args.off, args.staples, args.out)
