@@ -31,21 +31,21 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 ## Features
 
-- [ ] Diary with meals, daily totals and goals
-- [ ] Offline search with ranking and spelling correction
-- [ ] Barcode scan
-- [ ] Nutrition label scan
-- [ ] Raw / cooked switch
-- [ ] Household measures with calibration
-- [ ] Photo estimate with weight range (on-device Gemini Nano, or Claude with own key)
-- [ ] Share a link from Ocado and other shops
-- [ ] Custom foods, saved meals, recipes with cooked pot weight
-- [ ] Recents, favourites, copy a day
-- [ ] Health Connect sync (Samsung Health and Google read from it)
-- [ ] Customisable goals, meals, units, theme
-- [ ] Trends
-- [ ] Home screen widget and app shortcuts
-- [ ] Backup and restore, update check
+- [x] Diary with meals, daily totals and goals
+- [x] Offline search with ranking and spelling correction
+- [x] Barcode scan
+- [x] Nutrition label scan
+- [x] Raw / cooked switch
+- [x] Household measures with calibration
+- [x] Photo estimate with weight range (on-device Gemini Nano, or Claude with own key)
+- [x] Share a link from Ocado and other shops
+- [x] Custom foods, saved meals, recipes with cooked pot weight
+- [x] Recents, favourites, copy a day
+- [x] Health Connect sync (Samsung Health and Google read from it)
+- [x] Customisable goals, meals, units, theme
+- [x] Trends
+- [x] Home screen widget and app shortcuts
+- [x] Backup and restore, update check
 
 ## Releases
 

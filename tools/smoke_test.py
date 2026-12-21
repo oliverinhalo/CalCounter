@@ -1,0 +1,240 @@
+"""Uses the release build on a running emulator the way a person would, and checks what it stored.
+
+    smoke_test.py <app.apk>
+
+Unit tests run unshrunk code against fakes. This catches what only shows on a phone: code the shrinker removed, camera
+and barcode libraries that don't load, and whether Health Connect accepts what the app writes. It needs an emulator image
+that allows `adb root`, to read the databases. Screenshots go to build/smoke.
+"""
+import os
+import re
+import shlex
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+APP = "app.calcounter"
+OUT = Path("build/smoke")
+ADB = str(Path(os.environ["ANDROID_HOME"], "platform-tools", "adb")) if "ANDROID_HOME" in os.environ else "adb"
+BEANS = "Beanz in a rich tomato sauce"  # the product whose barcode tools/emulator.sh hangs on the wall
+
+
+def adb(*args: str, check: bool = True, timeout: int = 120) -> str:
+    result = subprocess.run([ADB, *args], capture_output=True, timeout=timeout)
+    output = result.stdout.decode(errors="replace")
+    if check and result.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)}: {output}{result.stderr.decode(errors='replace')}")
+    return output
+
+
+def shell(command: str, **options) -> str:
+    return adb("shell", command, **options)
+
+
+# ---- What is on the screen ----
+
+def nodes() -> list[ET.Element]:
+    dump = adb("exec-out", "uiautomator dump /dev/tty", check=False)
+    start, end = dump.find("<?xml"), dump.rfind("</hierarchy>")
+    if start < 0 or end < 0:
+        return []  # The screen was still moving.
+    return list(ET.fromstring(dump[start:end + len("</hierarchy>")]).iter("node"))
+
+
+def words(node: ET.Element) -> str:
+    return node.get("text") or node.get("content-desc") or ""
+
+
+def find(text: str) -> ET.Element | None:
+    """The node that says exactly [text], or else one that contains it."""
+    screen = nodes()
+    exact = [n for n in screen if words(n) == text]
+    return next(iter(exact or [n for n in screen if text in words(n)]), None)
+
+
+def see(text: str, seconds: int = 30) -> ET.Element:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        crashed()
+        node = find(text)
+        if node is not None:
+            return node
+        time.sleep(0.5)
+    shot("failed")
+    raise AssertionError(f"Never saw '{text}'. On screen: {[words(n) for n in nodes() if words(n)]}")
+
+
+def tap(text: str, seconds: int = 30) -> None:
+    left, top, right, bottom = map(int, re.findall(r"\d+", see(text, seconds).get("bounds")))
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    time.sleep(0.4)
+
+
+def scroll_to(text: str) -> None:
+    for _ in range(8):
+        if find(text) is not None:
+            return
+        shell("input swipe 540 1700 540 900 300")
+        time.sleep(0.5)
+    see(text, 1)
+
+
+def type_text(text: str) -> None:
+    shell("input text " + shlex.quote(text.replace(" ", "%s")))
+
+
+def shot(name: str) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"{name}.png").write_bytes(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+
+
+def crashed() -> None:
+    log = adb("logcat", "-d", "-b", "crash")
+    if APP in log:
+        (OUT / "crash.txt").write_text(log)
+        raise AssertionError(f"The app crashed:\n{log}")
+
+
+# ---- What was stored ----
+
+def rows(database: str, query: str) -> list[tuple]:
+    """Reads a copy, together with its write-ahead log, so the app is never disturbed."""
+    with tempfile.TemporaryDirectory() as folder:
+        for suffix in ("", "-wal", "-shm"):
+            adb("pull", database + suffix, folder, check=suffix == "")
+        connection = sqlite3.connect(Path(folder, Path(database).name))
+        try:
+            return connection.execute(query).fetchall()
+        finally:
+            connection.close()
+
+
+def eventually(what: str, condition, seconds: int = 90) -> None:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        crashed()
+        try:
+            if condition():
+                print(f"  ok: {what}", flush=True)
+                return
+        except (sqlite3.Error, RuntimeError):
+            pass  # Caught mid-write, or not created yet.
+        time.sleep(2)
+    shot("failed")
+    raise AssertionError(f"Never happened: {what}")
+
+
+def step(title: str) -> None:
+    print(title, flush=True)
+
+
+# ---- The walk through ----
+
+def first_run() -> None:
+    step("First run")
+    print("  " + shell(f"am start -W -n {APP}/.MainActivity").strip().replace("\n", "\n  "))
+    see("Type it in")
+    shot("1-welcome")
+    tap("Type it in")
+    tap("Start tracking")
+    see("Add food")
+
+
+def log_chicken(diary: str) -> None:
+    step("Search for and log a cooked food")
+    tap("Add food")
+    tap("Food, brand or meal")
+    type_text("chicken breast")
+    see("Chicken breast, skinless")
+    shot("2-search")
+    tap("Chicken breast, skinless")
+    tap("Grilled")
+    shot("3-portion")
+    tap("Add,")
+    eventually("the diary has the chicken", lambda: rows(diary, "SELECT stateLabel FROM diary_entry") == [("Grilled",)])
+    shell("input keyevent BACK")  # the keyboard, or the screen when there is none
+    if find("Add food") is None:
+        tap("Back")
+    see("Chicken breast, skinless")
+    shot("4-diary")
+
+
+def scan(diary: str) -> None:
+    step("Scan a barcode with the camera")
+    tap("Scan a barcode or label")
+    see(BEANS, 90)
+    shot("5-scanned")
+    tap("Add,")
+    eventually("the diary has the beans", lambda: len(rows(diary, "SELECT id FROM diary_entry")) == 2)
+
+
+def share_with_health(diary: str) -> None:
+    step("Share with Health Connect")
+    health = shell("find /data -name healthconnect.db 2>/dev/null", check=False).split()
+    if not health:
+        raise AssertionError("Health Connect has no database on this image")
+    records = "SELECT energy, protein FROM nutrition_record_table"
+
+    tap("Settings")
+    tap("Share meal totals")
+    eventually("Health Connect has the meals", lambda: len(rows(health[0], records)) >= 1)
+    eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
+    shot("6-settings")
+    print(f"  stored: {rows(health[0], records)}")
+
+    step("Take the food out again")
+    tap("Diary")
+    for name in ("Chicken breast, skinless", BEANS):
+        tap(name)
+        tap("Remove from diary")
+        see("Removed")
+    eventually("the diary is empty", lambda: rows(diary, "SELECT count(*) FROM diary_entry") == [(0,)])
+    eventually("Health Connect is empty again", lambda: rows(health[0], records) == [])
+    eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
+
+
+def look_around() -> None:
+    step("Open every other screen")
+    for tab in ("Meals", "Trends", "Diary"):
+        tap(tab)
+        time.sleep(1)
+        shot(f"7-{tab.lower()}")
+    shell("cmd uimode night yes")
+    time.sleep(3)
+    see("Add food")
+    shot("8-dark")
+    shell("cmd uimode night no")
+    shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "
+          f"{shlex.quote('https://www.ocado.com/products/heinz-baked-beans-415g-1234')} -n {APP}/.MainActivity")
+    see("From Ocado")
+    shot("9-link")
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    adb("root")
+    adb("wait-for-device")
+    adb("install", "-r", sys.argv[1], timeout=300)
+    for permission in ("android.permission.CAMERA", "android.permission.health.WRITE_NUTRITION"):
+        shell(f"pm grant {APP} {permission}")
+    adb("logcat", "-c")
+
+    diary = f"/data/data/{APP}/databases/diary.db"
+    try:
+        first_run()
+        log_chicken(diary)
+        scan(diary)
+        share_with_health(diary)
+        look_around()
+        crashed()
+    finally:
+        (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))
+    print("Everything works.")
+
+
+if __name__ == "__main__":
+    main()
