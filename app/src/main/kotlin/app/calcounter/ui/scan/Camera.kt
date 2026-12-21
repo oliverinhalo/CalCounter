@@ -107,8 +107,8 @@ class CameraController(private val labels: LabelReader) {
 
     @OptIn(ExperimentalGetImage::class)
     private suspend fun analyse(frame: ImageProxy, onBarcode: (String) -> Unit, onLabel: (LabelReading) -> Unit) {
-        val image = InputImage.fromMediaImage(frame.image ?: return, frame.imageInfo.rotationDegrees)
         try {
+            val image = InputImage.fromMediaImage(frame.image ?: return, frame.imageInfo.rotationDegrees)
             when (mode) {
                 ScanMode.Barcode -> barcodes.process(image).await().firstNotNullOfOrNull { it.rawValue }?.let(onBarcode)
                 ScanMode.Label -> onLabel(labels.read(image))
