@@ -1,0 +1,206 @@
+package app.calcounter
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import app.calcounter.data.SavedMeal
+import app.calcounter.data.SavedMealRepository.Companion.toItem
+import app.calcounter.data.Portion
+import app.calcounter.data.catalog.FoodCatalog
+import app.calcounter.data.db.DayTotal
+import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.MealKind
+import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.db.SavedMealEntity
+import app.calcounter.data.health.HealthStatus
+import app.calcounter.data.settings.Settings
+import app.calcounter.data.settings.ThemeMode
+import app.calcounter.domain.Food
+import app.calcounter.domain.MeasureCatalog
+import app.calcounter.domain.PhotoItem
+import app.calcounter.domain.SharedLink
+import app.calcounter.domain.StateKind
+import app.calcounter.ui.Target
+import app.calcounter.ui.add.AddActions
+import app.calcounter.ui.add.AddContent
+import app.calcounter.ui.add.AddNavigation
+import app.calcounter.ui.add.SearchState
+import app.calcounter.ui.add.ShelfState
+import app.calcounter.ui.diary.DiaryActions
+import app.calcounter.ui.diary.DiaryContent
+import app.calcounter.ui.diary.DiaryMeal
+import app.calcounter.ui.diary.DiaryNavigation
+import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.food.FoodDraft
+import app.calcounter.ui.food.FoodEditorContent
+import app.calcounter.ui.food.PortionActions
+import app.calcounter.ui.food.PortionContent
+import app.calcounter.ui.food.PortionNavigation
+import app.calcounter.ui.food.PortionState
+import app.calcounter.ui.link.LinkContent
+import app.calcounter.ui.link.LinkState
+import app.calcounter.ui.meals.LibraryContent
+import app.calcounter.ui.meals.LibraryNavigation
+import app.calcounter.ui.meals.LibraryState
+import app.calcounter.ui.meals.SavedMealActions
+import app.calcounter.ui.meals.SavedMealContent
+import app.calcounter.ui.photo.Guess
+import app.calcounter.ui.photo.PhotoContent
+import app.calcounter.ui.photo.PhotoState
+import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.settings.SettingsActions
+import app.calcounter.ui.settings.SettingsContent
+import app.calcounter.ui.settings.SettingsState
+import app.calcounter.ui.theme.CalCounterTheme
+import app.calcounter.ui.trends.Span
+import app.calcounter.ui.trends.TrendsContent
+import app.calcounter.ui.trends.TrendsState
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import java.time.LocalDate
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+
+/** Draws every screen with real catalogue data. Images are written when run through `recordRoborazziDebug`. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
+    private val today: LocalDate = LocalDate.now()
+    private val slots = listOf(
+        MealSlotEntity(1, "Breakfast", MealKind.Breakfast, 480), MealSlotEntity(2, "Lunch", MealKind.Lunch, 765),
+        MealSlotEntity(4, "Snacks", MealKind.Snack, 930), MealSlotEntity(3, "Dinner", MealKind.Dinner, 1110),
+    )
+
+    private fun food(query: String): Food = runBlocking { catalog.search(query).hits.map { it.food }.first { food -> query.split(' ').all { it in food.name.lowercase() } } }
+
+    private var nextId = 1L
+
+    private fun entry(query: String, meal: Long, quantity: Double, measure: String = "g", kind: StateKind? = null): DiaryEntryEntity {
+        val food = food(query)
+        val state = food.states.firstOrNull { it.kind == kind } ?: food.defaultState
+        val measures = MeasureCatalog.forFood(food, state)
+        return Portion(food, state, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, quantity).toEntry(today, meal).copy(id = nextId++)
+    }
+
+    private val entries by lazy {
+        listOf(
+            entry("porridge oats", 1, 50.0), entry("milk, semi", 1, 200.0), entry("banana", 1, 1.0, "medium"),
+            entry("chicken breast", 2, 180.0, kind = StateKind.Uncooked), entry("white rice, basmati", 2, 210.0, kind = StateKind.Cooked), entry("broccoli", 2, 90.0),
+            entry("almonds", 4, 1.0, "handful"),
+        )
+    }
+
+    private fun shoot(name: String, content: @Composable () -> Unit) {
+        compose.mainClock.autoAdvance = true
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            CalCounterTheme(if (dark) ThemeMode.Dark else ThemeMode.Light) { Surface(Modifier.fillMaxSize()) { content() } }
+        }
+        compose.onRoot().captureRoboImage("build/screens/$name-light.png")
+        dark = true
+        compose.onRoot().captureRoboImage("build/screens/$name-dark.png")
+    }
+
+    @Test
+    fun diary() = shoot("diary") {
+        DiaryContent(
+            DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 2150, goalProtein = 140)),
+            DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
+        )
+    }
+
+    @Test
+    fun diaryOver() = shoot("diary-over") {
+        DiaryContent(
+            DiaryState(today.minusDays(1), today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 1100)),
+            DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
+        )
+    }
+
+    private val addNavigation = AddNavigation({}, { _, _ -> }, {}, {}, { _, _ -> })
+
+    @Test
+    fun add() = shoot("add") {
+        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), 540.0, false, addNavigation, AddActions())
+    }
+
+    @Test
+    fun search() {
+        val hits = runBlocking { catalog.search("chicken breast").hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
+        shoot("search") {
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("chicken breast", "chicken breast", hits), ShelfState(), 0.0, false, addNavigation, AddActions(lastUse = { if (it == hits.first()) entries[3] else null }))
+        }
+    }
+
+    private fun portion(query: String, kind: StateKind?, measure: String, amount: String): PortionState {
+        val food = food(query)
+        val state = food.states.firstOrNull { it.kind == kind } ?: food.defaultState
+        val measures = MeasureCatalog.forFood(food, state)
+        return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots)
+    }
+
+    @Test
+    fun portionRaw() = shoot("portion-raw") { PortionContent(portion("chicken breast", StateKind.Uncooked, "g", "180"), true, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun editor() = shoot("editor") {
+        FoodEditorContent(FoodDraft(name = "Overnight oats", brand = "Moma", kcal = "384", fat = "7.2", saturates = "1.1", carbs = "62", sugar = "16", fibre = "7.9", protein = "31", salt = "0.05", barcode = "5060123456789"), {}, {}, {}, {}, null)
+    }
+
+    @Test
+    fun library() = shoot("library") {
+        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).map { it.toItem() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}, {})) {}
+    }
+
+    @Test
+    fun savedMeal() = shoot("saved-meal") {
+        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).mapIndexed { i, it -> it.toItem().copy(id = i.toLong()) }), SavedMealActions())
+    }
+
+    @Test
+    fun trends() = shoot("trends") {
+        val days = (0L..29L).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
+        TrendsContent(TrendsState(Span.Month, today, days, Settings(goalKcal = 2000)), {}, {})
+    }
+
+    @Test
+    fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true), slots, HealthStatus.Ready, false), SettingsActions()) }
+
+    @Test
+    fun goals() = shoot("goals") { GoalsScreen(app.calcounter.domain.Goals.Default, true, null) {} }
+
+    @Test
+    fun photo() = shoot("photo") {
+        val chicken = food("chicken breast")
+        val rice = PhotoItem("White rice", "white rice", true, 140.0, 180.0, 230.0, 130.0, 2.7, 28.0, 0.3)
+        val meat = PhotoItem("Grilled chicken", "chicken breast", true, 110.0, 140.0, 175.0, 150.0, 31.0, 0.0, 2.5)
+        PhotoContent(PhotoState(guesses = listOf(Guess(meat, chicken to chicken.states[1]), Guess(rice, null))), {}, {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun link() = shoot("link") {
+        LinkContent(LinkState(SharedLink("https://www.ocado.com/products/x", "Ocado", "Heinz Beanz"), listOf(food("baked beans")), gaveUp = true), {}, {}, {}, {}) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
+        }
+    }
+}

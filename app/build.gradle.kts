@@ -16,7 +16,9 @@ val signing = properties("keystore.properties")
 
 android {
     namespace = "app.calcounter"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "app.calcounter"

@@ -65,6 +65,11 @@ class SavedMealRepository(private val dao: SavedMealDao) {
     suspend fun saveFromDiary(name: String, entries: List<DiaryEntryEntity>): Long =
         save(SavedMealEntity(name = name, servings = 1.0, cookedGrams = null, updatedAt = 0), entries.map { it.toItem() })
 
+    suspend fun addItem(id: Long, item: SavedMealItemEntity) {
+        val meal = get(id) ?: return
+        save(meal.entity, meal.items + item)
+    }
+
     suspend fun delete(id: Long) = dao.remove(id)
 
     companion object {

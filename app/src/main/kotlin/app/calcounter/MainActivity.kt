@@ -1,5 +1,121 @@
 package app.calcounter
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import app.calcounter.data.settings.Settings
+import app.calcounter.data.settings.ThemeMode
+import app.calcounter.domain.SharedLink
+import app.calcounter.ui.AppRoot
+import app.calcounter.ui.LaunchRequest
+import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.theme.CalCounterTheme
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 
-class MainActivity : ComponentActivity()
+class MainActivity : ComponentActivity() {
+    private val app by lazy { (application as CalCounterApp).container }
+    private var request by mutableStateOf<LaunchRequest?>(null)
+    private var settings: Settings? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // The splash stays up until the settings are read, so the first frame already has the right theme and goals.
+        installSplashScreen().setKeepOnScreenCondition { settings == null }
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) request = read(intent)
+        setContent {
+            val current by app.settings.settings.collectAsState(null)
+            settings = current
+            val loaded = current ?: return@setContent
+            val dark = when (loaded.theme) {
+                ThemeMode.System -> isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(style, style)
+                onDispose {}
+            }
+            CalCounterTheme(loaded.theme, loaded.wallpaperColours, loaded.energyUnit) {
+                if (loaded.setupDone) {
+                    AppRoot(app, request) { request = null }
+                } else {
+                    Surface {
+                        GoalsScreen(loaded.goals, isFirstRun = true, onBack = null) { goals ->
+                            app.scope.launch { app.settings.update { it.withGoals(goals).copy(setupDone = true) } }
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch { checkForUpdate() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        read(intent)?.let { request = it }
+    }
+
+    private fun read(intent: Intent): LaunchRequest? = when (intent.action) {
+        ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode)
+        ACTION_PHOTO -> LaunchRequest.Scan(ScanMode.Photo)
+        ACTION_ADD -> LaunchRequest.Search("")
+        Intent.ACTION_SEND -> readShare(intent)
+        else -> null
+    }
+
+    private fun readShare(intent: Intent): LaunchRequest? {
+        if (intent.type?.startsWith("image/") == true) {
+            return IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { LaunchRequest.Photo(it) }
+        }
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return null
+        val link = SharedLink.parse(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))
+        return if (link != null) LaunchRequest.Link(link) else LaunchRequest.Search(text.take(80))
+    }
+
+    private suspend fun checkForUpdate() {
+        val settings = app.settings.current()
+        val now = System.currentTimeMillis()
+        if (!settings.checkUpdates || now - settings.lastUpdateCheck < TimeUnit.DAYS.toMillis(1)) return
+        try {
+            val update = app.updates.check()
+            app.settings.update { it.copy(lastUpdateCheck = now) }
+            if (update != null) {
+                app.messages.show("Version ${update.version} is ready", "Download") {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        } catch (_: IOException) {
+            // Offline: tomorrow is soon enough.
+        } catch (_: SerializationException) {
+            // GitHub changed its reply; Settings still offers a check by hand.
+        }
+    }
+
+    companion object {
+        const val ACTION_SCAN = "app.calcounter.SCAN"
+        const val ACTION_ADD = "app.calcounter.ADD"
+        const val ACTION_PHOTO = "app.calcounter.PHOTO"
+    }
+}

@@ -1,0 +1,78 @@
+package app.calcounter.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.domain.Amounts
+import app.calcounter.domain.Food
+import app.calcounter.domain.FoodState
+import app.calcounter.domain.Measure
+import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Provenance
+import app.calcounter.domain.SearchText
+import app.calcounter.domain.StateKind
+import app.calcounter.ui.theme.LocalEnergyUnit
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+fun EnergyUnit.value(kcal: Double): Double = if (this == EnergyUnit.Kj) kcal * Nutrients.KJ_PER_KCAL else kcal
+
+fun EnergyUnit.number(kcal: Double): String = Amounts.wholeNumber(value(kcal))
+
+fun EnergyUnit.text(kcal: Double): String = "${number(kcal)} $label"
+
+@Composable
+@ReadOnlyComposable
+fun energy(kcal: Double): String = LocalEnergyUnit.current.text(kcal)
+
+private val dayAndMonth = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
+private val withYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK)
+
+fun LocalDate.label(today: LocalDate = LocalDate.now()): String = when {
+    this == today -> "Today"
+    this == today.minusDays(1) -> "Yesterday"
+    this == today.plusDays(1) -> "Tomorrow"
+    abs(toEpochDay() - today.toEpochDay()) < 300 -> format(dayAndMonth)
+    else -> format(withYear)
+}
+
+/** "150 g", "330 ml", "2 × Medium egg (116 g)", "½ × Large spoon (≈ 22 g)". */
+fun amountText(quantity: Double, measureId: String, measureLabel: String, grams: Double, isLiquid: Boolean): String {
+    val unit = if (isLiquid) "ml" else "g"
+    if (measureId == Measure.GRAMS || measureId == Measure.MILLILITRES) return "${Amounts.grams(grams)} $unit"
+    val count = if (abs(quantity - 1) < 1e-6) measureLabel else "${Amounts.format(quantity)} × ${measureLabel.lowercaseFirst()}"
+    return "$count (${Amounts.grams(grams)} $unit)"
+}
+
+fun DiaryEntryEntity.amountText() = amountText(quantity, measureId, measureLabel, grams, isLiquid)
+
+/** The state worth showing beside a weight; null when nobody could confuse it. */
+fun DiaryEntryEntity.stateTag(): String? = stateLabel?.takeIf { stateKind != StateKind.AsEaten }
+
+/** "115 kcal per 100 g raw". */
+@Composable
+@ReadOnlyComposable
+fun Food.per100Text(state: FoodState = defaultState): String {
+    val basis = if (isLiquid) "100 ml" else "100 g"
+    val condition = state.label?.takeIf { hasCookingChoice }?.let { " " + it.lowercaseFirst() }.orEmpty()
+    return "${energy(state.per100.kcal)} per $basis$condition"
+}
+
+fun Provenance.describe(): String = when (this) {
+    Provenance.Measured -> "Lab measured, UK food composition tables"
+    Provenance.Label -> "From the pack label"
+    Provenance.Converted -> "Worked out from the label using a typical cooking yield"
+    Provenance.Estimated -> "Estimated from a photo"
+    Provenance.Personal -> "Your own values"
+}
+
+fun Food.title(): String {
+    val maker = brand?.takeIf { it.isNotBlank() } ?: return name
+    val first = SearchText.words(maker).firstOrNull() ?: return name
+    return if (first in SearchText.words(name)) name else "$maker $name"
+}
+
+fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }

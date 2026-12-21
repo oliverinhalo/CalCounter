@@ -17,6 +17,7 @@ import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.SecretStore
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.ui.Messages
 import app.calcounter.widget.TodayWidget
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ class AppContainer(
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     }
 
+    val messages = Messages()
     val settings = SettingsStore(context)
     val secrets by lazy { SecretStore(context) }
     val healthSync = HealthSync(context, database, settings)

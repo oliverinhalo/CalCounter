@@ -51,7 +51,11 @@ class FoodCatalog(private val openFile: () -> File) {
         val words = SearchText.queryWords(query)
         if (words.isEmpty()) return@withContext CatalogSearch(emptyList(), null)
         val direct = match(words, limit)
-        if (direct.isNotEmpty()) return@withContext CatalogSearch(direct, null)
+        if (direct.isNotEmpty()) {
+            val respelt = words.map { corrector.correctRare(it) ?: it }
+            val hits = if (respelt == words) emptyList() else match(respelt, limit)
+            return@withContext if (hits.isEmpty()) CatalogSearch(direct, null) else CatalogSearch(hits + direct, respelt.joinToString(" "))
+        }
 
         ensureActive()
         val corrected = words.map { word -> if (hasPrefix(word)) word else corrector.correct(word) ?: word }
