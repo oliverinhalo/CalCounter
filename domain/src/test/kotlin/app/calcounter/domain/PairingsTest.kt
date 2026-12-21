@@ -1,5 +1,6 @@
 package app.calcounter.domain
 
+import kotlin.system.measureNanoTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -125,10 +126,8 @@ class PairingsTest {
     fun `half a year of meals is ranked at once`() {
         val foods = List(300) { PlateItem("own:$it", "Food number $it") }
         val history = (0 until 180L).flatMap { day -> (1..4L).map { slot -> PastMeal(today - day, slot, List(4) { foods[((day * 7 + slot * 31 + it * 13) % 300).toInt()] }) } }
-        Pairings.predict(listOf(chicken), dinner, today, history)
-        val start = System.nanoTime()
-        repeat(20) { Pairings.predict(listOf(chicken, chips, wrap), dinner, today, history) }
-        val each = (System.nanoTime() - start) / 20e6
-        assertTrue(each < 60, "took $each ms")
+        // The quickest of several runs: a busy build machine can stall any one of them.
+        val quickest = (1..30).minOf { measureNanoTime { Pairings.predict(listOf(chicken, chips, wrap), dinner, today, history) } } / 1e6
+        assertTrue(quickest < 30, "took $quickest ms")
     }
 }

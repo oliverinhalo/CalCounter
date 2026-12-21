@@ -92,8 +92,11 @@ object Pairings {
 
     private class Weighed(meal: PastMeal, val weight: Double) {
         val slot = meal.slot
-        val groups: Map<String, FoodGroup?> = meal.items.associate { it.key to FoodGroup.of(it.name) }
-        val keys get() = groups.keys
+        val keys: List<String> = meal.items.map { it.key }.distinct()
+        private val groups = keys.map { key -> FoodGroup.of(meal.items.first { it.key == key }.name) }
+
+        /** The foods of one kind. Most meals have none, which costs nothing. */
+        fun ofKind(group: FoodGroup): List<String> = if (group in groups) keys.filterIndexed { i, _ -> groups[i] == group } else emptyList()
     }
 
     /** The share of recent meals of this kind that had each food. */
@@ -113,7 +116,7 @@ object Pairings {
         init {
             past.forEach { meal ->
                 val same = item.key in meal.keys
-                val similar = if (same || group == null) emptySet() else meal.groups.filterValues { it == group }.keys
+                val similar = if (same || group == null) emptyList() else meal.ofKind(group)
                 if (!same && similar.isEmpty()) return@forEach
                 val share = if (same) meal.weight else meal.weight * SIMILAR_WEIGHT
                 meals += share
@@ -259,9 +262,12 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     private val pattern = Regex("\\b($words)\\b")
     private val exception = except?.let { Regex("\\b($it)\\b") }
 
+    private val sidesByKind: Map<FoodGroup, Double> by lazy {
+        buildMap { sides.forEach { (slug, chance) -> of(slug.replace('-', ' '))?.let { merge(it, chance, ::maxOf) } } }
+    }
+
     /** The best guess for a candidate, whether it is the usual staple or another food of the same kind. */
-    internal fun likelihoodOf(key: String, group: FoodGroup?): Double =
-        sides[key.removePrefix(PREFIX)] ?: group?.let { kind -> sides.entries.filter { of(it.key.replace('-', ' ')) == kind }.maxOfOrNull { it.value } } ?: 0.0
+    internal fun likelihoodOf(key: String, group: FoodGroup?): Double = sides[key.removePrefix(PREFIX)] ?: sidesByKind[group] ?: 0.0
 
     companion object {
         private const val PREFIX = "cofid:"
@@ -270,11 +276,13 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
         fun key(slug: String) = PREFIX + slug
 
         fun of(name: String): FoodGroup? = synchronized(known) {
-            known.getOrPut(name) {
-                val text = name.lowercase()
-                entries.firstOrNull { it.pattern.containsMatchIn(text) && it.exception?.containsMatchIn(text) != true }
-            }
+            // Not getOrPut, which would work out a food without a group again each time.
+            if (name !in known) known[name] = match(name.lowercase())
+            known[name]
         }
+
+        private fun match(text: String): FoodGroup? =
+            entries.firstOrNull { it.pattern.containsMatchIn(text) && it.exception?.containsMatchIn(text) != true }
     }
 }
 
