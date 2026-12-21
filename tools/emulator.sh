@@ -15,11 +15,17 @@ sudo udevadm trigger --name-match=kvm
 yes 2> /dev/null | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_7
 
-# A real barcode hangs on the wall of the pretend room the camera looks at.
+# A real barcode hangs in the pretend room the camera looks at, straight ahead of where the camera starts.
 python3 tools/barcode.py 5000157024671 build/smoke/barcode.png
-poster=$PWD/build/smoke/barcode.png
+cat > "$ANDROID_HOME/emulator/resources/Toren1BD.posters" << 'EOF'
+poster wall
+size 0.4 0.4
+position 0 0 -1.3
+rotation 0 0 0
+default poster.png
+EOF
 nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-    -memory 4096 -cores 4 -camera-back virtualscene -virtualscene-poster "wall=$poster" -virtualscene-poster "table=$poster" \
+    -memory 4096 -cores 4 -camera-back virtualscene -virtualscene-poster "wall=$PWD/build/smoke/barcode.png" \
     > build/smoke/emulator.log 2>&1 &
 
 adb=$ANDROID_HOME/platform-tools/adb
