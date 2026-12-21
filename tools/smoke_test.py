@@ -56,7 +56,7 @@ def find(text: str) -> ET.Element | None:
     return next(iter(exact or [n for n in screen if text in words(n)]), None)
 
 
-def see(text: str, seconds: int = 30) -> ET.Element:
+def wait_for(text: str, seconds: int) -> ET.Element | None:
     deadline = time.time() + seconds
     while time.time() < deadline:
         crashed()
@@ -64,6 +64,13 @@ def see(text: str, seconds: int = 30) -> ET.Element:
         if node is not None:
             return node
         time.sleep(0.5)
+    return None
+
+
+def see(text: str, seconds: int = 30) -> ET.Element:
+    node = wait_for(text, seconds)
+    if node is not None:
+        return node
     shot("failed")
     raise AssertionError(f"Never saw '{text}'. On screen: {[words(n) for n in nodes() if words(n)]}")
 
@@ -72,6 +79,15 @@ def tap(text: str, seconds: int = 30) -> None:
     left, top, right, bottom = map(int, re.findall(r"\d+", see(text, seconds).get("bounds")))
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(0.4)
+
+
+def back_to(text: str) -> None:
+    """The first press may only close the keyboard."""
+    for _ in range(3):
+        shell("input keyevent BACK")
+        if wait_for(text, 6) is not None:
+            return
+    see(text, 1)
 
 
 def scroll_to(text: str) -> None:
@@ -156,9 +172,7 @@ def log_chicken(diary: str) -> None:
     shot("3-portion")
     tap("Add,")
     eventually("the diary has the chicken", lambda: rows(diary, "SELECT stateLabel FROM diary_entry") == [("Grilled",)])
-    shell("input keyevent BACK")  # the keyboard, or the screen when there is none
-    if find("Add food") is None:
-        tap("Back")
+    back_to("Add food")
     see("Chicken breast, skinless")
     shot("4-diary")
 
