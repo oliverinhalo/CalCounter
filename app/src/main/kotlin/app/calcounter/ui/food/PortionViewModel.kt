@@ -38,6 +38,10 @@ data class PortionState(
     val quantity: Double? get() = Amounts.parse(amount)
     val portion: Portion? get() = quantity?.let { Portion(food, state, measure, it) }?.takeIf { it.grams <= MAX_GRAMS }
 
+    /** The number typed, when it reads like a weight from the scale but is about to be counted in breasts or bowls. */
+    val probablyGrams: Double?
+        get() = quantity?.takeIf { !measure.isWeight && it >= 10 && (it >= 50 || it * measure.grams > 2_500) }
+
     /** The same food weighed the other way, such as 75 g dry for 150 g boiled. */
     val equivalent: Pair<FoodState, Double>?
         get() {
@@ -60,6 +64,9 @@ sealed interface PortionScreenState {
 
 class PortionViewModel(private val app: AppContainer, private val key: String, target: Target, private val entryId: Long) : ViewModel() {
     private val writer = TargetWriter(app)
+
+    /** Set once saving or deleting starts, so a second tap can't log the food twice. */
+    private var closing = false
     private val _state = MutableStateFlow<PortionScreenState>(PortionScreenState.Loading)
     val state: StateFlow<PortionScreenState> = _state
 
@@ -93,7 +100,8 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
             // If the measure no longer exists, the weight still does.
             return PortionState(food, state, measures, remembered ?: measures.first(), Amounts.format(if (remembered != null) previous.quantity else previous.grams), target)
         }
-        val natural = measures.firstOrNull { it.id.startsWith("piece:") } ?: measures.firstOrNull { it.id == "serving" }
+        val pieces = measures.filter { it.id.startsWith("piece:") }
+        val natural = pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == "serving" }
         return PortionState(food, state, measures, natural ?: measures.first(), if (natural != null) "1" else "100", target)
     }
 
@@ -125,6 +133,9 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
         current.copy(measure = measure, amount = if (measure.isWeight) Amounts.grams(current.portion?.grams ?: 100.0) else "1")
     }
 
+    /** Keeps the number and counts it in grams. */
+    fun useAsGrams() = edit { it.copy(measure = it.measures.first()) }
+
     fun setMeal(meal: MealSlotEntity) = edit { it.copy(target = it.target.copy(mealId = meal.id)) }
 
     fun setFavourite(favourite: Boolean) {
@@ -138,6 +149,8 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
     fun save(then: () -> Unit) {
         val current = (_state.value as? PortionScreenState.Ready)?.value ?: return
         val portion = current.portion ?: return
+        if (closing) return
+        closing = true
         // Outlives this screen, which closes straight away.
         app.scope.launch {
             val editing = current.editing
@@ -153,9 +166,11 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
 
     fun delete(then: () -> Unit) {
         val entry = (_state.value as? PortionScreenState.Ready)?.value?.editing ?: return
+        if (closing) return
+        closing = true
         app.scope.launch {
             app.diary.delete(entry)
-            app.messages.show("Removed ${entry.name}", "Undo") { app.diary.add(entry) }
+            app.messages.show("Removed ${entry.name}", "Undo") { app.diary.restore(entry) }
         }
         then()
     }

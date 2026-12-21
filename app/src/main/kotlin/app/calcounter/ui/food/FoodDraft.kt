@@ -1,5 +1,6 @@
 package app.calcounter.ui.food
 
+import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
@@ -87,10 +88,11 @@ data class FoodDraft(
 
         private fun show(value: Double?) = value?.let(Amounts::format).orEmpty()
 
+        /** Shipped lab data and photo estimates stay as they are; changing one makes a separate food of the user's own. */
         fun of(food: Food): FoodDraft {
             val n = food.defaultState.per100
             return FoodDraft(
-                key = food.key, name = food.name, brand = food.brand.orEmpty(), barcode = food.barcode.orEmpty(), isLiquid = food.isLiquid,
+                key = food.key.takeIf { it.startsWith("own:") || it.startsWith(FoodCatalog.PRODUCT) }, name = food.name, brand = food.brand.orEmpty(), barcode = food.barcode.orEmpty(), isLiquid = food.isLiquid,
                 kcal = show(n.kcal), fat = show(n.fat), saturates = show(n.saturates), carbs = show(n.carbs), sugar = show(n.sugar),
                 fibre = show(n.fibre), protein = show(n.protein), salt = show(n.salt),
                 servingGrams = show(food.servingGrams), packGrams = show(food.packGrams), fromLabel = food.defaultState.provenance == Provenance.Label,

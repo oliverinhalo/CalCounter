@@ -71,7 +71,7 @@ fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onNewMeal
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("New meal", onNewMeal, Modifier.weight(1f), icon = R.drawable.ic_skillet)
                     SecondaryButton("New food", navigation.newFood, Modifier.weight(1f), icon = R.drawable.ic_edit)
                 }

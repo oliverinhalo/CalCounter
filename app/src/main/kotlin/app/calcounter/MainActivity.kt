@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import app.calcounter.data.settings.Settings
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
             app.settings.update { it.copy(lastUpdateCheck = now) }
             if (update != null) {
                 app.messages.show("Version ${update.version} is ready", "Download") {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
         } catch (_: IOException) {

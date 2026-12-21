@@ -68,6 +68,8 @@ import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.label
 import app.calcounter.ui.stateTag
 import app.calcounter.ui.theme.Figures
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 
 data class AddNavigation(
     val back: () -> Unit,
@@ -86,7 +88,10 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
     // Offline results come first; the network is only used by itself when they're nearly empty.
     LaunchedEffect(search.answered) {
-        if (search.answered.length >= 3 && search.answered == search.query && search.results.size < 3) viewModel.searchOnline()
+        if (search.answered.length < 3 || search.answered != search.query || search.results.size >= 3) return@LaunchedEffect
+        // Open Food Facts allows ten searches a minute, so wait until the typing stops.
+        delay(ONLINE_PAUSE_MS)
+        viewModel.searchOnline()
     }
     AddContent(
         target, meals, search, shelves, mealKcal, focusSearch, navigation,
@@ -96,6 +101,8 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
         ),
     )
 }
+
+private const val ONLINE_PAUSE_MS = 700L
 
 data class AddActions(
     val query: (String) -> Unit = {},
@@ -142,7 +149,7 @@ private fun Header(target: Target, meals: List<MealSlotEntity>, mealKcal: Double
                 ) {
                     Text(meals.find { it.id == target.mealId }?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
                     AppIcon(R.drawable.ic_expand_more, null)
-                    if (target.day != java.time.LocalDate.now()) {
+                    if (target.day != LocalDate.now()) {
                         Text(target.day.label(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

@@ -41,6 +41,9 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
 
     suspend fun add(entry: DiaryEntryEntity): Long = diary.insert(entry).also { changed(entry.date) }
 
+    /** Undoes a deletion. A new id keeps the list from treating it as the row that was just swiped away. */
+    suspend fun restore(entry: DiaryEntryEntity): Long = add(entry.copy(id = 0))
+
     suspend fun addAll(entries: List<DiaryEntryEntity>) {
         diary.insertAll(entries)
         changed(*entries.map { it.date }.toLongArray())

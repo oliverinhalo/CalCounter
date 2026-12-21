@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasurePrecision
@@ -89,11 +90,12 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.title
 
-data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val editFood: (String) -> Unit)
+data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val editFood: (Food) -> Unit)
 
 data class PortionActions(
     val setState: (FoodState) -> Unit = {},
     val useEquivalent: () -> Unit = {},
+    val useAsGrams: () -> Unit = {},
     val setAmount: (String) -> Unit = {},
     val setMeasure: (Measure) -> Unit = {},
     val setMeal: (MealSlotEntity) -> Unit = {},
@@ -116,7 +118,7 @@ fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
         is PortionScreenState.Ready -> PortionContent(
             current.value, favourite, navigation,
             PortionActions(
-                viewModel::setState, viewModel::useEquivalent, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
+                viewModel::setState, viewModel::useEquivalent, viewModel::useAsGrams, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
                 viewModel::setFavourite, viewModel::calibrate, { viewModel.save(navigation.saved) }, { viewModel.delete(navigation.saved) },
             ),
         )
@@ -132,7 +134,7 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
             IconAction(R.drawable.ic_arrow_back, "Back", navigation.back)
             Box(Modifier.weight(1f))
             if (state.editing != null) IconAction(R.drawable.ic_delete, "Remove from diary", actions.delete)
-            if (!food.key.startsWith("meal:")) IconAction(R.drawable.ic_edit, "Edit this food", { navigation.editFood(food.key) })
+            if (!food.key.startsWith("meal:")) IconAction(R.drawable.ic_edit, "Edit this food", { navigation.editFood(food) })
             IconAction(
                 if (favourite) R.drawable.ic_star_fill else R.drawable.ic_star,
                 if (favourite) "Remove from favourites" else "Add to favourites", { actions.setFavourite(!favourite) },
@@ -216,7 +218,7 @@ private fun Plate(state: PortionState, actions: PortionActions) {
             ) {
                 AmountField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many")
                 Text(
-                    if (weight) (if (unit == "g") "grams" else "millilitres") else state.measure.label.lowercaseFirst(),
+                    if (weight) (if (unit == "g") "grams" else "millilitres") else (if (state.amount == "1") "" else "× ") + state.measure.label.lowercaseFirst(),
                     style = MaterialTheme.typography.titleMedium, color = colours.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2,
                 )
                 if (!weight && grams != null) {
@@ -224,21 +226,32 @@ private fun Plate(state: PortionState, actions: PortionActions) {
                 }
             }
         }
-        state.equivalent?.let { (other, otherGrams) ->
-            Row(
-                Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Use this weight instead", role = Role.Button, onClick = actions.useEquivalent)
-                    .heightIn(min = 44.dp).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Same as about", style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
-                Text("${Amounts.grams(otherGrams)} $unit ${other.label.orEmpty().lowercaseFirst()}", style = MaterialTheme.typography.titleSmall, color = colours.primary)
-            }
+        val typedGrams = state.probablyGrams
+        val equivalent = state.equivalent
+        if (typedGrams != null) {
+            PlateLink("Meant the weight?", "Use ${Amounts.grams(typedGrams)} $unit", actions.useAsGrams)
+        } else if (equivalent != null) {
+            val (other, otherGrams) = equivalent
+            PlateLink("Same as about", "${Amounts.grams(otherGrams)} $unit ${other.label.orEmpty().lowercaseFirst()}", actions.useEquivalent)
         }
         RulerDial(
             value = state.quantity ?: 0.0, step = step, max = if (weight) 2000.0 else 20.0,
             description = "Amount", valueText = "${state.amount} ${state.measure.label}",
             onChange = { actions.setAmount(Amounts.format(it)) }, spacing = if (weight) 11.dp else 17.dp,
         )
+    }
+}
+
+/** A one-tap correction to the amount on the plate. */
+@Composable
+private fun PlateLink(question: String, answer: String, onUse: () -> Unit) {
+    Row(
+        Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Use this weight instead", role = Role.Button, onClick = onUse)
+            .heightIn(min = 44.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(answer, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

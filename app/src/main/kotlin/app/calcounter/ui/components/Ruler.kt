@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,7 +111,7 @@ fun RulerDial(
     val spacingPx = with(LocalDensity.current) { spacing.toPx() }
     val report by rememberUpdatedState(onChange)
     var dragging by remember { mutableStateOf(false) }
-    var last by remember { mutableStateOf((value / step).roundToInt()) }
+    var last by remember { mutableIntStateOf((value / step).roundToInt()) }
     val position = remember { Animatable((value / step).toFloat()) }
     val end = (max / step).toFloat()
     LaunchedEffect(value, step) {

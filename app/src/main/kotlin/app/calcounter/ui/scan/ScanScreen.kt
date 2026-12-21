@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.settings.ThemeMode
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.LabelReading
 import app.calcounter.ui.components.EmptyState
@@ -68,6 +69,7 @@ import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.food.Choice
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.theme.CalCounterTheme
+import app.calcounter.ui.theme.Figures
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -176,7 +178,7 @@ data class ScanNavigation(
 )
 
 @Composable
-fun ScanScreen(viewModel: ScanViewModel, navigation: ScanNavigation) {
+fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: ScanNavigation) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val result by viewModel.result.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -203,10 +205,10 @@ fun ScanScreen(viewModel: ScanViewModel, navigation: ScanNavigation) {
 
     if (allowed) {
         // Controls sit on the camera picture, so they use the dark theme in both modes.
-        CalCounterTheme(mode = app.calcounter.data.settings.ThemeMode.Dark) {
+        CalCounterTheme(mode = ThemeMode.Dark) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 CameraPreview(viewModel.camera, viewModel::onBarcode, viewModel::onLabel)
-                CompositionLocalProvider(LocalContentColor provides Color.White) { Overlay(state, viewModel, navigation) }
+                CompositionLocalProvider(LocalContentColor provides Color.White) { Overlay(state, modes, viewModel, navigation) }
             }
         }
     } else {
@@ -223,7 +225,7 @@ fun ScanScreen(viewModel: ScanViewModel, navigation: ScanNavigation) {
 }
 
 @Composable
-private fun Overlay(state: ScanState, viewModel: ScanViewModel, navigation: ScanNavigation) {
+private fun Overlay(state: ScanState, modes: List<ScanMode>, viewModel: ScanViewModel, navigation: ScanNavigation) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(navigation.photo) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Shade).statusBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
@@ -251,7 +253,7 @@ private fun Overlay(state: ScanState, viewModel: ScanViewModel, navigation: Scan
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
-            Choice(ScanMode.entries.map { it.label }, state.mode.ordinal) { viewModel.setMode(ScanMode.entries[it]) }
+            Choice(modes.map { it.label }, modes.indexOf(state.mode)) { viewModel.setMode(modes[it]) }
         }
     }
 }
@@ -315,7 +317,7 @@ private fun Value(label: String, value: Double?, modifier: Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.small, color = if (value != null) MaterialTheme.colorScheme.primaryContainer else Color.White.copy(alpha = 0.12f), contentColor = Color.White) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall)
-            Text(value?.let(Amounts::format) ?: "–", style = app.calcounter.ui.theme.Figures.Small, maxLines = 1)
+            Text(value?.let(Amounts::format) ?: "–", style = Figures.Small, maxLines = 1)
         }
     }
 }

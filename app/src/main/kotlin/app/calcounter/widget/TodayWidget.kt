@@ -3,15 +3,17 @@ package app.calcounter.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
-import androidx.glance.ColorFilter
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -46,14 +48,21 @@ import app.calcounter.ui.number
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Energy left today, with one-tap search and scan. */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = (context.applicationContext as CalCounterApp).container
-        val total = app.diary.observeDay(LocalDate.now()).first().map { it.nutrients.toDomain() }.total()
-        val settings = app.settings.current()
-        provideContent { GlanceTheme { Content(total, settings) } }
+        val totals = app.diary.observeDay(LocalDate.now()).map { rows -> rows.map { it.nutrients.toDomain() }.total() }
+        val firstTotal = totals.first()
+        val firstSettings = app.settings.current()
+        provideContent {
+            // Collected here because an open widget session recomposes on update instead of starting over.
+            val total by totals.collectAsState(firstTotal)
+            val settings by app.settings.settings.collectAsState(firstSettings)
+            GlanceTheme { Content(total, settings) }
+        }
     }
 
     @Composable

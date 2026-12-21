@@ -1,5 +1,6 @@
 package app.calcounter.ui.meals
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,7 +113,7 @@ fun SavedMealScreen(viewModel: SavedMealViewModel, onBack: () -> Unit, onAddItem
         viewModel.onLeave()
         onBack()
     }
-    androidx.activity.compose.BackHandler(onBack = leave)
+    BackHandler(onBack = leave)
     state?.let { meal ->
         SavedMealContent(
             meal,

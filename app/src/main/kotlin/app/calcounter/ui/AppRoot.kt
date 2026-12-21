@@ -5,13 +5,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,24 +92,28 @@ sealed interface LaunchRequest {
     data class Scan(val mode: ScanMode) : LaunchRequest
 }
 
-@Serializable private data object DiaryRoute
-@Serializable private data object LibraryRoute
-@Serializable private data object TrendsRoute
-@Serializable private data object SettingsRoute
-@Serializable private data object GoalsRoute
-@Serializable private data object AboutRoute
-@Serializable private data class SavedMealRoute(val id: Long)
+// Not private: the serializer reads them by reflection, which fails on private classes.
+@Serializable internal data object DiaryRoute
+@Serializable internal data object LibraryRoute
+@Serializable internal data object TrendsRoute
+@Serializable internal data object SettingsRoute
+@Serializable internal data object GoalsRoute
+@Serializable internal data object AboutRoute
+@Serializable internal data class SavedMealRoute(val id: Long)
 
 // Targets are flattened into the routes that need one, because routes only take simple values.
-@Serializable private data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
-@Serializable private data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
-@Serializable private data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
-@Serializable private data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
-@Serializable private data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
+@Serializable internal data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
+@Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
+@Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
+@Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
+@Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
-/** @property thenLog opens the portion screen once saved; otherwise the editor just closes. */
+/**
+ * @property thenLog opens the portion screen once saved; otherwise the editor just closes.
+ * @property entryId the diary entry the food was opened from, so it is changed rather than logged a second time.
+ */
 @Serializable
-private data class EditorRoute(val key: String?, val draft: String, val thenLog: Boolean, val date: Long, val mealId: Long, val savedMealId: Long)
+internal data class EditorRoute(val key: String?, val draft: String, val thenLog: Boolean, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
 
 private class Tab(val route: Any, val label: String, val icon: Int, val selectedIcon: Int)
 
@@ -112,17 +124,20 @@ private val tabs = listOf(
     Tab(SettingsRoute, "Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
 )
 
+/** Single top, so a double tap doesn't open the same screen twice. */
+private fun NavController.open(route: Any) = navigate(route) { launchSingleTop = true }
+
 private fun NavController.add(target: Target, search: Boolean = false, query: String = "") =
-    navigate(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
+    open(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
 
 private fun NavController.portion(key: String, target: Target, entryId: Long = 0) =
-    navigate(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId))
+    open(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId))
 
 private fun NavController.scan(mode: ScanMode, target: Target, draft: FoodDraft = FoodDraft()) =
-    navigate(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
+    open(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
 
-private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(), key: String? = null, thenLog: Boolean = true) =
-    navigate(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId))
+private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(), key: String? = null, thenLog: Boolean = true, entryId: Long = 0) =
+    open(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId, entryId))
 
 @Composable
 fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Unit) {
@@ -138,27 +153,42 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
             }
         }
     }
-    LaunchedEffect(request) {
-        if (request == null) return@LaunchedEffect
-        onRequestTaken()
-        nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
-        val today = Target.today()
-        when (request) {
-            is LaunchRequest.Link -> nav.navigate(LinkRoute(request.link.url, request.link.shop, request.link.guessedName, today.date))
-            is LaunchRequest.Photo -> nav.navigate(PhotoRoute(request.uri.toString(), today.date, 0))
-            is LaunchRequest.Search -> nav.add(today, search = true, query = request.query)
-            is LaunchRequest.Scan -> nav.scan(request.mode, today)
-        }
-    }
     val destination = nav.currentBackStackEntryAsState().value?.destination
     val showTabs = tabs.any { destination?.hasRoute(it.route::class) == true }
     val isCamera = destination?.hasRoute<ScanRoute>() == true
+    val hasBottomButton = !showTabs && !isCamera && destination?.hasRoute<AddRoute>() != true
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbars) },
+        snackbarHost = {
+            // Clear of the keyboard and of the button along the bottom, so the next food can be added straight away.
+            SnackbarHost(
+                snackbars,
+                Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                    .padding(bottom = if (hasBottomButton) 74.dp else 0.dp),
+            )
+        },
         bottomBar = { if (showTabs) TabBar(nav) },
-        contentWindowInsets = if (isCamera) androidx.compose.foundation.layout.WindowInsets(0) else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = if (isCamera) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { Screens(app, nav) }
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            Screens(app, nav)
+            // After Screens, because the navigation graph only exists once that has been composed.
+            LaunchedEffect(request) {
+                if (request == null) return@LaunchedEffect
+                onRequestTaken()
+                nav.follow(request)
+            }
+        }
+    }
+}
+
+private fun NavHostController.follow(request: LaunchRequest) {
+    popBackStack(graph.findStartDestination().id, inclusive = false)
+    val today = Target.today()
+    when (request) {
+        is LaunchRequest.Link -> open(LinkRoute(request.link.url, request.link.shop, request.link.guessedName, today.date))
+        is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
+        is LaunchRequest.Search -> add(today, search = true, query = request.query)
+        is LaunchRequest.Scan -> scan(request.mode, today)
     }
 }
 
@@ -184,7 +214,10 @@ private fun TabBar(nav: NavHostController) {
 
 @Composable
 private fun Screens(app: AppContainer, nav: NavHostController) {
-    val back: () -> Unit = { nav.popBackStack() }
+    // A screen that is already closing ignores further taps; otherwise a double tap would close the one below as well.
+    val back: () -> Unit = {
+        if (nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
+    }
     NavHost(
         nav, DiaryRoute, Modifier.fillMaxSize(),
         enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(90)) },
@@ -210,7 +243,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             LibraryScreen(
                 viewModel { LibraryViewModel(app) },
                 LibraryNavigation(
-                    meal = { nav.navigate(SavedMealRoute(it)) }, log = { nav.portion(it, Target.today()) },
+                    meal = { nav.open(SavedMealRoute(it)) }, log = { nav.portion(it, Target.today()) },
                     food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
                 ),
             )
@@ -225,7 +258,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         }
         composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.navigate(GoalsRoute) }, onAbout = { nav.navigate(AboutRoute) })
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute) }, onAbout = { nav.open(AboutRoute) })
         }
         composable<GoalsRoute> {
             val settings = app.settings.settings.collectAsStateWithLifecycle(null).value
@@ -266,11 +299,11 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                     back = back,
                     saved = {
                         nav.previousBackStackEntry?.savedStateHandle?.set(LOGGED, true)
-                        back()
+                        nav.popBackStack()
                     },
                     editFood = {
                         nav.popBackStack()
-                        nav.editor(target, key = it)
+                        nav.editor(target, FoodDraft.of(it), entryId = route.entryId)
                     },
                 ),
             )
@@ -279,17 +312,19 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val route = entry.toRoute<EditorRoute>()
             val target = Target(route.date, route.mealId, route.savedMealId)
             val model = viewModel { FoodEditorViewModel(app, createSavedStateHandle(), Json.decodeFromString(route.draft), route.key) }
+            val scanned by entry.savedStateHandle.getStateFlow<String?>(SCANNED, null).collectAsStateWithLifecycle()
+            LaunchedEffect(scanned) {
+                scanned?.let { model.update(Json.decodeFromString(it)) }
+                entry.savedStateHandle[SCANNED] = null
+            }
             FoodEditorScreen(
                 model, back,
-                onScanLabel = {
-                    nav.popBackStack()
-                    nav.scan(ScanMode.Label, target, model.draft)
-                },
+                onScanLabel = { nav.scan(ScanMode.Label, target, model.draft) },
                 onSaved = {
                     nav.popBackStack()
-                    if (route.thenLog) nav.portion(it, target)
+                    if (route.thenLog) nav.portion(it, target, route.entryId)
                 },
-                onDeleted = back,
+                onDeleted = { nav.popBackStack() },
             )
         }
         composable<ScanRoute> { entry ->
@@ -297,11 +332,17 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val target = Target(route.date, route.mealId, route.savedMealId)
             ScanScreen(
                 viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft)) },
+                // A photo is logged as several diary entries, which isn't what an ingredient or a label needs.
+                modes = if (target.isDiary && nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() != true) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
                 ScanNavigation(
                     back = back,
                     found = { nav.popBackStack(); nav.portion(it, target) },
-                    label = { nav.popBackStack(); nav.editor(target, it) },
-                    photo = { nav.popBackStack(); nav.navigate(PhotoRoute(it.toString(), target.date, target.mealId)) },
+                    label = { draft ->
+                        nav.popBackStack()
+                        val editor = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
+                        if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else nav.editor(target, draft)
+                    },
+                    photo = { nav.popBackStack(); nav.open(PhotoRoute(it.toString(), target.date, target.mealId)) },
                     search = { nav.popBackStack(); nav.add(target, search = true) },
                 ),
             )
@@ -310,8 +351,8 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val route = entry.toRoute<PhotoRoute>()
             val load = rememberPhotoLoader()
             PhotoScreen(
-                viewModel { PhotoViewModel(app, Uri.parse(route.uri), load, Target(route.date, route.mealId)) },
-                onBack = back, onSaved = back, onSettings = { nav.navigate(SettingsRoute) },
+                viewModel { PhotoViewModel(app, route.uri.toUri(), load, Target(route.date, route.mealId)) },
+                onBack = back, onSaved = { nav.popBackStack() }, onSettings = { nav.open(SettingsRoute) },
             )
         }
         composable<LinkRoute> { entry ->
@@ -334,3 +375,4 @@ private fun NavHostController.showDay(day: LocalDate) {
 
 private const val LOGGED = "logged"
 private const val DAY = "day"
+private const val SCANNED = "scanned"

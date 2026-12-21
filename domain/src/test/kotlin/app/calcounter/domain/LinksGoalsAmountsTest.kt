@@ -2,11 +2,20 @@ package app.calcounter.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinksGoalsAmountsTest {
+    @Test
+    fun `a page keeps its identity without tracking but not without its product number`() {
+        fun identity(url: String) = SharedLink.parse(url)!!.identity
+        assertEquals(identity("https://www.ocado.com/products/beans-123"), identity("https://www.ocado.com/products/beans-123/?utm_source=app&srsltid=x#reviews"))
+        assertNotEquals(identity("https://shop.example/item?id=1"), identity("https://shop.example/item?id=2"))
+        assertEquals(identity("https://shop.example/item?a=1&id=2"), identity("https://shop.example/item?id=2&a=1"))
+    }
+
     @Test
     fun `an Ocado link gives shop and name`() {
         val link = SharedLink.parse("Check out Heinz Baked Beans 415g https://www.ocado.com/products/heinz-baked-beans-12345011")!!

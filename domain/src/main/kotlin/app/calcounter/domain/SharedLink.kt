@@ -9,7 +9,16 @@ import kotlinx.serialization.json.contentOrNull
 
 /** Text shared from a shop's app or a browser. */
 data class SharedLink(val url: String, val shop: String, val guessedName: String?) {
+    /** The page without tracking extras. Some shops name the product in the query, so the rest of it counts. */
+    val identity: String
+        get() {
+            val page = url.substringBefore('#')
+            val query = page.substringAfter('?', "").split('&').filter { it.isNotEmpty() && !tracking.containsMatchIn(it) }.sorted()
+            return page.substringBefore('?').trimEnd('/') + if (query.isEmpty()) "" else query.joinToString("&", "?")
+        }
+
     companion object {
+        private val tracking = Regex("^(utm_|gclid|gbraid|wbraid|fbclid|msclkid|srsltid|ref=|source=|share|cmpid|_ga)", RegexOption.IGNORE_CASE)
         private val urlPattern = Regex("https?://[^\\s<>\"]+")
         private val shops = mapOf(
             "ocado" to "Ocado", "tesco" to "Tesco", "sainsburys" to "Sainsbury's", "waitrose" to "Waitrose",

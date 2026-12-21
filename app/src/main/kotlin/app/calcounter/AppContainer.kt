@@ -27,7 +27,7 @@ import okhttp3.OkHttpClient
 
 /** Creates and holds the app's single instances. Built by hand: there are few of them and it keeps start-up fast. */
 class AppContainer(
-    private val context: Context,
+    val context: Context,
     val database: DiaryDatabase = DiaryDatabase.create(context),
     val catalog: FoodCatalog = FoodCatalog.fromAssets(context, BuildConfig.VERSION_CODE),
 ) {

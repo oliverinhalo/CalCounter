@@ -22,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +61,7 @@ import app.calcounter.ui.TargetWriter
 import app.calcounter.ui.components.AppBar
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.StateTag
@@ -108,6 +108,7 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
     private val _state = MutableStateFlow(PhotoState())
     val state: StateFlow<PhotoState> = _state
     private var running: Job? = null
+    private var saved = false
 
     init {
         viewModelScope.launch {
@@ -151,6 +152,8 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
 
     fun save(then: () -> Unit) {
         val chosen = _state.value.guesses.orEmpty().filter { it.included }
+        if (saved) return
+        saved = true
         app.scope.launch {
             val meal = TargetWriter(app).meal(target) ?: return@launch
             val now = System.currentTimeMillis()
@@ -261,8 +264,8 @@ private fun GuessRow(guess: Guess, onChange: (Guess) -> Unit) {
         }
         if (guess.included) {
             val top = (item.gramsHigh * 1.6).coerceAtLeast(20.0).toFloat()
-            Slider(
-                guess.grams.toFloat(), { onChange(guess.copy(grams = snap(it))) }, valueRange = 1f..top,
+            ValueSlider(
+                guess.grams.toFloat(), { onChange(guess.copy(grams = snap(it))) }, 1f..top,
                 modifier = Modifier.padding(start = 12.dp).semantics {
                     contentDescription = "Weight of ${item.name}"
                     stateDescription = "${guess.grams.roundToInt()} grams"

@@ -1,5 +1,6 @@
 package app.calcounter.ui.settings
 
+import android.database.SQLException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -55,13 +55,16 @@ import app.calcounter.data.settings.ExtraNutrient
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.domain.Amounts
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.SwitchRow
 import app.calcounter.ui.food.Choice
+import app.calcounter.widget.TodayWidget
 import java.io.IOException
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -136,7 +139,11 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun exportCsv(uri: Uri) = file("Spreadsheet saved") { app.backup.exportCsv(uri) }
 
-    fun restore(uri: Uri) = file("Backup restored") { app.backup.importFrom(uri) }
+    fun restore(uri: Uri) = file("Backup restored") {
+        app.backup.importFrom(uri)
+        app.healthSync.syncRecent()
+        TodayWidget.refresh(app.context)
+    }
 
     private fun file(done: String, work: suspend () -> Unit) {
         app.scope.launch {
@@ -149,6 +156,8 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
                 "That file couldn't be opened"
             } catch (_: IllegalArgumentException) {
                 "That isn't a CalCounter backup"
+            } catch (_: SQLException) {
+                "That backup is damaged. Nothing was changed."
             }
             app.messages.show(message)
         }
@@ -235,7 +244,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
         item {
             ActionRow(
                 "Daily goals", actions.goals, icon = R.drawable.ic_tune,
-                body = "${settings.goalKcal} kcal, protein ${settings.goalProtein} g, carbs ${settings.goalCarbs} g, fat ${settings.goalFat} g",
+                body = "${Amounts.wholeNumber(settings.goalKcal.toDouble())} kcal, protein ${settings.goalProtein} g, carbs ${settings.goalCarbs} g, fat ${settings.goalFat} g",
             )
         }
 
@@ -303,8 +312,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
         if (state.hasClaudeKey) item { ActionRow("Remove Claude key", actions.removeClaudeKey) }
         item {
             Labelled("Your dinner plate is ${settings.plateCm} cm across") {
-                Slider(
-                    settings.plateCm.toFloat(), { value -> change { it.copy(plateCm = value.roundToInt()) } }, valueRange = 18f..34f, steps = 15,
+                ValueSlider(
+                    settings.plateCm.toFloat(), { value -> change { it.copy(plateCm = value.roundToInt()) } }, 18f..34f, steps = 15,
                     modifier = Modifier.semantics { contentDescription = "Plate size"; stateDescription = "${settings.plateCm} centimetres" },
                 )
                 Text("Measure it once. It gives the estimate its sense of scale.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

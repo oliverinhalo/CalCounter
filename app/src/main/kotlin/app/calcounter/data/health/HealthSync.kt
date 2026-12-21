@@ -54,8 +54,15 @@ class HealthSync(
 
     suspend fun status(): HealthStatus {
         val client = client() ?: return HealthStatus.Unavailable
-        val granted = client.permissionController.getGrantedPermissions().containsAll(permissions)
-        return if (granted) HealthStatus.Ready else HealthStatus.NeedsPermission
+        val granted = try {
+            client.permissionController.getGrantedPermissions()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Health Connect is a separate process that can be updating or restarting.
+            emptySet()
+        }
+        return if (granted.containsAll(permissions)) HealthStatus.Ready else HealthStatus.NeedsPermission
     }
 
     /** Notes that [dates] changed and schedules a write a few seconds later, so a burst of edits is written once. */

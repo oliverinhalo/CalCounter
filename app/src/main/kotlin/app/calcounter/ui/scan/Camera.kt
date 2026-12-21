@@ -1,6 +1,8 @@
 package app.calcounter.ui.scan
 
 import android.content.Context
+import android.util.Size
+import androidx.annotation.Keep
 import androidx.annotation.OptIn
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
@@ -51,6 +53,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
+@Keep
 enum class ScanMode(val label: String) { Barcode("Barcode"), Label("Label"), Photo("Photo") }
 
 /** Owns the camera while the scan screen is open. */
@@ -147,7 +150,7 @@ class CameraController(private val labels: LabelReader) {
     }
 
     private fun resolution(width: Int, height: Int) = ResolutionSelector.Builder()
-        .setResolutionStrategy(ResolutionStrategy(android.util.Size(width, height), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
+        .setResolutionStrategy(ResolutionStrategy(Size(width, height), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
 }
 
 @Composable

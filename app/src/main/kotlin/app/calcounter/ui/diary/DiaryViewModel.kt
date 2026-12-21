@@ -46,8 +46,11 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
     /** Moves on to the new day when the app is reopened after midnight, unless another day was being looked at. */
     fun onResume() {
         val now = LocalDate.now()
+        if (now == today.value) return
         if (date.value == today.value) date.value = now
         today.value = now
+        // Meals planned for today can be shared now that the day has come.
+        app.healthSync.schedule()
     }
 
     fun show(day: LocalDate) {
@@ -57,7 +60,7 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
     fun delete(entry: DiaryEntryEntity) {
         viewModelScope.launch {
             diary.delete(entry)
-            app.messages.show("Removed ${entry.name}", "Undo") { diary.add(entry) }
+            app.messages.show("Removed ${entry.name}", "Undo") { diary.restore(entry) }
         }
     }
 

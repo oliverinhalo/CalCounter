@@ -54,6 +54,8 @@ private val Pace.label
         Pace.Gain -> "Gain 0.5 kg a week"
     }
 
+private val KCAL_RANGE = 800..10_000
+
 /** Sets the daily goals, worked out from a few body measurements or typed in. */
 @Composable
 fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSave: (Goals) -> Unit) {
@@ -82,7 +84,7 @@ fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSa
         }
     }
     val typed = listOf(kcal, protein, carbs, fat).map { Amounts.parse(it)?.toInt() }
-    val goals = if (typed.all { it != null } && typed[0]!! in 800..10_000) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
+    val goals = if (typed.all { it != null } && typed[0]!! in KCAL_RANGE) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
 
     Column(Modifier.fillMaxSize().imePadding()) {
         AppBar(if (isFirstRun) "Welcome to CalCounter" else "Daily goals", onBack)
@@ -113,7 +115,11 @@ fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSa
             }
             if (tab == 1 || suggestion != null) {
                 Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberField(kcal, { kcal = it }, "Energy a day", Modifier.fillMaxWidth(), "kcal")
+                    val kcalWrong = typed[0]?.let { it in KCAL_RANGE } != true
+                    NumberField(
+                        kcal, { kcal = it }, "Energy a day", Modifier.fillMaxWidth(), "kcal",
+                        isError = kcalWrong, supporting = if (kcalWrong) "Between 800 and 10,000, without a comma" else null,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumberField(protein, { protein = it }, "Protein", Modifier.weight(1f), "g")
                         NumberField(carbs, { carbs = it }, "Carbs", Modifier.weight(1f), "g")

@@ -33,7 +33,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
-import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.components.AppBar
@@ -51,13 +50,12 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     var draft: FoodDraft by mutableStateOf(saved.get<String>(DRAFT)?.let { Json.decodeFromString(it) } ?: initial)
         private set
 
+    /** Set once saving or deleting starts, so a second tap does nothing. */
+    private var closing = false
+
     init {
         if (foodKey != null && !saved.contains(DRAFT)) viewModelScope.launch {
-            app.foods.get(foodKey)?.let { food ->
-                val loaded = FoodDraft.of(food)
-                // Shipped lab data stays as it is; changing it makes a separate food of the user's own.
-                update(if (foodKey.startsWith(FoodCatalog.STAPLE)) loaded.copy(key = null) else loaded)
-            }
+            app.foods.get(foodKey)?.let { update(FoodDraft.of(it)) }
         }
     }
 
@@ -68,6 +66,8 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
 
     fun save(then: (String) -> Unit) {
         val food = draft.toFood() ?: return
+        if (closing) return
+        closing = true
         viewModelScope.launch {
             app.foods.save(food)
             then(food.key)
@@ -75,6 +75,8 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     }
 
     fun delete(key: String, then: () -> Unit) {
+        if (closing) return
+        closing = true
         viewModelScope.launch {
             val food = app.foods.get(key)
             app.foods.deleteOwn(key)

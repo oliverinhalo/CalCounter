@@ -108,7 +108,7 @@ fun TrendsContent(state: TrendsState, onSpan: (Span) -> Unit, onDay: (LocalDate)
     val unit = LocalEnergyUnit.current
     Column(Modifier.fillMaxSize()) {
         Text("Trends", Modifier.padding(horizontal = Gutter, vertical = 14.dp), style = MaterialTheme.typography.titleLarge)
-        Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = 14.dp)) { onSpan(Span.entries[it]) }
+        Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = Gutter)) { onSpan(Span.entries[it]) }
         if (state.days.isEmpty()) {
             EmptyState("Nothing logged in this time", "Your daily energy and averages appear here once you've logged some food.")
             return@Column

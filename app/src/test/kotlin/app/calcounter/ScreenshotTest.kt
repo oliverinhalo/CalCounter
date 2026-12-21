@@ -129,7 +129,7 @@ class ScreenshotTest {
     @Test
     fun diaryOver() = shoot("diary-over") {
         DiaryContent(
-            DiaryState(today.minusDays(1), today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 1100)),
+            DiaryState(today.minusDays(1), today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 900)),
             DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
         )
     }

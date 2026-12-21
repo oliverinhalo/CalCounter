@@ -28,7 +28,7 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
         if (items.isEmpty() || finishedGrams <= 0) return null
         return Food(
             key = key,
-            name = entity.name,
+            name = entity.name.ifBlank { "Unnamed meal" },
             category = "MR",
             states = listOf(
                 FoodState(

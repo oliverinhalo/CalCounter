@@ -3,6 +3,7 @@ package app.calcounter.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -101,7 +102,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         )
     }
 
-    private fun write(p: androidx.datastore.preferences.core.MutablePreferences, s: Settings) {
+    private fun write(p: MutablePreferences, s: Settings) {
         p[SETUP] = s.setupDone
         p[KCAL] = s.goalKcal
         p[PROTEIN] = s.goalProtein
