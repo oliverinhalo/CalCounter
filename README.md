@@ -3,7 +3,7 @@
 A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and UK food.
 
 <p>
-  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,153 kcal left, with the week, macros and breakfast below">
+  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,074 kcal left, with the week, macros and breakfast below">
   <img src="docs/screenshots/meal.webp" width="200" alt="One typed line read as grilled chicken, boiled rice and a 300 kcal dessert, ready to add together">
   <img src="docs/screenshots/minimal.webp" width="200" alt="The same diary with just numbers, one line per food">
   <img src="docs/screenshots/search.webp" width="200" alt="A search for apple: one row for all apples with its brands and kinds underneath, then apple pie, juice and crumble">
