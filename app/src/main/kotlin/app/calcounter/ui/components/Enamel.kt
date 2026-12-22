@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -204,9 +205,13 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
     }
 }
 
-/** A food on a white enamel plate with a cobalt rim. Only decoration: the food's name is always next to it. */
+/** A food on its plate. Only decoration: the food's name is always next to it. */
 @Composable
-fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = 46.dp) {
+fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = 46.dp) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f)) }
+
+/** White enamel with a cobalt rim. */
+@Composable
+fun Plate(modifier: Modifier = Modifier, size: Dp = 46.dp, content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current
     val rim = if (look.isDark) Color(0xFF5B7BEA) else MaterialTheme.colorScheme.primary
     val plate = if (look.isDark) Color(0xFFEEF2FB) else Color.White
@@ -219,6 +224,6 @@ fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = 46
             drawCircle(well, radius = this.size.minDimension * 0.4f)
             drawCircle(rim, radius = (this.size.minDimension - line) / 2, style = Stroke(line))
         }
-        Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f))
+        content()
     }
 }

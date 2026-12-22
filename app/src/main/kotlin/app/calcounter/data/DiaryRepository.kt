@@ -6,6 +6,7 @@ import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.toColumns
+import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthSync
 import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
@@ -151,7 +152,7 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     }
 
     private suspend fun changed(vararg dates: Long) {
-        health.onDaysChanged(dates.toList())
+        health.onDaysChanged(HealthLink.Meals, dates.toList())
         onChanged()
     }
 

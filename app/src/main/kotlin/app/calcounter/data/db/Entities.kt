@@ -10,9 +10,11 @@ import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.CookingPlan
+import app.calcounter.domain.Exercise
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WeighIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -169,6 +171,38 @@ data class SavedMealItemEntity(
 @Serializable
 @Entity(tableName = "suggestion", primaryKeys = ["trigger", "candidate"])
 data class SuggestionEntity(val trigger: String, val candidate: String, val shown: Int, val taken: Int)
+
+/** Someone's weight on one day. The latest weigh-in of a day replaces the earlier ones. */
+@Serializable
+@Entity(tableName = "weigh_in")
+data class WeighInEntity(
+    @PrimaryKey val date: Long,
+    val kg: Double,
+    val takenAt: Long,
+    /** The app it was read from through Health Connect; null when it was typed in here. */
+    val source: String? = null,
+) {
+    fun toDomain() = WeighIn(date, kg)
+}
+
+/** All the water drunk in a day. */
+@Serializable
+@Entity(tableName = "water")
+data class WaterEntity(@PrimaryKey val date: Long, val ml: Int)
+
+@Serializable
+@Entity(tableName = "exercise", indices = [Index("date")])
+data class ExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val kind: Exercise,
+    val minutes: Int,
+    /** On top of what resting would have burned in that time. */
+    val kcal: Double,
+    val startedAt: Long,
+    /** The app that recorded it; null when it was typed in here. */
+    val source: String? = null,
+)
 
 /** A day whose totals still have to be written to Health Connect. */
 @Entity(tableName = "health_pending")

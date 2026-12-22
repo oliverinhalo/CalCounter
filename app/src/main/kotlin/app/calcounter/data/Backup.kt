@@ -5,12 +5,15 @@ import android.net.Uri
 import app.calcounter.data.db.CalibrationEntity
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.FavouriteEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.OwnFoodEntity
 import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.db.SuggestionEntity
+import app.calcounter.data.db.WaterEntity
+import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.Amounts
@@ -36,6 +39,9 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         val savedMeals: List<SavedMealEntity>,
         val savedMealItems: List<SavedMealItemEntity>,
         val suggestions: List<SuggestionEntity> = emptyList(),
+        val weighIns: List<WeighInEntity> = emptyList(),
+        val water: List<WaterEntity> = emptyList(),
+        val exercise: List<ExerciseEntity> = emptyList(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -48,7 +54,7 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
             Contents(
                 settings = settings.current(), mealSlots = dao.mealSlots(), diary = dao.diary(), ownFoods = dao.ownFoods(),
                 calibrations = dao.calibrations(), favourites = dao.favourites(), savedMeals = dao.savedMeals(), savedMealItems = dao.savedMealItems(),
-                suggestions = dao.suggestions(),
+                suggestions = dao.suggestions(), weighIns = dao.weighIns(), water = dao.water(), exercise = dao.exercise(),
             ),
         )
     }
@@ -66,10 +72,12 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         require(contents.format <= FORMAT) { "Made by a newer version of CalCounter" }
         require(contents.mealSlots.isNotEmpty()) { "No meals in backup" }
         with(contents) {
-            database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems, suggestions)
+            database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems, suggestions, weighIns, water, exercise)
         }
-        // Permissions don't travel with a backup, so sync has to be switched on again on this phone.
-        settings.update { current -> contents.settings.copy(healthSync = current.healthSync) }
+        // Permissions don't travel with a backup, so what is shared stays as it is on this phone.
+        settings.update { current ->
+            contents.settings.copy(healthSync = current.healthSync, healthBody = current.healthBody, healthExercise = current.healthExercise, lastHealthRead = 0)
+        }
     }
 
     /** One row per diary entry, for spreadsheets. */

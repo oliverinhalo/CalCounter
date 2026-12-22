@@ -1,6 +1,7 @@
 package app.calcounter.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -241,6 +242,85 @@ interface SuggestionDao {
     }
 }
 
+/** Weight, water and exercise. */
+@Dao
+interface BodyDao {
+    @Query("SELECT * FROM weigh_in WHERE date BETWEEN :from AND :to ORDER BY date")
+    fun observeWeighIns(from: Long, to: Long): Flow<List<WeighInEntity>>
+
+    /** The weight on [date], or else the latest one before it. */
+    @Query("SELECT * FROM weigh_in WHERE date <= :date ORDER BY date DESC LIMIT 1")
+    fun observeWeight(date: Long): Flow<WeighInEntity?>
+
+    @Query("SELECT * FROM weigh_in ORDER BY date DESC LIMIT 1")
+    suspend fun latestWeight(): WeighInEntity?
+
+    @Query("SELECT * FROM weigh_in WHERE date = :date")
+    suspend fun weighIn(date: Long): WeighInEntity?
+
+    /** Days with something typed in here that other apps don't know of. */
+    @Query("SELECT date FROM weigh_in WHERE source IS NULL AND date >= :from UNION SELECT date FROM water WHERE date >= :from")
+    suspend fun ownDates(from: Long): List<Long>
+
+    @Query("SELECT date FROM weigh_in WHERE source IS NULL")
+    suspend fun ownWeighInDates(): List<Long>
+
+    @Upsert
+    suspend fun saveWeights(rows: List<WeighInEntity>)
+
+    @Query("DELETE FROM weigh_in WHERE date = :date")
+    suspend fun deleteWeight(date: Long)
+
+    @Query("DELETE FROM weigh_in WHERE date >= :from AND source IS NOT NULL")
+    suspend fun forgetReadWeights(from: Long)
+
+    @Query("SELECT * FROM water WHERE date BETWEEN :from AND :to ORDER BY date")
+    fun observeWater(from: Long, to: Long): Flow<List<WaterEntity>>
+
+    @Query("SELECT * FROM water WHERE date = :date")
+    suspend fun water(date: Long): WaterEntity?
+
+    @Upsert
+    suspend fun saveWater(row: WaterEntity)
+
+    /** In one step, so that two quick taps add two glasses. */
+    @Transaction
+    suspend fun addWater(date: Long, ml: Int) = saveWater(WaterEntity(date, ((water(date)?.ml ?: 0) + ml).coerceAtLeast(0)))
+
+    @Query("SELECT * FROM exercise WHERE date BETWEEN :from AND :to ORDER BY startedAt, id")
+    fun observeExercise(from: Long, to: Long): Flow<List<ExerciseEntity>>
+
+    @Query("SELECT * FROM exercise WHERE date >= :from AND source IS NOT NULL ORDER BY startedAt, id")
+    suspend fun readExercise(from: Long): List<ExerciseEntity>
+
+    @Upsert
+    suspend fun saveExercise(row: ExerciseEntity): Long
+
+    @Insert
+    suspend fun insertExercise(rows: List<ExerciseEntity>)
+
+    @Query("DELETE FROM exercise WHERE id = :id")
+    suspend fun deleteExercise(id: Long)
+
+    @Query("DELETE FROM exercise WHERE date >= :from AND source IS NOT NULL")
+    suspend fun forgetReadExercise(from: Long)
+
+    /** Takes over what other apps recorded since [from]. What was typed in here is left alone. */
+    @Transaction
+    suspend fun replaceRead(from: Long, weights: List<WeighInEntity>?, exercise: List<ExerciseEntity>?) {
+        if (weights != null) {
+            forgetReadWeights(from)
+            val own = ownWeighInDates().toSet()
+            saveWeights(weights.filter { it.date !in own })
+        }
+        // Left as it is when nothing changed, so that its rows keep their ids.
+        if (exercise != null && exercise != readExercise(from).map { it.copy(id = 0) }) {
+            forgetReadExercise(from)
+            insertExercise(exercise)
+        }
+    }
+}
+
 /** Whole-table access for backup and restore. */
 @Dao
 interface BackupDao {
@@ -252,6 +332,9 @@ interface BackupDao {
     @Query("SELECT * FROM saved_meal") suspend fun savedMeals(): List<SavedMealEntity>
     @Query("SELECT * FROM saved_meal_item") suspend fun savedMealItems(): List<SavedMealItemEntity>
     @Query("SELECT * FROM suggestion") suspend fun suggestions(): List<SuggestionEntity>
+    @Query("SELECT * FROM weigh_in") suspend fun weighIns(): List<WeighInEntity>
+    @Query("SELECT * FROM water") suspend fun water(): List<WaterEntity>
+    @Query("SELECT * FROM exercise") suspend fun exercise(): List<ExerciseEntity>
 
     @Query("DELETE FROM meal_slot") suspend fun clearMealSlots()
     @Query("DELETE FROM diary_entry") suspend fun clearDiary()
@@ -261,6 +344,9 @@ interface BackupDao {
     @Query("DELETE FROM saved_meal") suspend fun clearSavedMeals()
     @Query("DELETE FROM saved_meal_item") suspend fun clearSavedMealItems()
     @Query("DELETE FROM suggestion") suspend fun clearSuggestions()
+    @Query("DELETE FROM weigh_in") suspend fun clearWeighIns()
+    @Query("DELETE FROM water") suspend fun clearWater()
+    @Query("DELETE FROM exercise") suspend fun clearExercise()
 
     @Insert suspend fun insertMealSlots(rows: List<MealSlotEntity>)
     @Insert suspend fun insertDiary(rows: List<DiaryEntryEntity>)
@@ -270,6 +356,9 @@ interface BackupDao {
     @Insert suspend fun insertSavedMeals(rows: List<SavedMealEntity>)
     @Insert suspend fun insertSavedMealItems(rows: List<SavedMealItemEntity>)
     @Insert suspend fun insertSuggestions(rows: List<SuggestionEntity>)
+    @Insert suspend fun insertWeighIns(rows: List<WeighInEntity>)
+    @Insert suspend fun insertWater(rows: List<WaterEntity>)
+    @Insert suspend fun insertExercise(rows: List<ExerciseEntity>)
 
     @Transaction
     suspend fun replaceAll(
@@ -281,6 +370,9 @@ interface BackupDao {
         savedMeals: List<SavedMealEntity>,
         savedMealItems: List<SavedMealItemEntity>,
         suggestions: List<SuggestionEntity>,
+        weighIns: List<WeighInEntity>,
+        water: List<WaterEntity>,
+        exercise: List<ExerciseEntity>,
     ) {
         clearMealSlots(); insertMealSlots(mealSlots)
         clearDiary(); insertDiary(diary)
@@ -290,6 +382,9 @@ interface BackupDao {
         clearSavedMeals(); insertSavedMeals(savedMeals)
         clearSavedMealItems(); insertSavedMealItems(savedMealItems)
         clearSuggestions(); insertSuggestions(suggestions)
+        clearWeighIns(); insertWeighIns(weighIns)
+        clearWater(); insertWater(water)
+        clearExercise(); insertExercise(exercise)
     }
 }
 
@@ -297,8 +392,10 @@ interface BackupDao {
     entities = [
         MealSlotEntity::class, DiaryEntryEntity::class, OwnFoodEntity::class, CalibrationEntity::class,
         FavouriteEntity::class, SavedMealEntity::class, SavedMealItemEntity::class, HealthPendingEntity::class, SuggestionEntity::class,
+        WeighInEntity::class, WaterEntity::class, ExerciseEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(CookingConverter::class)
 abstract class DiaryDatabase : RoomDatabase() {
@@ -308,6 +405,7 @@ abstract class DiaryDatabase : RoomDatabase() {
     abstract fun savedMeals(): SavedMealDao
     abstract fun health(): HealthDao
     abstract fun suggestions(): SuggestionDao
+    abstract fun body(): BodyDao
     abstract fun backup(): BackupDao
 
     companion object {

@@ -17,11 +17,13 @@ import app.calcounter.ui.components.Screen
 
 private val sections = listOf(
     "What stays on your phone" to
-        "Your diary, foods, meals and goals are stored on this phone. There is no account, no advertising and no tracking. " +
+        "Your diary, foods, meals, goals, weight, water and exercise are stored on this phone. There is no account, no advertising and no tracking. " +
         "Android may include them in your own Google backup if you have that switched on.",
     "Health Connect" to
-        "If you turn on sharing, CalCounter writes the energy and nutrients of each meal to Health Connect, so that Samsung Health and " +
-        "other apps you choose can read them. It doesn't read any of your health data. Turning sharing off stops new writes.",
+        "Nothing is exchanged until you switch it on in Settings, and each switch asks for its own permission. With them on, CalCounter writes the energy and " +
+        "nutrients of each meal, your weight and your water to Health Connect, so that Samsung Health and other apps you choose can read them. " +
+        "It reads weigh-ins and workouts from other apps, to show them in the diary and to work out what you burn. " +
+        "What it reads stays on this phone. Switching one off stops it from then on.",
     "Suggestions and usual meals" to
         "Foods that go together, usual meals and how you cook are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
     "When it goes online" to
@@ -36,6 +38,8 @@ private val sections = listOf(
     "Estimates" to
         "Cooked weights worked out from a label use typical yields, and photo weights are estimates. Both are marked as such wherever they appear. " +
         "CalCounter isn't medical advice.",
+    "Energy for exercise" to
+        "Without a measurement from a watch, exercise is worked out from the 2024 Adult Compendium of Physical Activities, your weight and the time.",
     "Typeface and icons" to "Archivo by Omnibus-Type, SIL Open Font Licence. Material Symbols by Google, Apache Licence 2.0.",
 )
 

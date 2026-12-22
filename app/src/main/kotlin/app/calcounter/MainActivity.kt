@@ -30,6 +30,8 @@ import app.calcounter.ui.LaunchRequest
 import app.calcounter.ui.scan.ScanMode
 import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.settings.GoalsStart
+import app.calcounter.ui.settings.saveGoals
 import app.calcounter.ui.theme.CalCounterTheme
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
@@ -59,9 +61,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val firstRun = FirstRun(loaded.view) { view -> app.scope.launch { app.settings.update { it.copy(view = view) } } }
                     Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
-                        GoalsScreen(loaded.goals, onBack = null, firstRun) { goals ->
-                            app.scope.launch { app.settings.update { it.withGoals(goals).copy(setupDone = true) } }
-                        }
+                        GoalsScreen(GoalsStart(loaded), onBack = null, firstRun) { chosen -> app.scope.launch { app.saveGoals(chosen) { it.copy(setupDone = true) } } }
                     }
                 }
             }

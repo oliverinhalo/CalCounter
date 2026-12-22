@@ -2,6 +2,18 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.3.0
+
+Weight, water and exercise, and a daily goal measured from your own diary.
+
+- **Weight.** Log it at the end of the day's diary. Trends draws the line through the daily ups and downs, says how fast you are really changing, and when you would reach your goal weight. Kilograms, pounds or stones.
+- **What you really use.** After two or three weeks of logging food and weight, Trends works out how much energy you use in a day, and can set your goal from it. No formula knows that as well.
+- **Water.** One tap adds a glass, in the size you choose.
+- **Exercise.** Pick what you did and for how long, and the energy is worked out for your weight, without what you'd have burned anyway. It only makes room in your goal if you ask for that.
+- **From Samsung Health and your watch.** Workouts and weigh-ins come in through Health Connect, each counted once even when two apps recorded it. Your weight and water can be shared the other way.
+- Goals can be worked out in feet and stones, remember your age and height, and no longer suggest more protein than is sensible for a high body weight.
+- Hide any of the three in Settings. If you turn on only one kind of sharing with Health Connect, the others no longer hold it up.
+
 ## 1.2.0
 
 Recipes, several barcodes at once, and changing many diary entries together.

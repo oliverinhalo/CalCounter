@@ -4,35 +4,26 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,17 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.SavedMealRepository
@@ -71,6 +57,7 @@ import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.ExtraNutrients
+import app.calcounter.ui.components.FigureField
 import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
@@ -87,7 +74,6 @@ import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
-import app.calcounter.ui.components.rememberAmountTyping
 import app.calcounter.ui.describe
 import app.calcounter.ui.label
 import app.calcounter.ui.lowercaseFirst
@@ -223,7 +209,7 @@ private fun Amount(state: PortionState, actions: PortionActions) {
     val grams = state.portion?.grams
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Row(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(8.dp)) {
-            AmountField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline())
+            FigureField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline())
             Text(
                 if (weight) unit else (if (state.amount == "1") "" else "× ") + state.measure.label.lowercaseFirst(), Modifier.alignByBaseline().weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -257,22 +243,6 @@ private fun AmountLink(question: String, answer: String, onUse: () -> Unit) {
         Text(question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(answer, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     }
-}
-
-@Composable
-private fun AmountField(amount: String, onChange: (String) -> Unit, label: String, modifier: Modifier) {
-    val focus = LocalFocusManager.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val typing = rememberAmountTyping(amount, onChange)
-    // Tapping selects everything, so typing a new weight replaces the old one.
-    LaunchedEffect(focused) { if (focused) typing.box.edit { selectAll() } }
-    BasicTextField(
-        typing.box, modifier.width(IntrinsicSize.Min).widthIn(min = 44.dp).semantics { contentDescription = label }, inputTransformation = typing.filter,
-        textStyle = (if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), lineLimits = TextFieldLineLimits.SingleLine, interactionSource = interaction,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), onKeyboardAction = { focus.clearFocus() },
-    )
 }
 
 @Composable

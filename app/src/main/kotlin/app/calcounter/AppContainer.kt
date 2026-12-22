@@ -2,6 +2,7 @@ package app.calcounter
 
 import android.content.Context
 import app.calcounter.data.Backup
+import app.calcounter.data.BodyRepository
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
@@ -9,6 +10,8 @@ import app.calcounter.data.MealReader
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
+import app.calcounter.data.health.HealthConnection
+import app.calcounter.data.health.HealthReader
 import app.calcounter.data.health.HealthSync
 import app.calcounter.data.photo.ClaudeEstimator
 import app.calcounter.data.photo.LabelReader
@@ -43,12 +46,15 @@ class AppContainer(
     val messages = Messages()
     val settings = SettingsStore(context)
     val secrets by lazy { SecretStore(context) }
-    val healthSync = HealthSync(context, database, settings)
+    val health = HealthConnection(context)
+    val healthSync = HealthSync(context, database, settings, health)
+    val healthReader by lazy { HealthReader(context, database, settings, onChanged = { TodayWidget.refresh(context) }, health) }
     val savedMeals = SavedMealRepository(database.savedMeals())
     val foods by lazy { FoodRepository(database, catalog, OpenFoodFacts(http), savedMeals) }
     val mealReader by lazy { MealReader(foods, settings) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
     val diary = DiaryRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
+    val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
     val backup by lazy { Backup(database, settings, context.contentResolver) }
     val labelReader by lazy { LabelReader() }
     val updates by lazy { Updates(http) }

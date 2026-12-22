@@ -34,6 +34,7 @@ fun EnergyUnit.text(kcal: Double): String = "${number(kcal)} $label"
 fun energy(kcal: Double): String = LocalEnergyUnit.current.text(kcal)
 
 private val dayAndMonth = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
+private val dayWithoutName = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
 private val withYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK)
 
 fun LocalDate.label(today: LocalDate = LocalDate.now()): String = when {
@@ -43,6 +44,12 @@ fun LocalDate.label(today: LocalDate = LocalDate.now()): String = when {
     abs(toEpochDay() - today.toEpochDay()) < 300 -> format(dayAndMonth)
     else -> format(withYear)
 }
+
+/** [label] for the middle of a sentence: "today", "yesterday", "Sat 19 Dec". */
+fun LocalDate.labelInside(today: LocalDate = LocalDate.now()): String = label(today).let { if (abs(toEpochDay() - today.toEpochDay()) <= 1) it.lowercaseFirst() else it }
+
+/** "27 Jan", or with the year when it is far off. For dates that are only roughly known. */
+fun LocalDate.aboutThen(today: LocalDate = LocalDate.now()): String = if (abs(toEpochDay() - today.toEpochDay()) < 300) format(dayWithoutName) else label(today)
 
 /** "150 g", "330 ml", "2 × Medium egg (116 g)", "½ × Large spoon (≈ 22 g)". */
 fun amountText(quantity: Double, measureId: String, measureLabel: String, grams: Double, isLiquid: Boolean): String {

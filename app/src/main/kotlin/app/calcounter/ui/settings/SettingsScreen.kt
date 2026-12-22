@@ -4,11 +4,13 @@ import android.database.SQLException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,7 +37,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Spacer
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -48,7 +49,10 @@ import app.calcounter.BuildConfig
 import app.calcounter.R
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
-import app.calcounter.data.health.HealthStatus
+import app.calcounter.data.health.HealthLink
+import app.calcounter.data.health.HealthState
+import app.calcounter.data.health.isOn
+import app.calcounter.data.health.with
 import app.calcounter.data.remote.AppUpdate
 import app.calcounter.data.settings.ClaudeModel
 import app.calcounter.data.settings.EnergyUnit
@@ -56,11 +60,14 @@ import app.calcounter.data.settings.ExtraNutrient
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
@@ -72,7 +79,6 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.ToggleChip
 import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.energy
-import app.calcounter.ui.components.Choice
 import app.calcounter.ui.theme.Look
 import app.calcounter.widget.TodayWidget
 import java.io.IOException
@@ -89,15 +95,14 @@ import kotlinx.serialization.SerializationException
 data class SettingsState(
     val settings: Settings,
     val meals: List<MealSlotEntity>,
-    val health: HealthStatus,
+    val health: HealthState,
     val hasClaudeKey: Boolean,
     val update: AppUpdate? = null,
 )
 
 class SettingsViewModel(private val app: AppContainer) : ViewModel() {
-    private val health = MutableStateFlow(HealthStatus.Unavailable)
+    private val health = MutableStateFlow(HealthState())
     private val update = MutableStateFlow<AppUpdate?>(null)
-    val healthPermissions = app.healthSync.permissions
 
     val state: StateFlow<SettingsState?> =
         combine(app.settings.settings, app.diary.observeMeals(), health, app.secrets.hasClaudeKey, update, ::SettingsState)
@@ -108,24 +113,24 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     }
 
     fun refreshHealth() {
-        viewModelScope.launch { health.value = app.healthSync.status() }
+        viewModelScope.launch { health.value = app.health.state() }
     }
 
-    /** Switches sync on and offers the last month, so Samsung Health isn't empty before today. */
-    fun onHealthPermission(granted: Boolean) {
+    /** Switches [link] on once Health Connect has been asked, and offers the last month so the other side isn't empty before today. */
+    fun onHealthAnswer(link: HealthLink) {
         viewModelScope.launch {
-            health.value = app.healthSync.status()
-            if (!granted) {
-                app.messages.show("Health Connect needs permission to receive your meals")
+            val state = app.health.state()
+            health.value = state
+            if (link !in state.allowed) {
+                app.messages.show(if (link == HealthLink.Exercise) "Health Connect needs permission to show your exercise" else "Health Connect needs permission to receive your ${if (link == HealthLink.Meals) "meals" else "weight and water"}")
                 return@launch
             }
-            app.settings.update { it.copy(healthSync = true) }
-            app.healthSync.syncRecent()
-            app.messages.show("Syncing the last 30 days")
+            app.settings.update { it.with(link, on = true) }
+            app.healthSync.syncRecent(link)
+            if (link != HealthLink.Meals) app.healthReader.read(now = true)
+            app.messages.show(if (link == HealthLink.Exercise) "Reading the last 30 days" else "Syncing the last 30 days")
         }
     }
-
-    fun setHealthSync(on: Boolean) = change { it.copy(healthSync = on) }
 
     fun saveMeal(slot: MealSlotEntity) {
         viewModelScope.launch { app.diary.saveMeal(slot) }
@@ -151,7 +156,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun restore(uri: Uri) = file("Backup restored") {
         app.backup.importFrom(uri)
-        app.healthSync.syncRecent()
+        HealthLink.entries.forEach { app.healthSync.syncRecent(it) }
         TodayWidget.refresh(app.context)
     }
 
@@ -189,7 +194,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
 data class SettingsActions(
     val change: ((Settings) -> Settings) -> Unit = {},
-    val healthSync: (Boolean) -> Unit = {},
+    val health: (HealthLink, Boolean) -> Unit = { _, _ -> },
     val goals: () -> Unit = {},
     val saveMeal: (MealSlotEntity) -> Unit = {},
     val deleteMeal: (MealSlotEntity) -> Unit = {},
@@ -206,9 +211,8 @@ data class SettingsActions(
 fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshHealth() }
-    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        viewModel.onHealthPermission(granted.containsAll(viewModel.healthPermissions))
-    }
+    var asked by rememberSaveable { mutableStateOf(HealthLink.Meals) }
+    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { viewModel.onHealthAnswer(asked) }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(viewModel::export) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(viewModel::exportCsv) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(viewModel::restore) }
@@ -218,8 +222,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: (
             current,
             SettingsActions(
                 change = viewModel::change,
-                healthSync = { on ->
-                    if (on) askHealth.launch(viewModel.healthPermissions) else viewModel.setHealthSync(false)
+                health = { link, on ->
+                    if (on) {
+                        asked = link
+                        askHealth.launch(link.permissions)
+                    } else {
+                        viewModel.change { it.with(link, on = false) }
+                    }
                 },
                 goals = onGoals, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
@@ -254,7 +263,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                 }
             }
             section("Look") { Look(settings, actions.change) }
-            section("Samsung Health and Google") { Health(state, actions.healthSync) }
+            section("Water, exercise and weight") { Trackers(settings, actions.change) }
+            section("Samsung Health and Google") { Health(state, actions.health) }
             item {
                 SectionTitle("Meals", SectionGap) { IconAction(R.drawable.ic_add, "Add a meal", { editing = MealSlotEntity(name = "", kind = MealKind.Snack, minuteOfDay = 16 * 60) }) }
                 Card {
@@ -324,21 +334,67 @@ private fun Look(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Health(state: SettingsState, onSync: (Boolean) -> Unit) {
-    if (state.health == HealthStatus.Unavailable) {
+private fun ColumnScope.Trackers(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
+    Padded {
+        Labelled("Keep in the diary") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tracker.entries.forEach { which ->
+                    ToggleChip(which.label, which in settings.trackers) { kept -> change { it.copy(trackers = if (kept) it.trackers + which else it.trackers - which) } }
+                }
+            }
+        }
+        if (Tracker.Weight in settings.trackers) {
+            Labelled("Weight in") { Choice(WeightUnit.entries.map { it.label }, settings.weightUnit.ordinal) { index -> change { it.copy(weightUnit = WeightUnit.entries[index]) } } }
+        }
+    }
+    if (Tracker.Exercise in settings.trackers) {
+        RowLine()
+        SwitchRow(
+            "Add exercise to my goal", settings.exerciseCounts, { on -> change { it.copy(exerciseCounts = on) } }, icon = R.drawable.ic_exercise,
+            body = "Makes room for what you burn that day. Leave it off if your goal already counts how active you are.",
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.Health(state: SettingsState, onLink: (HealthLink, Boolean) -> Unit) {
+    if (!state.health.isAvailable) {
         Note("Health Connect isn't available on this phone.", Modifier.padding(Gutter))
         return
     }
-    val on = state.settings.healthSync && state.health == HealthStatus.Ready
-    SwitchRow(
-        "Share meal totals", on, onSync, icon = R.drawable.ic_ecg_heart,
-        body = "Sends the energy and nutrients of each meal to Health Connect.",
-    )
-    if (on) Note(
-        "To see them in Samsung Health, open its Settings, then Health Connect, and allow nutrition. Don't log food in both apps, or days are counted twice.",
-        Modifier.padding(horizontal = Gutter).padding(bottom = 14.dp),
-    )
+    val on = HealthLink.entries.filter { state.settings.isOn(it) && it in state.health.allowed }
+    HealthLink.entries.forEach { link ->
+        if (link != HealthLink.entries.first()) RowLine()
+        val (title, body) = link.words
+        SwitchRow(title, link in on, { onLink(link, it) }, icon = link.icon, body = body)
+    }
+    if (on.isNotEmpty()) {
+        val names = on.map { when (it) { HealthLink.Meals -> "nutrition"; HealthLink.Body -> "weight"; HealthLink.Exercise -> "exercise" } }
+        Note(
+            "In Samsung Health, open Settings, then Health Connect, and allow ${names.joinToString(", ").replaceLast(", ", " and ")}." +
+                (if (HealthLink.Meals in on) " Don't log food in both apps, or days are counted twice." else "") +
+                (if (HealthLink.Body in on) " Samsung doesn't say that it takes over water, so that may only show in other apps." else ""),
+            Modifier.padding(horizontal = Gutter).padding(bottom = 14.dp),
+        )
+    }
 }
+
+private val HealthLink.words: Pair<String, String>
+    get() = when (this) {
+        HealthLink.Meals -> "Share meal totals" to "Sends the energy and nutrients of each meal to Health Connect."
+        HealthLink.Body -> "Share weight and water" to "Sends them to Health Connect, and takes over weigh-ins from your scales or watch."
+        HealthLink.Exercise -> "Bring in exercise" to "Shows workouts from Samsung Health, your watch and other apps in the diary."
+    }
+
+private val HealthLink.icon: Int
+    @DrawableRes get() = when (this) {
+        HealthLink.Meals -> R.drawable.ic_ecg_heart
+        HealthLink.Body -> R.drawable.ic_monitor_weight
+        HealthLink.Exercise -> R.drawable.ic_exercise
+    }
+
+/** "a, b, c" with an "and" before the last. */
+private fun String.replaceLast(old: String, new: String): String = lastIndexOf(old).let { if (it < 0) this else replaceRange(it, it + old.length, new) }
 
 @Composable
 private fun ColumnScope.Adding(settings: Settings, change: ((Settings) -> Settings) -> Unit) {

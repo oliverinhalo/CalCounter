@@ -112,7 +112,7 @@ fun FoodLine(
 
 /** Both on one line. A long name is cut short before the weight is, but never to less than half of the line. */
 @Composable
-private fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
+internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
     {
         Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

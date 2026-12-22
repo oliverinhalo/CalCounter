@@ -88,6 +88,7 @@ import app.calcounter.data.MealOffer
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.goalKcalOn
 import app.calcounter.data.isQuick
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.ViewStyle
@@ -95,6 +96,8 @@ import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.ui.amountText
+import app.calcounter.ui.body.BodyActions
+import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
@@ -165,10 +168,11 @@ data class DiaryActions(
     val setView: (ViewStyle) -> Unit = {},
     val deleteAll: (List<DiaryEntryEntity>) -> Unit = {},
     val place: (List<DiaryEntryEntity>, Place) -> Unit = { _, _ -> },
+    val body: BodyActions = BodyActions(),
 )
 
 private fun DiaryViewModel.actions() =
-    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place)
+    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, body.actions())
 
 /** @param initiallyChosen the ids of foods that are selected from the start, for pictures of the screen. */
 @Composable
@@ -194,6 +198,10 @@ fun DiaryContent(
                     val next = suggestions?.takeIf { it.date == state.date && it.mealId == meal.slot.id && !minimal && selection == null }
                     val offer = offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal && selection == null }
                     MealCard(meal, state, actions, open, next, offer, selection, { chosen = listOf(it.id) }) { navigation.add(state.date, meal.slot.id, false) }
+                }
+                // Nobody has weighed themselves tomorrow.
+                if (selection == null && state.date <= state.today && state.settings.trackers.isNotEmpty()) {
+                    item(key = "body") { TrackerCard(state.date, state.today, state.body, state.settings, actions.body) }
                 }
             }
             if (selection != null) SelectionActions(selection, state, actions, Modifier.align(Alignment.BottomCenter))
@@ -267,7 +275,7 @@ private const val DAY_MS = 86_400_000L
 
 /** The day's one number and what it means: "1,240" and "kcal left". */
 private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
-    val left = settings.goalKcal - total.kcal
+    val left = goalKcal - total.kcal
     return when {
         !settings.showRemaining -> unit.number(total.kcal) to "${unit.label} eaten"
         left < 0 -> unit.number(-left) to "${unit.label} over"
@@ -279,7 +287,7 @@ private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
 private fun Summary(state: DiaryState, actions: DiaryActions) {
     val look = LocalLook.current
     val unit = LocalEnergyUnit.current
-    val goal = state.settings.goalKcal.toDouble()
+    val goal = state.goalKcal
     val (figure, caption) = state.headline(unit)
     val isOver = state.settings.showRemaining && state.total.kcal > goal
     Panel(endsInLip = true) {
@@ -294,7 +302,8 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                 RollingFigure(figure, Figures.Hero, colour = if (isOver) look.panelOver else look.onPanel)
                 Column(Modifier.padding(start = 10.dp, bottom = 11.dp)) {
                     Text(caption, style = MaterialTheme.typography.titleMedium)
-                    Text("of ${unit.number(goal)}", style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
+                    val exercise = goal - state.settings.goalKcal
+                    Text("of ${unit.number(goal)}" + if (exercise > 0) "\n${unit.number(exercise)} from exercise" else "", style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
                 }
             }
             if (!look.isMinimal) {
@@ -325,9 +334,9 @@ private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
         repeat(7) { index ->
             val day = monday.plusDays(index.toLong())
             val chosen = day == state.date
-            val eaten = state.week[day] ?: 0.0
-            val share by animateFloatAsState((eaten / state.settings.goalKcal.coerceAtLeast(1)).toFloat(), spring(stiffness = 220f), label = "day")
-            val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(eaten)}"
+            val week = state.week[day] ?: WeekDay()
+            val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
+            val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(week.eatenKcal)}"
             Column(
                 Modifier.clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
                     .padding(horizontal = 3.dp, vertical = 2.dp),

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -17,9 +18,11 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -30,8 +33,13 @@ import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.BodyProfile
+import app.calcounter.domain.Exercise
+import app.calcounter.domain.GoalCalculator
 import app.calcounter.domain.SaidFood
+import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.Target
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.scan.ScanMode
@@ -469,5 +477,75 @@ class AppFlowTest {
     fun `the scan shortcut asks for the camera`() {
         skipSetup()
         launch { action = MainActivity.ACTION_SCAN }.use { see("CalCounter needs the camera to scan") }
+    }
+
+    private fun scrollListTo(matcher: SemanticsMatcher) {
+        see(hasScrollToNodeAction())
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
+    }
+
+    @Test
+    fun `water, weight and exercise are kept in the diary`() {
+        skipSetup()
+        launch().use {
+            val glass = hasContentDescription("Add 250 ml of water")
+            scrollListTo(hasContentDescription("Log weight"))
+            repeat(2) { tap(glass) }
+            see("500 of 2,000 ml")
+            tap("Undo")
+            see("250 of 2,000 ml")
+
+            tap(hasContentDescription("Log weight"))
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement("80")
+            tap("Save weight")
+            see("80.0 kg")
+
+            tap(hasContentDescription("Add exercise"))
+            tap("Running")
+            compose.onNode(hasText("How long") and hasSetTextAction()).performTextReplacement("40")
+            compose.onNode(hasText("Add exercise") and hasClickAction()).performTouchInput {
+                down(center); up()
+                advanceEventTime(40)
+                down(center); up()
+            }
+            see("40 min")
+            val day = runBlocking { app.body.observeDay(LocalDate.now()).first() }
+            assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.weight?.kg, day.exercise.size))
+            assertEquals(Exercise.Running.extraKcal(40.0, 80.0), day.exerciseKcal, 1.0)
+
+            // Counting it is asked for where it is logged.
+            tap("Running")
+            tap("Add exercise to my goal")
+            await("the setting") { runBlocking { app.settings.current().exerciseCounts } }
+            tap("Save exercise")
+            see(hasText("from exercise", substring = true))
+
+            tap("Trends")
+            scrollListTo(hasText("on trend"))
+            see("80.0 kg")
+        }
+    }
+
+    @Test
+    fun `the first run works out a goal and keeps the weight`() {
+        runBlocking { app.settings.update { it.copy(setupDone = false, checkUpdates = false) } }
+        launch().use {
+            tap("st, ft")
+            fun type(label: String, text: String, last: Boolean = false) = compose.onAllNodes(hasText(label) and hasSetTextAction()).run { if (last) onLast() else onFirst() }.performTextInput(text)
+            type("Age", "40")
+            type("Height", "5")
+            type("and", "10")
+            type("Weight", "12")
+            type("and", "8", last = true)
+            tap("Start tracking")
+            see("Add food")
+            val (settings, weight) = runBlocking { app.settings.current() to app.body.latestWeight() }
+            assertEquals(WeightUnit.Stones to true, settings.weightUnit to settings.setupDone)
+            assertEquals(177.8, settings.heightCm ?: 0.0, 0.01)
+            assertEquals(79.83, weight?.kg ?: 0.0, 0.01)
+            val profile = BodyProfile(Sex.Female, 40, 177.8, 79.83, settings.activity, settings.pace)
+            assertEquals(GoalCalculator.suggest(profile).kcal, settings.goalKcal)
+        }
     }
 }

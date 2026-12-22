@@ -16,9 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
+import app.calcounter.data.BodyDay
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
@@ -29,13 +33,18 @@ import app.calcounter.data.Suggestions
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.SavedMealEntity
-import app.calcounter.data.health.HealthStatus
+import app.calcounter.data.db.WaterEntity
+import app.calcounter.data.db.WeighInEntity
+import app.calcounter.data.health.HealthLink
+import app.calcounter.data.health.HealthState
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -43,15 +52,18 @@ import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.EnergyNeed
+import app.calcounter.domain.Exercise
 import app.calcounter.domain.Food
-import app.calcounter.domain.Goals
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Pace
 import app.calcounter.domain.PhotoItem
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.SharedLink
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.TabBar
 import app.calcounter.ui.Target
 import app.calcounter.ui.add.AddActions
@@ -62,6 +74,13 @@ import app.calcounter.ui.add.ReadActions
 import app.calcounter.ui.add.ReadMeal
 import app.calcounter.ui.add.SearchState
 import app.calcounter.ui.add.ShelfState
+import app.calcounter.ui.body.BodyActions
+import app.calcounter.ui.body.ExerciseForm
+import app.calcounter.ui.body.RecordedExercise
+import app.calcounter.ui.body.TrackerCard
+import app.calcounter.ui.body.WaterForm
+import app.calcounter.ui.body.WaterPlan
+import app.calcounter.ui.body.WeightForm
 import app.calcounter.ui.diary.DiaryActions
 import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
@@ -69,6 +88,7 @@ import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
 import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.diary.QuickCaloriesForm
+import app.calcounter.ui.diary.WeekDay
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
@@ -100,14 +120,17 @@ import app.calcounter.ui.scan.ScanState
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.settings.GoalsStart
 import app.calcounter.ui.settings.SettingsActions
 import app.calcounter.ui.settings.SettingsContent
 import app.calcounter.ui.settings.SettingsState
 import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.LocalLook
+import app.calcounter.ui.trends.NeedCard
 import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
+import app.calcounter.ui.trends.WeightCard
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import java.time.LocalDate
@@ -151,20 +174,26 @@ class ScreenshotTest {
         )
     }
 
-    /** Each screen in both views and both themes. */
-    private fun shoot(name: String, content: @Composable () -> Unit) {
+    /** Each screen in both views and both themes, with its list scrolled as far as [scrollTo]. */
+    private fun shoot(name: String, scrollTo: String? = null, content: @Composable () -> Unit) {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
         compose.setContent { CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
         for (style in ViewStyle.entries) for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
             view = style
             theme = mode
+            if (scrollTo != null) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(scrollTo))
             val suffix = listOfNotNull("minimal".takeIf { style == ViewStyle.Minimal }, mode.name.lowercase()).joinToString("-")
             compose.onRoot().captureRoboImage("build/screens/$name-$suffix.png")
         }
     }
 
-    private val week by lazy { (0L..6L).associate { today.minusDays(it) to listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()] } }
+    private val week by lazy { (0L..6L).associate { today.minusDays(it) to WeekDay(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
+
+    private val run = ExerciseEntity(1, today.toEpochDay(), Exercise.Running, 32, 341.0, 1, "Samsung Health")
+    private val weights = ExerciseEntity(2, today.toEpochDay(), Exercise.Strength, 45, 147.0, 2)
+    private val weighIn = WeighInEntity(today.toEpochDay(), 78.4, 0)
+    private val body = BodyDay(1250, listOf(run, weights), weighIn)
 
     @Test
     fun diary() = shoot("diary") {
@@ -244,7 +273,7 @@ class ScreenshotTest {
         val chicken = cooked.portion!!.toEntry(today, 2).copy(id = nextId++)
         shoot("diary-next") {
             DiaryContent(
-                DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, if (slot.id == 2L) listOf(chicken) else entries.filter { it.mealId == slot.id && slot.id == 1L }) }, Settings(goalKcal = 2150)),
+                DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, if (slot.id == 2L) listOf(chicken) else entries.filter { it.mealId == slot.id && slot.id == 1L }) }, Settings(goalKcal = 2150, exerciseCounts = true), body = body),
                 DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}), suggestions(2, chicken),
             )
         }
@@ -313,19 +342,91 @@ class ScreenshotTest {
     }
 
     @Test
-    fun trends() = shoot("trends") {
-        val days = (0L..29L).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
-        TrendsContent(TrendsState(Span.Month, today, days, Settings(goalKcal = 2000)), {}, {})
+    fun trackers() = shoot("trackers") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(16.dp)) {
+            TrackerCard(today, today, body, Settings(exerciseCounts = true), BodyActions())
+            TrackerCard(today, today, BodyDay(weight = weighIn.copy(date = today.toEpochDay() - 3)), Settings(weightUnit = WeightUnit.Stones), BodyActions())
+            TrackerCard(today.minusDays(1), today, BodyDay(2000), Settings(trackers = setOf(Tracker.Water)), BodyActions())
+        }
     }
 
     @Test
-    fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true), slots, HealthStatus.Ready, false), SettingsActions()) }
+    fun weight() = shoot("weight") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
+            WeightForm("Weight", 78.4, WeightUnit.Kilograms, {}) {}
+            WeightForm("Weight", 78.4, WeightUnit.Stones, {}, onDelete = {}) {}
+            RecordedExercise(run, counts = true) {}
+        }
+    }
 
     @Test
-    fun goals() = shoot("goals") { GoalsScreen(Goals.Default, null) {} }
+    fun waterAndExercise() = shoot("water-exercise") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
+            WaterForm("Water", WaterPlan(1250, 2000, 250)) {}
+            ExerciseForm(today, null, 78.4, counts = false, {}, null) {}
+        }
+    }
+
+    /** Four weeks of slowly losing weight, seen through a kilogram of noise. */
+    private fun trendsState(span: Span, settings: Settings): TrendsState {
+        val days = (0L until span.days).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
+        val weighIns = (0L until span.days + 20L).filter { it % 4 != 1L }.map { WeighInEntity(today.toEpochDay() - it, 78.2 + it * 0.06 + 0.7 * sin(it * 2.3), 0) }.reversed()
+        val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, days.associate { it.date to it.kcal }, today.toEpochDay())
+        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need)
+    }
 
     @Test
-    fun firstRun() = shoot("first-run") { GoalsScreen(Goals.Default, null, FirstRun(if (LocalLook.current.isMinimal) ViewStyle.Minimal else ViewStyle.Full) {}) {} }
+    fun trends() = shoot("trends") { TrendsContent(trendsState(Span.Month, Settings(goalKcal = 2000)), BodyActions(), {}, {}, {}) }
+
+    @Test
+    fun trendsWeight() = shoot("trends-weight") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
+            val month = trendsState(Span.Month, Settings(goalWeightKg = 76.0))
+            WeightCard(month, BodyActions())
+            NeedCard(month) {}
+        }
+    }
+
+    @Test
+    fun trendsWeek() = shoot("trends-week") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
+            val week = trendsState(Span.Week, Settings(weightUnit = WeightUnit.Stones))
+            WeightCard(week, BodyActions())
+            NeedCard(week) {}
+            WeightCard(week.copy(weighIns = emptyList()), BodyActions())
+        }
+    }
+
+    @Test
+    fun trendsQuarter() = shoot("trends-quarter") {
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) { WeightCard(trendsState(Span.Quarter, Settings(weightUnit = WeightUnit.Pounds, goalWeightKg = 60.0)), BodyActions()) }
+    }
+
+    private val health = HealthState(isAvailable = true, allowed = setOf(HealthLink.Meals, HealthLink.Body))
+
+    @Test
+    fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true), slots, health, false), SettingsActions()) }
+
+    @Test
+    fun settingsHealth() = shoot("settings-health", scrollTo = "Bring in exercise") {
+        SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true, exerciseCounts = true), slots, health, false), SettingsActions())
+    }
+
+    @Test
+    fun goals() = shoot("goals") { GoalsScreen(GoalsStart(Settings()), null) {} }
+
+    @Test
+    fun goalsMeasured() = shoot("goals-measured") {
+        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, pace = Pace.LoseSlowly), 78.4, EnergyNeed.Measured(2380, 140, first = 1, last = 27)), null, workOut = true) {}
+    }
+
+    @Test
+    fun goalsFormula() = shoot("goals-formula") {
+        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, birthYear = today.year - 34, heightCm = 178.0), 78.4), null, workOut = true) {}
+    }
+
+    @Test
+    fun firstRun() = shoot("first-run") { GoalsScreen(GoalsStart(Settings()), null, FirstRun(if (LocalLook.current.isMinimal) ViewStyle.Minimal else ViewStyle.Full) {}) {} }
 
     @Test
     fun about() = shoot("about") { AboutScreen {} }

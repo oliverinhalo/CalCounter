@@ -18,19 +18,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Activity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.BodyProfile
+import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.GoalCalculator
 import app.calcounter.domain.Goals
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
+import app.calcounter.domain.WeightUnit
+import app.calcounter.ui.add.kcal
+import app.calcounter.ui.body.rememberHeightTyping
+import app.calcounter.ui.body.rememberWeightTyping
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
@@ -40,7 +47,10 @@ import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SideBySide
+import app.calcounter.ui.energy
 import app.calcounter.ui.theme.LocalLook
+import java.time.LocalDate
+import kotlin.math.abs
 
 private val Activity.label
     get() = when (this) {
@@ -51,15 +61,11 @@ private val Activity.label
         Activity.VeryActive -> "Physical job or twice a day"
     }
 
-private val Pace.label
-    get() = when (this) {
-        Pace.LoseFaster -> "Lose 0.75 kg a week"
-        Pace.Lose -> "Lose 0.5 kg a week"
-        Pace.LoseSlowly -> "Lose 0.25 kg a week"
-        Pace.Maintain -> "Stay the same"
-        Pace.GainSlowly -> "Gain 0.25 kg a week"
-        Pace.Gain -> "Gain 0.5 kg a week"
-    }
+private fun Pace.label(unit: WeightUnit): String {
+    if (this == Pace.Maintain) return "Stay the same"
+    val change = if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.change(kgPerWeek)
+    return "${if (kgPerWeek < 0) "Lose" else "Gain"} $change a week"
+}
 
 /** Choosing between the full and the minimal view before starting. */
 class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
@@ -67,47 +73,82 @@ class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
 private val KCAL_RANGE = 800..10_000
 
 /**
- * Sets the daily goals, worked out from a few body measurements or typed in.
+ * What is already known when goals are set.
+ *
+ * @property weightKg the latest weigh-in.
+ * @property need what this person was measured to burn, less the exercise that is added to the goal on the day.
+ */
+data class GoalsStart(val settings: Settings, val weightKg: Double? = null, val need: EnergyNeed.Measured? = null)
+
+/** @property weightKg set when a weight was typed that isn't the latest weigh-in. */
+class ChosenGoals(val change: (Settings) -> Settings, val weightKg: Double?)
+
+/**
+ * Sets the daily goals: from the diary when that says enough, from a few body measurements, or typed in.
  *
  * @param firstRun set the first time the app opens, when this is also where its look is chosen.
+ * @param workOut opens on working the goal out instead of on the goal as it is.
  */
 @Composable
-fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = null, onSave: (Goals) -> Unit) {
+fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = null, workOut: Boolean = firstRun != null, onSave: (ChosenGoals) -> Unit) {
     val isFirstRun = firstRun != null
-    var tab by rememberSaveable { mutableIntStateOf(if (isFirstRun) 0 else 1) }
-    var sex by rememberSaveable { mutableStateOf(Sex.Female) }
-    var age by rememberSaveable { mutableStateOf("") }
-    var height by rememberSaveable { mutableStateOf("") }
-    var weight by rememberSaveable { mutableStateOf("") }
-    var activity by rememberSaveable { mutableStateOf(Activity.Light) }
-    var pace by rememberSaveable { mutableStateOf(Pace.Maintain) }
-    var kcal by rememberSaveable { mutableStateOf(current.kcal.toString()) }
-    var protein by rememberSaveable { mutableStateOf(current.protein.toString()) }
-    var carbs by rememberSaveable { mutableStateOf(current.carbs.toString()) }
-    var fat by rememberSaveable { mutableStateOf(current.fat.toString()) }
+    val before = start.settings
+    val thisYear = remember { LocalDate.now().year }
+    var tab by rememberSaveable { mutableIntStateOf(if (workOut) 0 else 1) }
+    var measured by rememberSaveable { mutableStateOf(start.need != null) }
+    var sex by rememberSaveable { mutableStateOf(before.sex ?: Sex.Female) }
+    var age by rememberSaveable { mutableStateOf(before.birthYear?.let { "${thisYear - it}" }.orEmpty()) }
+    var unit by rememberSaveable { mutableStateOf(before.weightUnit) }
+    val height = rememberHeightTyping(inFeet = unit != WeightUnit.Kilograms, before.heightCm)
+    val weight = rememberWeightTyping(unit, start.weightKg)
+    var activity by rememberSaveable { mutableStateOf(before.activity) }
+    var pace by rememberSaveable { mutableStateOf(before.pace) }
+    var kcal by rememberSaveable { mutableStateOf("${before.goalKcal}") }
+    var protein by rememberSaveable { mutableStateOf("${before.goalProtein}") }
+    var carbs by rememberSaveable { mutableStateOf("${before.goalCarbs}") }
+    var fat by rememberSaveable { mutableStateOf("${before.goalFat}") }
 
     val years = Amounts.parse(age)?.toInt()?.takeIf { it in 18..100 }
-    val cm = Amounts.parse(height)?.takeIf { it in 120.0..230.0 }
-    val kg = Amounts.parse(weight)?.takeIf { it in 30.0..300.0 }
-    val suggestion = if (years != null && cm != null && kg != null) GoalCalculator.suggest(BodyProfile(sex, years, cm, kg, activity, pace)) else null
-    LaunchedEffect(suggestion) {
-        if (suggestion != null && tab == 0) {
-            kcal = suggestion.kcal.toString()
-            protein = suggestion.protein.toString()
-            carbs = suggestion.carbs.toString()
-            fat = suggestion.fat.toString()
+    val kg = weight.kg
+    val profile = if (years != null && height.cm != null && kg != null) BodyProfile(sex, years, height.cm!!, kg, activity, pace) else null
+    val need = start.need?.takeIf { measured }
+    val suggestion = when {
+        need == null -> profile?.let(GoalCalculator::suggest)
+        kg == null -> null
+        else -> GoalCalculator.suggest(need.kcal.toDouble(), kg, pace, leastKcal = profile?.let(GoalCalculator::restingEnergy) ?: 0.0)
+    }
+    // Remembered, so that turning the phone doesn't undo a change made to the suggested numbers.
+    var used by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(suggestion, tab) {
+        if (tab == 0 && suggestion != null && "$suggestion" != used) {
+            kcal = "${suggestion.kcal}"
+            protein = "${suggestion.protein}"
+            carbs = "${suggestion.carbs}"
+            fat = "${suggestion.fat}"
+            used = "$suggestion"
         }
     }
     val typed = listOf(kcal, protein, carbs, fat).map { Amounts.parse(it)?.toInt() }
     val goals = if (typed.all { it != null } && typed[0]!! in KCAL_RANGE) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
-
     val ready = goals != null && (tab == 1 || suggestion != null)
+    val save = save@{
+        if (goals == null) return@save
+        // The numbers of the form are only kept when the goal came from them.
+        val cm = height.cm
+        val change: (Settings) -> Settings = if (tab == 1) ({ it.withGoals(goals) }) else ({ now ->
+            now.withGoals(goals).copy(
+                sex = if (profile != null) sex else now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit,
+                activity = if (need == null) activity else now.activity, pace = pace,
+            )
+        })
+        onSave(ChosenGoals(change, kg.takeIf { tab == 0 && it != null && (start.weightKg == null || abs(it - start.weightKg) >= 0.1) }))
+    }
     Screen(
         if (isFirstRun) "Welcome to CalCounter" else "Daily goals", onBack, Modifier.imePadding(),
         header = if (isFirstRun) ({ Text("Start with a daily goal. You can change it whenever you like.", Modifier.padding(horizontal = PageGutter).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyLarge, color = LocalLook.current.onPanelMuted) }) else null,
         bottom = {
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp)) {
-                PrimaryButton(if (isFirstRun) "Start tracking" else "Save goals", { goals?.let(onSave) }, Modifier.fillMaxWidth(), enabled = ready)
+                PrimaryButton(if (isFirstRun) "Start tracking" else "Save goals", save, Modifier.fillMaxWidth(), enabled = ready)
             }
         },
     ) {
@@ -115,22 +156,42 @@ fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = nul
             FormCard {
                 Choice(listOf("Work it out", "Type it in"), tab) { tab = it }
                 if (tab == 0) {
-                    Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] }
-                    SideBySide(
-                        { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
-                        { NumberField(height, { height = it }, "Height", it, "cm", isError = height.length >= 3 && cm == null) },
-                        { NumberField(weight, { weight = it }, "Weight", it, "kg", isError = weight.length >= 3 && kg == null) },
-                    )
+                    if (start.need != null) {
+                        Options("Work it out from", listOf("My food and weight", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
+                        if (measured) Hint("Your diary shows that you use about ${energy(start.need.kcal.toDouble())} a day${if (before.exerciseCounts) ", besides the exercise that is added to your goal" else ""}.")
+                    }
+                    if (need == null) {
+                        Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] }
+                        SideBySide(
+                            { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
+                            { NumberField(height.large, { height.large = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
+                            *(if (height.inFeet) arrayOf<@Composable (Modifier) -> Unit>({ NumberField(height.small, { height.small = it }, "and", it, "in", isError = height.isWrong) }) else emptyArray()),
+                        )
+                    }
+                    if (unit == WeightUnit.Stones) {
+                        SideBySide(
+                            { NumberField(weight.stones, { weight.stones = it }, "Weight", it, "st", isError = weight.isWrong) },
+                            { NumberField(weight.rest, { weight.rest = it }, "and", it, "lb", isError = weight.isWrong) },
+                        )
+                    } else {
+                        NumberField(weight.rest, { weight.rest = it }, "Weight", Modifier.fillMaxWidth(), unit.label, isError = weight.isWrong)
+                    }
+                    Choice(listOf("kg, cm", "st, ft", "lb, ft"), unit.ordinal) { unit = WeightUnit.entries[it] }
                 }
             }
             if (tab == 0) {
                 FormCard {
-                    Options("How active are you?", Activity.entries.map { it.label }, activity.ordinal) { activity = Activity.entries[it] }
-                    Options("What do you want to do?", Pace.entries.map { it.label }, pace.ordinal) { pace = Pace.entries[it] }
-                    Text(
-                        if (suggestion == null) "Your measurements are only used for this sum and aren't stored."
-                        else "This is an estimate from the Mifflin-St Jeor equation. Adjust it if your weight doesn't move as you expect after a few weeks.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (need == null) {
+                        Options("How active are you?", Activity.entries.map { it.label }, activity.ordinal) { activity = Activity.entries[it] }
+                        if (before.exerciseCounts) Hint("Leave out exercise that you log, because that is added to your goal on the day.")
+                    }
+                    Options("What do you want to do?", Pace.entries.map { it.label(unit) }, pace.ordinal) { pace = Pace.entries[it] }
+                    Hint(
+                        when {
+                            suggestion == null -> "What you enter stays on this phone."
+                            need != null -> "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
+                            else -> "This is an estimate from the Mifflin-St Jeor equation. After two or three weeks of logging food and weight, Trends can measure what you really use."
+                        },
                     )
                 }
             }
@@ -146,12 +207,7 @@ fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = nul
                         { NumberField(carbs, { carbs = it }, "Carbs", it, "g") },
                         { NumberField(fat, { fat = it }, "Fat", it, "g", imeAction = ImeAction.Done) },
                     )
-                    if (goals != null) {
-                        Text(
-                            "These macros add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    if (goals != null) Hint("These macros add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
                 }
             }
             if (firstRun != null) {
@@ -163,6 +219,9 @@ fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = nul
         }
     }
 }
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The full or the minimal view, with a line that says what that means. */
 @Composable

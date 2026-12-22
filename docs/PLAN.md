@@ -53,7 +53,8 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Trends
 - [x] Home screen widget and app shortcuts
 - [x] Backup and restore, update check
-- [ ] Body weight and trend, water, exercise from Health Connect
+- [x] Body weight and trend, water, and exercise by hand or from Health Connect
+- [x] Energy use measured from the diary and the weight trend, and a goal set from it
 - [x] Several diary entries changed at once
 - [x] Recipes from a link
 - [x] Several barcodes in a row

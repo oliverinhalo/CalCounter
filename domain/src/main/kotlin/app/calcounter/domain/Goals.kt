@@ -17,7 +17,7 @@ enum class Activity(val factor: Double) {
     Sedentary(1.2), Light(1.375), Moderate(1.55), Active(1.725), VeryActive(1.9)
 }
 
-/** Weekly weight change; the energy value uses the common approximation of 7,700 kcal per kilogram. */
+/** Weekly weight change. */
 enum class Pace(val kgPerWeek: Double) {
     LoseFaster(-0.75), Lose(-0.5), LoseSlowly(-0.25), Maintain(0.0), GainSlowly(0.25), Gain(0.5)
 }
@@ -32,7 +32,8 @@ data class BodyProfile(
 )
 
 object GoalCalculator {
-    private const val KCAL_PER_KG = 7700.0
+    /** The common approximation for body weight gained or lost. */
+    const val KCAL_PER_KG = 7700.0
 
     /** Mifflin-St Jeor resting energy, the equation with the best published accuracy for healthy adults. */
     fun restingEnergy(p: BodyProfile): Double =
@@ -41,9 +42,15 @@ object GoalCalculator {
     /** Never suggests less than resting energy or 1,200 kcal, whichever is higher. */
     fun suggest(p: BodyProfile): Goals {
         val resting = restingEnergy(p)
-        val target = resting * p.activity.factor + p.pace.kgPerWeek * KCAL_PER_KG / 7
-        val kcal = (maxOf(target, resting, 1200.0) / 10).roundToInt() * 10
-        val protein = (p.weightKg * if (p.pace == Pace.Maintain) 1.4 else 1.8).roundToInt()
+        return suggest(resting * p.activity.factor, p.weightKg, p.pace, leastKcal = resting)
+    }
+
+    /** @param need what is burned in a day, for example as [EnergyNeed] measured it. */
+    fun suggest(need: Double, weightKg: Double, pace: Pace, leastKcal: Double = 0.0): Goals {
+        val target = need + pace.kgPerWeek * KCAL_PER_KG / 7
+        val kcal = (maxOf(target, leastKcal, 1200.0) / 10).roundToInt() * 10
+        // By weight alone, somebody heavy would be told to live on meat: 35 % of the energy is as far as advice goes.
+        val protein = minOf(weightKg * if (pace == Pace.Maintain) 1.4 else 1.8, kcal * 0.35 / 4).roundToInt()
         val fat = (kcal * 0.30 / 9).roundToInt()
         val carbs = ((kcal - 4 * protein - 9 * fat) / 4.0).roundToInt().coerceAtLeast(0)
         return Goals(kcal, protein, carbs, fat)

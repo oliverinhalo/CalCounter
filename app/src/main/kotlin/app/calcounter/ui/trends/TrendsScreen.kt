@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,27 +41,35 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Spacer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.BodyNeed
 import app.calcounter.data.db.DayTotal
+import app.calcounter.data.db.ExerciseEntity
+import app.calcounter.data.db.WaterEntity
+import app.calcounter.data.db.WeighInEntity
+import app.calcounter.data.goalKcalOn
 import app.calcounter.data.settings.Settings
+import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.Nutrients
+import app.calcounter.ui.body.BodyActions
+import app.calcounter.ui.body.BodyLog
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
-import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.MacroGoals
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.majorStep
-import app.calcounter.ui.components.Choice
+import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.number
 import app.calcounter.ui.text
@@ -80,66 +89,101 @@ import kotlinx.coroutines.flow.stateIn
 
 enum class Span(val days: Int, val label: String) { Week(7, "7 days"), Month(30, "30 days"), Quarter(90, "90 days") }
 
-data class TrendsState(val span: Span, val today: LocalDate, val days: List<DayTotal>, val settings: Settings) {
+/** @property weighIns reaches further back than [span], so that the trend is steady from its first day. */
+data class TrendsState(
+    val span: Span, val today: LocalDate, val days: List<DayTotal>, val settings: Settings, val weighIns: List<WeighInEntity> = emptyList(), val water: List<WaterEntity> = emptyList(),
+    val exercise: List<ExerciseEntity> = emptyList(), val need: EnergyNeed = EnergyNeed.NotYet(0, 0),
+) {
+    val firstDay: Long get() = today.toEpochDay() - span.days + 1
+    private val burned: Map<Long, Double> = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
+    val exerciseKcal: Double = burned.values.sum()
     /** Today is left out of averages until it's over, because a half-eaten day would drag them down. */
     private val finished = days.filter { it.date < today.toEpochDay() }.ifEmpty { days }
     val averageOver: Int = finished.size
     val average: Nutrients = if (finished.isEmpty()) Nutrients.Zero else finished.fold(Nutrients.Zero) { sum, day ->
         sum + Nutrients(day.kcal, day.protein, day.carbs, day.fat)
     } * (1.0 / finished.size)
-    val onTarget: Int = finished.count { abs(it.kcal - settings.goalKcal) <= settings.goalKcal * 0.1 }
+    val onTarget: Int = finished.count { day -> settings.goalKcalOn(burned[day.date] ?: 0.0).let { goal -> abs(day.kcal - goal) <= goal * 0.1 } }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrendsViewModel(app: AppContainer) : ViewModel() {
     private val span = MutableStateFlow(Span.Week)
+    val body = BodyLog(app, viewModelScope)
 
     val state: StateFlow<TrendsState?> = span.flatMapLatest { span ->
         val today = LocalDate.now()
-        app.diary.observeTotals(today.minusDays(span.days - 1L), today).map { Triple(span, today, it) }
-    }.combine(app.settings.settings) { (span, today, days), settings -> TrendsState(span, today, days, settings) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val from = today.minusDays(span.days - 1L)
+        val body = combine(app.body.observeWeighIns(from.minusDays(TREND_REACH_DAYS), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
+        combine(app.diary.observeTotals(from, today), body, app.settings.settings) { totals, (weighIns, water, exercise, need), settings ->
+            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun show(which: Span) {
         span.value = which
     }
+
+    private data class Body(val weighIns: List<WeighInEntity>, val water: List<WaterEntity>, val exercise: List<ExerciseEntity>, val need: BodyNeed)
+
+    private companion object {
+        /** So that the trend of the first day shown rests on weigh-ins on both sides of it. */
+        const val TREND_REACH_DAYS = 28L
+    }
 }
 
 @Composable
-fun TrendsScreen(viewModel: TrendsViewModel, onDay: (LocalDate) -> Unit) {
+fun TrendsScreen(viewModel: TrendsViewModel, onDay: (LocalDate) -> Unit, onGoals: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { TrendsContent(it, viewModel::show, onDay) }
+    state?.let { TrendsContent(it, viewModel.body.actions(), viewModel::show, onDay, onGoals) }
 }
 
 @Composable
-fun TrendsContent(state: TrendsState, onSpan: (Span) -> Unit, onDay: (LocalDate) -> Unit) = Screen(
+fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit, onDay: (LocalDate) -> Unit, onGoals: () -> Unit) = Screen(
     "Trends", header = { Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = CardMargin).padding(bottom = 12.dp), onPanel = true) { onSpan(Span.entries[it]) } },
 ) {
-    if (state.days.isEmpty()) {
-        EmptyState("Nothing logged in this time", "Your daily energy and averages appear here once you've logged some food.")
-        return@Screen
-    }
+    val tracksWeight = Tracker.Weight in state.settings.trackers
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Card {
-                Average(state)
-                EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 16.dp))
+        if (state.days.isEmpty()) {
+            item { EmptyState("No food logged in this time", "Your daily energy and averages appear here once you've logged some.") }
+        } else {
+            item {
+                Card {
+                    Average(state)
+                    EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 16.dp))
+                }
             }
         }
-        item {
-            FormCard {
-                Text("Average macros", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                MacroGoals(state.average, state.settings.goals)
-            }
+        if (tracksWeight) {
+            item(key = "weight") { WeightCard(state, body) }
+            if (state.weighIns.isNotEmpty()) item(key = "need") { NeedCard(state, onGoals) }
         }
-        item {
-            Card {
-                Text("Days", Modifier.padding(start = Gutter, top = 14.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                state.days.asReversed().forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
-                Spacer(Modifier.height(6.dp))
+        if (state.days.isNotEmpty()) {
+            item {
+                TextCard("Daily averages") {
+                    MacroGoals(state.average, state.settings.goals)
+                    OtherAverages(state)
+                }
+            }
+            item {
+                Card {
+                    Text("Days", Modifier.padding(start = Gutter, top = 14.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    state.days.asReversed().forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
+                    Spacer(Modifier.height(6.dp))
+                }
             }
         }
     }
+}
+
+/** Water over the days it was kept, and exercise over all days, because a day without any is a real zero. */
+@Composable
+private fun OtherAverages(state: TrendsState) {
+    val said = listOfNotNull(
+        state.water.filter { it.ml > 0 }.takeIf { it.isNotEmpty() && Tracker.Water in state.settings.trackers }?.let { days -> "Water ${Amounts.wholeNumber(days.sumOf { it.ml }.toDouble() / days.size)} ml" },
+        state.exerciseKcal.takeIf { it > 0 && Tracker.Exercise in state.settings.trackers }?.let { "Exercise ${energy(it / state.span.days)}" },
+    )
+    if (said.isNotEmpty()) Text(said.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -178,6 +222,14 @@ private fun DayRow(day: DayTotal, state: TrendsState, onDay: (LocalDate) -> Unit
     }
 }
 
+/** The days that get a label under a chart, counted back from today so that today always has one. */
+internal inline fun dayLabels(span: Span, label: (index: Int, text: (LocalDate) -> String) -> Unit) {
+    val every = when (span) { Span.Week -> 1; Span.Month -> 7; Span.Quarter -> 30 }
+    for (index in span.days - 1 downTo 0 step every) {
+        label(index) { date -> if (span == Span.Week) date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) else "${date.dayOfMonth}/${date.monthValue}" }
+    }
+}
+
 /** Energy per day against the goal. Touch or drag to read one day. */
 @Composable
 private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
@@ -185,7 +237,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
     val colours = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     val axis = MaterialTheme.typography.labelSmall.copy(color = colours.onSurfaceVariant)
-    val first = state.today.toEpochDay() - state.span.days + 1
+    val first = state.firstDay
     val values = remember(state.days, unit) { state.days.associate { (it.date - first).toInt() to unit.value(it.kcal).toFloat() } }
     val goal = unit.value(state.settings.goalKcal.toDouble()).toFloat()
     val gutter = with(LocalDensity.current) { 38.dp.toPx() }
@@ -238,10 +290,8 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
                 colours.onSurfaceVariant, Offset(gutter, y(goal)), Offset(size.width, y(goal)), 1.5.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
             )
-            val every = when (state.span) { Span.Week -> 1; Span.Month -> 7; Span.Quarter -> 30 }
-            for (index in state.span.days - 1 downTo 0 step every) {
-                val date = LocalDate.ofEpochDay(first + index)
-                val text = measurer.measure(if (state.span == Span.Week) date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) else "${date.dayOfMonth}/${date.monthValue}", axis)
+            dayLabels(state.span) { index, label ->
+                val text = measurer.measure(label(LocalDate.ofEpochDay(first + index)), axis)
                 val x = (gutter + index * slot + slot / 2 - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
                 drawText(text, topLeft = Offset(x, plot + 5.dp.toPx()))
             }

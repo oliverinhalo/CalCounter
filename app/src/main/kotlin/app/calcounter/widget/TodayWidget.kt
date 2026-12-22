@@ -44,6 +44,7 @@ import androidx.glance.unit.ColorProvider
 import app.calcounter.CalCounterApp
 import app.calcounter.MainActivity
 import app.calcounter.R
+import app.calcounter.data.goalKcalOn
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
@@ -53,27 +54,28 @@ import app.calcounter.ui.theme.Look
 import app.calcounter.ui.theme.appColours
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** Energy left today, with one-tap search and scan. */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = (context.applicationContext as CalCounterApp).container
-        val totals = app.diary.observeDay(LocalDate.now()).map { rows -> rows.map { it.nutrients.toDomain() }.total() }
+        val today = LocalDate.now()
+        val totals = combine(app.diary.observeDay(today), app.body.observeDay(today)) { rows, body -> rows.map { it.nutrients.toDomain() }.total() to body.exerciseKcal }
         val firstTotal = totals.first()
         val firstSettings = app.settings.current()
         provideContent {
             // Collected here because an open widget session recomposes on update instead of starting over.
-            val total by totals.collectAsState(firstTotal)
+            val (total, exerciseKcal) = totals.collectAsState(firstTotal).value
             val settings by app.settings.settings.collectAsState(firstSettings)
-            GlanceTheme { Content(total, settings) }
+            GlanceTheme { Content(total, settings, settings.goalKcalOn(exerciseKcal)) }
         }
     }
 
     @Composable
-    private fun Content(total: Nutrients, settings: Settings) {
-        val left = settings.goalKcal - total.kcal
+    private fun Content(total: Nutrients, settings: Settings, goal: Double) {
+        val left = goal - total.kcal
         val unit = settings.energyUnit
         val colours = Colours.of(settings)
         Column(
@@ -91,7 +93,7 @@ class TodayWidget : GlanceAppWidget() {
             }
             Spacer(GlanceModifier.height(10.dp))
             LinearProgressIndicator(
-                (total.kcal / settings.goalKcal.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f), GlanceModifier.fillMaxWidth().height(8.dp),
+                (total.kcal / goal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f), GlanceModifier.fillMaxWidth().height(8.dp),
                 color = if (left < 0) colours.over else colours.fill, backgroundColor = colours.track,
             )
             Spacer(GlanceModifier.height(8.dp))

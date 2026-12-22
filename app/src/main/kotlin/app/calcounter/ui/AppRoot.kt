@@ -98,6 +98,7 @@ import app.calcounter.ui.scan.ScanScreen
 import app.calcounter.ui.scan.ScanViewModel
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.settings.GoalsViewModel
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
 import app.calcounter.ui.theme.LocalLook
@@ -123,7 +124,8 @@ sealed interface LaunchRequest {
 @Serializable internal data object LibraryRoute
 @Serializable internal data object TrendsRoute
 @Serializable internal data object SettingsRoute
-@Serializable internal data object GoalsRoute
+/** @property workOut opens on working the goal out. */
+@Serializable internal data class GoalsRoute(val workOut: Boolean = false)
 @Serializable internal data object AboutRoute
 @Serializable internal data class SavedMealRoute(val id: Long)
 
@@ -311,18 +313,12 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 onSaved = { nav.popBackStack(); nav.open(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
             )
         }
-        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }) }
+        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.open(GoalsRoute(workOut = true)) }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute) }, onAbout = { nav.open(AboutRoute) })
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute()) }, onAbout = { nav.open(AboutRoute) })
         }
-        composable<GoalsRoute> {
-            val settings = app.settings.settings.collectAsStateWithLifecycle(null).value
-            if (settings != null) {
-                GoalsScreen(settings.goals, back) { goals ->
-                    app.scope.launch { app.settings.update { it.withGoals(goals) } }
-                    back()
-                }
-            }
+        composable<GoalsRoute> { entry ->
+            GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
         }
         composable<AboutRoute> { AboutScreen(back) }
 

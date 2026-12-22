@@ -106,15 +106,27 @@ def edges(node: ET.Element) -> tuple[int, ...]:
 
 
 def tap_in_diary(text: str) -> None:
-    """Scrolls until the row is clear of the bar along the bottom."""
-    see(text)
-    for _ in range(8):
+    """Looks for the row from the top, and scrolls until it is clear of the bar along the bottom and of any message above that."""
+    see("Add food")
+    gone("Undo")
+    if find(text) is None:
+        for _ in range(4):
+            shell("input swipe 540 900 540 1900 200")
+        time.sleep(0.5)
+    for _ in range(12):
         row, bar = find(text), find("Add food")
         if row is not None and bar is not None and edges(row)[3] < edges(bar)[1] - 40:
             break
         shell("input swipe 540 1400 540 1000 300")
         time.sleep(0.5)
     tap(text)
+
+
+def gone(text: str) -> None:
+    """Waits for a message to leave. One that stays is no reason to stop."""
+    deadline = time.time() + 15
+    while find(text) is not None and time.time() < deadline:
+        time.sleep(0.5)
 
 
 def type_text(text: str) -> None:
@@ -270,6 +282,28 @@ def minimal_view() -> None:
     tap("Full view")
 
 
+def keep_track_of_the_body(diary: str) -> None:
+    step("Log water, weight and exercise")
+    tap_in_diary("Water")
+    see("One tap adds")
+    tap("Save water")
+    tap_in_diary("Add 250 ml of water")
+    eventually("the diary has the water", lambda: rows(diary, "SELECT ml FROM water") == [(250,)])
+    tap_in_diary("Log weight")
+    type_text("78.4")
+    see("78.4")
+    shot("9-weight")
+    tap("Save weight")
+    eventually("the diary has the weight", lambda: rows(diary, "SELECT kg FROM weigh_in") == [(78.4,)])
+    tap_in_diary("Exercise")
+    tap("Running")
+    shot("9-exercise")
+    # The sheet's title says the same, so the button is the lowest one.
+    left, top, right, bottom = max((edges(node) for node in nodes() if words(node).startswith("Add exercise")), key=lambda box: box[1])
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    eventually("the diary has the run", lambda: rows(diary, "SELECT kind, minutes FROM exercise") == [("Running", 30)])
+
+
 def scan(diary: str) -> None:
     step("Scan a barcode with the camera")
     tap("Scan a barcode or label")
@@ -293,6 +327,10 @@ def share_with_health(diary: str) -> None:
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
     shot("10-settings")
     print(f"  stored: {rows(health[0], records)}")
+    scroll_to("Share weight and water")
+    tap("Share weight and water")
+    body = "SELECT (SELECT count(*) FROM weight_record_table), (SELECT count(*) FROM hydration_record_table)"
+    eventually("Health Connect has the weight and the water", lambda: rows(health[0], body) == [(1, 1)])
 
     step("Take the food out again")
     tap("Diary")
@@ -351,7 +389,8 @@ def main() -> None:
     adb("root")
     adb("wait-for-device")
     adb("install", "-r", sys.argv[1], timeout=300)
-    for permission in ("android.permission.CAMERA", "android.permission.health.WRITE_NUTRITION"):
+    health = ("WRITE_NUTRITION", "WRITE_WEIGHT", "WRITE_HYDRATION", "READ_WEIGHT")
+    for permission in ("android.permission.CAMERA", *(f"android.permission.health.{name}" for name in health)):
         shell(f"pm grant {APP} {permission}")
     adb("logcat", "-c")
 
@@ -363,6 +402,7 @@ def main() -> None:
         cook_salmon(diary)
         say_a_meal(diary)
         minimal_view()
+        keep_track_of_the_body(diary)
         scan(diary)
         share_with_health(diary)
         cook_from_a_recipe(diary)

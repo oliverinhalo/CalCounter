@@ -8,7 +8,7 @@ import androidx.compose.runtime.collectAsState
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.theme.CalCounterTheme
 
-/** Opened by Health Connect when the user asks why CalCounter wants to write nutrition data. */
+/** Opened by Health Connect when the user asks why CalCounter wants to use health data. */
 class PrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
