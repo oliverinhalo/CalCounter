@@ -289,8 +289,8 @@ def add_by_voice(diary: str) -> None:
     see("Add food")  # it closes by itself
 
     step("Have an assistant undo it and add something else")
-    functions = shell(f"cmd app_function list-app-functions --package {APP}", check=False)
-    assert "logFood" in functions, f"Android doesn't know what assistants can do here:\n{functions}"
+    # Android reads an app's functions some time after it was installed.
+    eventually("Android knows what assistants can do here", lambda: f"{APP}.voice.BaseDiaryFunctionService#logFood" in shell("cmd app_function list-app-functions"))
     print("  " + assistant("undoLastFood"))
     eventually("they are gone again", lambda: rows(diary, added) == [])
     print("  " + assistant("logFood", foods="cal add red apple", isConfirmed=False))

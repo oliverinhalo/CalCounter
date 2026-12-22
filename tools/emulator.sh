@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Starts an Android 16 emulator on a GitHub runner and waits until it is ready.
+# The .1 is its second release, the first with a command to call an app's functions as an assistant does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-readonly IMAGE="system-images;android-36;google_apis;x86_64"
+readonly IMAGE="system-images;android-36.1;google_apis;x86_64"
 export ANDROID_AVD_HOME=$HOME/avd
 tools=$ANDROID_HOME/cmdline-tools/latest/bin
 mkdir -p "$ANDROID_AVD_HOME" build/smoke
