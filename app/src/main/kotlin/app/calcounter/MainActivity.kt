@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun sayItWasUpdated(settings: Settings) {
         app.settings.update { it.copy(openedVersion = BuildConfig.VERSION_NAME) }
+        app.updater.removeDownloads()
         val isNewHere = !settings.setupDone
         if (isNewHere) return
         app.messages.show("CalCounter is now version ${BuildConfig.VERSION_NAME}", "What's new") { open("https://github.com/oliverinhalo/CalCounter/releases/tag/v${BuildConfig.VERSION_NAME}") }

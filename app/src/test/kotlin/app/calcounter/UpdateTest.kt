@@ -109,6 +109,9 @@ class UpdateTest {
             assertEquals(file, context.contentResolver.openInputStream(asked.data!!)!!.use { it.readBytes().decodeToString() })
         }
         assertEquals(1, downloads)
+        updater.removeDownloads()
+        updater.installAskingFirst()
+        assertEquals(2, downloads)
     }
 
     @Test

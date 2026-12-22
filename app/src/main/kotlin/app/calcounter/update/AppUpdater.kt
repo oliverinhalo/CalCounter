@@ -41,6 +41,7 @@ sealed interface UpdateStep {
 /** Finds a newer version of the app, downloads it, and has Android install it over this one, which leaves all data as it is. */
 class AppUpdater(private val context: Context, private val updates: Updates, private val settings: SettingsStore, private val autoBackup: AutoBackup) {
     private val packages: PackageManager get() = context.packageManager
+    private val folder get() = File(context.cacheDir, "updates")
     private val turn = Mutex()
 
     private val found = MutableStateFlow<AppUpdate?>(null)
@@ -121,7 +122,7 @@ class AppUpdater(private val context: Context, private val updates: Updates, pri
     }
 
     private suspend fun download(update: AppUpdate): File = turn.withLock {
-        val folder = File(context.cacheDir, "updates").apply { mkdirs() }
+        folder.mkdirs()
         val apk = File(folder, "CalCounter-${update.version}.apk")
         if (apk.exists()) return apk
         folder.listFiles()?.forEach { it.delete() }
@@ -130,6 +131,8 @@ class AppUpdater(private val context: Context, private val updates: Updates, pri
         if (!isNewerThanThis(unfinished) || !unfinished.renameTo(apk)) throw IOException("The download isn't a newer CalCounter")
         return apk
     }
+
+    suspend fun removeDownloads() = turn.withLock { withContext(Dispatchers.IO) { folder.deleteRecursively() } }
 
     private fun isNewerThanThis(apk: File): Boolean =
         packages.getPackageArchiveInfo(apk.path, 0)?.let { it.packageName == context.packageName && PackageInfoCompat.getLongVersionCode(it) > BuildConfig.VERSION_CODE } == true

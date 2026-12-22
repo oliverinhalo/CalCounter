@@ -167,7 +167,7 @@ def update_in_the_app(before: Content) -> None:
     see("Better. In every way")
     shot("30-update")
     tap("Update now")
-    eventually("Android asks", lambda: phone.words(phone.find("Update")) == "Update")  # and not "Update now"
+    eventually("Android asks", lambda: any(phone.words(node) == "Update" for node in phone.nodes()))
     shot("31-android-asks")
     tap("Update")
     eventually("the later version is installed", lambda: installed_version() == LATER)
