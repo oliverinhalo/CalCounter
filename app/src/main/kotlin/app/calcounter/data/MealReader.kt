@@ -172,10 +172,11 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return found.foods.firstOrNull()?.let { it.key in found.everyday && FoodRanker.covers(words, it.name) && FoodRanker.isThatKind(words, it.name) } == true
     }
 
-    /** A staple by its own name, or something that was eaten before. One of a million products with these words in its name is neither. */
+    /** A staple by its own name or that of its kinds, or something that was eaten before. One of a million products with these words in its name is neither. */
     private suspend fun isSure(name: String, food: Food, found: SearchResults): Boolean {
         val words = SearchText.queryWords(name)
         if (food.key in CommonNames.of(words) || found.states[food.key] != null) return true
+        if (food.key in found.kinds && found.correctedQuery == null) return true
         val isNamed = FoodRanker.covers(words, "${food.name} ${food.brand.orEmpty()}")
         return isNamed && (food.key in found.everyday && FoodRanker.isThatKind(words, food.name) || foods.lastUse(food.key) != null)
     }

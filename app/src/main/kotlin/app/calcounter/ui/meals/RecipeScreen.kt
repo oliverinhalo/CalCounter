@@ -163,7 +163,7 @@ fun ColumnScope.RecipeInput(onLink: (SharedLink) -> Unit, onRecipe: (Recipe) -> 
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(12.dp)) {
         Text("Meal from a recipe", style = MaterialTheme.typography.titleLarge)
         AppField(
-            text, change, "Link, or ingredients one to a line", Modifier.fillMaxWidth(), isError = failed,
+            text, change, "Link, or ingredients with one on each line", Modifier.fillMaxWidth(), isError = failed,
             supporting = if (failed) "Needs a link, or at least two ingredients on lines of their own" else "Sharing a recipe page to CalCounter from your browser does the same.",
             typing = rememberTyping(text, change, longest = 8_000) { true }, lines = TextFieldLineLimits.MultiLine(4, 10),
             keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

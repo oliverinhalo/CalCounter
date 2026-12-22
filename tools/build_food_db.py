@@ -20,6 +20,8 @@ from pathlib import Path
 
 import openpyxl
 
+from group_foods import group_foods
+
 SCHEMA_VERSION = 1
 SOURCE_COFID, SOURCE_OFF = 0, 1
 KIND_AS_EATEN, KIND_UNCOOKED, KIND_COOKED = 0, 1, 2
@@ -472,6 +474,7 @@ def build(cofid_path, off_path, staples_path, out_path):
     db.executemany("INSERT OR IGNORE INTO word VALUES(?, 4)", [(w,) for w in sorted(curated)])
     db.executemany("INSERT INTO meta VALUES(?,?)", [("schema", str(SCHEMA_VERSION)), ("foods", str(next_id - 1))])
     db.commit()
+    group_foods(db)
     db.execute("VACUUM")
     db.close()
     grouped = sum(len(g.states) > 1 for g in groups)

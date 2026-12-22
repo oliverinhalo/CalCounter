@@ -1,5 +1,6 @@
 package app.calcounter.data
 
+import app.calcounter.data.catalog.CatalogHit
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.CalibrationEntity
 import app.calcounter.data.db.DiaryDatabase
@@ -29,12 +30,14 @@ import kotlinx.coroutines.withContext
 /**
  * @property states the state that was asked for, by food key: "grilled" in "grilled salmon".
  * @property everyday keys of the staples and the user's own foods, as opposed to products and rarities.
+ * @property kinds the brands and varieties that share a row with an everyday food, by its key.
  */
 data class SearchResults(
     val foods: List<Food>,
     val correctedQuery: String? = null,
     val states: Map<String, FoodState> = emptyMap(),
     val everyday: Set<String> = emptySet(),
+    val kinds: Map<String, List<Food>> = emptyMap(),
     /** True when nothing has all the words, so these are only the nearest. */
     val isPartial: Boolean = false,
 )
@@ -56,12 +59,13 @@ class FoodRepository(
         val described = CommonNames.of(words).isNotEmpty() ||
             whole.foods.firstOrNull()?.let { it.key in whole.everyday && FoodRanker.covers(words, it.name) && FoodRanker.isThatKind(words, it.name) } == true
         val states = LinkedHashMap<String, FoodState>()
-        val inState = find(rest, uses).foods.filter { food ->
+        val undescribed = find(rest, uses)
+        val inState = undescribed.foods.filter { food ->
             Condition.state(food, condition)?.takeIf { FoodRanker.covers(rest, food.name) || food.key in CommonNames.of(rest) }?.let { states[food.key] = it } != null
         }
         whole.foods.forEach { food -> Condition.state(food, condition)?.let { states[food.key] = it } }
         val foods = if (described) whole.foods.take(1) + inState + whole.foods else inState + whole.foods
-        SearchResults(foods.distinctBy { it.key }, whole.correctedQuery.takeIf { inState.isEmpty() }, states, whole.everyday, whole.isPartial && inState.isEmpty())
+        SearchResults(foods.distinctBy { it.key }, whole.correctedQuery.takeIf { inState.isEmpty() }, states, whole.everyday, whole.kinds + undescribed.kinds, whole.isPartial && inState.isEmpty())
     }
 
     private suspend fun find(words: List<String>, uses: Map<String, Int>): SearchResults {
@@ -83,9 +87,22 @@ class FoodRepository(
             .sortedByDescending { it.second }
             .map { it.first }
             .distinctBy(::looksTheSame)
-            .take(RESULT_LIMIT)
-        val everyday = candidates.filter { it.second >= 1.0 }.map { it.first.key }.toSet()
-        return SearchResults(regularFirst(ranked, rankingWords, common, uses), catalogue.corrected?.joinToString(" "), everyday = everyday, isPartial = catalogue.isPartial && common.isEmpty() && personal.isEmpty())
+        val grouped = group(ranked, catalogue.hits.filter { it.food.key !in uses }, brandsIn(rankingWords, catalogue.hits))
+        val foods = grouped.foods.take(RESULT_LIMIT)
+        return SearchResults(
+            foods = regularFirst(foods, rankingWords, common, uses),
+            correctedQuery = catalogue.corrected?.joinToString(" "),
+            everyday = candidates.filter { it.second >= 1.0 }.map { it.first.key }.toSet() + grouped.kinds.keys,
+            kinds = grouped.kinds,
+            isPartial = catalogue.isPartial && common.isEmpty() && personal.isEmpty(),
+        )
+    }
+
+    /** @param brands words that ask for one maker, whose products then keep their own rows. */
+    private suspend fun group(ranked: List<Food>, hits: List<CatalogHit>, brands: List<String>): GroupedFoods {
+        val staples = hits.mapNotNull { it.kindOf }.distinct().mapNotNull { catalog.get(it) }.filter { FoodRanker.covers(brands, it.name) }.associateBy { it.key }
+        val stapleOf = hits.mapNotNull { hit -> staples[hit.kindOf]?.let { hit.food.key to it } }.toMap()
+        return ranked.groupKinds { stapleOf[it.key] }
     }
 
     /** Whoever always has oat milk means that by "milk", whatever everyone else means. */
@@ -101,6 +118,10 @@ class FoodRepository(
     private fun looksTheSame(food: Food): Any =
         if (food.barcode == null) food.key
         else Triple(SearchText.words(food.name).toSet(), SearchText.words(food.brand.orEmpty()), (food.defaultState.per100.kcal / 10).toInt())
+
+    /** The brands and varieties of [staple]: those that were searched for, then the best known. */
+    suspend fun kindsOf(staple: Food, searchedFor: List<Food>): List<Food> =
+        (searchedFor + catalog.kindsOf(staple, KINDS_LIMIT)).distinctBy(::looksTheSame).take(KINDS_LIMIT)
 
     suspend fun searchOnline(query: String): List<Food> = online.search(query)
 
@@ -161,6 +182,7 @@ class FoodRepository(
         private const val REMEMBERED_COOKING = 200
         private const val MIXED_DISH = "MR"
         private const val RESULT_LIMIT = 80
+        private const val KINDS_LIMIT = 60
 
         /** The same product may be stored as UPC-A (12 digits) or EAN-13 with a leading zero. */
         internal fun barcodeForms(raw: String): List<String> {

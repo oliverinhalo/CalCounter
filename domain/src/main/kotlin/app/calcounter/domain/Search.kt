@@ -92,7 +92,7 @@ object FoodRanker {
     /** Whether a food's name has every word in [query]. */
     fun covers(query: List<String>, name: String): Boolean {
         val words = SearchText.words(name).map(Synonyms::canonical)
-        return query.all { word -> Synonyms.canonical(word).let { wanted -> words.any { it == wanted || wanted.length > 3 && it.startsWith(wanted) } } }
+        return query.all { word -> Synonyms.canonical(word).let { wanted -> words.any { it == wanted || wanted.length >= TELLING_LENGTH && it.startsWith(wanted) } } }
     }
 
     /** Whether the last word of [query] is what the food is: a "bacon sandwich" is a sandwich, "egg noodles" aren't eggs. */
@@ -103,6 +103,9 @@ object FoodRanker {
 
     private val endInIes = setOf("cookies", "brownies", "smoothies", "toasties", "veggies", "calories", "sarnies")
     private val endInS = setOf("asparagus", "couscous", "hummus", "houmous", "molasses", "swiss", "haggis")
+
+    /** Fewer letters begin too many words to say which one is meant. */
+    const val TELLING_LENGTH = 4
 
     /** Above anything a name alone can score. */
     private const val COMMON = 13.0

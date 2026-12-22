@@ -50,6 +50,8 @@ data class Food(
     val servingGrams: Double? = null,
     val servingLabel: String? = null,
     val packGrams: Double? = null,
+    /** Energy per 100 g of a light and a rich kind of this food, when its brands and varieties differ. */
+    val kindsKcal: ClosedFloatingPointRange<Double>? = null,
 ) {
     init {
         require(states.isNotEmpty()) { "A food needs at least one state" }
@@ -62,6 +64,12 @@ data class Food(
         get() = states.any { it.kind == StateKind.Uncooked } && states.any { it.kind == StateKind.Cooked }
 
     fun state(label: String?): FoodState = states.firstOrNull { it.label == label } ?: defaultState
+
+    /** This food with the energy of its richer kinds: nobody says which apple they had, and guessing low hides calories. */
+    fun asHighKind(kinds: ClosedFloatingPointRange<Double>): Food {
+        val richer = kinds.endInclusive / defaultState.per100.kcal
+        return copy(states = states.map { it.copy(per100 = it.per100 * richer) }, kindsKcal = kinds)
+    }
 
     /** What [grams] of this food in state [from] would weigh in state [to], or null if the yield isn't known. */
     fun convertGrams(grams: Double, from: FoodState, to: FoodState): Double? {

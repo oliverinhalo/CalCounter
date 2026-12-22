@@ -2,6 +2,7 @@ package app.calcounter
 
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodRepository
+import app.calcounter.data.Portion
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
@@ -12,6 +13,8 @@ import app.calcounter.domain.FoodGroup
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.TypicalServings
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +84,47 @@ class CatalogTest {
     }
 
     @Test
+    fun `brands and varieties that hardly differ share a row`() = runBlocking {
+        val apples = foods.search("apple")
+        val apple = apples.foods.first()
+        assertEquals("cofid:apple", apple.key)
+        val kinds = apples.kinds.getValue(apple.key)
+        assertTrue(kinds.size > 20, "only ${kinds.size} kinds")
+        assertTrue(kinds.none { kind -> apples.foods.any { it.key == kind.key } }, "a kind has a row of its own as well")
+        assertTrue(foods.kindsOf(apple, kinds).containsAll(kinds.take(20)))
+
+        val eggs = foods.search("free range eggs")
+        assertEquals("cofid:egg", eggs.foods.first().key)
+        assertTrue(eggs.kinds.getValue("cofid:egg").all { "range" in "${it.brand} ${it.name}".lowercase() })
+    }
+
+    @Test
+    fun `asking for a brand still lists its products`() = runBlocking {
+        for ((query, brand) in mapOf("heinz baked beans" to "heinz", "tesco apples" to "tesco", "innocent orange juice" to "innocent", "pink lady" to "pink lady")) {
+            val found = foods.search(query)
+            assertTrue(found.foods.take(4).any { it.barcode != null && brand in "${it.brand} ${it.name}".lowercase() }, "$query -> ${top(query, 4)}")
+        }
+    }
+
+    @Test
+    fun `a product that was eaten before keeps its own row`() = runBlocking {
+        val kind = foods.search("apple").kinds.getValue("cofid:apple").first()
+        database.diary().insert(Portion.initial(kind, kind.defaultState).toEntry(LocalDate.of(2026, 12, 21), 1))
+        assertTrue(foods.search("apple").foods.any { it.key == kind.key })
+    }
+
+    @Test
+    fun `a food whose kinds differ counts towards the higher end of them`() = runBlocking {
+        val apple = foods.get("cofid:apple")!!
+        val kinds = assertNotNull(apple.kindsKcal)
+        assertEquals(kinds.endInclusive, apple.defaultState.per100.kcal, 1e-6)
+        assertTrue(kinds.start < 50 && kinds.endInclusive in 54.0..60.0, kinds.toString())
+        val chicken = foods.get("cofid:chicken-breast-skinless")!!
+        assertEquals(chicken.kindsKcal!!.endInclusive, chicken.defaultState.per100.kcal, 1e-6)
+        assertEquals(null, foods.get("cofid:olive-oil")!!.kindsKcal)
+    }
+
+    @Test
     fun `searches are fast enough to run on every keystroke`() = runBlocking {
         foods.search("warm up")
         val slowest = listOf("c", "ch", "chi", "chicken", "milk", "s", "chocolate", "brocolli").associateWith { query ->
@@ -107,8 +151,8 @@ class CatalogTest {
     @Test
     fun `the meal suggested is the nearest in time`() = runBlocking {
         val meals = database.mealSlots().all()
-        assertEquals("Breakfast", DiaryRepository.mealFor(meals, java.time.LocalTime.of(7, 30))?.name)
-        assertEquals("Dinner", DiaryRepository.mealFor(meals, java.time.LocalTime.of(19, 15))?.name)
+        assertEquals("Breakfast", DiaryRepository.mealFor(meals, LocalTime.of(7, 30))?.name)
+        assertEquals("Dinner", DiaryRepository.mealFor(meals, LocalTime.of(19, 15))?.name)
     }
 
     @Test

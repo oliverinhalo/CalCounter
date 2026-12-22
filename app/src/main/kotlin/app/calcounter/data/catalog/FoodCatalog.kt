@@ -20,8 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** A catalogue food together with its search prior. */
-data class CatalogHit(val food: Food, val prior: Double)
+/**
+ * A catalogue food together with its search prior.
+ *
+ * @property kindOf the key of the everyday food that this is just another brand or variety of, if it is.
+ */
+data class CatalogHit(val food: Food, val prior: Double, val kindOf: String? = null)
 
 /**
  * @property corrected the words that were really searched for, when the ones given look misspelt.
@@ -88,6 +92,13 @@ class FoodCatalog(private val openFile: () -> File) {
             .firstOrNull()?.food
     }
 
+    /** The brands and varieties of an everyday food, best known first. */
+    suspend fun kindsOf(staple: Food, limit: Int): List<Food> = withContext(dispatcher) {
+        select("kind.staple_id = (SELECT id FROM food WHERE source = $SOURCE_STAPLE AND is_primary = 1 AND code = ?) ORDER BY rank DESC", limit) {
+            bindText(1, staple.key.removePrefix(STAPLE))
+        }.map { it.food }
+    }
+
     private fun match(words: List<String>, limit: Int): List<CatalogHit> =
         ftsSelect(words.joinToString(" AND ", transform = ::anySpelling), words, limit)
 
@@ -116,19 +127,20 @@ class FoodCatalog(private val openFile: () -> File) {
             .isNotEmpty()
 
     private fun select(where: String, limit: Int, bind: SQLiteStatement.() -> Unit): List<CatalogHit> {
-        val rows = connection.query("SELECT $COLUMNS FROM food WHERE $where LIMIT $limit", bind, ::readRow)
+        val rows = connection.query("SELECT $COLUMNS FROM $FOODS WHERE $where LIMIT $limit", bind, ::readRow)
         val groups = rows.filter { it.source == SOURCE_STAPLE }.map { it.groupId }
         val variants = if (groups.isEmpty()) emptyMap() else connection.query(
-            "SELECT $COLUMNS FROM food WHERE is_primary = 0 AND group_id IN (${groups.joinToString(",")}) ORDER BY id",
+            "SELECT $COLUMNS FROM $FOODS WHERE is_primary = 0 AND group_id IN (${groups.joinToString(",")}) ORDER BY id",
             {}, ::readRow,
         ).groupBy { it.groupId }
-        return rows.map { row -> CatalogHit(row.toFood(variants[row.groupId].orEmpty()), row.prior) }
+        return rows.map { row -> CatalogHit(row.toFood(variants[row.groupId].orEmpty()), row.prior, row.kindOf) }
     }
 
     private class Row(
         val groupId: Long, val source: Long, val code: String, val name: String, val brand: String?,
         val state: FoodState, val category: String, val isLiquid: Boolean,
         val servingGrams: Double?, val servingLabel: String?, val packGrams: Double?, val pieces: String?, val prior: Double,
+        val kindOf: String?, val kindsKcal: ClosedFloatingPointRange<Double>?,
     ) {
         fun toFood(variants: List<Row>): Food {
             val isProduct = source == SOURCE_PRODUCT
@@ -141,7 +153,7 @@ class FoodCatalog(private val openFile: () -> File) {
                 },
                 servingGrams = servingGrams, servingLabel = servingLabel, packGrams = packGrams,
             )
-            return CookingRules.withCookedState(food)
+            return CookingRules.withCookedState(if (kindsKcal == null) food else food.asHighKind(kindsKcal))
         }
     }
 
@@ -168,6 +180,8 @@ class FoodCatalog(private val openFile: () -> File) {
         packGrams = s.doubleOrNull(20),
         pieces = s.textOrNull(21),
         prior = s.getDouble(22),
+        kindOf = s.textOrNull(23)?.let { STAPLE + it },
+        kindsKcal = s.doubleOrNull(24)?.rangeTo(s.getDouble(25)),
     )
 
     companion object {
@@ -176,7 +190,9 @@ class FoodCatalog(private val openFile: () -> File) {
         private const val SOURCE_STAPLE = 0L
         private const val SOURCE_PRODUCT = 1L
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
-            "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank"
+            "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
+            "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high"
+        private const val FOODS = "food LEFT JOIN kind ON kind.food_id = food.id LEFT JOIN spread ON spread.staple_id = food.group_id"
         private const val ASSET = "foods.db"
 
         fun fromAssets(context: Context, versionCode: Int) = FoodCatalog { unpack(context, versionCode) }

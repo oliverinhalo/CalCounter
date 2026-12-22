@@ -66,7 +66,7 @@ class AppFlowTest : AppTest() {
     fun `first run, then logging a cooked food`() {
         runBlocking { app.settings.update { it.copy(setupDone = false, checkUpdates = false) } }
         launch().use {
-            tap("Type it in")
+            tap("I'll type it in")
             tap("Start tracking")
             find("chicken breast", "Chicken breast, skinless")
             tap("Grilled")
@@ -80,6 +80,20 @@ class AppFlowTest : AppTest() {
             assertEquals(150.0, entry.grams)
             tap(hasContentDescription("Back"))
             see("150 g")
+        }
+    }
+
+    @Test
+    fun `the brand of an everyday food can still be chosen`() {
+        skipSetup()
+        launch().use {
+            find("banana", "Banana")
+            tap(hasContentDescription("Back"))
+            tap(hasContentDescription("Choose a brand or kind of Banana"))
+            see(hasContentDescription("Hide kinds of Banana"))
+            compose.onAllNodes(hasContentDescription("Add ", substring = true))[1].performClick()
+            await("diary change") { diary().isNotEmpty() }
+            assertTrue(diary().single().foodKey.startsWith("off:"))
         }
     }
 
@@ -251,7 +265,7 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             tap("Add food")
-            tap("Calories")
+            tap("Quick calories")
             see(hasText("Energy") and hasSetTextAction())
             compose.onNode(hasText("Energy") and hasSetTextAction()).performTextInput("640")
             tap("Add calories")
@@ -282,7 +296,7 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             tap(hasContentDescription("More"))
-            tap("Minimal view")
+            tap("Show just numbers")
             await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Minimal }
             find("banana", "Banana")
             tap(addButton())
@@ -290,7 +304,7 @@ class AppFlowTest : AppTest() {
             tap(hasContentDescription("Back"))
             see("Banana")
             tap(hasContentDescription("More"))
-            tap("Full view")
+            tap("Show pictures")
             await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Full }
         }
     }
@@ -492,7 +506,7 @@ class AppFlowTest : AppTest() {
             see(hasText("from exercise", substring = true))
 
             tap("Trends")
-            scrollListTo(hasText("on trend"))
+            scrollListTo(hasText("Your trend", substring = true))
             see("80.0 kg")
         }
     }
@@ -517,10 +531,10 @@ class AppFlowTest : AppTest() {
         launch().use {
             tap("Settings")
             tap("Daily goals")
-            see("Different on some days")
+            see("A different goal on some days")
             compose.onNode(hasContentDescription(LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK))).performScrollTo().performClick()
-            see("Energy on this day")
-            compose.onNode(hasText("Energy on this day") and hasSetTextAction()).performScrollTo().performTextReplacement("3000")
+            see("Calories on this day")
+            compose.onNode(hasText("Calories on this day") and hasSetTextAction()).performScrollTo().performTextReplacement("3000")
             tap("Save goals")
             await("the setting") { runBlocking { app.settings.current().goalsOn(LocalDate.now()).kcal } == 3000 }
             val other = runBlocking { app.settings.current() }

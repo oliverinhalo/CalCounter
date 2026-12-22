@@ -127,6 +127,7 @@ fun FoodEditorContent(
 private fun NutritionFields(draft: FoodDraft, onChange: (FoodDraft) -> Unit) {
     val unit = if (draft.isLiquid) "ml" else "g"
     Text("Nutrition", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Text("Copy these from the label. Energy, fat, carbohydrate and protein are needed. The rest can stay empty.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Choice(listOf("Per 100 $unit", "Per serving"), draft.basis.ordinal) { onChange(draft.copy(basis = Basis.entries[it])) }
     Choice(listOf("Weighed in g", "Measured in ml"), if (draft.isLiquid) 1 else 0) { onChange(draft.copy(isLiquid = it == 1)) }
     if (draft.basis == Basis.PerServing) {
@@ -148,7 +149,7 @@ private fun NutritionFields(draft: FoodDraft, onChange: (FoodDraft) -> Unit) {
     )
     SideBySide(
         { NumberField(draft.salt, { onChange(draft.copy(salt = it)) }, "Salt", it, "g") },
-        { NumberField(draft.packGrams, { onChange(draft.copy(packGrams = it)) }, "Whole pack", it, unit) },
+        { NumberField(draft.packGrams, { onChange(draft.copy(packGrams = it)) }, "Pack size", it, unit) },
     )
     if (draft.basis == Basis.Per100) {
         NumberField(draft.servingGrams, { onChange(draft.copy(servingGrams = it)) }, "Serving size (optional)", Modifier.fillMaxWidth(), suffix = unit, imeAction = ImeAction.Done)

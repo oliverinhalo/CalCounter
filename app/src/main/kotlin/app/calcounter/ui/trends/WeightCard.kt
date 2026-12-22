@@ -76,17 +76,14 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
             TextAction("Log weight", { logging = state.today })
         }
         if (points.isEmpty()) {
-            Note("Log your weight now and then. With what you eat, it shows how much energy you really use.", Modifier.padding(horizontal = Gutter).padding(bottom = 16.dp))
+            Note("Log your weight now and then. With what you eat, it shows how many calories you really burn.", Modifier.padding(horizontal = Gutter).padding(bottom = 16.dp))
         } else {
             val now = WeightTrend.at(points.last().day, points) ?: points.last().kg
             val recent = remember(points) { points.filter { it.day >= state.today.toEpochDay() - EnergyNeed.WINDOW_DAYS } }
             Column(Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
-                Row {
-                    Text(unit.text(now), Modifier.alignByBaseline(), style = Figures.Medium)
-                    Text("on trend", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text(unit.text(now), style = Figures.Medium)
                 val last = points.last()
-                Note("Last weighed ${unit.text(last.kg)}, ${LocalDate.ofEpochDay(last.day).labelInside(state.today)}.")
+                Note("Your trend, which leaves out the ups and downs of single days. Last weighed ${unit.text(last.kg)}, ${LocalDate.ofEpochDay(last.day).labelInside(state.today)}.")
                 Note(pace(recent, now, unit, state))
             }
             if (shown.size >= 2) WeightChart(state, points, shown, Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp))
@@ -153,7 +150,7 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
     var selected by remember(state.span) { mutableStateOf<WeighIn?>(null) }
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         val reading = selected?.let { "${LocalDate.ofEpochDay(it.day).label(state.today)}, ${unit.text(it.kg)}" }
-        Text(reading ?: "Dots: weigh-ins. Line: trend.${if (showsGoal) " Dashed: goal." else ""}", style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant)
+        Text(reading ?: "Dots are your weigh-ins, the line is your trend${if (showsGoal) " and the dashes are your goal" else ""}.", style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant)
         Canvas(
             Modifier.fillMaxWidth().height(180.dp)
                 .semantics { contentDescription = "Chart of your weight. The same figures are under Weigh-ins." }
@@ -230,7 +227,7 @@ private fun WeighInList(state: TrendsState, onDismiss: () -> Unit, onOpen: (Loca
 /** What the food and the weight together say about how much energy is used. */
 @Composable
 fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
-    TextCard("What you use in a day") {
+    TextCard("What your body burns in a day") {
         when (val need = state.need) {
             is EnergyNeed.Measured -> {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -243,7 +240,7 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
                 val missing = listOfNotNull(
                     need.weighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.loggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
                 )
-                Note("Your weight and your food can show how much energy you really use, which no formula knows. For that, ${missing.inWords()}.")
+                Note("Your weight and your food can show how much you really burn, which no formula knows. For that, ${missing.inWords()}.")
             }
             EnergyNeed.Unclear -> Note("Your food and your weight don't add up to a clear figure yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
         }

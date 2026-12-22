@@ -57,6 +57,7 @@ fun QuickCaloriesForm(name: String, nutrients: Nutrients?, unit: EnergyUnit, ene
     val kcal = Amounts.parse(energy)?.let { it / unit.value(1.0) }?.takeIf { it > 0 && it <= MOST_KCAL }
     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(12.dp)) {
         Text("Quick calories", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleLarge)
+        if (!justEnergy) Text("When you only know the number, such as from a menu.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         NumberField(energy, { energy = it }, "Energy", energyField.fillMaxWidth(), unit.label, isError = energy.isNotEmpty() && kcal == null)
         AppField(title, { title = it }, "What was it? (optional)", Modifier.fillMaxWidth())
         if (!justEnergy) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

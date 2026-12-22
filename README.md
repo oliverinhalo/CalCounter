@@ -3,29 +3,30 @@
 A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and UK food.
 
 <p>
-  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,153 kcal left, with the week, macros and breakfast below">
+  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,074 kcal left, with the week, macros and breakfast below">
   <img src="docs/screenshots/meal.webp" width="200" alt="One typed line read as grilled chicken, boiled rice and a 300 kcal dessert, ready to add together">
-  <img src="docs/screenshots/minimal.webp" width="200" alt="The same diary in the minimal view, with one line per food">
-  <img src="docs/screenshots/search.webp" width="200" alt="Search results for 180 g chicken breast, each tagged raw or cooked and one tap from the diary">
+  <img src="docs/screenshots/minimal.webp" width="200" alt="The same diary with just numbers, one line per food">
+  <img src="docs/screenshots/search.webp" width="200" alt="A search for apple: one row for all apples with its brands and kinds underneath, then apple pie, juice and crumble">
   <img src="docs/screenshots/portion.webp" width="200" alt="Portion screen: 180 g raw chicken, same as about 135 g grilled">
   <img src="docs/screenshots/cooking.webp" width="200" alt="Cooking a chicken breast in a stainless steel pan with 7 g of olive oil, salt, pepper and a splash of water">
   <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
   <img src="docs/screenshots/fits.webp" width="200" alt="What fits: up to 740 kcal for dinner, with two past dinners and four regular foods to add">
-  <img src="docs/screenshots/recipe.webp" width="200" alt="A chilli recipe read as mince, tomatoes, onions and beans, 279 kcal a serving">
-  <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme: 1,949 kcal a day on average, and weight on trend at 78.2 kg">
+  <img src="docs/screenshots/recipe.webp" width="200" alt="A chilli recipe read as mince, tomatoes, onions and beans, 291 kcal a serving">
+  <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme: 1,949 kcal a day on average, and a weight trend of 78.2 kg">
 </p>
 
 ## Install
 
 1. On the phone, open the [latest release](https://github.com/oliverinhalo/CalCounter/releases/latest) and download the `.apk` file.
 2. Open it. The first time, Android asks you to allow installs from your browser.
-3. For Samsung Health, open CalCounter's **Settings** and turn on **Share meal totals**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Bring in exercise** and **Share weight and water** work the same way.
+3. For Samsung Health, open CalCounter's **Settings** and turn on **Send what I eat**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Show my workouts here** and **Share weight and water** work the same way.
 
 The app looks for a new release once a day and offers it in Settings. Updates keep your diary.
 
 ## Logging quickly
 
 - **By voice:** "Hey Google, open Cal Add", then "250 gram sirloin steak in a frying pan with a large plate of chips". It's logged with its oil, read back, and shown first if anything isn't clear. It also takes water, weight and exercise, and answers "how much have I got left?". There's a microphone in the diary, the widget and Quick Settings, and Bixby or the side button can start it too: see Settings, **Your diary by voice**.
+- **One row for foods that are nearly the same:** tap Apple, or open it to choose a brand or kind. Where they differ, the higher end is counted.
 - **One line for a meal:** type or say "2 eggs, toast with butter and a flat white", check the list, add it all.
 - **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
 - **Without opening the app:** a reminder when a meal isn't logged, and a home screen widget, both with your usual meal one tap away. The scanner and the microphone can sit in Quick Settings.
@@ -38,7 +39,7 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 - **Just calories** when that's all you know.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
 - **Different goals on some days**, such as the weekend.
-- **Minimal view** for only the number and one line per food: diary menu, or Settings.
+- **Just numbers** instead of pictures, with one plain line for each food: diary menu, or Settings.
 
 ## How it treats numbers
 
@@ -47,7 +48,7 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 - Spoons, handfuls and chunks always show their weight in grams. Set your own once and it is used from then on.
 - Oil, butter, salt and sauces are added by weight when you say how a food was cooked, and are listed with it.
 - Diary entries are snapshots: correcting a food later doesn't change past days.
-- What you use in a day is measured from your own food and weight once there are two or three weeks of both, with its margin. Until then it is an estimate from an equation, and says so.
+- What your body burns in a day is measured from your own food and weight once there are two or three weeks of both, with its margin. Until then it is an estimate from an equation, and says so.
 - Exercise counts only what it takes on top of resting, and only makes room in the goal when you ask for that.
 
 Your diary stays on the phone. What is stored and sent is described in the app under Settings, **Privacy and data sources**.

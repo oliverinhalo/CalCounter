@@ -191,9 +191,9 @@ def step(title: str) -> None:
 def first_run() -> None:
     step("First run")
     print("  " + shell(f"am start -W -n {APP}/.MainActivity").strip().replace("\n", "\n  "))
-    see("Type it in")
+    see("I'll type it in")
     shot("1-welcome")
-    tap("Type it in")
+    tap("I'll type it in")
     tap("Start tracking")
     see("Add food")
 
@@ -263,8 +263,8 @@ def say_a_meal(diary: str) -> None:
     eventually("they are gone again", lambda: rows(diary, meal) == [])
 
     step("Log plain calories")
-    tap("Calories")
-    see("Quick calories")  # until then the search box still has the focus
+    tap("Quick calories")
+    see("When you only know the number")  # until then the search box still has the focus
     type_text("640")
     tap("Add calories")
     eventually("the diary has the calories", lambda: rows(diary, "SELECT kcal FROM diary_entry WHERE foodKey LIKE 'quick:%'") == [(640.0,)])
@@ -326,11 +326,11 @@ def assistant(function: str, **parameters) -> str:
 def minimal_view() -> None:
     step("Switch to the minimal view and back")
     tap("More")
-    tap("Minimal view")
+    tap("Show just numbers")
     time.sleep(1)
     shot("8-minimal")
     tap("More")
-    tap("Full view")
+    tap("Show pictures")
 
 
 def keep_track_of_the_body(diary: str) -> None:
@@ -377,8 +377,8 @@ def share_with_health(diary: str) -> None:
     records = "SELECT energy, protein FROM nutrition_record_table"
 
     tap("Settings")
-    scroll_to("Share meal totals")
-    tap("Share meal totals")
+    scroll_to("Send what I eat")
+    tap("Send what I eat")
     eventually("Health Connect has the meals", lambda: len(rows(health[0], records)) >= 1)
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
     shot("10-settings")
@@ -483,14 +483,14 @@ def be_reminded(diary: str) -> None:
     today = date.fromisoformat(shell("date +%F").strip())
     set_clock(today, 8, 0)
     tap("Settings")
-    scroll_to("Remind me")
-    tap("Remind me")
+    scroll_to("Remind me to log")
+    tap("Remind me to log")
     tap("Allow")
     see("Breakfast")
     tap("Diary")
     tap("Add food")
-    tap("Calories")
-    see("Quick calories")
+    tap("Quick calories")
+    see("When you only know the number")
     type_text("420")
     tap("Add calories")
     logged = "SELECT kcal FROM diary_entry ORDER BY id"
