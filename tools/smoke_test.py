@@ -288,14 +288,17 @@ def add_by_voice(diary: str) -> None:
     eventually("the diary has the steak and the chips", lambda: rows(diary, added) == [("Sirloin steak, lean", 250.0), ("Oven chips", 225.0)])
     see("Add food")  # it closes by itself
 
-    step("Have an assistant add food")
+    step("Have an assistant undo it and add something else")
     functions = shell(f"cmd app_function list-app-functions --package {APP}", check=False)
     assert "logFood" in functions, f"Android doesn't know what assistants can do here:\n{functions}"
+    print("  " + assistant("undoLastFood"))
+    eventually("they are gone again", lambda: rows(diary, added) == [])
     print("  " + assistant("logFood", foods="cal add red apple", isConfirmed=False))
-    eventually("the diary has the apple", lambda: rows(diary, added)[2:] == [("Apple", 150.0)])
+    eventually("the diary has the apple", lambda: rows(diary, added) == [("Apple", 150.0)])
     print("  " + assistant("getToday"))
     print("  " + assistant("undoLastFood"))
-    eventually("it is gone again", lambda: len(rows(diary, added)) == 2)
+    # The later steps count what is in the diary.
+    eventually("it is gone again", lambda: rows(diary, added) == [])
 
 
 def assistant(function: str, **parameters) -> str:
