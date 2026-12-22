@@ -10,6 +10,9 @@ import app.calcounter.data.db.toColumns
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.Condition
+import app.calcounter.domain.CookedAs
+import app.calcounter.domain.CookingGuide
+import app.calcounter.domain.CookingPlan
 import app.calcounter.domain.CookingRules
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
@@ -143,11 +146,19 @@ class FoodRepository(
         else database.foods().upsert(CalibrationEntity(foodKey, measureId, grams))
     }
 
+    /** How foods of one kind were cooked before, newest first. */
+    suspend fun cookedBefore(type: CookedAs): List<CookingPlan> =
+        database.diary().lastCooked(REMEMBERED_COOKING).filter { CookedAs.byName(it.name) == type }.mapNotNull { it.cooking?.toPlan() }
+
+    /** The fats, seasonings and sauces that cooking adds, by key. */
+    suspend fun pantry(): Map<String, Food> = getAll(CookingGuide.fats + CookingGuide.SALT + CookingGuide.PEPPER + CookingGuide.sauces)
+
     suspend fun lastUse(key: String): DiaryEntryEntity? = database.diary().lastUse(key)
 
     companion object {
         private const val PERSONAL_PRIOR = 1.0
         private const val REGULAR = 2
+        private const val REMEMBERED_COOKING = 200
         private const val MIXED_DISH = "MR"
         private const val RESULT_LIMIT = 80
 

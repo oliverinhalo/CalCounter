@@ -10,6 +10,15 @@
             android:targetPackage="app.calcounter" />
     </shortcut>
     <shortcut
+        android:shortcutId="voice"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="app.calcounter.voice.VoiceActivity"
+            android:targetPackage="app.calcounter" />
+    </shortcut>
+    <shortcut
         android:shortcutId="add"
         android:icon="@drawable/ic_shortcut_add"
         android:shortcutShortLabel="@string/shortcut_search">

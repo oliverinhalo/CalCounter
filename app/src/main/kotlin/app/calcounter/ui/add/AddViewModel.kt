@@ -160,6 +160,19 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         resolved.value = meal.id
     }
 
+    /** Adds a spoken sentence to what is there already. It can say that it's for another meal or day, too. */
+    fun hear(said: String) {
+        viewModelScope.launch {
+            val place = app.voiceLog.place(said, _target.value) ?: return@launch
+            if (!inRecipe) {
+                _target.value = Target(place.day.toEpochDay(), place.meal.id)
+                resolved.value = place.meal.id
+            }
+            val foods = listOf(search.query.trim().trimEnd(','), place.foods).filter { it.isNotBlank() }
+            onQuery(foods.joinToString(", "))
+        }
+    }
+
     /** Corrections to what was read, by the words they belong to. They outlast more typing. */
     private val corrections = mutableMapOf<SaidFood, ReadItem>()
     private val removed = mutableSetOf<SaidFood>()

@@ -1,12 +1,9 @@
 package app.calcounter
 
-import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.test.ComposeTimeoutException
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,8 +11,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -26,11 +21,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.BodyProfile
@@ -53,48 +46,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.Rule
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /** Uses the whole app the way a person does, from the first screen to the database. */
-@OptIn(ExperimentalTestApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(application = CalCounterApp::class)
-class AppFlowTest {
-    @get:Rule val compose = createEmptyComposeRule()
-
-    private val app get() = (ApplicationProvider.getApplicationContext<Application>() as CalCounterApp).container
-
+class AppFlowTest : AppTest() {
     private fun launch(intent: Intent.() -> Unit = {}): ActivityScenario<MainActivity> =
         ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).apply(intent))
-
-    private fun skipSetup() = runBlocking { app.settings.update { it.copy(setupDone = true, checkUpdates = false) } }
-
-    private fun see(matcher: SemanticsMatcher) = await(matcher.description) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-
-    /** Says what was on the screen when something never appears. */
-    private fun await(what: String, condition: () -> Boolean) = try {
-        compose.waitUntil(8_000) {
-            // Lets the app's own main thread carry on between looks.
-            compose.waitForIdle()
-            condition()
-        }
-    } catch (e: ComposeTimeoutException) {
-        throw AssertionError("Never saw: $what\n" + compose.onAllNodes(isRoot()).printToString(maxDepth = 40), e)
-    }
-
-    private fun see(text: String) = see(hasText(text))
-
-    private fun tap(matcher: SemanticsMatcher) {
-        see(matcher)
-        compose.onAllNodes(matcher).onFirst().performClick()
-    }
-
-    private fun tap(text: String) = tap(hasText(text))
-
-    private fun diary(): List<DiaryEntryEntity> = runBlocking { app.diary.observeDay(LocalDate.now()).first() }
 
     private fun find(food: String, name: String) {
         tap("Add food")

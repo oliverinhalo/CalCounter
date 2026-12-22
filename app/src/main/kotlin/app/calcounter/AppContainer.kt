@@ -26,6 +26,7 @@ import app.calcounter.data.settings.SettingsStore
 import app.calcounter.remind.MealReminders
 import app.calcounter.remind.OneTapMeals
 import app.calcounter.ui.Messages
+import app.calcounter.voice.VoiceLog
 import app.calcounter.widget.TodayWidget
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ class AppContainer(
     val savedMeals = SavedMealRepository(database.savedMeals())
     val foods by lazy { FoodRepository(database, catalog, OpenFoodFacts(http), savedMeals) }
     val mealReader by lazy { MealReader(foods, settings) }
+    val voiceLog by lazy { VoiceLog(this) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
     val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }
     val diary = DiaryRepository(database, healthSync, onChanged = {

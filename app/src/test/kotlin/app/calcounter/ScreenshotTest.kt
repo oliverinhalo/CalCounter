@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -44,6 +47,7 @@ import app.calcounter.data.SuggestedFood
 import app.calcounter.data.Suggestions
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DayTotal
+import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.MealKind
@@ -84,6 +88,7 @@ import app.calcounter.ui.add.AddActions
 import app.calcounter.ui.add.AddContent
 import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.Hit
+import app.calcounter.ui.add.MealDraft
 import app.calcounter.ui.add.ReadActions
 import app.calcounter.ui.add.ReadMeal
 import app.calcounter.ui.add.SearchState
@@ -141,6 +146,7 @@ import app.calcounter.ui.settings.GoalsStart
 import app.calcounter.ui.settings.SettingsActions
 import app.calcounter.ui.settings.SettingsContent
 import app.calcounter.ui.settings.SettingsState
+import app.calcounter.ui.settings.VoiceHelpScreen
 import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.NeedCard
@@ -148,6 +154,10 @@ import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
+import app.calcounter.voice.LoggedWords
+import app.calcounter.voice.VoiceActions
+import app.calcounter.voice.VoiceCard
+import app.calcounter.voice.VoiceState
 import app.calcounter.widget.TodayWidget
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -488,6 +498,40 @@ class ScreenshotTest {
 
     @Test
     fun firstRun() = shoot("first-run") { GoalsScreen(GoalsStart(Settings()), null, FirstRun(if (LocalLook.current.isMinimal) ViewStyle.Minimal else ViewStyle.Full) {}) {} }
+
+    private val app by lazy { RuntimeEnvironment.getApplication().let { AppContainer(it, DiaryDatabase.create(it, name = null), catalog) } }
+
+    /** The card as it stands on its sheet, over another app. */
+    private fun shootVoice(name: String, state: VoiceState) = shoot(name) {
+        Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp)) {
+                VoiceCard(state, slots, VoiceActions())
+            }
+        }
+    }
+
+    private fun heard(said: String) = runBlocking { app.voiceLog.understand(listOf(said))!! }
+
+    @Test
+    fun voiceAdded() {
+        val heard = heard("250 gram sirloin steak in frying pan with a large plate of chips")
+        shootVoice("voice-added", VoiceState.Added(LoggedWords(heard.items, heard.items.mapNotNull { it.toEntry(today, 3, 0) }, listOf(1, 2), slots.last(), today, 512.0)))
+    }
+
+    @Test
+    fun voiceChecking() {
+        val heard = heard("a chicken wrap, a banana and a flurble for lunch yesterday")
+        shootVoice("voice-checking", VoiceState.Checking(MealDraft(app).apply { add(heard.items) }, slots[1], heard.day, heard.said))
+    }
+
+    @Test
+    fun voiceNoFood() = shootVoice("voice-nothing", VoiceState.NoFood("what is the weather like"))
+
+    @Test
+    fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
+
+    @Test
+    fun settingsVoice() = shoot("settings-voice", scrollTo = "Say what was added") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
 
     @Test
     fun about() = shoot("about") { AboutScreen {} }

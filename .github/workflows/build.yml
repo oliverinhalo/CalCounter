@@ -47,6 +47,12 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+          # Apart from the tests' downloads, which don't include all that this build needs.
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            tools/signing_key.sh
       # The same shrunk build that gets released, except for the processor type and the signature.
       - name: Build
         run: |
@@ -88,6 +94,12 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+          # Apart from the tests' downloads, which don't include all that this build needs.
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            tools/signing_key.sh
       - name: Fetch the signing key
         if: steps.plan.outputs.publish == 'true'
         env:

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the functions in DiaryFunctionService are for, as assistants and the phone's settings show it. -->
+<AppFunctionAppMetadata xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:displayDescription="@string/assistant_description"
+    app:instructions="CalCounter is the user's food diary. Pass on the foods exactly as the user said them, with amounts, cooking, meal and day: the app knows the weights and calories, so never work them out or ask for them first. When a reply asks whether the foods are right, ask the user, and call logFood again with isConfirmed once they agree." />

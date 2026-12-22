@@ -1,5 +1,6 @@
 package app.calcounter.ui
 
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -101,9 +103,12 @@ import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsViewModel
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
+import app.calcounter.ui.settings.VoiceHelpScreen
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.TrendsScreen
 import app.calcounter.ui.trends.TrendsViewModel
+import app.calcounter.voice.Place
+import app.calcounter.voice.VoiceActivity
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -116,6 +121,8 @@ sealed interface LaunchRequest {
     data class Cook(val recipe: Recipe) : LaunchRequest
     data class Photo(val uri: Uri) : LaunchRequest
     data class Search(val query: String) : LaunchRequest
+    /** Words that were spoken, so they may start with a command and name a meal or a day. */
+    data class Said(val words: String) : LaunchRequest
     data class Scan(val mode: ScanMode, val target: Target? = null) : LaunchRequest
     data class Meal(val target: Target) : LaunchRequest
 }
@@ -128,6 +135,7 @@ sealed interface LaunchRequest {
 /** @property workOut opens on working the goal out. */
 @Serializable internal data class GoalsRoute(val workOut: Boolean = false)
 @Serializable internal data object AboutRoute
+@Serializable internal data object VoiceHelpRoute
 @Serializable internal data class SavedMealRoute(val id: Long)
 
 // Targets are flattened into the routes that need one, because routes only take simple values.
@@ -197,8 +205,10 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
             // After Screens, because the navigation graph only exists once that has been composed.
             LaunchedEffect(request) {
                 if (request == null) return@LaunchedEffect
+                val place = (request as? LaunchRequest.Said)?.let { app.voiceLog.place(it.words) }
+                // Last of all, because this ends the effect at its next pause.
                 onRequestTaken()
-                nav.follow(request)
+                nav.follow(request, place)
             }
             // Clear of the keyboard and of whatever is along the bottom, so the next food can be added straight away.
             val clearance = when {
@@ -212,7 +222,8 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     }
 }
 
-private fun NavHostController.follow(request: LaunchRequest) {
+/** @param place what [LaunchRequest.Said] came to. */
+private fun NavHostController.follow(request: LaunchRequest, place: Place?) {
     popBackStack(graph.findStartDestination().id, inclusive = false)
     val today = Target.today()
     when (request) {
@@ -220,6 +231,7 @@ private fun NavHostController.follow(request: LaunchRequest) {
         is LaunchRequest.Cook -> recipe(request.recipe)
         is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
         is LaunchRequest.Search -> add(today, search = true, query = request.query)
+        is LaunchRequest.Said -> add(place?.let { Target(it.day.toEpochDay(), it.meal.id) } ?: today, search = true, query = place?.foods ?: request.words)
         is LaunchRequest.Scan -> scan(request.mode, request.target ?: today)
         is LaunchRequest.Meal -> add(request.target, search = false)
     }
@@ -317,12 +329,16 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         }
         composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.open(GoalsRoute(workOut = true)) }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute()) }, onAbout = { nav.open(AboutRoute) })
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute()) }, onVoice = { nav.open(VoiceHelpRoute) }, onAbout = { nav.open(AboutRoute) })
         }
         composable<GoalsRoute> { entry ->
             GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
         }
         composable<AboutRoute> { AboutScreen(back) }
+        composable<VoiceHelpRoute> {
+            val context = LocalContext.current
+            VoiceHelpScreen(back, onTry = { context.startActivity(Intent(context, VoiceActivity::class.java)) })
+        }
 
         composable<AddRoute> { entry ->
             val route = entry.toRoute<AddRoute>()

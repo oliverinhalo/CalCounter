@@ -79,7 +79,10 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent): LaunchRequest? = when (intent.action) {
         ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode, readTarget(intent))
         ACTION_PHOTO -> LaunchRequest.Scan(ScanMode.Photo)
-        ACTION_ADD -> readTarget(intent)?.let { LaunchRequest.Meal(it) } ?: LaunchRequest.Search("")
+        ACTION_ADD -> {
+            val words = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (words != null) LaunchRequest.Said(words.take(LONGEST_SEARCH)) else readTarget(intent)?.let { LaunchRequest.Meal(it) } ?: LaunchRequest.Search("")
+        }
         Intent.ACTION_SEND -> readShare(intent)
         else -> null
     }
@@ -128,7 +131,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_MEAL = "meal"
         const val EXTRA_DAY = "day"
 
-        /** Long enough for a shared line that lists a whole meal. */
-        private const val LONGEST_SEARCH = 300
+        /** Long enough for a shared or spoken line that lists a whole meal. */
+        const val LONGEST_SEARCH = 300
     }
 }

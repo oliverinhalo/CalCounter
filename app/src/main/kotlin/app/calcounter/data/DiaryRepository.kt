@@ -8,10 +8,8 @@ import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthSync
-import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingGuide
-import app.calcounter.domain.CookingPlan
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
@@ -34,11 +32,13 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
     private val foodNutrients: Nutrients get() = state.per100.forGrams(grams)
     val nutrients: Nutrients get() = foodNutrients + cooking.nutrients
 
+    fun cookingRecord(): CookingRecord? = CookingRecord.of(cooking, rawGrams, foodNutrients)
+
     fun toEntry(date: LocalDate, mealId: Long, now: Long = System.currentTimeMillis()) = DiaryEntryEntity(
         date = date.toEpochDay(), mealId = mealId, foodKey = food.key, name = food.name, brand = food.brand,
         stateLabel = state.label, stateKind = state.kind, provenance = state.provenance, isLiquid = food.isLiquid,
         grams = grams, quantity = quantity, measureId = measure.id, measureLabel = measure.label,
-        nutrients = nutrients.toColumns(), loggedAt = now, cooking = CookingRecord.of(cooking, rawGrams, foodNutrients),
+        nutrients = nutrients.toColumns(), loggedAt = now, cooking = cookingRecord(),
     )
 
     companion object {
@@ -53,7 +53,7 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
                 return Portion(food, state, measures.first(), grams)
             }
             val natural = MeasureCatalog.naturalPiece(measures)
-            return if (natural != null) Portion(food, state, natural, 1.0) else Portion(food, state, measures.first(), 100.0)
+            return if (natural != null) Portion(food, state, natural, 1.0) else Portion(food, state, measures.first(), TypicalServings.plateful(food) ?: 100.0)
         }
 
         private fun toNearestFive(grams: Double): Double = if (grams < 20) Math.round(grams).toDouble() else Math.round(grams / 5) * 5.0
@@ -77,10 +77,6 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     fun observeTotals(from: LocalDate, to: LocalDate): Flow<List<DayTotal>> = diary.observeTotals(from.toEpochDay(), to.toEpochDay())
 
     suspend fun entry(id: Long): DiaryEntryEntity? = diary.entry(id)
-
-    /** How foods of one kind were cooked before, newest first. */
-    suspend fun cookedBefore(type: CookedAs): List<CookingPlan> =
-        diary.lastCooked(REMEMBERED_COOKING).filter { CookedAs.byName(it.name) == type }.mapNotNull { it.cooking?.toPlan() }
 
     suspend fun add(entry: DiaryEntryEntity): Long = diary.insert(entry).also { changed(entry.date) }
 
@@ -166,7 +162,6 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     }
 
     companion object {
-        private const val REMEMBERED_COOKING = 200
         private const val REMEMBERED_MEALS_DAYS = 60
         private const val REMEMBERED_TIMES_DAYS = 28
 

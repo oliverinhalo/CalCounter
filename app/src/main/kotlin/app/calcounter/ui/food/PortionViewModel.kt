@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.Portion
+import app.calcounter.data.db.CookingRecord
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Addition
@@ -102,11 +103,12 @@ data class PortionState(
  * of the row that was tapped.
  *
  * @property grams the weight, for when the food no longer has that measure.
+ * @property cooking how it was cooked, if that was said.
  */
 @Serializable
-data class StartingAmount(val state: String?, val measure: String, val quantity: Double, val grams: Double) {
+data class StartingAmount(val state: String?, val measure: String, val quantity: Double, val grams: Double, val cooking: CookingRecord? = null) {
     companion object {
-        fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.grams)
+        fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.grams, portion.cookingRecord())
         fun of(entry: DiaryEntryEntity) = StartingAmount(entry.stateLabel, entry.measureId, entry.quantity, entry.grams)
     }
 }
@@ -146,8 +148,8 @@ class PortionViewModel(
             val room = async { if (resolved.isDiary) app.whatFits.left(resolved.day) + (entry?.nutrients?.kcal ?: 0.0) else null }
             val cooking = CookedAs.of(food)?.let { type ->
                 // Read before the screen opens, so the first tap on a pan already knows the oil that goes with it.
-                val pantry = async { app.foods.getAll(CookingGuide.fats + CookingGuide.SALT + CookingGuide.PEPPER + CookingGuide.sauces) }
-                CookingChoices(type, plan = previous?.cooking?.toPlan(), past = app.diary.cookedBefore(type), pantry = pantry.await())
+                val pantry = async { app.foods.pantry() }
+                CookingChoices(type, plan = (startingAmount?.cooking ?: previous?.cooking)?.toPlan(), past = app.foods.cookedBefore(type), pantry = pantry.await())
             }
             val amount = entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of)
             state = PortionScreenState.Ready(start(food, amount, resolved).copy(editing = entry, meals = app.diary.meals(), cooking = cooking, room = room.await()))
@@ -228,9 +230,7 @@ class PortionViewModel(
     /** Keeps the amount when one fat is swapped for another. */
     fun setFat(food: Food) = cook { choices ->
         val method = choices.plan?.cooking?.method
-        val grams = cooked?.find(AdditionRole.Fat)?.grams
-            ?: CookingGuide.suggest(AdditionRole.Fat, choices.type, method, state, rawGrams).takeIf { it > 0 }
-            ?: TEASPOON_OF_FAT
+        val grams = CookingGuide.fatGrams(choices.type, method, state, rawGrams, cooked)
         CookingPlan((cooked ?: Cooking()).with(food.asAddition(AdditionRole.Fat, grams)), rawGrams)
     }
 
@@ -284,7 +284,6 @@ class PortionViewModel(
     )
 
     private companion object {
-        const val TEASPOON_OF_FAT = 4.5
         const val SAUCES_FOUND = 20
     }
 }
