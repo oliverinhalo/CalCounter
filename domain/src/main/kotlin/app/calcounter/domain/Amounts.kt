@@ -21,8 +21,7 @@ object Amounts {
         }
         fraction.matchEntire(trimmed)?.let { match ->
             val (whole, top, bottom) = match.destructured
-            val divisor = bottom.toInt()
-            return if (divisor == 0) null else (whole.toIntOrNull() ?: 0) + top.toDouble() / divisor
+            return ((whole.toDoubleOrNull() ?: 0.0) + top.toDouble() / bottom.toDouble()).takeIf { it > 0 && it.isFinite() }
         }
         return trimmed.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
     }
@@ -56,6 +55,7 @@ object Amounts {
     }
 
     fun format(value: Double): String {
+        if (!value.isFinite()) return UNKNOWN
         val rounded = (value * 100).roundToLong() / 100.0
         return if (abs(rounded - rounded.roundToLong()) < 1e-9) rounded.roundToLong().toString()
         else String.format(Locale.UK, "%.2f", rounded).trimEnd('0')
@@ -63,13 +63,20 @@ object Amounts {
 
     /** No finer than kitchen scales are, except for a pinch of salt. */
     fun grams(value: Double): String = when {
+        !value.isFinite() -> UNKNOWN
         value >= 10 -> value.roundToLong().toString()
         value >= 2 -> format((value * 2).roundToLong() / 2.0)
         else -> format((value * 10).roundToLong() / 10.0)
     }
 
-    fun nutrient(value: Double): String =
-        if (value >= 10) value.roundToLong().toString() else format((value * 10).roundToLong() / 10.0)
+    fun nutrient(value: Double): String = when {
+        !value.isFinite() -> UNKNOWN
+        value >= 10 -> value.roundToLong().toString()
+        else -> format((value * 10).roundToLong() / 10.0)
+    }
 
-    fun wholeNumber(value: Double): String = String.format(Locale.UK, "%,d", value.roundToLong())
+    fun wholeNumber(value: Double): String = if (value.isFinite()) String.format(Locale.UK, "%,d", value.roundToLong()) else UNKNOWN
+
+    /** Rounding such a value would end the app, and calling it 0 would be a lie. */
+    private const val UNKNOWN = "?"
 }

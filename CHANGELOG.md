@@ -2,6 +2,15 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.10.1
+
+Fixes the app closing by itself while you type in the search.
+
+- **Fixed: some letters closed the app,** "w" and "t" among them. They bring up water and tea, which have no calories, and the app stumbled over working out which kinds of them have the most.
+- **Fixed: two spaces in a row** followed by another word, or a fraction with a very long number, could close it too.
+- A number that can't be worked out now shows as "?" instead of closing the app.
+- Before each release, a test now types every letter on the search screen, tens of thousands of odd texts, and checks the values of every everyday food.
+
 ## 1.10.0
 
 Your diary is safe, whatever happens to the phone, and updates install from inside the app.

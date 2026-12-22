@@ -44,7 +44,9 @@ data class Food(
 
     /** Nobody says which apple they had, and guessing low hides calories. */
     fun withEnergyOfRichKinds(kcalOfLightAndRich: ClosedFloatingPointRange<Double>): Food {
-        val richer = kcalOfLightAndRich.endInclusive / defaultState.per100.kcal
+        val kcal = defaultState.per100.kcal
+        if (kcal <= 0) return this
+        val richer = kcalOfLightAndRich.endInclusive / kcal
         return copy(states = states.map { it.copy(per100 = it.per100 * richer) }, kcalOfLightAndRichKinds = kcalOfLightAndRich)
     }
 
