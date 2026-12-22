@@ -37,8 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.calcounter.R
 import app.calcounter.data.settings.Settings
-import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Activity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.BodyProfile
@@ -51,6 +51,8 @@ import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.add.kcal
 import app.calcounter.ui.body.rememberHeightTyping
 import app.calcounter.ui.body.rememberWeightTyping
+import app.calcounter.ui.components.ActionRow
+import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
@@ -83,8 +85,6 @@ private fun Pace.label(unit: WeightUnit): String {
     val change = if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.changeWithoutSign(kgPerWeek)
     return "${if (kgPerWeek < 0) "Lose" else "Gain"} $change a week"
 }
-
-class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
 
 private val KCAL_RANGE = 800..10_000
 
@@ -162,6 +162,9 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
         },
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+            if (firstRun != null) Card {
+                ActionRow("I have a backup", firstRun.onRestore, icon = R.drawable.ic_download, body = firstRun.restoreProblem ?: "From another phone, or from before. It brings everything back.")
+            }
             FormCard {
                 Choice(listOf("Work it out for me", "I'll type it in"), tab) { tab = it }
                 Hint(if (tab == 0) "Fill this in to get a goal that suits you." else "For when you already know how much you want to eat.")

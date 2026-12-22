@@ -22,7 +22,9 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
 2. Open it. The first time, Android asks you to allow installs from your browser.
 3. For Samsung Health, open CalCounter's **Settings** and turn on **Send what I eat**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Show my workouts here** and **Share weight and water** work the same way.
 
-The app looks for a new release once a day and offers it in Settings. Updates keep your diary.
+The app looks for a new release once a day and installs it when you tap **Update now**, or by itself if you turn on **Install updates by itself** in Settings. Updates keep your diary.
+
+Turn on **Back up every day** too, and choose Google Drive: everything is then in one file there, and **I have a backup** on the first screen brings it back on another phone.
 
 ## Logging quickly
 
@@ -69,7 +71,7 @@ Needs JDK 21 and the Android SDK.
 
 ## Release
 
-Raise both numbers in `version.properties`, add a section to `CHANGELOG.md` and merge it to `main`. The [workflow](.github/workflows/build.yml) runs the tests, uses the app on an emulator and publishes a signed APK. The signing key is explained in [`tools/signing_key.sh`](tools/signing_key.sh).
+Raise both numbers in `version.properties`, add a section to `CHANGELOG.md` and merge it to `main`. The [workflow](.github/workflows/build.yml) runs the tests, uses the app on an emulator, updates the last release to this one without losing anything, and publishes a signed APK. The signing key is explained in [`tools/signing_key.sh`](tools/signing_key.sh).
 
 ## Data
 

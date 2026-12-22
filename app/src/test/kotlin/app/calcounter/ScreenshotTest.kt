@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthState
 import app.calcounter.data.photo.PhotoEstimator
 import app.calcounter.data.photo.PhotoFoods
+import app.calcounter.data.remote.AppUpdate
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.Settings
@@ -152,6 +154,7 @@ import app.calcounter.ui.settings.GoalsStart
 import app.calcounter.ui.settings.SettingsActions
 import app.calcounter.ui.settings.SettingsContent
 import app.calcounter.ui.settings.SettingsState
+import app.calcounter.ui.settings.UpdateContent
 import app.calcounter.ui.settings.VoiceHelpScreen
 import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.LocalLook
@@ -160,6 +163,7 @@ import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
+import app.calcounter.update.UpdateStep
 import app.calcounter.voice.Change
 import app.calcounter.voice.DaySoFar
 import app.calcounter.voice.Heard
@@ -493,7 +497,30 @@ class ScreenshotTest {
     }
 
     @Test
-    fun settingsData() = shoot("settings-data", scrollTo = "Privacy and data sources") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
+    fun settingsData() = shoot("settings-data", scrollTo = "Privacy and data sources") {
+        val settings = Settings(backupFile = "content://com.google.android.apps.docs.storage/1", lastBackup = System.currentTimeMillis(), installUpdates = true)
+        SettingsContent(SettingsState(settings, slots, health, false, canInstallUpdates = true), SettingsActions())
+    }
+
+    @Test
+    fun settingsBackupFailed() = shoot("settings-backup-failed", scrollTo = "Save a copy now") {
+        val settings = Settings(backupFile = "content://com.google.android.apps.docs.storage/1", lastBackup = System.currentTimeMillis() - 3 * 86_400_000L, backupFailed = true)
+        SettingsContent(SettingsState(settings, slots, health, false), SettingsActions())
+    }
+
+    @Test
+    fun update() = shootUpdate("update", UpdateStep.Offered)
+
+    @Test
+    fun updateDownloading() = shootUpdate("update-downloading", UpdateStep.Downloading(17_300_000))
+
+    @Test
+    fun updateFailed() = shootUpdate("update-failed", UpdateStep.Failed)
+
+    private fun shootUpdate(name: String, step: UpdateStep) = shoot(name) {
+        val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.9.0").substringBefore("\n## ")
+        InSheet { UpdateContent(AppUpdate("1.9.0", notes, "", "", 41_600_000, null), step) {} }
+    }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
     @Test
@@ -532,12 +559,15 @@ class ScreenshotTest {
 
     private val app by lazy { RuntimeEnvironment.getApplication().let { AppContainer(it, DiaryDatabase.create(it, fileOrNullForMemory = null), catalog) } }
 
-    private fun shootVoice(name: String, state: VoiceState, settings: Settings = Settings()) = shoot(name) {
-        Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp)) {
-                VoiceCard(state, slots, settings, VoiceActions())
-            }
-        }
+    private fun shootVoice(name: String, state: VoiceState, settings: Settings = Settings()) = shoot(name) { InSheet { VoiceCard(state, slots, settings, VoiceActions()) } }
+
+    /** A real one opens in a window of its own, which isn't in the picture. */
+    @Composable
+    private fun InSheet(content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp),
+            content = content,
+        )
     }
 
     private fun heard(said: String) = runBlocking { app.voiceLog.understand(listOf(said)) as Heard }

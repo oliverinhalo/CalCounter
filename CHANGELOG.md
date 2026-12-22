@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.10.0
+
+Your diary is safe, whatever happens to the phone, and updates install from inside the app.
+
+- **A backup every day, by itself.** Turn on "Back up every day" in Settings and choose where the file goes, such as Google Drive. It holds your whole diary, foods, meals and settings. Settings shows when it was last saved, and you're told when it stops working.
+- **"I have a backup"** on the first screen brings everything back on a new phone, or after a reset.
+- **Update inside the app.** When there's a new version you see what's new and tap "Update now". The download is checked, a backup is saved if you have that on, and Android installs it over the old version.
+- **Or let it update itself.** With "Install updates by itself" on, that happens on Wi-Fi while you aren't using the app.
+- **Updating keeps everything.** Before each release, a test fills the last version, updates it in three ways, and compares every entry and setting.
+
 ## 1.9.0
 
 You say what's in the photo, and the photo only has to show the brand and size.

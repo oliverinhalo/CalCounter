@@ -24,8 +24,13 @@ android {
         applicationId = "app.calcounter"
         minSdk = 34
         targetSdk = 36
-        versionCode = version.getProperty("versionCode").toInt()
-        versionName = version.getProperty("versionName")
+        // tools/update_test.py updates to a later version of this same code, which it offers from its own computer.
+        val laterVersion = providers.gradleProperty("testLaterVersion").orNull
+        val testReleases = providers.gradleProperty("testReleases").orNull
+        versionCode = if (laterVersion == null) version.getProperty("versionCode").toInt() else 1_000_000
+        versionName = laterVersion ?: version.getProperty("versionName")
+        buildConfigField("String", "LATEST_RELEASE", "\"${testReleases ?: "https://api.github.com/repos/oliverinhalo/CalCounter/releases/latest"}\"")
+        manifestPlaceholders["withoutEncryption"] = testReleases != null
         ndk {
             // The Galaxy S26 Ultra is arm64. Emulator builds pass -PtestAbi=x86_64.
             abiFilters += providers.gradleProperty("testAbi").getOrElse("arm64-v8a")
@@ -106,6 +111,7 @@ dependencies {
     implementation(libs.androidx.glance)
     implementation(libs.androidx.glance.material3)
     implementation(libs.androidx.health.connect)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)

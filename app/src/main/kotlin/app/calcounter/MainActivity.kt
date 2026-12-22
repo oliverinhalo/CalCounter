@@ -7,15 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.IntentCompat
@@ -29,16 +24,13 @@ import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
 import app.calcounter.ui.Target
 import app.calcounter.ui.scan.ScanMode
-import app.calcounter.ui.settings.FirstRun
-import app.calcounter.ui.settings.GoalsScreen
-import app.calcounter.ui.settings.GoalsStart
-import app.calcounter.ui.settings.saveGoals
+import app.calcounter.ui.settings.FirstRunScreen
+import app.calcounter.ui.settings.momentText
 import app.calcounter.ui.theme.CalCounterTheme
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 
 class MainActivity : ComponentActivity() {
     private val app by lazy { (application as CalCounterApp).container }
@@ -60,14 +52,11 @@ class MainActivity : ComponentActivity() {
                 if (loaded.setupDone) {
                     AppRoot(app, request) { request = null }
                 } else {
-                    val firstRun = FirstRun(loaded.view) { view -> app.scope.launch { app.settings.update { it.copy(view = view) } } }
-                    Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
-                        GoalsScreen(GoalsStart(loaded), onBack = null, firstRun) { chosen -> app.scope.launch { app.saveGoals(chosen) { it.copy(setupDone = true) } } }
-                    }
+                    FirstRunScreen(app, loaded)
                 }
             }
         }
-        lifecycleScope.launch { checkForUpdate() }
+        lifecycleScope.launch { saySomethingAtMostOnce() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -104,24 +93,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun checkForUpdate() {
+    private suspend fun saySomethingAtMostOnce() {
         val settings = app.settings.current()
-        val now = System.currentTimeMillis()
-        if (!settings.checkUpdates || now - settings.lastUpdateCheck < TimeUnit.DAYS.toMillis(1)) return
-        try {
-            val update = app.updates.newerVersion()
-            app.settings.update { it.copy(lastUpdateCheck = now) }
-            if (update != null) {
-                app.messages.show("Version ${update.version} is ready", "Download") {
-                    startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
-        } catch (_: IOException) {
-            // Offline: the next start tries again.
-        } catch (_: SerializationException) {
-            // GitHub changed its reply; Settings still offers a check by hand.
+        when {
+            settings.openedVersion != BuildConfig.VERSION_NAME -> sayItWasUpdated(settings)
+            settings.backupFailed && isOver(settings.lastBackup, days = 7) -> sayBackupIsOld(settings)
+            settings.checkUpdates && isOver(settings.lastUpdateCheck, days = 1) -> offerUpdate()
         }
     }
+
+    private suspend fun sayItWasUpdated(settings: Settings) {
+        app.settings.update { it.copy(openedVersion = BuildConfig.VERSION_NAME) }
+        app.updater.removeDownloads()
+        val isNewHere = !settings.setupDone
+        if (isNewHere) return
+        app.messages.show("CalCounter is now version ${BuildConfig.VERSION_NAME}", "What's new") { open("https://github.com/oliverinhalo/CalCounter/releases/tag/v${BuildConfig.VERSION_NAME}") }
+    }
+
+    private fun sayBackupIsOld(settings: Settings) =
+        app.messages.show("Your last backup is from ${momentText(settings.lastBackup)}", "Try now") {
+            app.messages.show(if (app.autoBackup.saveIfOn()) "Backup saved" else "That didn't work. Turn it off and on in Settings to choose another file.")
+        }
+
+    private suspend fun offerUpdate() {
+        val update = try {
+            app.updater.look()
+        } catch (_: IOException) {
+            return // The next start tries again.
+        } ?: return
+        app.messages.show("Version ${update.version} is ready", "Show") { app.updater.isShown.value = true }
+    }
+
+    private fun isOver(since: Long, days: Long) = System.currentTimeMillis() - since >= TimeUnit.DAYS.toMillis(days)
+
+    private fun open(page: String) = startActivity(Intent(Intent.ACTION_VIEW, page.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     companion object {
         const val ACTION_SCAN = "app.calcounter.SCAN"

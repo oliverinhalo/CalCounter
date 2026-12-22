@@ -45,6 +45,7 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
+    /** @throws IOException when the file can't be written. */
     suspend fun exportTo(uri: Uri) = write(uri, export())
 
     internal suspend fun export(): String {
@@ -58,12 +59,12 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         )
     }
 
-    /** @throws IllegalArgumentException when the file isn't a CalCounter backup. */
+    /**
+     * @throws IOException when the file can't be read.
+     * @throws IllegalArgumentException when it isn't a CalCounter backup.
+     */
     suspend fun replaceEverythingFrom(uri: Uri) {
-        val text = withContext(Dispatchers.IO) {
-            resolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw IOException("Can't open $uri")
-        }
-        import(text)
+        import(withContext(Dispatchers.IO) { open { openInputStream(uri) }.use { it.readBytes().decodeToString() } })
     }
 
     internal suspend fun import(text: String) {
@@ -73,11 +74,8 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         with(contents) {
             database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems, suggestions, weighIns, water, exercise)
         }
-        settings.update { current -> contents.settings.withPermissionsOf(current) }
+        settings.update { current -> contents.settings.withWhatOnlyFits(current) }
     }
-
-    private fun Settings.withPermissionsOf(thisPhone: Settings) =
-        copy(healthSync = thisPhone.healthSync, healthBody = thisPhone.healthBody, healthExercise = thisPhone.healthExercise, lastHealthRead = 0)
 
     suspend fun exportSpreadsheet(uri: Uri) {
         val meals = database.mealSlots().all().associate { it.id to it.name }
@@ -86,8 +84,15 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
     }
 
     private suspend fun write(uri: Uri, text: String) = withContext(Dispatchers.IO) {
-        resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: throw IOException("Can't write $uri")
+        open { openOutputStream(uri, "wt") }.use { it.write(text.toByteArray()) }
     }
+
+    /** Files belong to other apps, such as Google Drive. Whatever goes wrong inside those arrives here as a runtime exception. */
+    private fun <T : Any> open(file: ContentResolver.() -> T?): T = try {
+        resolver.file()
+    } catch (e: RuntimeException) {
+        throw IOException("The app that keeps the file refused", e)
+    } ?: throw IOException("The app that keeps the file has stopped")
 
     companion object {
         private const val FORMAT = 1

@@ -2,7 +2,6 @@ package app.calcounter.ui.settings
 
 import android.Manifest
 import android.content.Intent
-import android.database.SQLException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,13 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -84,9 +83,9 @@ import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
 import app.calcounter.ui.theme.Look
-import app.calcounter.widget.TodayWidget
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -96,7 +95,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 
 data class SettingsState(
     val settings: Settings,
@@ -105,6 +103,7 @@ data class SettingsState(
     val hasClaudeKey: Boolean,
     val update: AppUpdate? = null,
     val canRemind: Boolean = false,
+    val canInstallUpdates: Boolean = false,
 ) {
     val reminded: List<MealSlotEntity> get() = if (canRemind) meals.filter { it.id in settings.remindAbout } else emptyList()
 }
@@ -112,11 +111,12 @@ data class SettingsState(
 class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     private val health = MutableStateFlow(HealthState())
     private val canRemind = MutableStateFlow(false)
-    private val update = MutableStateFlow<AppUpdate?>(null)
+    private val canInstallUpdates = MutableStateFlow(false)
 
     val state: StateFlow<SettingsState?> =
-        combine(app.settings.settings, app.diary.observeMeals(), health, app.secrets.hasClaudeKey, update, ::SettingsState)
+        combine(app.settings.settings, app.diary.observeMeals(), health, app.secrets.hasClaudeKey, app.updater.offer, ::SettingsState)
             .combine(canRemind) { state, canRemind -> state.copy(canRemind = canRemind) }
+            .combine(canInstallUpdates) { state, canInstall -> state.copy(canInstallUpdates = canInstall) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun change(change: (Settings) -> Settings) {
@@ -126,6 +126,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     /** Permissions can be changed outside the app at any time. */
     fun refreshPermissions() {
         canRemind.value = app.reminders.areAllowed
+        canInstallUpdates.value = app.updater.mayInstall
         viewModelScope.launch { health.value = app.health.state() }
     }
 
@@ -186,41 +187,46 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun exportCsv(uri: Uri) = file("Spreadsheet saved") { app.backup.exportSpreadsheet(uri) }
 
-    fun restore(uri: Uri) = file("Backup restored") {
-        app.backup.replaceEverythingFrom(uri)
-        HealthLink.entries.forEach { app.healthSync.writeLastMonth(it) }
-        TodayWidget.refresh(app.context)
-    }
+    fun restore(uri: Uri) = file("Backup restored") { app.restore(uri) }
 
     private fun file(done: String, work: suspend () -> Unit) {
+        app.scope.launch { app.messages.show(problemWithFile(work) ?: done) }
+    }
+
+    fun backUpDailyTo(file: Uri) {
         app.scope.launch {
-            val message = try {
-                work()
-                done
-            } catch (_: IOException) {
-                "That file couldn't be opened"
-            } catch (_: SecurityException) {
-                "That file couldn't be opened"
-            } catch (_: IllegalArgumentException) {
-                "That isn't a CalCounter backup"
-            } catch (_: SQLException) {
-                "That backup is damaged. Nothing was changed."
-            }
-            app.messages.show(message)
+            val works = app.autoBackup.startWith(file)
+            app.messages.show(if (works) "Backed up. That happens every day from now on." else "That place can't keep a backup up to date. Try Google Drive, or a folder on this phone.")
         }
+    }
+
+    fun stopBackingUp() {
+        app.scope.launch { app.autoBackup.stop() }
+    }
+
+    fun backUpNow() {
+        app.scope.launch { if (app.autoBackup.saveIfOn()) app.messages.show("Backup saved") }
     }
 
     fun checkForUpdate() {
         viewModelScope.launch {
             try {
-                update.value = app.updates.newerVersion()
-                if (update.value == null) app.messages.show("You have the latest version")
+                if (app.updater.look() == null) app.messages.show("You have the latest version") else showUpdate()
             } catch (_: IOException) {
                 app.messages.show("Couldn't check for updates. Are you online?")
-            } catch (_: SerializationException) {
-                app.messages.show("Couldn't check for updates")
             }
         }
+    }
+
+    fun showUpdate() {
+        app.updater.isShown.value = true
+    }
+
+    /** Stays on when Android still has to allow it, because allowing it can end the app. The switch shows both together. */
+    fun installUpdatesByItself(on: Boolean) {
+        change { it.copy(installUpdates = on, checkUpdates = on || it.checkUpdates) }
+        if (!on || app.updater.mayInstall) return
+        app.context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${app.context.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
@@ -235,10 +241,14 @@ data class SettingsActions(
     val deleteMeal: (MealSlotEntity) -> Unit = {},
     val saveClaudeKey: (String) -> Unit = {},
     val removeClaudeKey: () -> Unit = {},
+    val backUpDaily: (Boolean) -> Unit = {},
+    val backUpNow: () -> Unit = {},
     val backup: () -> Unit = {},
     val restore: () -> Unit = {},
     val csv: () -> Unit = {},
     val checkForUpdate: () -> Unit = {},
+    val showUpdate: () -> Unit = {},
+    val installUpdates: (Boolean) -> Unit = {},
     val about: () -> Unit = {},
 )
 
@@ -250,6 +260,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: (
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { viewModel.onHealthAnswer(asked) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.remindAboutMainMealsIfAllowed() }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(viewModel::export) }
+    val dailyBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(viewModel::backUpDailyTo) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(viewModel::exportCsv) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(viewModel::restore) }
     var confirmRestore by rememberSaveable { mutableStateOf(false) }
@@ -271,14 +282,15 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: (
                 },
                 addTile = viewModel::addTile, goals = onGoals, voice = onVoice, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
-                backup = { backup.launch("calcounter-${LocalDate.now()}.json") }, restore = { confirmRestore = true },
-                csv = { csv.launch("calcounter-${LocalDate.now()}.csv") }, checkForUpdate = viewModel::checkForUpdate, about = onAbout,
+                backUpDaily = { on -> if (on) dailyBackup.launch(BACKUP_NAME) else viewModel.stopBackingUp() }, backUpNow = viewModel::backUpNow,
+                backup = { backup.launch("CalCounter ${LocalDate.now()}.json") }, restore = { confirmRestore = true }, csv = { csv.launch("CalCounter ${LocalDate.now()}.csv") },
+                checkForUpdate = viewModel::checkForUpdate, showUpdate = viewModel::showUpdate, installUpdates = viewModel::installUpdatesByItself, about = onAbout,
             ),
         )
     }
     if (confirmRestore) {
         AppDialog(
-            "Restore a backup?", "Choose backup", { confirmRestore = false; restore.launch(arrayOf("application/json", "application/octet-stream")) }, { confirmRestore = false },
+            "Restore a backup?", "Choose backup", { confirmRestore = false; restore.launch(BACKUP_TYPES) }, { confirmRestore = false },
         ) { Text("Everything in CalCounter now will be replaced by what's in the backup.") }
     }
 }
@@ -291,7 +303,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
     Screen("Settings") {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             state.update?.let { update ->
-                item { Update(update) }
+                item { UpdateCard(update, actions.showUpdate) }
             }
             item {
                 Card {
@@ -325,17 +337,16 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                 SwitchRow("Answer out loud", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Reads the answer to you, unless the phone is on silent or vibrate.")
             }
             section("Photo estimates") { Photos(state, actions) { enteringKey = true } }
-            section("Your data") {
-                ActionRow("Save a backup", actions.backup, icon = R.drawable.ic_upload, body = "Your diary, foods, meals and settings in one file. Keep it in Google Drive, for example.")
-                RowLine()
-                ActionRow("Restore a backup", actions.restore, icon = R.drawable.ic_download, body = "Replaces everything in the app with what's in the file.")
-                RowLine()
-                ActionRow("Export diary as a spreadsheet", actions.csv, icon = R.drawable.ic_ios_share, body = "Every food you logged, for Excel or Google Sheets.")
-            }
+            section("Your data") { BackupSection(settings, actions) }
             section("About") {
                 ActionRow("Check for updates", actions.checkForUpdate, value = BuildConfig.VERSION_NAME, icon = R.drawable.ic_sync)
                 RowLine()
-                SwitchRow("Look for updates every day", settings.checkUpdates, { on -> actions.change { it.copy(checkUpdates = on) } }, icon = R.drawable.ic_schedule, body = "Tells you when a new version is ready.")
+                SwitchRow("Look for updates every day", settings.checkUpdates, { on -> actions.change { it.copy(checkUpdates = on, installUpdates = on && it.installUpdates) } }, icon = R.drawable.ic_schedule, body = "Tells you when a new version is ready.")
+                RowLine()
+                SwitchRow(
+                    "Install updates by itself", settings.installUpdates && state.canInstallUpdates, actions.installUpdates, icon = R.drawable.ic_download,
+                    body = "On Wi-Fi, while you aren't using the app. Android asks you to allow this once.",
+                )
                 RowLine()
                 ActionRow("Privacy and data sources", actions.about, icon = R.drawable.ic_info)
             }
@@ -358,9 +369,8 @@ private fun LazyListScope.section(title: String, content: @Composable ColumnScop
 }
 
 @Composable
-private fun Update(update: AppUpdate) {
-    val uris = LocalUriHandler.current
-    Card { ActionRow("Version ${update.version} is ready", { uris.openUri(update.url) }, body = "Tap to download it, then open the file to install.", icon = R.drawable.ic_download) }
+private fun UpdateCard(update: AppUpdate, onShow: () -> Unit) {
+    Card { ActionRow("Version ${update.version} is ready", onShow, body = "Tap to see what's new and to install it.", icon = R.drawable.ic_download) }
     Spacer(Modifier.height(12.dp))
 }
 
@@ -526,7 +536,7 @@ private fun ColumnScope.Photos(state: SettingsState, actions: SettingsActions, o
     }
 }
 
-private fun clock(minute: Int) = "%02d:%02d".format(minute / 60, minute % 60)
+private fun clock(minute: Int) = clock(LocalTime.of(minute / 60, minute % 60))
 
 @Composable
 private fun Padded(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(Gutter), Arrangement.spacedBy(18.dp), content = content)

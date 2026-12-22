@@ -93,9 +93,13 @@ def back_to(text: str) -> None:
 
 
 def scroll_to(text: str) -> None:
-    for _ in range(8):
-        if find(text) is not None:
-            return
+    """Goes down until the text is there, or until the page has ended."""
+    before = None
+    while find(text) is None:
+        now = [words(node) for node in nodes()]
+        if now and now == before:
+            break
+        before = now
         shell("input swipe 540 1700 540 900 300")
         time.sleep(0.5)
     see(text, 1)
