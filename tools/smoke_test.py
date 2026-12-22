@@ -408,6 +408,8 @@ def look_around() -> None:
     share("https://www.ocado.com/products/heinz-baked-beans-415g-1234")
     see("From Ocado")
     shot("15-link")
+    tap("Back")
+    see("Add food")
 
 
 def what_fits() -> None:
