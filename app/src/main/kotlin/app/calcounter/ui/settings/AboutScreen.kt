@@ -26,7 +26,7 @@ private val sections = listOf(
         "Foods that go together, usual meals and how you cook are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
     "When it goes online" to
         "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
-        "Update checks ask GitHub for the latest version. If you choose Claude for photo estimates, the photo and your note are sent to Anthropic using your key.",
+        "Update checks ask GitHub for the latest version. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. If you choose Claude for photo estimates, the photo and your note are sent to Anthropic using your key.",
     "Food composition" to
         "Staple foods come from McCance and Widdowson's The Composition of Foods Integrated Dataset 2021. Contains public sector information " +
         "licensed under the Open Government Licence v3.0.",

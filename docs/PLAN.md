@@ -14,7 +14,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 ## Principles
 
 1. **Never hide a guess.** Measured, label, converted and estimated values are labelled as such.
-2. **Two taps for anything eaten before.** Recents remember the amount, unit and state.
+2. **As few taps as possible.** One tap for anything eaten before, one line for a whole meal. Amount, unit and state are remembered.
 3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated.
 4. **Diary entries are snapshots.** Editing a food later never rewrites history.
 5. **Ask, don't assume.** Oil, salt and pepper are only added once a cooking method is chosen, and basting butter and sauces only when picked. Values measured on fried food never get the oil twice.
@@ -34,6 +34,10 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 - [x] Diary with meals, daily totals and goals
 - [x] Offline search with ranking and spelling correction
+- [x] Whole meals from one typed or spoken line, with amounts
+- [x] Amounts in the search, and one tap to log a result
+- [x] Usual meals offered whole
+- [x] Calories without a food
 - [x] Barcode scan
 - [x] Nutrition label scan
 - [x] Raw / cooked switch
@@ -45,10 +49,14 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
 - [x] Cooking methods with oil, salt, pepper, basting butter and sauces in proportion to the uncooked weight
 - [x] Health Connect sync (Samsung Health and Google read from it)
-- [x] Customisable goals, meals, units, theme
+- [x] Customisable goals, meals, units, theme, and a full or minimal view
 - [x] Trends
 - [x] Home screen widget and app shortcuts
 - [x] Backup and restore, update check
+- [ ] Body weight and trend, water, exercise from Health Connect
+- [ ] Several diary entries changed at once
+- [ ] Recipes from a link
+- [ ] Several barcodes in a row
 
 ## Releases
 

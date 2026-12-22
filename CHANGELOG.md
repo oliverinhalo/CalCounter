@@ -2,6 +2,21 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.1.0
+
+Log a whole meal in one go, and a new look with a minimal version of it.
+
+- **A whole meal in one line.** Type "2 eggs, toast with butter and a flat white" and every food is found with its amount, ready to add together. Tap one to change it. Weights, counts, spoons, slices, tins, "half a", "grilled" and "toasted" are all understood.
+- **Or say it.** The microphone in the search box does the same with your phone's own speech input.
+- **Search with the amount.** "180g grilled chicken breast" finds the chicken with 180 g and grilled already chosen. The plus next to each result adds it straight away.
+- **Your usual meals.** An empty meal offers what you usually have then, or yesterday's, to add in one tap.
+- **Quick calories.** Log just the energy when that's all you know.
+- **Undo** takes back everything that was added together.
+- **Plain words find plain food.** "Milk", "toast", "chicken" or "coffee" give the everyday food first, and the kind you always have comes before that.
+- **A new look.** Enamelware colours, about a hundred food drawings, the week at the top of the diary, and light and dark versions of it all.
+- **Minimal view.** Just your number and one line per food. Switch in the diary's menu, in Settings, or when you first open the app.
+- Large text sizes fit better, and the home screen widget matches the view you chose.
+
 ## 1.0.0
 
 The first release.

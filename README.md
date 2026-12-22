@@ -3,8 +3,10 @@
 A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and UK food.
 
 <p>
-  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,153 kcal left, with breakfast, lunch and snacks listed">
-  <img src="docs/screenshots/search.webp" width="200" alt="Search results for chicken breast, each tagged raw or cooked">
+  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,153 kcal left, with the week, macros and breakfast below">
+  <img src="docs/screenshots/meal.webp" width="200" alt="One typed line read as grilled chicken, boiled rice and a 300 kcal dessert, ready to add together">
+  <img src="docs/screenshots/minimal.webp" width="200" alt="The same diary in the minimal view, with one line per food">
+  <img src="docs/screenshots/search.webp" width="200" alt="Search results for 180 g chicken breast, each tagged raw or cooked and one tap from the diary">
   <img src="docs/screenshots/portion.webp" width="200" alt="Portion screen: 180 g raw chicken, same as about 135 g grilled">
   <img src="docs/screenshots/cooking.webp" width="200" alt="Cooking a chicken breast in a stainless steel pan with 7 g of olive oil, salt, pepper and a splash of water">
   <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
@@ -18,6 +20,14 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
 3. For Samsung Health, open CalCounter's **Settings** and turn on **Share meal totals**. Then in Samsung Health open Settings, Health Connect, and allow nutrition.
 
 The app looks for a new release once a day and offers it in Settings. Updates keep your diary.
+
+## Logging quickly
+
+- **One line for a meal:** type or say "2 eggs, toast with butter and a flat white", check the list, add it all.
+- **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
+- **Scan** a barcode or label, **share** a product from a shop's app, or take a **photo** for an estimate.
+- **Just calories** when that's all you know.
+- **Minimal view** for only the number and one line per food: diary menu, or Settings.
 
 ## How it treats numbers
 

@@ -197,8 +197,8 @@ class ScreenshotTest {
     /** A whole meal in one line, with a word nobody knows and calories that were just stated. */
     @Test
     fun addMeal() {
-        val items = listOf(entries[3], entries[4]).map { entry -> found(entry.name, entry.grams) } + ReadItem.Calories(SaidFood("dessert", kcal = 300.0), "Dessert", 300.0) + ReadItem.Unknown(SaidFood("flurble"), emptyList())
-        val text = "180g chicken, 210g rice, dessert 300 kcal, flurble"
+        val items = listOf(entries[3], entries[4]).map { entry -> found(entry.name, entry.grams) } + ReadItem.Calories(SaidFood("dessert", kcal = 300.0), "Dessert", 300.0) + ReadItem.Unknown(SaidFood("gran's chutney"), emptyList())
+        val text = "180g grilled chicken, 210g boiled rice, dessert 300 kcal, gran's chutney"
         shoot("add-meal") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState(text, text, meal = ReadMeal(items)), ShelfState(ready = true), null, 0.0, false, addNavigation, AddActions())
         }
