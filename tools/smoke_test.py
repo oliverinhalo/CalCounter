@@ -273,6 +273,40 @@ def say_a_meal(diary: str) -> None:
     back_to("Add food")
 
 
+def add_by_voice(diary: str) -> None:
+    """All but the microphone, which the emulator hasn't got: what was said comes from outside, so it's shown before it's added."""
+    step("Add food by voice")
+    said = "cal add 250 gram sirloin steak in frying pan with a large plate of chips for dinner"
+    shell(f"am start -n {APP}/.voice.VoiceActivity --es android.intent.extra.TEXT {shlex.quote(said)}")
+    see("Is this right?")
+    see("Dinner")
+    shot("20-voice")
+    tap("Add 2 foods")
+    see("Added to dinner")
+    shot("21-voice-added")
+    added = "SELECT name, grams FROM diary_entry ORDER BY id LIMIT -1 OFFSET 3"
+    eventually("the diary has the steak and the chips", lambda: rows(diary, added) == [("Sirloin steak, lean", 250.0), ("Oven chips", 225.0)])
+    see("Add food")  # it closes by itself
+
+    step("Have an assistant undo it and add something else")
+    # Android reads an app's functions some time after it was installed.
+    eventually("Android knows what assistants can do here", lambda: f"{APP}.voice.BaseDiaryFunctionService#logFood" in shell("cmd app_function list-app-functions"))
+    print("  " + assistant("undoLastFood"))
+    eventually("they are gone again", lambda: rows(diary, added) == [])
+    print("  " + assistant("logFood", foods="cal add red apple", isConfirmed=False))
+    eventually("the diary has the apple", lambda: rows(diary, added) == [("Apple", 150.0)])
+    print("  " + assistant("getToday"))
+    print("  " + assistant("undoLastFood"))
+    # The later steps count what is in the diary.
+    eventually("it is gone again", lambda: rows(diary, added) == [])
+
+
+def assistant(function: str, **parameters) -> str:
+    """Calls one of the app's functions as Google's assistant does."""
+    command = f"cmd app_function execute-app-function --package {APP} --function {APP}.voice.BaseDiaryFunctionService#{function}"
+    return " ".join(shell(f"{command} --parameters {shlex.quote(json.dumps(parameters))}").split())
+
+
 def minimal_view() -> None:
     step("Switch to the minimal view and back")
     tap("More")
@@ -508,6 +542,7 @@ def main() -> None:
         take_a_suggestion(diary)
         cook_salmon(diary)
         say_a_meal(diary)
+        add_by_voice(diary)
         minimal_view()
         keep_track_of_the_body(diary)
         scan(diary)

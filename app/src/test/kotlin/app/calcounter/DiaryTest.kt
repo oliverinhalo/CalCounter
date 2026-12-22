@@ -62,6 +62,8 @@ class DiaryTest {
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
     private val diary by lazy { DiaryRepository(database, HealthSync(context, database, settings), onChanged = {}) }
     private val meals = SavedMealRepository(database.savedMeals())
+    private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
+    private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), meals)
 
     private val chicken = Food(
         key = "cofid:chicken-breast", name = "Chicken breast",
@@ -176,10 +178,10 @@ class DiaryTest {
         assertEquals(212.0 + 89.9, entry.nutrients.kcal, 1e-6)
         assertEquals(212.0, entry.foodNutrients.kcal, 1e-6)
         assertEquals("Stainless steel pan, olive oil 10 g", entry.cookingText())
-        val plan = diary.cookedBefore(CookedAs.Poultry).single()
+        val plan = foods.cookedBefore(CookedAs.Poultry).single()
         assertEquals(fried.cooking, plan.cooking)
         assertEquals(200.0, plan.raw)
-        assertTrue(diary.cookedBefore(CookedAs.Fish).isEmpty())
+        assertTrue(foods.cookedBefore(CookedAs.Fish).isEmpty())
         assertTrue("\"Stainless steel pan; Splash of water; Olive oil 10 g; Salt 1 g\"" in Backup.csv(listOf(entry), emptyMap()))
     }
 
@@ -200,8 +202,7 @@ class DiaryTest {
 
     @Test
     fun `suggestions learn from the diary and from being passed over`() = runBlocking {
-        val catalog = FoodCatalog { File("src/main/assets/foods.db") }
-        val predictor = FoodPredictor(database, FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), meals), settings)
+        val predictor = FoodPredictor(database, foods, settings)
         val breaded = assertNotNull(catalog.get("cofid:breaded-chicken"))
         val slaw = assertNotNull(catalog.get("cofid:coleslaw"))
         suspend fun log(food: Food, day: LocalDate, grams: Double = 60.0) = diary.add(Portion(food, food.defaultState, this@DiaryTest.grams, grams).toEntry(day, 3))

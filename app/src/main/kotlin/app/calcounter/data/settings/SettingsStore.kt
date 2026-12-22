@@ -73,6 +73,8 @@ data class Settings(
     val remindAbout: Set<Long> = emptySet(),
     /** Reminders have been seen to up to this moment. */
     val remindedUntil: Long = 0,
+    /** Say aloud what was added by voice. */
+    val voiceReply: Boolean = true,
     val photoEngine: PhotoEngine = PhotoEngine.OnDevice,
     val claudeModel: ClaudeModel = ClaudeModel.Opus,
     val plateCm: Int = 27,

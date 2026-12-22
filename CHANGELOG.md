@@ -2,6 +2,18 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.6.0
+
+Say what you had, and it's in the diary.
+
+- **Cal Add.** A second icon that listens as soon as it opens. Say "250 gram sirloin steak in a frying pan with a large plate of chips", and it's logged with its oil and seasoning. It says what it added and what's left today, then closes. Undo and Change are there while you look.
+- **"Hey Google, open Cal Add"** starts it. So can Bixby with a phrase of your own, or a double press of the side button. Settings, Add food by voice, explains each in a few steps.
+- **It asks when it isn't sure.** A plain apple goes straight in. For something that could be many products, or that it didn't find, it shows you first.
+- **Meals and days.** "For lunch", "for tea" or "to yesterday's breakfast" puts the food where it belongs, here and with the microphone on the add screen.
+- **Cooking in the sentence.** "In the air fryer", "fried in butter" and "without oil" choose the way of cooking and what goes in the pan, spoken or typed.
+- **Ready for assistants.** On Android 16 and later, CalCounter offers Gemini a way to add food, take it back and say what's left. Google is still trying this out with selected apps, so "Hey Google, cal add a red apple" in one go may not work yet.
+- Sizes such as "a large plate" and "a big bowl", stir-fries, stews and wraps are read as sensible helpings.
+
 ## 1.5.0
 
 Log your usual meals without opening the app, and do less arithmetic when you do.

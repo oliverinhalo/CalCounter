@@ -312,7 +312,16 @@ object TypicalServings {
         "almonds" to Serving(25.0), "cashew-nuts" to Serving(25.0), "walnuts" to Serving(25.0), "mixed-nuts" to Serving(25.0), "peanuts-roasted-and-salted" to Serving(25.0), "peanuts-plain" to Serving(25.0),
     )
 
+    /** Dishes that nobody eats 100 g of. Most in the food table, and products without a serving size, say nothing about portions. */
+    private val dishes = mapOf(
+        Regex("\\b(curry|casserole|stew|stir[- ]?fry)$", RegexOption.IGNORE_CASE) to 300.0,
+        Regex("\\b(wrap|burrito|sandwich|baguette|panini)$", RegexOption.IGNORE_CASE) to 200.0,
+    )
+
     val keys: Set<String> get() = servings.keys.map(FoodGroup::key).toSet()
+
+    /** Grams of a normal plate of [food], if it's a dish. */
+    fun plateful(food: Food): Double? = dishes.entries.firstOrNull { (name) -> name.containsMatchIn(food.name.substringBefore(',')) }?.value
 
     fun of(key: String): Serving? = if (key.startsWith("cofid:")) servings[key.removePrefix("cofid:")] else null
 }

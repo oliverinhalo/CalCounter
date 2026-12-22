@@ -17,8 +17,13 @@ data class SaidAmount(val number: Double? = null, val unit: String? = null, val 
  * @property name the words to search for.
  * @property kcal set for "lunch out 650 kcal", where the energy is all that's known.
  * @property times how often exactly the same was already said, which tells two coffees on one list apart.
+ * @property cooking how it was cooked, when that isn't a state it could have been weighed in.
+ * @property inFull the name with the words about cooking still in it, because some foods are sold by such a name.
  */
-data class SaidFood(val name: String, val amount: SaidAmount = SaidAmount(), val kcal: Double? = null, val times: Int = 0)
+data class SaidFood(
+    val name: String, val amount: SaidAmount = SaidAmount(), val kcal: Double? = null, val times: Int = 0,
+    val cooking: SaidCooking? = null, val inFull: String? = null,
+)
 
 /**
  * Something mentioned in a list of foods.
@@ -110,7 +115,7 @@ object MealText {
     private val hardBreaks = Regex("[,;\\n]|\\s\\+\\s|\\s(?:then|plus|as well as|followed by)\\s")
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
     private val andAHalf = Regex("^a (half|quarter)\\b")
-    private val joiningWords = setOf("and", "with", "on", "of", "then", "plus", "a", "an", "the", "some")
+    private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
     private val introductions = Regex("^(?:i (?:just )?(?:had|ate|drank)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
     /** One way of writing for apostrophes, fractions, "times" and thousands. */
@@ -118,7 +123,7 @@ object MealText {
         text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
 
     fun read(text: String): List<Mention> =
-        tidy(text).split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
+        CookingWords.joined(tidy(text)).split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
             .flatMap(::splitAtAmounts).flatMap { splitRun(withoutIntroduction(it)) }.mapNotNull(::mention)
 
     /**
@@ -143,6 +148,8 @@ object MealText {
             if (food.substringBefore(' ') in setOf("inch", "inches", "cm", "seed", "seeds", "grain", "pack")) continue
             if (amount.isEmpty || food.length < 2 || energy.any { food.startsWith(it) }) continue
             val name = words.take(index).joinToString(" ")
+            // "Pan fried 150g salmon"
+            if (first.isEmpty && (CookingWords.isWay(name) || Condition.isOnly(words.take(index)))) return splitRun(tail.removeSuffix(food) + "$name $food")
             // "Chicken breast 200g grilled"
             if (first.isEmpty && Condition.isOnly(food.split(' '))) return listOf(tail.removeSuffix(food) + "$name $food")
             if (first.isEmpty && amount.grams != null && !trailing(food).first.isEmpty) return listOf("$name ${tail.removeSuffix(food)}".trim()) + splitRun(food)
@@ -181,6 +188,11 @@ object MealText {
     /** Null when no food is named. */
     internal fun food(phrase: String): SaidFood? {
         val text = phrase.replace(spaces, " ").trim()
+        val (cooking, rest) = CookingWords.split(text) ?: return plainFood(text)
+        return plainFood(rest)?.copy(cooking = cooking.takeIf { it != SaidCooking() }, inFull = plainFood(text)?.name)
+    }
+
+    private fun plainFood(text: String): SaidFood? {
         if (text.none { it.isLetter() } || text in joiningWords) return null
         eggOmelette.matchEntire(text)?.let { match ->
             val (eggs, name, rest) = match.destructured

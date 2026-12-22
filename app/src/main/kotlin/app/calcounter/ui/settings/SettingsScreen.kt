@@ -231,6 +231,7 @@ data class SettingsActions(
     val remind: (Boolean) -> Unit = {},
     val addTile: () -> Unit = {},
     val goals: () -> Unit = {},
+    val voice: () -> Unit = {},
     val saveMeal: (MealSlotEntity) -> Unit = {},
     val deleteMeal: (MealSlotEntity) -> Unit = {},
     val saveClaudeKey: (String) -> Unit = {},
@@ -243,7 +244,7 @@ data class SettingsActions(
 )
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: () -> Unit, onAbout: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermissions() }
     var asked by rememberSaveable { mutableStateOf(HealthLink.Meals) }
@@ -269,7 +270,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: (
                 remind = { on ->
                     if (on) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.change { it.remindingAbout(emptySet()) }
                 },
-                addTile = viewModel::addTile, goals = onGoals, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
+                addTile = viewModel::addTile, goals = onGoals, voice = onVoice, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
                 backup = { backup.launch("calcounter-${LocalDate.now()}.json") }, restore = { confirmRestore = true },
                 csv = { csv.launch("calcounter-${LocalDate.now()}.csv") }, checkForUpdate = viewModel::checkForUpdate, about = onAbout,
@@ -316,6 +317,11 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                 }
             }
             section("Adding food") { Adding(settings, actions) }
+            section("Voice") {
+                ActionRow("Add food by voice", actions.voice, icon = R.drawable.ic_mic, body = "“A red apple”, with Google, Bixby or the side button.")
+                RowLine()
+                SwitchRow("Say what was added", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Unless the phone is on silent or vibrate.")
+            }
             section("Photo estimates") { Photos(state, actions) { enteringKey = true } }
             section("Your data") {
                 ActionRow("Save a backup", actions.backup, icon = R.drawable.ic_upload)

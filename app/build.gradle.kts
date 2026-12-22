@@ -97,6 +97,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appfunctions)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.compose)
     implementation(libs.androidx.camera.lifecycle)
@@ -119,6 +120,7 @@ dependencies {
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.mlkit.text)
     implementation(libs.okhttp)
+    ksp(libs.androidx.appfunctions.compiler)
     ksp(libs.androidx.room.compiler)
 
     debugImplementation(libs.compose.ui.test.manifest)

@@ -28,8 +28,14 @@ object SaidMeasure {
     /** Containers whose contents are a packet's worth when nothing better is known. */
     private val packs = setOf("tin", "pack", "pot", "bottle", "jar", "carton", "bar")
     private val servings = setOf("portion", "bowl", "scoop")
+
+    /** A small or large helping, next to a normal one. */
+    private val helpings = mapOf("small" to 0.7, "large" to 1.5)
     private val fractions = Regex("^(half|quarter|small half)\\b", RegexOption.IGNORE_CASE)
     private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double")
+
+    /** How many normal helpings a "large plate" is, for food that has no portions of its own in that size. */
+    fun helping(said: SaidAmount): Double = helpings[said.size] ?: 1.0
 
     /**
      * @param measures everything the food can be counted in, weights first.
@@ -55,7 +61,7 @@ object SaidMeasure {
             val serving = measures.find { it.id == "serving" }
             return when {
                 unit in packs -> (pack ?: serving)?.let { Counted(it, number) }
-                unit in servings -> serving?.let { Counted(it, number) }
+                unit in servings -> serving?.let { Counted(it, number * helping(said)) }
                 // "2 fillets of plaice", when no fillet is known.
                 else -> (piece ?: MeasureCatalog.naturalPiece(measures))?.let { Counted(it, number) }
             }
@@ -94,7 +100,12 @@ object SaidMeasure {
             "dessertspoon" -> "dsp"
             "tablespoon" -> if (size == "heaped" || size == "large") "tbsp-heaped" else "tbsp"
             "spoon" -> when (size) { "large", "heaped" -> "spoon-large"; "small" -> "tsp"; else -> "tbsp" }
-            "bowl" -> if (size == null || size == "medium") return measures.find { it.id == "serving" } else if (size == "large") "bowl-large" else "bowl-small"
+            "bowl" -> when {
+                size == null || size == "medium" -> return measures.find { it.id == "serving" }
+                // A bowl of porridge isn't a bowlful of dry oats.
+                state.kind == StateKind.Uncooked && FoodForm.of(food, state) == FoodForm.Flakes -> return null
+                else -> if (size == "large") "bowl-large" else "bowl-small"
+            }
             "chunk", "piece" -> when (size) { "small", "mini" -> "chunk-small"; "large" -> "chunk-large"; else -> "chunk" }.takeIf { unit == "chunk" || measures.none { it.isPiece } } ?: return null
             "scoop" -> "scoop".takeIf { measures.any { it.id == "scoop" } } ?: return null
             "handful", "ladle", "cup", "mug", "glass", "splash", "drizzle" -> unit

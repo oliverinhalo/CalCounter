@@ -1,10 +1,5 @@
 package app.calcounter.ui.add
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -43,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -113,11 +106,11 @@ import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.shortName
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
+import app.calcounter.voice.rememberListening
 import java.time.LocalDate
 import kotlin.math.floor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
 
 data class AddNavigation(
     val back: () -> Unit,
@@ -147,7 +140,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     AddContent(
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
-            query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
+            query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
             open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items,
@@ -160,6 +153,7 @@ private const val ONLINE_PAUSE_MS = 700L
 
 data class AddActions(
     val query: (String) -> Unit = {},
+    val hear: (String) -> Unit = {},
     val setMeal: (MealSlotEntity) -> Unit = {},
     val online: () -> Unit = {},
     val logAgain: (DiaryEntryEntity) -> Unit = {},
@@ -188,7 +182,7 @@ fun AddContent(
     PanelScreen(
         panel = {
             TargetBar(target, meals, mealKcal, navigation.back, actions.setMeal)
-            SearchField(search.query, actions.query, focusSearch)
+            SearchField(search.query, actions.query, actions.hear, focusSearch)
         },
         Modifier.imePadding(),
         bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
@@ -260,7 +254,7 @@ internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, mealKcal: Do
 }
 
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean) {
+private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (String) -> Unit, focus: Boolean) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by rememberSaveable { mutableStateOf(false) }
@@ -272,7 +266,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean
     }
     val colours = MaterialTheme.colorScheme
     val typing = rememberTyping(query, onQuery)
-    val listen = rememberListening { heard -> onQuery(if (query.isBlank()) heard else "${query.trim().trimEnd(',')}, $heard") }
+    val listen = rememberListening { heard -> heard.firstOrNull()?.let(onHeard) }
     val minimal = LocalLook.current.isMinimal
     CompositionLocalProvider(LocalContentColor provides colours.onSurface) {
         Row(
@@ -296,29 +290,6 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean
                 if (query.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() })
                 else if (listen != null) IconAction(R.drawable.ic_mic, "Say what you ate", listen)
             }
-        }
-    }
-}
-
-/** Opens the phone's own speech input. Null when it has none. */
-@Composable
-private fun rememberListening(onHeard: (String) -> Unit): (() -> Unit)? {
-    val context = LocalContext.current
-    val heard by rememberUpdatedState(onHeard)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard(it) }
-    }
-    val request = remember {
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you ate, such as “two eggs and toast with butter”")
-    }
-    val works = remember { context.packageManager.resolveActivity(request, 0) != null }
-    if (!works) return null
-    return {
-        try {
-            launcher.launch(request)
-        } catch (_: ActivityNotFoundException) {
-            // Removed since the check above; typing still works.
         }
     }
 }

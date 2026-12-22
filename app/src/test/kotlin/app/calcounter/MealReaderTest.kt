@@ -9,6 +9,7 @@ import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.StateKind
@@ -89,6 +90,34 @@ class MealReaderTest {
         "2 fried eggs" to "2 medium egg of egg (fried in oil)", "150g grilled salmon" to "150 g salmon fillet (grilled)", "150g raw salmon" to "150 g salmon fillet (raw)",
         // Rice comes on a spoon or in a bowl once it's cooked.
         "large spoon of rice" to "1 large serving spoon of white rice, basmati (boiled)", "bowl of pasta" to "200 g white pasta (boiled)", "bowl of porridge" to "40 g porridge oats (dry)",
+    )
+
+    /** "250 g sirloin steak: stainless steel, 8.5 g olive oil". */
+    private fun cooked(text: String): String {
+        val food = read(text).filterIsInstance<ReadItem.Found>().first().portion
+        val fat = food.cooking.find(AdditionRole.Fat)?.let { "${Amounts.grams(it.grams)} g ${it.name.lowercase()}" } ?: "no fat"
+        return "${Amounts.grams(food.grams)} g ${food.food.name.lowercase()}: ${food.cooking.method}, $fat"
+    }
+
+    @Test
+    fun `the pan and what goes in it are read with the food`() {
+        val expected = mapOf(
+            "250 gram sirloin steak in frying pan with a large plate of chips" to "250 g sirloin steak, lean: StainlessSteel, 8.5 g olive oil",
+            "pan fried 150g salmon" to "150 g salmon fillet: NonStick, 3 g olive oil",
+            "chicken breast in the air fryer" to "165 g chicken breast, skinless: AirFryer, 2 g olive oil",
+            "200g chicken breast fried in 10g butter" to "200 g chicken breast, skinless: StainlessSteel, 10 g butter",
+            "200g chicken breast in a pan without oil" to "200 g chicken breast, skinless: StainlessSteel, no fat",
+        )
+        assertEquals(expected, expected.keys.associateWith { cooked(it) })
+        assertEquals(1, read("pan fried 150g salmon").size)
+    }
+
+    @Test
+    fun `helpings are as big as they sound`() = check(
+        "a large plate of chips" to "225 g oven chips",
+        "chicken stir fry with stir fried vegetables" to "300 g chicken stir fry; 100 g vegetables, mixed, stir-fry type, frozen",
+        "a big bowl of porridge" to "60 g porridge oats (dry)",
+        "beef stew" to "300 g stew, beef, homemade",
     )
 
     @Test

@@ -278,6 +278,7 @@ object CookingGuide {
 
     private const val REFERENCE = 150.0
     private const val SAUCE = 15.0
+    private const val TEASPOON = 4.5
 
     /** A pan's coating grows more slowly than the food in it. */
     private const val COATING = 0.7
@@ -347,6 +348,10 @@ object CookingGuide {
         AdditionRole.Pepper -> raw * type.pepper / 100
         AdditionRole.Sauce -> SAUCE
     }
+
+    /** How much of a fat that was chosen by name: as much as there was of another one, or a teaspoon for food that needs none. */
+    fun fatGrams(type: CookedAs, method: CookingMethod?, state: FoodState, raw: Double, cooking: Cooking?): Double =
+        cooking?.find(AdditionRole.Fat)?.grams ?: suggest(AdditionRole.Fat, type, method, state, raw).takeIf { it > 0 } ?: TEASPOON
 
     /** How much [grams], right for [from] grams of food, becomes for [to] grams. Sauce is per plate, so it stays. */
     fun rescale(role: AdditionRole, method: CookingMethod?, grams: Double, from: Double, to: Double): Double =

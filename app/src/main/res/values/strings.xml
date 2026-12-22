@@ -10,5 +10,8 @@
     <string name="widget_description">Energy left today, with search, scan and your usual meal one tap away</string>
     <string name="reminders_channel">Meal reminders</string>
     <string name="reminders_channel_description">When a meal hasn\'t been logged a while after its usual time</string>
+    <string name="voice_name">Cal Add</string>
+    <string name="shortcut_voice">Say what you had</string>
+    <string name="assistant_description">Add food to your diary, take it back, and see what is left today</string>
     <string name="tile_scan">Scan food</string>
 </resources>
