@@ -20,6 +20,8 @@ import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
+import java.time.DayOfWeek
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -54,6 +56,9 @@ data class Settings(
     val goalProtein: Int = Goals.Default.protein,
     val goalCarbs: Int = Goals.Default.carbs,
     val goalFat: Int = Goals.Default.fat,
+    /** Days of the week with an energy goal of their own, such as the weekend. */
+    val otherDays: Set<DayOfWeek> = emptySet(),
+    val otherDaysKcal: Int = Goals.Default.kcal,
     val energyUnit: EnergyUnit = EnergyUnit.Kcal,
     val theme: ThemeMode = ThemeMode.System,
     val view: ViewStyle = ViewStyle.Full,
@@ -93,6 +98,11 @@ data class Settings(
 ) {
     val goals: Goals get() = Goals(goalKcal, goalProtein, goalCarbs, goalFat)
 
+    fun goalsOn(day: LocalDate): Goals = if (day.dayOfWeek in otherDays) goals.withEnergy(otherDaysKcal) else goals
+
+    /** What there is to eat on a day, with room for the exercise if that is wanted. */
+    fun goalKcalOn(day: LocalDate, exerciseKcal: Double): Double = goalsOn(day).kcal + if (exerciseCounts) exerciseKcal else 0.0
+
     fun withGoals(goals: Goals) =
         copy(goalKcal = goals.kcal, goalProtein = goals.protein, goalCarbs = goals.carbs, goalFat = goals.fat)
 }
@@ -121,6 +131,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             goalProtein = p[PROTEIN] ?: d.goalProtein,
             goalCarbs = p[CARBS] ?: d.goalCarbs,
             goalFat = p[FAT] ?: d.goalFat,
+            otherDays = p[OTHER_DAYS]?.mapNotNull { name -> DayOfWeek.entries.find { it.name == name } }?.toSet() ?: d.otherDays,
+            otherDaysKcal = p[OTHER_DAYS_KCAL] ?: d.otherDaysKcal,
             energyUnit = enumOf(p[ENERGY], d.energyUnit),
             theme = enumOf(p[THEME], d.theme),
             view = enumOf(p[VIEW], d.view),
@@ -158,6 +170,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[PROTEIN] = s.goalProtein
         p[CARBS] = s.goalCarbs
         p[FAT] = s.goalFat
+        p[OTHER_DAYS] = s.otherDays.map { it.name }.toSet()
+        p[OTHER_DAYS_KCAL] = s.otherDaysKcal
         p[ENERGY] = s.energyUnit.name
         p[THEME] = s.theme.name
         p[VIEW] = s.view.name
@@ -212,6 +226,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val ENGINE = stringPreferencesKey("photo_engine")
         val MODEL = stringPreferencesKey("claude_model")
         val PLATE = intPreferencesKey("plate_cm")
+        val OTHER_DAYS = stringSetPreferencesKey("other_days")
+        val OTHER_DAYS_KCAL = intPreferencesKey("other_days_kcal")
         val TRACKERS = stringSetPreferencesKey("trackers")
         val WATER_GOAL = intPreferencesKey("water_goal_ml")
         val GLASS = intPreferencesKey("glass_ml")

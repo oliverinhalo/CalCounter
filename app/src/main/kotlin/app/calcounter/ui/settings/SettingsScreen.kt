@@ -83,6 +83,8 @@ import app.calcounter.ui.theme.Look
 import app.calcounter.widget.TodayWidget
 import java.io.IOException
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -258,7 +260,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                 Card {
                     ActionRow(
                         "Daily goals", actions.goals, icon = R.drawable.ic_tune,
-                        body = "${energy(settings.goalKcal.toDouble())}, protein ${settings.goalProtein} g, carbs ${settings.goalCarbs} g, fat ${settings.goalFat} g",
+                        body = "${energy(settings.goalKcal.toDouble())}, protein ${settings.goalProtein} g, carbs ${settings.goalCarbs} g, fat ${settings.goalFat} g" + settings.otherDaysText(),
                     )
                 }
             }
@@ -496,3 +498,8 @@ private fun KeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
         AppField(key, { key = it }, "API key", Modifier.fillMaxWidth(), secret = true, keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done))
     }
 }
+
+/** ". 2,500 kcal on Saturday and Sunday" */
+@Composable
+private fun Settings.otherDaysText(): String =
+    if (otherDays.isEmpty()) "" else ". ${energy(otherDaysKcal.toDouble())} on ${otherDays.sorted().joinToString(", ") { it.getDisplayName(TextStyle.FULL, Locale.UK) }.replaceLast(", ", " and ")}"

@@ -9,9 +9,9 @@ import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
-import app.calcounter.data.goalKcalOn
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ViewStyle
+import app.calcounter.domain.Goals
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.total
 import app.calcounter.ui.Target
@@ -42,7 +42,8 @@ data class DiaryMeal(val slot: MealSlotEntity, val entries: List<DiaryEntryEntit
 /** @property week energy of each logged day in the week being shown. */
 data class DiaryState(val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, WeekDay> = emptyMap(), val body: BodyDay = BodyDay()) {
     val total: Nutrients = meals.map { it.total }.total()
-    val goalKcal: Double = settings.goalKcalOn(body.exerciseKcal)
+    val goals: Goals = settings.goalsOn(date)
+    val goalKcal: Double = settings.goalKcalOn(date, body.exerciseKcal)
     val isEmpty: Boolean get() = meals.all { it.entries.isEmpty() }
 }
 

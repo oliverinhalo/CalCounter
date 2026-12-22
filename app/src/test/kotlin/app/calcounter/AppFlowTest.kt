@@ -46,6 +46,8 @@ import app.calcounter.ui.scan.ScanMode
 import app.calcounter.ui.scan.ScanState
 import app.calcounter.ui.scan.ScanViewModel
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -130,6 +132,7 @@ class AppFlowTest {
         skipSetup()
         launch().use {
             find("banana", "Banana")
+            see(hasText("Leaves", substring = true))
             val button = compose.onNode(addButton())
             button.performTouchInput {
                 down(center); up()
@@ -524,6 +527,41 @@ class AppFlowTest {
             tap("Trends")
             scrollListTo(hasText("on trend"))
             see("80.0 kg")
+        }
+    }
+
+    @Test
+    fun `what fits is offered and logged`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            tap("What fits")
+            see(hasText("Up to", substring = true))
+            see("Ideas")
+            compose.onAllNodes(hasContentDescription("Add ", substring = true)).onFirst().performClick()
+            await("diary change") { diary().size == 1 }
+            assertTrue(diary().single().nutrients.kcal > 0)
+        }
+    }
+
+    @Test
+    fun `a day of the week gets its own goal`() {
+        skipSetup()
+        launch().use {
+            tap("Settings")
+            tap("Daily goals")
+            see("Different on some days")
+            compose.onNode(hasContentDescription(LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK))).performScrollTo().performClick()
+            see("Energy on this day")
+            compose.onNode(hasText("Energy on this day") and hasSetTextAction()).performScrollTo().performTextReplacement("3000")
+            tap("Save goals")
+            await("the setting") { runBlocking { app.settings.current().goalsOn(LocalDate.now()).kcal } == 3000 }
+            val other = runBlocking { app.settings.current() }
+            assertEquals(2000, other.goalsOn(LocalDate.now().plusDays(1)).kcal)
+            assertEquals(other.goalProtein, other.goalsOn(LocalDate.now()).protein)
+            see(hasText("3,000 kcal on", substring = true))
+            tap("Diary")
+            see("3,000")
         }
     }
 

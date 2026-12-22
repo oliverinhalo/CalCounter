@@ -75,7 +75,9 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.describe
+import app.calcounter.ui.energy
 import app.calcounter.ui.label
+import app.calcounter.ui.labelInside
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.per100Text
@@ -311,24 +313,37 @@ private fun SaveBar(state: PortionState, actions: PortionActions) {
     val portion = state.portion
     val meal = state.meals.find { it.id == state.target.mealId }
     val kcal = portion?.let { LocalEnergyUnit.current.text(it.nutrients.kcal) }
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        if (state.target.isDiary && meal != null) {
-            Box {
-                Row(
-                    Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "Change meal", role = Role.Button) { menu = true }
-                        .heightIn(min = 54.dp).padding(start = 10.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(meal.name, style = MaterialTheme.typography.titleSmall)
-                        Text(state.target.day.label(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    AppIcon(R.drawable.ic_expand_more, null)
-                }
-                Menu(menu, { menu = false }) { state.meals.forEach { option -> MenuItem(option.name, { menu = false; actions.setMeal(option) }) } }
-            }
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin).padding(top = 8.dp, bottom = 10.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+    ) {
+        val leaves = state.leaves
+        if (leaves != null) {
+            val day = state.target.day.labelInside()
+            Text(
+                if (leaves > -0.5) "Leaves ${energy(leaves.coerceAtLeast(0.0))} for $day" else "${energy(-leaves)} over the goal for $day",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        val verb = if (state.editing != null) "Save" else "Add"
-        PrimaryButton(if (kcal == null) verb else "$verb, $kcal", actions.save, Modifier.weight(1f), enabled = portion != null)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (state.target.isDiary && meal != null) {
+                Box {
+                    Row(
+                        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "Change meal", role = Role.Button) { menu = true }
+                            .heightIn(min = 54.dp).padding(start = 10.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(meal.name, style = MaterialTheme.typography.titleSmall)
+                            Text(state.target.day.label(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        AppIcon(R.drawable.ic_expand_more, null)
+                    }
+                    Menu(menu, { menu = false }) { state.meals.forEach { option -> MenuItem(option.name, { menu = false; actions.setMeal(option) }) } }
+                }
+            }
+            val verb = if (state.editing != null) "Save" else "Add"
+            PrimaryButton(if (kcal == null) verb else "$verb, $kcal", actions.save, Modifier.weight(1f), enabled = portion != null)
+        }
     }
 }

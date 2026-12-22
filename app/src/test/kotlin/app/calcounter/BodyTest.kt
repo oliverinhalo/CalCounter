@@ -15,7 +15,6 @@ import app.calcounter.data.QuickCalories
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.WeighInEntity
-import app.calcounter.data.goalKcalOn
 import app.calcounter.data.health.HealthConnection
 import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthReader
@@ -103,8 +102,8 @@ class BodyTest {
         body.saveExercise(ExerciseEntity(date = today.toEpochDay(), kind = Exercise.Yoga, minutes = 30, kcal = 50.0, startedAt = 2))
         val now = settings.current()
         assertEquals(330.0, day().exerciseKcal)
-        assertEquals(2000.0, now.goalKcalOn(day().exerciseKcal))
-        assertEquals(2330.0, now.copy(exerciseCounts = true).goalKcalOn(day().exerciseKcal))
+        assertEquals(2000.0, now.goalKcalOn(today, day().exerciseKcal))
+        assertEquals(2330.0, now.copy(exerciseCounts = true).goalKcalOn(today, day().exerciseKcal))
     }
 
     @Test

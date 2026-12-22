@@ -1,15 +1,21 @@
 package app.calcounter.ui.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,9 +25,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.settings.Settings
@@ -49,7 +62,10 @@ import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.energy
 import app.calcounter.ui.theme.LocalLook
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.abs
 
 private val Activity.label
@@ -107,6 +123,8 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     var protein by rememberSaveable { mutableStateOf("${before.goalProtein}") }
     var carbs by rememberSaveable { mutableStateOf("${before.goalCarbs}") }
     var fat by rememberSaveable { mutableStateOf("${before.goalFat}") }
+    var otherDays by rememberSaveable(stateSaver = listSaver({ days -> days.map { it.value } }, { days -> days.map(DayOfWeek::of).toSet() })) { mutableStateOf(before.otherDays) }
+    var otherKcal by rememberSaveable { mutableStateOf(if (before.otherDays.isEmpty()) "" else "${before.otherDaysKcal}") }
 
     val years = Amounts.parse(age)?.toInt()?.takeIf { it in 18..100 }
     val kg = weight.kg
@@ -130,13 +148,15 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     }
     val typed = listOf(kcal, protein, carbs, fat).map { Amounts.parse(it)?.toInt() }
     val goals = if (typed.all { it != null } && typed[0]!! in KCAL_RANGE) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
-    val ready = goals != null && (tab == 1 || suggestion != null)
+    val onOtherDays = Amounts.parse(otherKcal)?.toInt()?.takeIf { it in KCAL_RANGE }
+    val ready = goals != null && (tab == 1 || suggestion != null) && (otherDays.isEmpty() || onOtherDays != null)
     val save = save@{
         if (goals == null) return@save
+        fun Settings.withAll() = withGoals(goals).copy(otherDays = otherDays, otherDaysKcal = onOtherDays ?: goals.kcal)
         // The numbers of the form are only kept when the goal came from them.
         val cm = height.cm
-        val change: (Settings) -> Settings = if (tab == 1) ({ it.withGoals(goals) }) else ({ now ->
-            now.withGoals(goals).copy(
+        val change: (Settings) -> Settings = if (tab == 1) ({ it.withAll() }) else ({ now ->
+            now.withAll().copy(
                 sex = if (profile != null) sex else now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit,
                 activity = if (need == null) activity else now.activity, pace = pace,
             )
@@ -210,6 +230,28 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                     if (goals != null) Hint("These macros add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
                 }
             }
+            if (!isFirstRun && goals != null) {
+                FormCard {
+                    Text("Different on some days", style = MaterialTheme.typography.titleMedium)
+                    WeekDays(otherDays) { day, on ->
+                        otherDays = if (on) otherDays + day else otherDays - day
+                        if (otherKcal.isBlank()) otherKcal = "${goals.kcal}"
+                    }
+                    if (otherDays.isEmpty()) {
+                        Hint("Choose the days when you eat more or less than usual, such as the weekend or when you train.")
+                    } else {
+                        NumberField(
+                            otherKcal, { otherKcal = it }, "Energy on ${if (otherDays.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
+                            isError = onOtherDays == null, supporting = if (onOtherDays == null) "Between 800 and 10,000, without a comma" else null, imeAction = ImeAction.Done,
+                        )
+                        if (onOtherDays != null) {
+                            val (_, _, moreCarbs, moreFat) = goals.withEnergy(onOtherDays)
+                            val average = (goals.kcal * (7 - otherDays.size) + onOtherDays * otherDays.size) / 7.0
+                            Hint("With $moreCarbs g carbs, $moreFat g fat and the same protein. Over the week that's ${Amounts.wholeNumber(average)} kcal a day.")
+                        }
+                    }
+                }
+            }
             if (firstRun != null) {
                 FormCard {
                     Text("How should it look?", style = MaterialTheme.typography.titleMedium)
@@ -217,6 +259,23 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                 }
             }
         }
+    }
+}
+
+/** The seven days in one row, any of which can be on. */
+@Composable
+private fun WeekDays(chosen: Set<DayOfWeek>, onChange: (DayOfWeek, Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+    val colours = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    DayOfWeek.entries.forEach { day ->
+        val on = day in chosen
+        val fill by animateColorAsState(if (on) colours.primary else if (LocalLook.current.isMinimal) colours.surface else colours.surfaceContainerHigh, label = "day")
+        val edge = if (LocalLook.current.isMinimal && !on) Modifier.border(1.dp, colours.outlineVariant, shape) else Modifier
+        val name = day.getDisplayName(TextStyle.FULL, Locale.UK)
+        Box(
+            Modifier.weight(1f).clip(shape).background(fill).then(edge).toggleable(on, role = Role.Checkbox) { onChange(day, it) }.heightIn(min = 48.dp).semantics { contentDescription = name },
+            Alignment.Center,
+        ) { Text(day.getDisplayName(TextStyle.NARROW, Locale.UK), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge, color = if (on) colours.onPrimary else colours.onSurface) }
     }
 }
 

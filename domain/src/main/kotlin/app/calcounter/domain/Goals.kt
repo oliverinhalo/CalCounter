@@ -5,6 +5,13 @@ import kotlin.math.roundToInt
 data class Goals(val kcal: Int, val protein: Int, val carbs: Int, val fat: Int) {
     val kcalFromMacros: Int get() = 4 * protein + 4 * carbs + 9 * fat
 
+    /** The same way of eating on a day with more or less energy: protein stays, because it goes with body weight, and carbs and fat share the rest as before. */
+    fun withEnergy(kcal: Int): Goals {
+        val before = this.kcal - 4 * protein
+        val change = if (before > 0) ((kcal - 4 * protein).toDouble() / before).coerceAtLeast(0.0) else 1.0
+        return copy(kcal = kcal, carbs = (carbs * change).roundToInt(), fat = (fat * change).roundToInt())
+    }
+
     companion object {
         /** UK reference intake for an average adult, used until the user sets their own. */
         val Default = Goals(kcal = 2000, protein = 75, carbs = 240, fat = 70)

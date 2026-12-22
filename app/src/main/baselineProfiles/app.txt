@@ -1,0 +1,4 @@
+# Has the phone compile all of the app's own code ahead of time instead of while it runs. It is small next to the
+# libraries, which bring profiles of their own, and any of its screens can be the one a widget or shortcut opens.
+HSPLapp/calcounter/**;->**(**)**
+Lapp/calcounter/**;

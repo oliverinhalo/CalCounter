@@ -77,6 +77,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
     suspend fun pastMeals(mealId: Long, from: Long, before: Long): List<DiaryEntryEntity>
 
+    @Query("SELECT * FROM diary_entry WHERE date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
+    suspend fun between(from: Long, before: Long): List<DiaryEntryEntity>
+
     @Query("SELECT DISTINCT date FROM diary_entry WHERE date >= :from")
     suspend fun loggedDates(from: Long): List<Long>
 

@@ -25,9 +25,6 @@ data class BodyNeed(val need: EnergyNeed, val exerciseKcal: Double) {
         (need as? EnergyNeed.Measured)?.let { if (settings.exerciseCounts) it.copy(kcal = (it.kcal - exerciseKcal).roundToInt()) else it }
 }
 
-/** What there is to eat on a day, with room for the exercise if that is wanted. */
-fun Settings.goalKcalOn(exerciseKcal: Double): Double = goalKcal + if (exerciseCounts) exerciseKcal else 0.0
-
 /** Weight, water and exercise. Weight and water are also queued for Health Connect. */
 class BodyRepository(database: DiaryDatabase, private val health: HealthSync, private val onChanged: suspend () -> Unit) {
     private val body = database.body()

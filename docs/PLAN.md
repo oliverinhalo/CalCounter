@@ -58,6 +58,9 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Several diary entries changed at once
 - [x] Recipes from a link
 - [x] Several barcodes in a row
+- [x] What still fits a meal, from past meals, saved meals and regular foods, by energy and missing protein
+- [x] A different energy goal on chosen days of the week
+- [x] The app's own code compiled ahead of time by the phone, from a profile in the APK
 
 ## Releases
 

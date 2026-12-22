@@ -14,7 +14,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,12 +54,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.Fits
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.SavedMealRepository
@@ -68,6 +70,7 @@ import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.isQuick
+import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.Target
@@ -97,15 +100,19 @@ import app.calcounter.ui.components.rememberTyping
 import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.diary.OfferRow
+import app.calcounter.ui.diary.PastMealRow
 import app.calcounter.ui.diary.QuickCaloriesSheet
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.food.StartingAmount
 import app.calcounter.ui.label
+import app.calcounter.ui.labelInside
+import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.shortName
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
+import kotlin.math.floor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -126,6 +133,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val offer by viewModel.offer.collectAsStateWithLifecycle()
+    val fits by viewModel.fits.collectAsStateWithLifecycle()
     // Offline results come first; the network is only used by itself when they're nearly empty.
     LaunchedEffect(search.answered) {
         if (search.answered.length < 3 || search.answered != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
@@ -141,7 +149,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items,
         ),
-        offer,
+        offer, fits,
     )
 }
 
@@ -164,9 +172,9 @@ data class AddActions(
 @Composable
 fun AddContent(
     target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, suggestions: Suggestions?, mealKcal: Double,
-    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null,
+    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null, fits: Fits? = null, startOn: Shelf = Shelf.Usual,
 ) {
-    var shelf by rememberSaveable { mutableStateOf(Shelf.Usual) }
+    var shelf by rememberSaveable { mutableStateOf(startOn) }
     var calories by remember { mutableStateOf<QuickStart?>(null) }
     val list = rememberLazyListState()
     LaunchedEffect(search.answered) { list.scrollToItem(0) }
@@ -190,9 +198,13 @@ fun AddContent(
                 val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
                 item(key = "shelves") {
-                    Choice(Shelf.entries.map { it.label }, shelf.ordinal, Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) { shelf = Shelf.entries[it] }
+                    // An ingredient doesn't have to fit a day.
+                    val shown = Shelf.entries.filter { it != Shelf.Fits || target.isDiary }
+                    Choice(shown.map { it.label }, shown.indexOf(shelf), Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) { shelf = shown[it] }
                 }
-                if (shelves.ready) shelf(shelf, shelves, actions, open, target)
+                if (shelf == Shelf.Fits) {
+                    if (fits != null) whatFits(fits, actions, open)
+                } else if (shelves.ready) shelf(shelf, shelves, actions, open, target)
             } else {
                 results(search, actions) { navigation.newFood(target, search.food) }
             }
@@ -354,6 +366,7 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
                 CardPiece(index, state.usual.size) { UsualRow(entry, { onOpen(entry) }, { actions.logAgain(entry) }) }
             }
         }
+        Shelf.Fits -> Unit
         Shelf.Favourites -> if (state.favourites.isEmpty()) {
             item { EmptyState("No favourites yet", "Tap the star on any food to keep it here.") }
         } else {
@@ -365,6 +378,45 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
             if (mine.isEmpty()) item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
             itemsIndexed(mine, key = { _, food -> food.key }) { index, food -> CardPiece(index, mine.size) { FoodRow(food, { actions.open(food, null) }) } }
         }
+    }
+}
+
+/** How much this meal can have, and what to have for it. */
+private fun LazyListScope.whatFits(fits: Fits, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
+    item(key = "room") { Room(fits) }
+    if (fits.meals.isNotEmpty()) {
+        item(key = "fitting-meals") { SectionTitle("Meals you've had") }
+        itemsIndexed(fits.meals, key = { _, offer -> "meal-${offer.date}" }) { index, offer ->
+            CardPiece(index, fits.meals.size) { PastMealRow(offer, LocalDate.now()) { actions.take(offer) } }
+        }
+    }
+    entries("Foods you have", fits.foods, actions, onOpen)
+    entries("Ideas", fits.ideas, actions, onOpen)
+    if (fits.meals.isEmpty() && fits.foods.isEmpty() && fits.ideas.isEmpty()) item(key = "nothing-fits") { EmptyState("Nothing you usually have fits", "Search for something smaller, or have a little less of it.") }
+}
+
+private fun LazyListScope.entries(title: String, entries: List<DiaryEntryEntity>, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
+    if (entries.isEmpty()) return
+    item(key = title) { SectionTitle(title) }
+    itemsIndexed(entries, key = { _, entry -> "$title ${entry.usualKey}" }) { index, entry ->
+        CardPiece(index, entries.size) { UsualRow(entry, { onOpen(entry) }, { actions.logAgain(entry) }) }
+    }
+}
+
+@Composable
+private fun Room(fits: Fits) {
+    val day = fits.day.labelInside()
+    val meal = fits.meal.name.lowercaseFirst()
+    val left = when {
+        fits.isUsedUp -> "Nothing is left for $day, but these are small."
+        fits.waiting.isEmpty() -> "That's all that is left for $day."
+        else -> "${energy(fits.left)} left for $day, with some kept for ${fits.waiting.joinToString(" and ") { it.name.lowercaseFirst() }}."
+    }
+    val protein = if (fits.protein >= 5 && !fits.isUsedUp) " ${Amounts.wholeNumber(fits.protein)} g of protein to go." else ""
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (LocalLook.current.isMinimal) Gutter else PageGutter).padding(top = 4.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
+        // Rounded down, because it's a limit.
+        Text("Up to ${energy(floor(fits.budget / 10) * 10)} for $meal", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        Text(left + protein, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

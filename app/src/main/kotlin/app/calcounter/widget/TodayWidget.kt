@@ -44,7 +44,6 @@ import androidx.glance.unit.ColorProvider
 import app.calcounter.CalCounterApp
 import app.calcounter.MainActivity
 import app.calcounter.R
-import app.calcounter.data.goalKcalOn
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
@@ -69,7 +68,7 @@ class TodayWidget : GlanceAppWidget() {
             // Collected here because an open widget session recomposes on update instead of starting over.
             val (total, exerciseKcal) = totals.collectAsState(firstTotal).value
             val settings by app.settings.settings.collectAsState(firstSettings)
-            GlanceTheme { Content(total, settings, settings.goalKcalOn(exerciseKcal)) }
+            GlanceTheme { Content(total, settings, settings.goalKcalOn(today, exerciseKcal)) }
         }
     }
 

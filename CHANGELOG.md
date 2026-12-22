@@ -2,6 +2,15 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.4.0
+
+What still fits today, different goals on different days, and a faster start.
+
+- **What fits.** When you add food, a new list shows how much this meal can have, with room kept for the meals still to come, and what to have for it: meals you've had before, your saved meals and the foods you usually eat. If protein is missing, what brings it comes first. A new diary gets ideas instead.
+- **See it before you add it.** The amount screen says what each portion leaves for the day, and follows along as you turn the dial.
+- **Different goals on some days.** Choose the days when you eat more or less, such as the weekend or when you train, and their energy. Protein stays the same, and carbs and fat share the rest. The diary, widget, week and trends all use the right goal for each day.
+- **Faster start.** The app brings a list of its own code for the phone to prepare in advance, which it does while charging, so it opens and scrolls more smoothly from then on.
+
 ## 1.3.0
 
 Weight, water and exercise, and a daily goal measured from your own diary.

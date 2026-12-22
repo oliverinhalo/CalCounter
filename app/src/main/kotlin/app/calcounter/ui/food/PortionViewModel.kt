@@ -61,6 +61,8 @@ data class PortionState(
     val calibrations: Map<String, Double> = emptyMap(),
     /** Null for food that isn't cooked at home. */
     val cooking: CookingChoices? = null,
+    /** The energy left for the day before this food. Null for an ingredient. */
+    val room: Double? = null,
 ) {
     val quantity: Double? get() = Amounts.parse(amount)
 
@@ -73,6 +75,9 @@ data class PortionState(
     /** What was added, in proportion to the amount on the plate. */
     val cooked: Cooking? get() = cooking?.plan?.at(rawGrams)
     val portion: Portion? get() = plain?.copy(cooking = cooked ?: Cooking())
+
+    /** The energy left for the day after it. */
+    val leaves: Double? get() = room?.let { room -> portion?.let { room - it.nutrients.kcal } }
 
     /** The number typed, when it reads like a weight from the scale but is about to be counted in breasts or bowls. */
     val probablyGrams: Double?
@@ -138,12 +143,14 @@ class PortionViewModel(
                 return@launch
             }
             val resolved = if (entry != null) target.copy(date = entry.date, mealId = entry.mealId) else target.copy(mealId = writer.meal(target)?.id ?: 0)
+            val room = async { if (resolved.isDiary) app.whatFits.left(resolved.day) + (entry?.nutrients?.kcal ?: 0.0) else null }
             val cooking = CookedAs.of(food)?.let { type ->
                 // Read before the screen opens, so the first tap on a pan already knows the oil that goes with it.
                 val pantry = async { app.foods.getAll(CookingGuide.fats + CookingGuide.SALT + CookingGuide.PEPPER + CookingGuide.sauces) }
                 CookingChoices(type, plan = previous?.cooking?.toPlan(), past = app.diary.cookedBefore(type), pantry = pantry.await())
             }
-            state = PortionScreenState.Ready(start(food, entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of), resolved).copy(editing = entry, meals = app.diary.meals(), cooking = cooking))
+            val amount = entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of)
+            state = PortionScreenState.Ready(start(food, amount, resolved).copy(editing = entry, meals = app.diary.meals(), cooking = cooking, room = room.await()))
             app.foods.observeCalibrations(key).collect { calibrations -> edit { it.with(calibrations = calibrations) } }
         }
     }

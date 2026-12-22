@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.BodyDay
+import app.calcounter.data.Fits
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
@@ -73,6 +74,7 @@ import app.calcounter.ui.add.Hit
 import app.calcounter.ui.add.ReadActions
 import app.calcounter.ui.add.ReadMeal
 import app.calcounter.ui.add.SearchState
+import app.calcounter.ui.add.Shelf
 import app.calcounter.ui.add.ShelfState
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.ExerciseForm
@@ -133,6 +135,7 @@ import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.sin
 import kotlin.test.Test
@@ -239,6 +242,16 @@ class ScreenshotTest {
         )
     }
 
+    @Test
+    fun addFits() = shoot("add-fits") {
+        val foods = listOf(entry("greek yogurt", 3, 150.0), entry("king prawns", 3, 120.0), entry("banana", 3, 1.0, "medium"), entry("broccoli", 3, 80.0))
+        AddContent(
+            Target(today.toEpochDay(), 3), slots, SearchState(), ShelfState(entries, ready = true), null, 0.0, false, addNavigation, AddActions(),
+            fits = Fits(today, slots.first { it.id == 3L }, 912.0, 744.0, 41.0, slots.filter { it.name == "Snacks" }, listOf(MealOffer(3, false, today.minusDays(3), entries.subList(3, 6)), MealOffer(3, false, today.minusDays(9), entries.subList(2, 5))), foods, emptyList()),
+            startOn = Shelf.Fits,
+        )
+    }
+
     /** A whole meal in one line, with a word nobody knows and calories that were just stated. */
     @Test
     fun addMeal() {
@@ -317,7 +330,7 @@ class ScreenshotTest {
         val food = food(query)
         val state = food.states.firstOrNull { it.kind == kind } ?: food.defaultState
         val measures = MeasureCatalog.forFood(food, state)
-        return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots)
+        return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots, room = 1153.0)
     }
 
     @Test
@@ -376,7 +389,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun trends() = shoot("trends") { TrendsContent(trendsState(Span.Month, Settings(goalKcal = 2000)), BodyActions(), {}, {}, {}) }
+    fun trends() = shoot("trends") { TrendsContent(trendsState(Span.Month, Settings(goalKcal = 2000, otherDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), otherDaysKcal = 2500)), BodyActions(), {}, {}, {}) }
 
     @Test
     fun trendsWeight() = shoot("trends-weight") {
@@ -413,7 +426,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun goals() = shoot("goals") { GoalsScreen(GoalsStart(Settings()), null) {} }
+    fun goals() = shoot("goals") { GoalsScreen(GoalsStart(Settings(otherDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), otherDaysKcal = 2500)), null) {} }
 
     @Test
     fun goalsMeasured() = shoot("goals-measured") {

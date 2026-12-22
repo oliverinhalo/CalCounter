@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.data.Fits
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
@@ -43,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.add
 
-enum class Shelf(val label: String) { Usual("Usual"), Favourites("Favourites"), Mine("My own") }
+enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favourites("Favourites"), Mine("My own") }
 
 enum class OnlineStatus { Idle, Searching, Failed, Done }
 
@@ -132,6 +133,10 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             ShelfState(usual, favourites.mapNotNull { app.foods.get(it) }, saved.mapNotNull { it.toFood() } + own, ready = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfState())
+
+    /** What there is still room for. */
+    val fits: StateFlow<Fits?> = _target.flatMapLatest { target -> if (target.isDiary && target.mealId != 0L) app.whatFits.observe(target.day, target.mealId) else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The usual meal, while there is nothing in this one yet. */
     val offer: StateFlow<MealOffer?> = inMeal.map { (target, entries) -> target.takeIf { it.isDiary && it.mealId != 0L && entries.isEmpty() } }

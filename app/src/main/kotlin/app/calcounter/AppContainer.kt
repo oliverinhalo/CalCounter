@@ -4,6 +4,7 @@ import android.content.Context
 import app.calcounter.data.Backup
 import app.calcounter.data.BodyRepository
 import app.calcounter.data.DiaryRepository
+import app.calcounter.data.FitFinder
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
 import app.calcounter.data.MealReader
@@ -53,6 +54,7 @@ class AppContainer(
     val foods by lazy { FoodRepository(database, catalog, OpenFoodFacts(http), savedMeals) }
     val mealReader by lazy { MealReader(foods, settings) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
+    val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }
     val diary = DiaryRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
     val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
     val backup by lazy { Backup(database, settings, context.contentResolver) }

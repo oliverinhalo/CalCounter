@@ -88,7 +88,6 @@ import app.calcounter.data.MealOffer
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
-import app.calcounter.data.goalKcalOn
 import app.calcounter.data.isQuick
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.ViewStyle
@@ -124,6 +123,7 @@ import app.calcounter.ui.components.tags
 import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
+import app.calcounter.ui.labelInside
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.shortName
@@ -302,7 +302,7 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                 RollingFigure(figure, Figures.Hero, colour = if (isOver) look.panelOver else look.onPanel)
                 Column(Modifier.padding(start = 10.dp, bottom = 11.dp)) {
                     Text(caption, style = MaterialTheme.typography.titleMedium)
-                    val exercise = goal - state.settings.goalKcal
+                    val exercise = goal - state.goals.kcal
                     Text("of ${unit.number(goal)}" + if (exercise > 0) "\n${unit.number(exercise)} from exercise" else "", style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
                 }
             }
@@ -312,7 +312,7 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                     description = "${unit.number(state.total.kcal)} of ${unit.number(goal)} ${unit.label} eaten",
                 )
             }
-            MacroGoals(state.total, state.settings.goals, onPanel = true)
+            MacroGoals(state.total, state.goals, onPanel = true)
             if (state.settings.extraNutrients.isNotEmpty() && !state.isEmpty) {
                 Text(
                     state.settings.extraNutrients.sorted().joinToString("   ") { which ->
@@ -335,7 +335,7 @@ private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
             val day = monday.plusDays(index.toLong())
             val chosen = day == state.date
             val week = state.week[day] ?: WeekDay()
-            val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
+            val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(day, week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
             val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(week.eatenKcal)}"
             Column(
                 Modifier.clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
@@ -456,22 +456,30 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
     }
 }
 
-/** A whole meal eaten before, logged with one tap. */
+/** The meal that is likeliest next, logged whole with one tap. */
 @Composable
-fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) {
+fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.foods().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
+
+/** One of several meals eaten before, told apart by what was in them. */
+@Composable
+fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foods(), offer.date.label(today), offer.date.labelInside(today), onTake)
+
+private fun MealOffer.foods() = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
+
+/** @param aside [detail] as it reads after the title on the same line. */
+@Composable
+private fun MealRow(offer: MealOffer, title: String, detail: String, aside: String, onTake: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val title = offerTitle(offer, meal, today)
-    val foods = offer.entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
     val add = @Composable { LogButton("Add ${title.lowercaseFirst()}, ${energy(offer.kcal)}", onTake) }
     if (LocalLook.current.isMinimal) {
-        FoodLine(title, pictureOf(title), foods.lowercaseFirst(), kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
+        FoodLine(title, pictureOf(title), aside, kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
         return
     }
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         PlateStack(offer.entries.map { it.name })
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(foods, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(LocalEnergyUnit.current.number(offer.kcal), Modifier.padding(start = 10.dp), style = Figures.Small, color = muted)
         add()
@@ -480,7 +488,7 @@ fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Uni
 
 /** "Usual breakfast", or "Breakfast from yesterday". */
 fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
-    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.label(today).lowercaseFirst()}"
+    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInside(today)}"
 
 /** Up to three plates, overlapping. */
 @Composable

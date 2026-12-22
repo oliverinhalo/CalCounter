@@ -389,6 +389,26 @@ def look_around() -> None:
     shot("15-link")
 
 
+def what_fits() -> None:
+    step("Ask what still fits")
+    tap("Add food")
+    tap("What fits")
+    see("Up to")
+    shot("16-fits")
+    back_to("Trends")
+
+
+def time_the_start() -> None:
+    """The first run compiles as it goes. A phone does this overnight with the profile that comes with the app."""
+    step("Start again, compiled")
+    print("  " + shell(f"cmd package compile -m speed-profile -f {APP}", timeout=300).strip())
+    for _ in range(3):
+        shell(f"am force-stop {APP}")
+        time.sleep(1)
+        print("  " + " ".join(re.findall(r"TotalTime: \d+", shell(f"am start -W -n {APP}/.MainActivity"))) + " ms")
+    see("Add food")
+
+
 def become_root() -> None:
     """The emulator restarts its side of the connection for this, and drops it at first when it has only just started."""
     for _ in range(20):
@@ -421,7 +441,9 @@ def main() -> None:
         scan(diary)
         share_with_health(diary)
         cook_from_a_recipe(diary)
+        what_fits()
         look_around()
+        time_the_start()
         crashed()
     finally:
         (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))

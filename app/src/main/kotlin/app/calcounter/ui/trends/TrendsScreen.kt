@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -51,11 +52,11 @@ import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.WaterEntity
 import app.calcounter.data.db.WeighInEntity
-import app.calcounter.data.goalKcalOn
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.EnergyNeed
+import app.calcounter.domain.Goals
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.BodyLog
@@ -78,6 +79,7 @@ import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.value
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,7 +105,9 @@ data class TrendsState(
     val average: Nutrients = if (finished.isEmpty()) Nutrients.Zero else finished.fold(Nutrients.Zero) { sum, day ->
         sum + Nutrients(day.kcal, day.protein, day.carbs, day.fat)
     } * (1.0 / finished.size)
-    val onTarget: Int = finished.count { day -> settings.goalKcalOn(burned[day.date] ?: 0.0).let { goal -> abs(day.kcal - goal) <= goal * 0.1 } }
+    /** What was aimed for on an average day of those that [average] is taken over. */
+    val goals: Goals = if (settings.otherDays.isEmpty() || finished.isEmpty()) settings.goals else settings.goals.withEnergy(finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)).kcal }.average().roundToInt())
+    val onTarget: Int = finished.count { day -> settings.goalKcalOn(LocalDate.ofEpochDay(day.date), burned[day.date] ?: 0.0).let { goal -> abs(day.kcal - goal) <= goal * 0.1 } }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -161,7 +165,7 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
         if (state.days.isNotEmpty()) {
             item {
                 TextCard("Daily averages") {
-                    MacroGoals(state.average, state.settings.goals)
+                    MacroGoals(state.average, state.goals)
                     OtherAverages(state)
                 }
             }
@@ -239,7 +243,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
     val axis = MaterialTheme.typography.labelSmall.copy(color = colours.onSurfaceVariant)
     val first = state.firstDay
     val values = remember(state.days, unit) { state.days.associate { (it.date - first).toInt() to unit.value(it.kcal).toFloat() } }
-    val goal = unit.value(state.settings.goalKcal.toDouble()).toFloat()
+    val goals = remember(state.settings, unit, first) { List(state.span.days) { unit.value(state.settings.goalsOn(LocalDate.ofEpochDay(first + it)).kcal.toDouble()).toFloat() } }
     val gutter = with(LocalDensity.current) { 38.dp.toPx() }
     fun dayAt(x: Float, width: Int) = ((x - gutter) / (width - gutter) * state.span.days).toInt().coerceIn(0, state.span.days - 1)
     var selected by remember(state.span) { mutableStateOf<Int?>(null) }
@@ -249,7 +253,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
             values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} ${unit.label}" } ?: "$day, nothing logged"
         }
         Text(
-            reading ?: "Dashed line: goal, ${unit.text(state.settings.goalKcal.toDouble())}",
+            reading ?: "Dashed line: goal, ${goals.distinct().sorted().joinToString(" or ") { Amounts.wholeNumber(it.toDouble()) }} ${unit.label}",
             style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant,
         )
         Canvas(
@@ -267,7 +271,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
         ) {
             val labels = 22.dp.toPx()
             val plot = size.height - labels
-            val top = maxOf(goal, values.values.maxOrNull() ?: 0f) * 1.08f
+            val top = maxOf(goals.max(), values.values.maxOrNull() ?: 0f) * 1.08f
             fun y(value: Float) = plot - value / top * plot
 
             val step = majorStep(top) * 2
@@ -286,10 +290,15 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
                 val bar = Path().apply { addRoundRect(RoundRect(Rect(Offset(left, y(value)), Size(width, plot - y(value))), topLeft = radius, topRight = radius)) }
                 drawPath(bar, if (selected == null || selected == index) colours.primary else colours.primary.copy(alpha = 0.35f))
             }
-            drawLine(
-                colours.onSurfaceVariant, Offset(gutter, y(goal)), Offset(size.width, y(goal)), 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-            )
+            // One line, with a step where a day has a goal of its own.
+            val aim = Path().apply {
+                moveTo(gutter, y(goals.first()))
+                goals.forEachIndexed { index, goal ->
+                    lineTo(gutter + index * slot, y(goal))
+                    lineTo(gutter + (index + 1) * slot, y(goal))
+                }
+            }
+            drawPath(aim, colours.onSurfaceVariant, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
             dayLabels(state.span) { index, label ->
                 val text = measurer.measure(label(LocalDate.ofEpochDay(first + index)), axis)
                 val x = (gutter + index * slot + slot / 2 - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
