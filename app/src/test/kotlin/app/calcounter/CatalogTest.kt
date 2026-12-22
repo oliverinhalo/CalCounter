@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.measureTime
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.runner.RunWith
@@ -123,16 +124,14 @@ class CatalogTest {
         assertEquals(null, foods.get("cofid:olive-oil")!!.kcalOfLightAndRichKinds)
     }
 
+    /** The best of a few tries, because anything else that the computer does at the time only ever makes one slower. */
     @Test
     fun `searches are fast enough to run on every keystroke`() = runBlocking {
-        foods.search("warm up")
-        val slowest = listOf("c", "ch", "chi", "chicken", "milk", "s", "chocolate", "brocolli").associateWith { query ->
-            val start = System.nanoTime()
-            foods.search(query)
-            (System.nanoTime() - start) / 1_000_000
+        val milliseconds = listOf("c", "ch", "chi", "chicken", "milk", "s", "chocolate", "brocolli").associateWith { query ->
+            List(5) { measureTime { foods.search(query) } }.min().inWholeMilliseconds
         }
-        println("Search times in ms: $slowest")
-        assertTrue(slowest.values.max() < 400, slowest.toString())
+        println("Search times in ms: $milliseconds")
+        assertTrue(milliseconds.values.max() < 250, milliseconds.toString())
     }
 
     @Test
