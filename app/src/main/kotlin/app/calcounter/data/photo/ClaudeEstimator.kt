@@ -3,9 +3,9 @@ package app.calcounter.data.photo
 import android.graphics.Bitmap
 import android.util.Base64
 import app.calcounter.data.settings.ClaudeModel
-import app.calcounter.domain.PhotoItem
-import app.calcounter.domain.PhotoPrompt
-import app.calcounter.domain.PhotoReplyParser
+import app.calcounter.domain.DetailedPhotoReply
+import app.calcounter.domain.PhotoQuestion
+import app.calcounter.domain.SeenFood
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -37,10 +37,10 @@ class ClaudeEstimator(
 ) : PhotoEstimator {
     private val client = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
 
-    override suspend fun estimate(request: PhotoRequest, progress: (String) -> Unit): List<PhotoItem> {
+    override suspend fun estimate(photo: Bitmap, question: PhotoQuestion, progress: (String) -> Unit): List<SeenFood> {
         val key = apiKey() ?: throw EstimateException("Add your Claude API key in Settings first.")
         progress("Asking Claude")
-        val body = requestBody(model(), PhotoPrompt.build(request.plateCm, request.note), encode(request.photo))
+        val body = requestBody(model(), question.inDetail(), encode(photo))
         val call = Request.Builder().url("https://api.anthropic.com/v1/messages")
             .header("x-api-key", key)
             .header("anthropic-version", "2026-10-21")
@@ -126,11 +126,12 @@ class ClaudeEstimator(
                     putJsonObject("items") {
                         put("type", "object")
                         putJsonObject("properties") {
-                            listOf("name", "search_term").forEach { putJsonObject(it) { put("type", "string") } }
+                            listOf("name", "on_pack").forEach { putJsonObject(it) { put("type", "string") } }
+                            putJsonObject("number") { put("type", "integer") }
                             putJsonObject("cooked") { put("type", "boolean") }
                             numbers.forEach { putJsonObject(it) { put("type", "number") } }
                         }
-                        putJsonArray("required") { (listOf("name", "search_term", "cooked") + numbers).forEach { add(it) } }
+                        putJsonArray("required") { (listOf("name", "on_pack", "number", "cooked") + numbers).forEach { add(it) } }
                         put("additionalProperties", false)
                     }
                 }
@@ -142,7 +143,7 @@ class ClaudeEstimator(
         private val numbers: List<String>
             get() = listOf("grams_low", "grams", "grams_high", "kcal_per_100g", "protein_per_100g", "carbs_per_100g", "fat_per_100g")
 
-        internal fun readReply(reply: String): List<PhotoItem> = try {
+        internal fun readReply(reply: String): List<SeenFood> = try {
             val message = Json.parseToJsonElement(reply).jsonObject
             when (message["stop_reason"]?.jsonPrimitive?.contentOrNull) {
                 "end_turn" -> Unit
@@ -152,7 +153,7 @@ class ClaudeEstimator(
             }
             val text = message.getValue("content").jsonArray.map { it.jsonObject }
                 .last { it["type"]?.jsonPrimitive?.contentOrNull == "text" }.getValue("text").jsonPrimitive.content
-            PhotoReplyParser.parse(text)
+            DetailedPhotoReply.parse(text)
         } catch (e: SerializationException) {
             throw EstimateException(UNREADABLE, e)
         } catch (e: IllegalArgumentException) {

@@ -11,6 +11,7 @@ import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Counted
 import app.calcounter.domain.Food
+import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Ingredient
@@ -20,6 +21,7 @@ import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Mention
 import app.calcounter.domain.Nutrients
+import app.calcounter.domain.SaidAmount
 import app.calcounter.domain.SaidCooking
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SaidMeasure
@@ -33,6 +35,7 @@ sealed interface ReadItem {
 
     data class Found(
         override val said: SaidFood, val portion: Portion, val othersLikeliestFirst: List<Food>, val isAmountGuessed: Boolean = false, val isSafeToLogUnseen: Boolean = true,
+        val isSizeFromPack: Boolean = false,
     ) : ReadItem
 
     data class Calories(override val said: SaidFood, val name: String, val kcal: Double) : ReadItem
@@ -57,7 +60,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
         for (mention in MealText.read(CommonNames.expandPairs(text))) {
-            for (words in splitIntoFoods(mention)) {
+            for (words in splitIntoFoods(mention, inRecipe)) {
                 if (!inRecipe && addToCookingOfLastFood(items, words)) continue
                 val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
                 items += if (inRecipe && said.kcal == null) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
@@ -65,6 +68,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         }
         return items
     }
+
+    suspend fun find(said: SaidFood): ReadItem = findAsEaten(said, before = null)
 
     /** The butter in "steak in a pan with butter" belongs to the steak. */
     private suspend fun addToCookingOfLastFood(items: MutableList<ReadItem>, words: SaidFood): Boolean {
@@ -121,15 +126,48 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     fun forgetResults() = synchronized(resultsByWords) { resultsByWords.clear() }
 
     /** Joins as many words as make one food: "macaroni and cheese", but "chicken" and "rice". */
-    private suspend fun splitIntoFoods(mention: Mention): List<SaidFood> {
+    private suspend fun splitIntoFoods(mention: Mention, inRecipe: Boolean): List<SaidFood> {
         val result = mutableListOf<SaidFood>()
         var from = 0
         while (from < mention.partCount) {
-            val to = (mention.partCount downTo from + 2).firstOrNull { to -> mention.food(from, to)?.let { isOneFood(it.name) } == true } ?: (from + 1)
-            mention.food(from, to)?.let { result += it }
+            val joinedUntil = (mention.partCount downTo from + 2).firstOrNull { to -> mention.food(from, to)?.let { isOneFood(it.name) } == true }
+            val to = joinedUntil ?: (from + 1)
+            mention.food(from, to)?.let { said -> if (joinedUntil == null && !inRecipe) result += splitRunTogether(said) else result += said }
             from = to
         }
         return result
+    }
+
+    /** Speech comes without commas: "crisps chocolate sausage roll". */
+    private suspend fun splitRunTogether(said: SaidFood): List<SaidFood> {
+        val words = said.name.split(' ')
+        if (words.size !in 2..MOST_WORDS_RUN_TOGETHER || said.kcal != null || said.cooking != null || isNameOfOneFood(said.name)) return listOf(said)
+        val foods = mutableListOf<SaidFood>()
+        var from = 0
+        while (from < words.size) {
+            val (food, until) = (words.size downTo from + 1).firstNotNullOfOrNull { until -> foodNamedExactly(words.subList(from, until))?.let { it to until } } ?: return listOf(said)
+            val saysWhatIsInIt = foods.isNotEmpty() && FoodPicture.of(food.name) in namedByWhatIsInThem && ' ' !in food.name
+            if (saysWhatIsInIt) return listOf(said)
+            foods += food
+            from = until
+        }
+        val first = foods.first()
+        return listOf(if (first.amount.isEmpty) first.copy(amount = said.amount) else first) + foods.drop(1)
+    }
+
+    private suspend fun isNameOfOneFood(name: String): Boolean {
+        val words = SearchText.queryWords(name)
+        val found = search(name)
+        if (isEverydayName(name)) return true
+        if (found.hasOnlyNearMatches) return false
+        val saysHowItWasCooked = found.askedStates.isNotEmpty()
+        return saysHowItWasCooked || found.foods.take(CONSIDERED).any { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") && FoodRanker.isThatKind(words, it.name) }
+    }
+
+    private suspend fun foodNamedExactly(words: List<String>): SaidFood? {
+        val said = MealText.read(words.joinToString(" ")).singleOrNull()?.food() ?: return null
+        val name = SearchText.words(said.name)
+        return said.takeIf { name.isNotEmpty() && (isEverydayName(said.name) || search(said.name).foods.firstOrNull()?.let { SearchText.words(it.name) == name } == true) }
     }
 
     /** Shops sell "chicken and rice" too, but whoever says it has cooked both. A sandwich or pie is always one thing. */
@@ -177,6 +215,15 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val asked = search(item.said.name).askedStates[food.key]
         val found = if (inRecipe) measured(food, item.said, asked) else ReadItem.Found(item.said, portion(food, item.said, asked), emptyList())
         return found.copy(othersLikeliestFirst = others.filter { it.key != food.key })
+    }
+
+    /** What it was cooked with changes in proportion. */
+    suspend fun withAmount(item: ReadItem.Found, counted: Counted): ReadItem.Found {
+        val portion = item.portion
+        return item.copy(
+            portion = if (portion.cooking.isEmpty) portion.copy(measure = counted.measure, quantity = counted.quantity)
+            else portion(portion.food, item.said.copy(amount = SaidAmount(grams = counted.grams)), portion.state),
+        )
     }
 
     /** @param before the food mentioned just before, because butter after two slices of toast is butter for two. */
@@ -232,6 +279,10 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         const val REMEMBERED = 60
         const val CONSIDERED = 12
         const val OTHERS = 12
+        const val MOST_WORDS_RUN_TOGETHER = 10
+        val namedByWhatIsInThem = setOf(
+            FoodPicture.Sandwich, FoodPicture.Wrap, FoodPicture.Roll, FoodPicture.Bagel, FoodPicture.Burger, FoodPicture.Pizza, FoodPicture.Pie, FoodPicture.Soup, FoodPicture.Salad, FoodPicture.Curry,
+        )
 
         fun Food.asLoggedIn(entry: DiaryEntryEntity): Portion {
             val state = state(entry.stateLabel)

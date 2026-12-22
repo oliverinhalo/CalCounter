@@ -269,7 +269,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (Stri
     }
     val colours = MaterialTheme.colorScheme
     val typing = rememberTyping(query, onQuery)
-    val listen = rememberSpeechInputOrNull { heard -> heard.firstOrNull()?.let(onHeard) }
+    val listen = rememberSpeechInputOrNull("Say what you had") { heard -> heard.firstOrNull()?.let(onHeard) }
     val minimal = LocalLook.current.isMinimal
     CompositionLocalProvider(LocalContentColor provides colours.onSurface) {
         Row(

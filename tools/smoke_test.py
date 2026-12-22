@@ -369,6 +369,18 @@ def scan(diary: str) -> None:
     eventually("the diary has the beans", lambda: len(rows(diary, "SELECT id FROM diary_entry")) == 4)
 
 
+def photograph() -> None:
+    step("Take a photo and say what's in it")
+    tap("Estimate from a photo")
+    tap("Take photo")
+    tap("Name the foods", 90)
+    type_text("crisps, chocolate")
+    tap("Find these in the photo")
+    scroll_to("Milk chocolate")
+    shot("9-photo")
+    back_to("Add food")
+
+
 def share_with_health(diary: str) -> None:
     step("Share with Health Connect")
     health = shell("find /data -name healthconnect.db 2>/dev/null", check=False).split()
@@ -562,6 +574,7 @@ def main() -> None:
         minimal_view()
         keep_track_of_the_body(diary)
         scan(diary)
+        photograph()
         share_with_health(diary)
         cook_from_a_recipe(diary)
         what_fits()

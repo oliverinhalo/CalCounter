@@ -26,7 +26,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** Runs searches people actually type against the database that ships in the app. */
 @RunWith(RobolectricTestRunner::class)
 class CatalogTest {
     private val database = DiaryDatabase.create(RuntimeEnvironment.getApplication(), fileOrNullForMemory = null)

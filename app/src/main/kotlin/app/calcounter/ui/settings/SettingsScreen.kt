@@ -500,8 +500,8 @@ private fun ColumnScope.Photos(state: SettingsState, actions: SettingsActions, o
                 if (index == 1 && !state.hasClaudeKey) onEnterKey() else change { it.copy(photoEngine = PhotoEngine.entries[index]) }
             }
             Note(
-                if (settings.photoEngine == PhotoEngine.OnDevice) "Free and private. Photos never leave the phone."
-                else "More accurate. Photos are sent to Anthropic with your own API key, which is billed for each one. Some models keep requests for up to 30 days.",
+                if (settings.photoEngine == PhotoEngine.OnDevice) "Free and private: photos never leave the phone. It works best when you say what's in the photo."
+                else "More accurate, even if you don't name the foods. Photos are sent to Anthropic with your own API key, which is billed for each one. Some models keep requests for up to 30 days.",
             )
         }
         if (settings.photoEngine == PhotoEngine.Claude) {

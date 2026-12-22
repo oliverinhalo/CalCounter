@@ -23,7 +23,6 @@ class CookingTest {
     private fun plan(method: CookingMethod, grams: Double, type: CookedAs = CookedAs.Poultry, state: FoodState = raw, past: List<CookingPlan> = emptyList()) =
         CookingGuide.plan(type, method, state, CookingGuide.uncookedGrams(state, grams), past, pantry)
 
-    /** What the user would see for [grams] of food. */
     private fun suggest(role: AdditionRole, method: CookingMethod, grams: Double, type: CookedAs = CookedAs.Poultry, state: FoodState = raw) =
         plan(method, grams, type, state).let { it.at(it.rawGrams).find(role)?.grams } ?: 0.0
 

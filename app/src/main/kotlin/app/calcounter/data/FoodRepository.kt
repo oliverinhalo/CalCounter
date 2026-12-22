@@ -9,6 +9,7 @@ import app.calcounter.data.db.FavouriteEntity
 import app.calcounter.data.db.OwnFoodEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.domain.Brands
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.Condition
 import app.calcounter.domain.CookedAs
@@ -47,6 +48,8 @@ class FoodRepository(
     private val online: OpenFoodFacts,
     private val savedMeals: SavedMealRepository,
 ) {
+    @Volatile private var knownBrands: Brands? = null
+
     suspend fun search(query: String): SearchResults = withContext(Dispatchers.Default) {
         val words = SearchText.queryWords(query)
         if (words.isEmpty()) return@withContext SearchResults(emptyList())
@@ -122,6 +125,8 @@ class FoodRepository(
 
     suspend fun kindsOf(staple: Food, foundFirst: List<Food>): List<Food> =
         (foundFirst + catalog.kindsBestKnownFirst(staple, KINDS_LIMIT)).distinctBy(::sameForCopiesOfAProduct).take(KINDS_LIMIT)
+
+    suspend fun brands(): Brands = knownBrands ?: Brands(catalog.brands()).also { knownBrands = it }
 
     suspend fun searchOnline(query: String): List<Food> = online.search(query)
 

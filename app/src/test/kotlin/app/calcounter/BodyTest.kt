@@ -176,8 +176,6 @@ class BodyTest {
         }
     }
 
-    // ---- Health Connect ----
-
     private fun weighed(app: String, kg: Double, at: Long) = WeightRecord(Instant.ofEpochMilli(at), null, Mass.kilograms(kg), FakeHealthConnect.from(app, "$app-$at"))
 
     private fun session(app: String, type: Int, start: Long, minutes: Long) =
@@ -197,7 +195,6 @@ class BodyTest {
         reader.read(evenIfJustRead = true)
         val all = body.observeWeighIns(today.minusDays(10), today).first()
         assertEquals(listOf(78.0 to null, 79.6 to "Samsung Health"), all.map { it.kg to it.source })
-        // Deleted over there, gone here as well.
         fake.records.clear()
         reader.read(evenIfJustRead = true)
         assertEquals(listOf(78.0), body.observeWeighIns(today.minusDays(10), today).first().map { it.kg })
@@ -208,7 +205,7 @@ class BodyTest {
         settings.update { it.copy(healthExercise = true) }
         weigh(60.0, today.minusDays(4))
         body.saveExercise(ExerciseEntity(date = yesterday.toEpochDay(), kind = Exercise.Yoga, minutes = 20, kcal = 30.0, startedAt = yesterday.at(6)))
-        fake.energy[samsung] = null to 360.0
+        fake.activeAndTotalKcalByApp[samsung] = null to 360.0
         fake.records += listOf(
             session(samsung, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, yesterday.at(18), 30),
             session("com.strava", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, yesterday.at(18) + 20_000, 29),
@@ -237,7 +234,7 @@ class BodyTest {
         fake.granted = HealthLink.Body.permissions
         weigh(78.4)
         assertTrue(sync.writePending())
-        assertEquals(1, fake.written.size)
+        assertEquals(1, fake.writtenByClientId.size)
         fake.granted = emptySet()
         weigh(78.2)
         assertTrue(sync.writePending())
@@ -250,14 +247,14 @@ class BodyTest {
         weigh(78.4, yesterday)
         body.setWater(yesterday, 1750)
         assertTrue(sync.writePending())
-        assertEquals(listOf(78.4), fake.written.values.filterIsInstance<WeightRecord>().map { it.weight.inKilograms })
-        val water = fake.written.values.filterIsInstance<HydrationRecord>().single()
+        assertEquals(listOf(78.4), fake.writtenByClientId.values.filterIsInstance<WeightRecord>().map { it.weight.inKilograms })
+        val water = fake.writtenByClientId.values.filterIsInstance<HydrationRecord>().single()
         assertEquals(1750.0, water.volume.inMilliliters, 1e-6)
         assertEquals(yesterday, water.startTime.atZone(ZoneId.systemDefault()).toLocalDate())
         assertEquals(yesterday, water.endTime.atZone(ZoneId.systemDefault()).toLocalDate())
         body.deleteWeight(yesterday.toEpochDay())
         body.setWater(yesterday, 0)
         assertTrue(sync.writePending())
-        assertTrue(fake.written.isEmpty())
+        assertTrue(fake.writtenByClientId.isEmpty())
     }
 }

@@ -28,7 +28,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** What still fits a meal, worked out from a real diary. */
 @RunWith(RobolectricTestRunner::class)
 class FitTest {
     @get:Rule val folder = TemporaryFolder()
@@ -80,7 +79,6 @@ class FitTest {
         assertTrue(before.budget < before.kcalLeftToday / 2)
         eat("Dinner", today, "tofu" to 100.0)
         assertEquals(listOf("Snacks"), fits("Lunch").mealsToCome.map { it.name })
-        // Tomorrow, everything is still to come.
         assertEquals(3, fits("Dinner", today.plusDays(1)).mealsToCome.size)
     }
 
@@ -90,7 +88,6 @@ class FitTest {
         val evening = fits("Snacks")
         assertTrue(evening.isUsedUp)
         assertTrue(evening.ideas.isNotEmpty() && evening.ideas.all { it.nutrients.kcal <= 105 })
-        // The day of the week and exercise can both make more room.
         settings.update { it.copy(otherDays = setOf(today.dayOfWeek), otherDaysKcal = 4000) }
         assertFalse(fits("Snacks").isUsedUp)
         assertTrue(fits("Snacks", today.plusDays(1)).kcalLeftToday <= 2000)

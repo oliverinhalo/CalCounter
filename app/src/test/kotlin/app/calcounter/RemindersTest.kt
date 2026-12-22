@@ -31,7 +31,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Reminders about meals, with a clock of their own. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class RemindersTest {

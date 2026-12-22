@@ -17,7 +17,7 @@ fun Bitmap.scaledDownTo(maxSide: Int): Bitmap {
 }
 
 /** The decoder also turns the photo the right way up. */
-suspend fun ContentResolver.loadPhotoOrNull(uri: Uri, maxSide: Int = 2048): Bitmap? = withContext(Dispatchers.IO) {
+suspend fun ContentResolver.loadPhotoOrNull(uri: Uri, maxSide: Int): Bitmap? = withContext(Dispatchers.IO) {
     try {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(this@loadPhotoOrNull, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

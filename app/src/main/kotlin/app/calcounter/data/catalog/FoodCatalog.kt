@@ -76,6 +76,11 @@ class FoodCatalog(private val openFile: () -> File) {
             .firstOrNull()?.food
     }
 
+    /** Makers of one or two products are mostly misspelt ones. */
+    suspend fun brands(): List<String> = withContext(dispatcher) {
+        connection.query("SELECT brand FROM food WHERE brand IS NOT NULL GROUP BY lower(brand) HAVING count(*) > 2") { it.getText(0) }
+    }
+
     suspend fun kindsBestKnownFirst(staple: Food, limit: Int): List<Food> = withContext(dispatcher) {
         select("kind.staple_id = (SELECT id FROM food WHERE source = $SOURCE_STAPLE AND is_primary = 1 AND code = ?) ORDER BY rank DESC", limit) {
             bindText(1, staple.key.removePrefix(STAPLE))

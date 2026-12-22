@@ -60,7 +60,7 @@ class VoiceActivity : ComponentActivity() {
     @Composable
     private fun Voice(settings: Settings) {
         val model = viewModel { VoiceViewModel(app) }
-        val speechInput = rememberSpeechInputOrNull { said -> if (said.isNotEmpty()) model.hear(said, isFromAnotherApp = false) else if (model.state == VoiceState.Listening) finish() }
+        val speechInput = rememberSpeechInputOrNull("Say what you had, or ask “how much have I got left?”") { said -> if (said.isNotEmpty()) model.hear(said, isFromAnotherApp = false) else if (model.state == VoiceState.Listening) finish() }
         val listen = {
             model.listen()
             if (speechInput != null) speechInput() else openApp(MainActivity.ACTION_ADD)

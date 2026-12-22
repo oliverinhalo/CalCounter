@@ -141,7 +141,7 @@ sealed interface LaunchRequest {
 @Serializable internal data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
 @Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long, val amount: String?)
 @Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
-@Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
+@Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long, val words: String = "")
 @Serializable internal data class RecipeRoute(val recipe: String)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
@@ -407,7 +407,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                         val editor = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
                         if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else nav.editor(target, draft)
                     },
-                    photo = { nav.popBackStack(); nav.openOnce(PhotoRoute(it.toString(), target.date, target.mealId)) },
+                    photo = { uri, words -> nav.popBackStack(); nav.openOnce(PhotoRoute(uri.toString(), target.date, target.mealId, words)) },
                     search = { nav.popBackStack(); nav.add(target, search = true) },
                 ),
             )
@@ -416,8 +416,8 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val route = entry.toRoute<PhotoRoute>()
             val load = rememberPhotoLoader()
             PhotoScreen(
-                viewModel { PhotoViewModel(app, route.uri.toUri(), load, Target(route.date, route.mealId)) },
-                onBack = back, onSaved = { nav.popBackStack() }, onSettings = { nav.openOnce(SettingsRoute) },
+                viewModel { PhotoViewModel(app, route.uri.toUri(), load, route.words, Target(route.date, route.mealId)) },
+                onBack = back, onLogged = { nav.popBackStack() }, onSettings = { nav.openOnce(SettingsRoute) },
             )
         }
         composable<LinkRoute> { entry ->

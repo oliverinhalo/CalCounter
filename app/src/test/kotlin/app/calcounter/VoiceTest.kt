@@ -42,7 +42,6 @@ import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
-/** Adds food by speaking, from the words that were heard to the diary. */
 class VoiceTest : AppTest() {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val today = LocalDate.now()
@@ -143,7 +142,6 @@ class VoiceTest : AppTest() {
         assertEquals("Took 30 minutes of running out again.", service.undoLast())
         assertEquals("Nothing to take back.", service.undoLast())
         assertFailsWith<AppFunctionInvalidArgumentException> { service.logWeight(784.0) }
-        // The sentence may come through the wrong door.
         assertTrue(service.logFood("a pint of water", false).isLogged)
         assertEquals(1068, body().waterMl)
         assertEquals("Nothing is logged yet. How long was it?", service.logFood("I went for a run", true).message)

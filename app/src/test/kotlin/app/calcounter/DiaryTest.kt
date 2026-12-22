@@ -299,7 +299,7 @@ class DiaryTest {
         assertEquals("default", request["fallbacks"].toString().trim('"'))
         assertFalse("fallbacks" in ClaudeEstimator.requestBody("claude-haiku-5-5", "", ""))
         assertTrue("json_schema" in request["output_config"]!!.jsonObject["format"].toString())
-        val item = """{"name":"rice","search_term":"white rice","cooked":true,"grams_low":120,"grams":150,"grams_high":190,"kcal_per_100g":130,"protein_per_100g":2.6,"carbs_per_100g":28,"fat_per_100g":0.3}"""
+        val item = """{"name":"rice","on_pack":"","number":0,"cooked":true,"grams_low":120,"grams":150,"grams_high":190,"kcal_per_100g":130,"protein_per_100g":2.6,"carbs_per_100g":28,"fat_per_100g":0.3}"""
         fun reply(stop: String, text: String) = """{"stop_reason":"$stop","content":[{"type":"thinking","thinking":""},{"type":"text","text":${kotlinx.serialization.json.JsonPrimitive(text)}}]}"""
         assertEquals(150.0, ClaudeEstimator.readReply(reply("end_turn", """{"items":[$item]}""")).single().grams)
         assertFailsWith<EstimateException> { ClaudeEstimator.readReply(reply("refusal", "")) }

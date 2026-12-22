@@ -1,14 +1,13 @@
 package app.calcounter.data.photo
 
 import android.graphics.Bitmap
-import app.calcounter.domain.PhotoItem
+import app.calcounter.domain.PhotoQuestion
+import app.calcounter.domain.SeenFood
 
 /** A failure with a message that can be shown as it is. */
 open class EstimateException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-data class PhotoRequest(val photo: Bitmap, val plateCm: Int, val note: String)
-
 /** @param progress a short status line such as "Downloading the on-device model, 40%". */
 fun interface PhotoEstimator {
-    suspend fun estimate(request: PhotoRequest, progress: (String) -> Unit): List<PhotoItem>
+    suspend fun estimate(photo: Bitmap, question: PhotoQuestion, progress: (String) -> Unit): List<SeenFood>
 }

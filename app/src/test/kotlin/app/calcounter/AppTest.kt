@@ -22,7 +22,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The whole app, with ways to look for things on its screens and tap them. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = CalCounterApp::class)
@@ -39,10 +38,8 @@ abstract class AppTest {
 
     protected fun see(matcher: SemanticsMatcher) = await(matcher.description) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Says what was on the screen when something never appears. */
     protected fun await(what: String, condition: () -> Boolean) = try {
         compose.waitUntil(8_000) {
-            // Lets the app's own main thread carry on between looks.
             compose.waitForIdle()
             condition()
         }

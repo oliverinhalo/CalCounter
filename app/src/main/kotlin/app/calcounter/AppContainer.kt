@@ -18,6 +18,7 @@ import app.calcounter.data.photo.ClaudeEstimator
 import app.calcounter.data.photo.LabelReader
 import app.calcounter.data.photo.OnDeviceEstimator
 import app.calcounter.data.photo.PhotoEstimator
+import app.calcounter.data.photo.PhotoFoods
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.PhotoEngine
@@ -69,8 +70,9 @@ class AppContainer(
     val backup by lazy { Backup(database, settings, context.contentResolver) }
     val labelReader by lazy { LabelReader() }
     val updates by lazy { Updates(http) }
+    val photoFoods by lazy { PhotoFoods(mealReader, foods, ::photoEstimator) }
 
-    suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
+    private suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
         PhotoEngine.OnDevice -> OnDeviceEstimator()
         PhotoEngine.Claude -> ClaudeEstimator(http, secrets::claudeKeyOrNull) { settings.current().claudeModel.id }
     }
