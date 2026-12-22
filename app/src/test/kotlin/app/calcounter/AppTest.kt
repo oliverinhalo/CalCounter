@@ -11,9 +11,13 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.settings.Settings
 import java.time.LocalDate
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -30,11 +34,20 @@ abstract class AppTest {
 
     protected val app get() = (ApplicationProvider.getApplicationContext<Application>() as CalCounterApp).container
 
+    /** On a phone, a provider in the manifest does this before the app starts. */
+    @BeforeTest
+    fun startWorkManager() {
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app.context, Configuration.Builder().build())
+    }
+
     /** Every test in a run shares one settings file, so an app that is left running would act on the next test's settings. */
     @AfterTest
-    fun endApp() = app.scope.cancel()
+    fun endApp() {
+        app.scope.cancel()
+        runBlocking { app.settings.update { Settings() } }
+    }
 
-    protected fun skipSetup() = runBlocking { app.settings.update { it.copy(setupDone = true, checkUpdates = false) } }
+    protected fun skipSetup() = runBlocking { app.settings.update { it.copy(setupDone = true, checkUpdates = false, openedVersion = BuildConfig.VERSION_NAME) } }
 
     protected fun see(matcher: SemanticsMatcher) = await(matcher.description) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 

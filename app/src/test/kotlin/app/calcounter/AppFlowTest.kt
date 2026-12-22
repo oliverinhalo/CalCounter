@@ -1,7 +1,9 @@
 package app.calcounter
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.settings.ViewStyle
@@ -46,6 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.robolectric.Shadows.shadowOf
 
 class AppFlowTest : AppTest() {
     private fun launch(intent: Intent.() -> Unit = {}): ActivityScenario<MainActivity> =
@@ -557,6 +561,56 @@ class AppFlowTest : AppTest() {
             assertEquals(79.83, weight?.kg ?: 0.0, 0.01)
             val profile = BodyProfile(Sex.Female, 40, 177.8, 79.83, settings.activity, settings.pace)
             assertEquals(GoalCalculator.suggest(profile).kcal, settings.goalKcal)
+        }
+    }
+
+    @Test
+    fun `a backup brings everything to a new phone, and another file says what's wrong`() {
+        skipSetup()
+        logged("cofid:banana")
+        val (backup, before) = runBlocking {
+            app.settings.update { it.copy(goalKcal = 1850) }
+            app.backup.export() to diary()
+        }
+        runBlocking {
+            app.settings.update { it.copy(setupDone = false, goalKcal = 2000) }
+            app.diary.delete(before.single())
+        }
+        val file = "content://com.example/backup".toUri()
+        launch().use { screen ->
+            for (content in listOf("holiday photo", backup)) {
+                shadowOf(app.context.contentResolver).registerInputStream(file, content.byteInputStream())
+                tap("I have a backup")
+                screen.choose(file)
+                see(if (content == backup) "Add food" else "That isn't a CalCounter backup")
+            }
+            see(hasText("Everything is back", substring = true))
+            assertEquals(1850 to before, runBlocking { app.settings.current().goalKcal } to diary())
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.choose(file: Uri) {
+        var asked: Intent? = null
+        await("the file picker") {
+            onActivity { asked = shadowOf(it).nextStartedActivityForResult?.intent }
+            asked != null
+        }
+        onActivity { shadowOf(it).receiveResult(asked, Activity.RESULT_OK, Intent().setData(file)) }
+    }
+
+    @Test
+    fun `at the start it says one thing at most, the most important first`() {
+        skipSetup()
+        val longAgo = System.currentTimeMillis() - 30 * 86_400_000L
+        runBlocking { app.settings.update { it.copy(openedVersion = null, backupFile = "content://com.example/backup", lastBackup = longAgo, backupFailed = true) } }
+        launch().use {
+            see("CalCounter is now version ${BuildConfig.VERSION_NAME}")
+            assertEquals(BuildConfig.VERSION_NAME, runBlocking { app.settings.current().openedVersion })
+        }
+        launch().use {
+            see(hasText("Your last backup is from", substring = true))
+            tap("Try now")
+            see(hasText("That didn't work", substring = true))
         }
     }
 }

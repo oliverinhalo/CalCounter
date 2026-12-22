@@ -104,6 +104,7 @@ import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsViewModel
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
+import app.calcounter.ui.settings.UpdateSheet
 import app.calcounter.ui.settings.VoiceHelpScreen
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.TrendsScreen
@@ -212,6 +213,7 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
             }
             SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = heightOfBottomBar)) { Notice(it) }
         }
+        UpdateSheet(app)
         if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))
     }
 }

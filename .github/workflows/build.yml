@@ -69,9 +69,42 @@ jobs:
           name: phone
           path: build/smoke
 
+  update:
+    name: Update from the last version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          # Apart from the tests' downloads, which don't include all that this build needs.
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            tools/signing_key.sh
+      - name: Build the last version, this one and a later one
+        run: tools/build_for_update.sh
+      - name: Start an emulator
+        run: tools/emulator.sh
+      - name: Update the app
+        run: python3 tools/update_test.py
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: update
+          path: build/smoke
+
   release:
     name: Release
-    needs: [check, phone]
+    needs: [check, phone, update]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30

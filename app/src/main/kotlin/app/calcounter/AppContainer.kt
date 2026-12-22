@@ -1,6 +1,8 @@
 package app.calcounter
 
 import android.content.Context
+import android.net.Uri
+import app.calcounter.data.AutoBackup
 import app.calcounter.data.Backup
 import app.calcounter.data.BodyRepository
 import app.calcounter.data.DiaryRepository
@@ -12,6 +14,7 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.health.HealthConnection
+import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthReader
 import app.calcounter.data.health.HealthSync
 import app.calcounter.data.photo.ClaudeEstimator
@@ -27,6 +30,7 @@ import app.calcounter.data.settings.SettingsStore
 import app.calcounter.remind.MealReminders
 import app.calcounter.remind.OneTapMeals
 import app.calcounter.ui.Messages
+import app.calcounter.update.AppUpdater
 import app.calcounter.voice.VoiceLog
 import app.calcounter.widget.TodayWidget
 import java.util.concurrent.TimeUnit
@@ -69,8 +73,17 @@ class AppContainer(
     val reminders by lazy { MealReminders(this) }
     val backup by lazy { Backup(database, settings, context.contentResolver) }
     val labelReader by lazy { LabelReader() }
-    val updates by lazy { Updates(http) }
+    val autoBackup by lazy { AutoBackup(context, backup, settings) }
+    val updater by lazy { AppUpdater(context, Updates(http), settings, autoBackup) }
     val photoFoods by lazy { PhotoFoods(mealReader, foods, ::photoEstimator) }
+
+    /** Replaces everything, as [Backup.replaceEverythingFrom] does, and passes it on to whatever shows it. */
+    suspend fun restore(file: Uri) {
+        backup.replaceEverythingFrom(file)
+        settings.update { it.copy(setupDone = true) }
+        HealthLink.entries.forEach { healthSync.writeLastMonth(it) }
+        TodayWidget.refresh(context)
+    }
 
     private suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
         PhotoEngine.OnDevice -> OnDeviceEstimator()

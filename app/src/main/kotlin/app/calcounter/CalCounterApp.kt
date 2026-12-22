@@ -1,8 +1,10 @@
 package app.calcounter
 
 import android.app.Application
+import app.calcounter.data.BackupWorker
 import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.isOn
+import app.calcounter.update.UpdateWorker
 import app.calcounter.widget.TodayWidget
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -20,6 +22,8 @@ class CalCounterApp : Application() {
         }
         container.scope.launch { container.reminders.keepAlarmInStep() }
         container.scope.launch { writeHealthLeftFromEarlierRuns() }
+        container.scope.launch { container.settings.follow({ it.backupFile != null }, { BackupWorker.schedule(this@CalCounterApp) }, { BackupWorker.cancel(this@CalCounterApp) }) }
+        container.scope.launch { container.settings.follow({ it.installUpdates }, { UpdateWorker.schedule(this@CalCounterApp) }, { UpdateWorker.cancel(this@CalCounterApp) }) }
     }
 
     private suspend fun writeHealthLeftFromEarlierRuns() {

@@ -23,6 +23,8 @@ import app.calcounter.domain.WeightUnit
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectIndexed
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -90,6 +92,13 @@ data class Settings(
     val lastHealthRead: Long = 0,
     val checkUpdates: Boolean = true,
     val lastUpdateCheck: Long = 0,
+    val installUpdates: Boolean = false,
+    /** The version that was last opened, to say so once after an update. */
+    val openedVersion: String? = null,
+    /** The address of the file that [app.calcounter.data.AutoBackup] keeps up to date. */
+    val backupFile: String? = null,
+    val lastBackup: Long = 0,
+    val backupFailed: Boolean = false,
 ) {
     val goals: Goals get() = Goals(goalKcal, goalProtein, goalCarbs, goalFat)
 
@@ -98,6 +107,13 @@ data class Settings(
     fun goalKcalOn(day: LocalDate, exerciseKcal: Double): Double = goalsOn(day).kcal + if (exerciseCounts) exerciseKcal else 0.0
 
     fun remindingFromNowOn(meals: Set<Long>) = copy(remindAbout = meals, remindedUntil = System.currentTimeMillis())
+
+    /** For settings out of a backup: permissions, and the file it is kept in, don't come along to another phone. */
+    fun withWhatOnlyFits(thisPhone: Settings) = copy(
+        healthSync = thisPhone.healthSync, healthBody = thisPhone.healthBody, healthExercise = thisPhone.healthExercise, lastHealthRead = 0,
+        installUpdates = thisPhone.installUpdates, openedVersion = thisPhone.openedVersion,
+        backupFile = thisPhone.backupFile, lastBackup = thisPhone.lastBackup, backupFailed = thisPhone.backupFailed,
+    )
 
     fun withGoals(goals: Goals) =
         copy(goalKcal = goals.kcal, goalProtein = goals.protein, goalCarbs = goals.carbs, goalFat = goals.fat)
@@ -121,6 +137,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             stored.forEach { it.write(changed, preferences) }
         }
     }
+
+    /** Acts on a switch now, and again whenever it's changed. One that was off all along needs no turning off. */
+    suspend fun follow(isOn: (Settings) -> Boolean, turnOn: () -> Unit, turnOff: () -> Unit) =
+        settings.map(isOn).distinctUntilChanged().collectIndexed { index, on -> if (on) turnOn() else if (index > 0) turnOff() }
 
     private fun read(preferences: Preferences): Settings = stored.fold(Settings()) { settings, one -> one.read(preferences, settings) }
 
@@ -173,6 +193,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             Stored(longPreferencesKey("last_health_read"), { it.lastHealthRead }) { copy(lastHealthRead = it) },
             Stored(booleanPreferencesKey("check_updates"), { it.checkUpdates }) { copy(checkUpdates = it) },
             Stored(longPreferencesKey("last_update_check"), { it.lastUpdateCheck }) { copy(lastUpdateCheck = it) },
+            Stored(booleanPreferencesKey("install_updates"), { it.installUpdates }) { copy(installUpdates = it) },
+            Stored(stringPreferencesKey("opened_version"), { it.openedVersion }) { copy(openedVersion = it) },
+            Stored(stringPreferencesKey("backup_file"), { it.backupFile }) { copy(backupFile = it) },
+            Stored(longPreferencesKey("last_backup"), { it.lastBackup }) { copy(lastBackup = it) },
+            Stored(booleanPreferencesKey("backup_failed"), { it.backupFailed }) { copy(backupFailed = it) },
         )
 
         inline fun <reified E : Enum<E>> choice(name: String, noinline get: (Settings) -> E?, noinline set: Settings.(E) -> Settings) =
