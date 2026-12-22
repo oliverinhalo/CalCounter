@@ -13,7 +13,7 @@ class FoodPictureTest {
             "Chocolate digestive" to FoodPicture.Biscuit, "Hot chocolate" to FoodPicture.Coffee, "Bacon, lettuce and tomato sandwich" to FoodPicture.Sandwich, "Tea with semi-skimmed milk" to FoodPicture.Tea,
             "Sardines in tomato sauce" to FoodPicture.Fish, "Tuna steak" to FoodPicture.Fish, "Chocolate brownies" to FoodPicture.Cake, "Sweet and sour chicken" to FoodPicture.Curry,
             "Black pepper" to FoodPicture.Seasoning, "Red pepper" to FoodPicture.Pepper, "Beanz Baked Beans in tomato sauce" to FoodPicture.Beans, "0% Fat Greek Yoghurt" to FoodPicture.Yogurt,
-            "Lunch out" to FoodPicture.Plate,
+            "H J Heinz Beanz in a rich tomato sauce" to FoodPicture.Beans, "Lunch out" to FoodPicture.Plate,
         )
         assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
     }

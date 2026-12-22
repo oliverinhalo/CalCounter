@@ -2,6 +2,11 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.4.1
+
+- The keyboard gets out of the way when you scroll through foods or switch between the lists, so more of them show.
+- "Lunch, snacks and dinner" instead of "lunch and snacks and dinner", and a tin of beans on foods called Beanz.
+
 ## 1.4.0
 
 What still fits today, different goals on different days, and a faster start.

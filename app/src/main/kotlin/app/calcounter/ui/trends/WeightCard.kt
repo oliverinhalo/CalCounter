@@ -51,6 +51,7 @@ import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.energy
+import app.calcounter.ui.inWords
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInside
 import app.calcounter.ui.theme.Figures
@@ -242,7 +243,7 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
                 val missing = listOfNotNull(
                     need.weighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.loggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
                 )
-                Note("Your weight and your food can show how much energy you really use, which no formula knows. For that, ${missing.joinToString(" and ")}.")
+                Note("Your weight and your food can show how much energy you really use, which no formula knows. For that, ${missing.inWords()}.")
             }
             EnergyNeed.Unclear -> Note("Your food and your weight don't add up to a clear figure yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
         }

@@ -98,7 +98,7 @@ enum class FoodPicture(private val names: String, private val categories: String
     Sweets("sweet|gum|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig", "SEC"),
     Bar("bar|protein bar|cereal bar|granola bar|nakd|graze|energy bar|fruit bar"),
     Tofu("tofu|tempeh|seitan|quorn"),
-    Beans("bean|baked bean|kidney bean|butter bean|black bean", "DB"),
+    Beans("bean|beanz|baked bean|kidney bean|butter bean|black bean", "DB"),
     Lentils("lentil|chickpea|pulse|split pea"),
     Houmous("houmous|pate|baba ganoush|taramasalata"),
     Sushi("sushi|maki|nigiri|sashimi|poke bowl|onigiri"),

@@ -106,5 +106,8 @@ fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }
 
 fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
+/** "lunch", "lunch and dinner", "lunch, snacks and dinner". */
+fun List<String>.inWords(): String = if (size < 2) firstOrNull().orEmpty() else "${dropLast(1).joinToString(", ")} and ${last()}"
+
 /** "1 food", "3 foods". */
 fun foods(count: Int): String = if (count == 1) "1 food" else "$count foods"

@@ -79,6 +79,7 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.ToggleChip
 import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.energy
+import app.calcounter.ui.inWords
 import app.calcounter.ui.theme.Look
 import app.calcounter.widget.TodayWidget
 import java.io.IOException
@@ -373,7 +374,7 @@ private fun ColumnScope.Health(state: SettingsState, onLink: (HealthLink, Boolea
     if (on.isNotEmpty()) {
         val names = on.map { when (it) { HealthLink.Meals -> "nutrition"; HealthLink.Body -> "weight"; HealthLink.Exercise -> "exercise" } }
         Note(
-            "In Samsung Health, open Settings, then Health Connect, and allow ${names.joinToString(", ").replaceLast(", ", " and ")}." +
+            "In Samsung Health, open Settings, then Health Connect, and allow ${names.inWords()}." +
                 (if (HealthLink.Meals in on) " Don't log food in both apps, or days are counted twice." else "") +
                 (if (HealthLink.Body in on) " Samsung doesn't say that it takes over water, so that may only show in other apps." else ""),
             Modifier.padding(horizontal = Gutter).padding(bottom = 14.dp),
@@ -394,9 +395,6 @@ private val HealthLink.icon: Int
         HealthLink.Body -> R.drawable.ic_monitor_weight
         HealthLink.Exercise -> R.drawable.ic_exercise
     }
-
-/** "a, b, c" with an "and" before the last. */
-private fun String.replaceLast(old: String, new: String): String = lastIndexOf(old).let { if (it < 0) this else replaceRange(it, it + old.length, new) }
 
 @Composable
 private fun ColumnScope.Adding(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
@@ -502,4 +500,4 @@ private fun KeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
 /** ". 2,500 kcal on Saturday and Sunday" */
 @Composable
 private fun Settings.otherDaysText(): String =
-    if (otherDays.isEmpty()) "" else ". ${energy(otherDaysKcal.toDouble())} on ${otherDays.sorted().joinToString(", ") { it.getDisplayName(TextStyle.FULL, Locale.UK) }.replaceLast(", ", " and ")}"
+    if (otherDays.isEmpty()) "" else ". ${energy(otherDaysKcal.toDouble())} on ${otherDays.sorted().map { it.getDisplayName(TextStyle.FULL, Locale.UK) }.inWords()}"

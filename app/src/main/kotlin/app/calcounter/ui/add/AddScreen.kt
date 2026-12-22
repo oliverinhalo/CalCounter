@@ -10,6 +10,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +106,7 @@ import app.calcounter.ui.diary.QuickCaloriesSheet
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.food.StartingAmount
+import app.calcounter.ui.inWords
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInside
 import app.calcounter.ui.lowercaseFirst
@@ -114,6 +116,7 @@ import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
 import kotlin.math.floor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
 data class AddNavigation(
@@ -178,6 +181,9 @@ fun AddContent(
     var calories by remember { mutableStateOf<QuickStart?>(null) }
     val list = rememberLazyListState()
     LaunchedEffect(search.answered) { list.scrollToItem(0) }
+    // Whoever looks through a list needs the room more than the keyboard.
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(list, keyboard) { list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { keyboard?.hide() } }
     val meal = search.meal
     PanelScreen(
         panel = {
@@ -200,7 +206,10 @@ fun AddContent(
                 item(key = "shelves") {
                     // An ingredient doesn't have to fit a day.
                     val shown = Shelf.entries.filter { it != Shelf.Fits || target.isDiary }
-                    Choice(shown.map { it.label }, shown.indexOf(shelf), Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) { shelf = shown[it] }
+                    Choice(shown.map { it.label }, shown.indexOf(shelf), Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) {
+                        shelf = shown[it]
+                        keyboard?.hide()
+                    }
                 }
                 if (shelf == Shelf.Fits) {
                     if (fits != null) whatFits(fits, actions, open)
@@ -410,7 +419,7 @@ private fun Room(fits: Fits) {
     val left = when {
         fits.isUsedUp -> "Nothing is left for $day, but these are small."
         fits.waiting.isEmpty() -> "That's all that is left for $day."
-        else -> "${energy(fits.left)} left for $day, with some kept for ${fits.waiting.joinToString(" and ") { it.name.lowercaseFirst() }}."
+        else -> "${energy(fits.left)} left for $day, with some kept for ${fits.waiting.map { it.name.lowercaseFirst() }.inWords()}."
     }
     val protein = if (fits.protein >= 5 && !fits.isUsedUp) " ${Amounts.wholeNumber(fits.protein)} g of protein to go." else ""
     Column(Modifier.fillMaxWidth().padding(horizontal = if (LocalLook.current.isMinimal) Gutter else PageGutter).padding(top = 4.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
