@@ -63,7 +63,7 @@ Needs JDK 21 and the Android SDK.
 
 ## Release
 
-Raise both numbers in `version.properties`, add a section to `CHANGELOG.md` and push to the default branch. The [workflow](.github/workflows/build.yml) runs the tests, uses the app on an emulator and publishes a signed APK. The signing key is explained in [`tools/signing_key.sh`](tools/signing_key.sh).
+Raise both numbers in `version.properties`, add a section to `CHANGELOG.md` and merge it to `main`. The [workflow](.github/workflows/build.yml) runs the tests, uses the app on an emulator and publishes a signed APK. The signing key is explained in [`tools/signing_key.sh`](tools/signing_key.sh).
 
 ## Data
 
