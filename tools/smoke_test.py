@@ -239,8 +239,8 @@ def cook_salmon(diary: str) -> None:
     eventually("180 g of salmon is in the diary", lambda: rows(diary, "SELECT grams FROM diary_entry WHERE name = 'Salmon fillet'") == [(180.0,)])
     eventually("the oil, salt and pepper are in the diary", lambda: cooked_with(diary) == ["Fat", "Salt", "Pepper"])
     back_to("Add food")
-    see("Stainless steel pan, olive oil")
-    see("Goes with salmon fillet")
+    scroll_to("Stainless steel pan, olive oil")  # the later in the day, the more empty meals are above it
+    scroll_to("Goes with salmon fillet")
     shot("6-diary")
 
 
