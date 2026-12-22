@@ -1,6 +1,7 @@
 package app.calcounter.data
 
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.NutrientColumns
 import app.calcounter.data.db.toColumns
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
@@ -26,3 +27,12 @@ object QuickCalories {
 }
 
 val DiaryEntryEntity.isQuick: Boolean get() = QuickCalories.isQuick(foodKey)
+
+/** The same in another amount, along with everything it was cooked in. Quick calories have no amount, only energy. */
+fun DiaryEntryEntity.scaled(factor: Double): DiaryEntryEntity {
+    fun NutrientColumns.scaled() = (toDomain() * factor).toColumns()
+    return copy(
+        grams = grams * factor, quantity = if (isQuick) quantity else quantity * factor, nutrients = nutrients.scaled(),
+        cooking = cooking?.let { was -> was.copy(raw = was.raw * factor, additions = was.additions.map { it.copy(grams = it.grams * factor) }, food = was.food.scaled()) },
+    )
+}

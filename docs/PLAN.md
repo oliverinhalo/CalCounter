@@ -52,6 +52,9 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Customisable goals, meals, units, theme, and a full or minimal view
 - [x] Trends
 - [x] Home screen widget and app shortcuts
+- [x] Meal reminders that log the usual meal, the same in the widget, and a Quick Settings tile for the scanner
+- [x] How the week is going, and what evens it out
+- [x] Sums wherever a weight is typed, and changing the amount of several foods at once
 - [x] Backup and restore, update check
 - [x] Body weight and trend, water, and exercise by hand or from Health Connect
 - [x] Energy use measured from the diary and the weight trend, and a goal set from it

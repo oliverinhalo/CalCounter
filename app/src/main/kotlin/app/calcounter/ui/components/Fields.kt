@@ -141,7 +141,7 @@ fun SideBySide(vararg fields: @Composable (Modifier) -> Unit) {
     }
 }
 
-private fun isPartOfNumber(c: Char) = c.isDigit() || c in ".,/½¼¾ "
+internal fun isPartOfNumber(c: Char) = c.isDigit() || c in ".,/½¼¾ "
 
 @Composable
 fun NumberField(
@@ -152,22 +152,18 @@ fun NumberField(
     keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
 )
 
-/** The bare figure on the plate or in a sheet. Everything is selected on focus, so typing replaces the old amount. */
+/** An amount typed straight into its big figure. @param sums whether it may be a sum, see [SumKeys]. */
 @Composable
-private fun rememberAmountTyping(value: String, onChange: (String) -> Unit): Typing = rememberTyping(value, onChange, longest = 7, allowed = ::isPartOfNumber)
-
-/** An amount typed straight into its big figure. */
-@Composable
-fun FigureField(amount: String, onChange: (String) -> Unit, label: String, modifier: Modifier) {
+fun FigureField(amount: String, onChange: (String) -> Unit, label: String, modifier: Modifier, sums: Boolean = false) {
     val focus = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val typing = rememberAmountTyping(amount, onChange)
+    val typing = if (sums) rememberTyping(amount, onChange, LONGEST_SUM, ::isPartOfSum) else rememberTyping(amount, onChange, longest = 7, ::isPartOfNumber)
     // Tapping selects everything, so typing a new weight replaces the old one.
     LaunchedEffect(focused) { if (focused) typing.box.edit { selectAll() } }
     BasicTextField(
         typing.box, modifier.width(IntrinsicSize.Min).widthIn(min = 44.dp).semantics { contentDescription = label }, inputTransformation = typing.filter,
-        textStyle = (if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = (if (amount.length > 9) Figures.Medium else if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), lineLimits = TextFieldLineLimits.SingleLine, interactionSource = interaction,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), onKeyboardAction = { focus.clearFocus() },
     )

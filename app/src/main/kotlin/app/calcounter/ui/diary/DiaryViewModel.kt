@@ -9,6 +9,7 @@ import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.scaled
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Goals
@@ -160,6 +161,14 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch {
             diary.deleteAll(entries.map { it.id }, day)
             app.messages.show("Removed ${foods(entries.size)}", "Undo") { diary.addAll(entries.map { it.copy(id = 0) }) }
+        }
+    }
+
+    /** For half a plate left over, or a second helping of all of it. */
+    fun scale(entries: List<DiaryEntryEntity>, factor: Double) {
+        viewModelScope.launch {
+            diary.updateAll(entries.map { it.scaled(factor) })
+            app.messages.show("Changed ${foods(entries.size)}", "Undo") { diary.updateAll(entries) }
         }
     }
 

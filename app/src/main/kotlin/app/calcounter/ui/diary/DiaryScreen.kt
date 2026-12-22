@@ -122,10 +122,12 @@ import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
+import app.calcounter.ui.foodNames
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInside
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
+import app.calcounter.ui.offerTitle
 import app.calcounter.ui.shortName
 import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.theme.Figures
@@ -168,11 +170,12 @@ data class DiaryActions(
     val setView: (ViewStyle) -> Unit = {},
     val deleteAll: (List<DiaryEntryEntity>) -> Unit = {},
     val place: (List<DiaryEntryEntity>, Place) -> Unit = { _, _ -> },
+    val scale: (List<DiaryEntryEntity>, Double) -> Unit = { _, _ -> },
     val body: BodyActions = BodyActions(),
 )
 
 private fun DiaryViewModel.actions() =
-    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, body.actions())
+    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, body.actions())
 
 /** @param initiallyChosen the ids of foods that are selected from the start, for pictures of the screen. */
 @Composable
@@ -458,13 +461,11 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
 
 /** The meal that is likeliest next, logged whole with one tap. */
 @Composable
-fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.foods().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
+fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.foodNames().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
 
 /** One of several meals eaten before, told apart by what was in them. */
 @Composable
-fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foods(), offer.date.label(today), offer.date.labelInside(today), onTake)
-
-private fun MealOffer.foods() = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
+fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foodNames(), offer.date.label(today), offer.date.labelInside(today), onTake)
 
 /** @param aside [detail] as it reads after the title on the same line. */
 @Composable
@@ -485,10 +486,6 @@ private fun MealRow(offer: MealOffer, title: String, detail: String, aside: Stri
         add()
     }
 }
-
-/** "Usual breakfast", or "Breakfast from yesterday". */
-fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
-    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInside(today)}"
 
 /** Up to three plates, overlapping. */
 @Composable

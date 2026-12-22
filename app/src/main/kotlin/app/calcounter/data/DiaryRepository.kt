@@ -20,8 +20,10 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.TypicalServings
 import app.calcounter.domain.UsualMeals
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 
@@ -127,6 +129,13 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
         return MealOffer(mealId, usual != null, LocalDate.ofEpochDay(chosen.first().date), chosen)
     }
 
+    /** When a meal was logged on the days before [day], in minutes after midnight. Days that were filled in later say nothing. */
+    suspend fun timesLogged(mealId: Long, day: LocalDate): List<Int> =
+        diary.mealLogged(mealId, day.toEpochDay() - REMEMBERED_TIMES_DAYS, day.toEpochDay()).mapNotNull { (date, at) ->
+            val moment = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+            if (moment.toLocalDate().toEpochDay() == date) moment.toLocalTime().toSecondOfDay() / 60 else null
+        }
+
     /** Copies a whole day, or one meal of it. @return the ids of the copies. */
     suspend fun copy(from: LocalDate, to: LocalDate, mealId: Long? = null): List<Long> {
         val now = System.currentTimeMillis()
@@ -159,6 +168,7 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     companion object {
         private const val REMEMBERED_COOKING = 200
         private const val REMEMBERED_MEALS_DAYS = 60
+        private const val REMEMBERED_TIMES_DAYS = 28
 
         /** The meal whose usual time is nearest, which is almost always the one being logged. */
         fun mealFor(meals: List<MealSlotEntity>, time: LocalTime): MealSlotEntity? =

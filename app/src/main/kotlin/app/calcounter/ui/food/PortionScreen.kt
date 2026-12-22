@@ -1,5 +1,6 @@
 package app.calcounter.ui.food
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,10 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,16 +65,18 @@ import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.MacroLine
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
-import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PanelScreen
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RulerDial
 import app.calcounter.ui.components.Screen
+import app.calcounter.ui.components.SumField
+import app.calcounter.ui.components.SumKeys
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
+import app.calcounter.ui.components.sumText
 import app.calcounter.ui.describe
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
@@ -209,15 +212,19 @@ private fun Amount(state: PortionState, actions: PortionActions) {
     val weight = state.measure.isWeight
     val unit = if (state.food.isLiquid) "ml" else "g"
     val grams = state.portion?.grams
+    var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Row(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(8.dp)) {
-            FigureField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline())
+            FigureField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline().onFocusChanged { typing = it.isFocused }, sums = true)
             Text(
                 if (weight) unit else (if (state.amount == "1") "" else "× ") + state.measure.label.lowercaseFirst(), Modifier.alignByBaseline().weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!weight && grams != null) Text("${if (state.measure.precision == MeasurePrecision.Exact) "" else "≈ "}${Amounts.grams(grams)} $unit", style = Figures.Tiny, color = muted)
+        val sum = sumText(state.amount, unit.takeIf { weight })
+        val weighs = if (weight || grams == null) null else "${if (state.measure.precision == MeasurePrecision.Exact) "" else "≈ "}${Amounts.grams(grams)} $unit"
+        if (sum != null || weighs != null) Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
+        AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
         val typedGrams = state.probablyGrams
         val equivalent = state.equivalent
         if (typedGrams != null) {
@@ -280,10 +287,10 @@ private fun MeasureNote(measure: Measure, isLiquid: Boolean, onCalibrate: () -> 
 @Composable
 private fun CalibrationDialog(measure: Measure, isLiquid: Boolean, isCalibrated: Boolean, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
     var text by rememberSaveable { mutableStateOf(Amounts.format(measure.grams)) }
-    val grams = Amounts.parse(text)?.takeIf { it <= 5000 }
+    val grams = Amounts.sum(text)?.takeIf { it <= 5000 }
     AppDialog("Your ${measure.label.lowercaseFirst()}", "Save weight", { onSave(grams) }, onDismiss, enabled = grams != null) {
-        Text("Weigh one with this food. It will be used every time you choose this measure for it.")
-        NumberField(text, { text = it }, "Weight", Modifier.fillMaxWidth(), if (isLiquid) "ml" else "g", imeAction = ImeAction.Done)
+        Text("Weigh one with this food, or several and divide. It will be used every time you choose this measure for it.")
+        SumField(text, { text = it }, "Weight", Modifier.fillMaxWidth(), if (isLiquid) "ml" else "g")
         if (isCalibrated) TextAction("Go back to the typical weight", { onSave(null) })
     }
 }

@@ -49,11 +49,17 @@ class TargetWriter(private val app: AppContainer) {
             return
         }
         val meal = meal(target) ?: return
-        app.predictor.learn(target.day, meal.id, entries.map { it.foodKey })
-        val now = System.currentTimeMillis()
-        val ids = app.diary.addAll(entries.mapIndexed { index, entry -> entry.copy(id = 0, date = target.date, mealId = meal.id, loggedAt = now + index) })
-        app.mealReader.forget()
+        val ids = log(entries, target.day, meal)
         val day = if (target.day == LocalDate.now()) "" else ", ${target.day.label()}"
         app.messages.show("Added $what to ${meal.name}$day", "Undo") { app.diary.deleteAll(ids, target.day) }
+    }
+
+    /** Puts copies of [entries] in the diary without a word. @return their ids, to take them back. */
+    suspend fun log(entries: List<DiaryEntryEntity>, day: LocalDate, meal: MealSlotEntity): List<Long> {
+        app.predictor.learn(day, meal.id, entries.map { it.foodKey })
+        val now = System.currentTimeMillis()
+        val ids = app.diary.addAll(entries.mapIndexed { index, entry -> entry.copy(id = 0, date = day.toEpochDay(), mealId = meal.id, loggedAt = now + index) })
+        app.mealReader.forget()
+        return ids
     }
 }

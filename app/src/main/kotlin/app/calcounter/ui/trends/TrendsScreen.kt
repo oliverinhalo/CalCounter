@@ -58,6 +58,7 @@ import app.calcounter.domain.Amounts
 import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.Goals
 import app.calcounter.domain.Nutrients
+import app.calcounter.domain.WeekBalance
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.BodyLog
 import app.calcounter.ui.components.AppIcon
@@ -73,10 +74,12 @@ import app.calcounter.ui.components.majorStep
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.number
+import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.text
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.value
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -107,6 +110,13 @@ data class TrendsState(
     } * (1.0 / finished.size)
     /** What was aimed for on an average day of those that [average] is taken over. */
     val goals: Goals = if (settings.otherDays.isEmpty() || finished.isEmpty()) settings.goals else settings.goals.withEnergy(finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)).kcal }.average().roundToInt())
+    /** How the week that [today] is in is going. It is within every span. */
+    val week: WeekBalance? = today.startOfWeek().let { monday ->
+        fun goal(day: LocalDate) = settings.goalKcalOn(day, burned[day.toEpochDay()] ?: 0.0)
+        val eaten = days.associate { it.date to it.kcal }
+        val (before, rest) = List(7) { monday.plusDays(it.toLong()) }.partition { it < today }
+        WeekBalance.of(before.map { WeekBalance.Day(goal(it), eaten[it.toEpochDay()] ?: 0.0) }, rest.map(::goal))
+    }
     val onTarget: Int = finished.count { day -> settings.goalKcalOn(LocalDate.ofEpochDay(day.date), burned[day.date] ?: 0.0).let { goal -> abs(day.kcal - goal) <= goal * 0.1 } }
 }
 
@@ -158,6 +168,7 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
                 }
             }
         }
+        state.week?.let { week -> item(key = "week") { WeekCard(week, isLastDay = state.today.dayOfWeek == DayOfWeek.SUNDAY) } }
         if (tracksWeight) {
             item(key = "weight") { WeightCard(state, body) }
             if (state.weighIns.isNotEmpty()) item(key = "need") { NeedCard(state, onGoals) }
@@ -177,6 +188,25 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
                 }
             }
         }
+    }
+}
+
+/** Whether one heavy day matters: usually it doesn't, once the rest of the week is counted in. */
+@Composable
+private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = TextCard("This week") {
+    val days = if (week.days == 1) "one day" else "${week.days} days"
+    val perDay = week.perDay
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (week.isEven) "On your goal so far" else "${energy(abs(week.under))} ${if (week.under > 0) "under" else "over"} your goal so far", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            when {
+                week.isEven -> "Counted over $days."
+                perDay == null -> "Counted over $days. That's not worth making up for, so keep to your usual goal."
+                isLastDay -> "Counted over $days. About ${energy(perDay.toDouble())} today evens it out."
+                else -> "Counted over $days. About ${energy(perDay.toDouble())} a day until Sunday evens it out."
+            },
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

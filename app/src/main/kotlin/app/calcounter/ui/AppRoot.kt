@@ -116,7 +116,8 @@ sealed interface LaunchRequest {
     data class Cook(val recipe: Recipe) : LaunchRequest
     data class Photo(val uri: Uri) : LaunchRequest
     data class Search(val query: String) : LaunchRequest
-    data class Scan(val mode: ScanMode) : LaunchRequest
+    data class Scan(val mode: ScanMode, val target: Target? = null) : LaunchRequest
+    data class Meal(val target: Target) : LaunchRequest
 }
 
 // Not private: the serializer reads them by reflection, which fails on private classes.
@@ -219,7 +220,8 @@ private fun NavHostController.follow(request: LaunchRequest) {
         is LaunchRequest.Cook -> recipe(request.recipe)
         is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
         is LaunchRequest.Search -> add(today, search = true, query = request.query)
-        is LaunchRequest.Scan -> scan(request.mode, today)
+        is LaunchRequest.Scan -> scan(request.mode, request.target ?: today)
+        is LaunchRequest.Meal -> add(request.target, search = false)
     }
 }
 

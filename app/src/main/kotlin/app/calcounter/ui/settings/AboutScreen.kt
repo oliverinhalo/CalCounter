@@ -25,7 +25,7 @@ private val sections = listOf(
         "It reads weigh-ins and workouts from other apps, to show them in the diary and to work out what you burn. " +
         "What it reads stays on this phone. Switching one off stops it from then on.",
     "Suggestions and usual meals" to
-        "Foods that go together, usual meals and how you cook are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
+        "Foods that go together, usual meals, how you cook and when to remind you are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
     "When it goes online" to
         "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
         "Update checks ask GitHub for the latest version. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. If you choose Claude for photo estimates, the photo and your note are sent to Anthropic using your key.",

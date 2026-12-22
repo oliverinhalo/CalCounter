@@ -1,5 +1,8 @@
 package app.calcounter
 
+import android.graphics.Canvas
+import android.view.View
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +20,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.glance.GlanceTheme
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
 import app.calcounter.data.BodyDay
 import app.calcounter.data.Fits
 import app.calcounter.data.MealOffer
@@ -65,6 +76,8 @@ import app.calcounter.domain.SearchText
 import app.calcounter.domain.SharedLink
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
+import app.calcounter.domain.total
+import app.calcounter.remind.LoggedMeal
 import app.calcounter.ui.TabBar
 import app.calcounter.ui.Target
 import app.calcounter.ui.add.AddActions
@@ -90,6 +103,8 @@ import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
 import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.diary.QuickCaloriesForm
+import app.calcounter.ui.diary.ScaleSheet
+import app.calcounter.ui.diary.Selection
 import app.calcounter.ui.diary.WeekDay
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
@@ -133,6 +148,7 @@ import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
+import app.calcounter.widget.TodayWidget
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import java.time.DayOfWeek
@@ -143,6 +159,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 
 /** Draws every screen with real catalogue data. Images are written when run through `recordRoborazziDebug`. */
@@ -178,16 +195,19 @@ class ScreenshotTest {
     }
 
     /** Each screen in both views and both themes, with its list scrolled as far as [scrollTo]. */
-    private fun shoot(name: String, scrollTo: String? = null, content: @Composable () -> Unit) {
+    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, content: @Composable () -> Unit) {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
         compose.setContent { CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
+        if (typing) compose.onNode(hasSetTextAction()).requestFocus()
         for (style in ViewStyle.entries) for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
             view = style
             theme = mode
             if (scrollTo != null) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(scrollTo))
             val suffix = listOfNotNull("minimal".takeIf { style == ViewStyle.Minimal }, mode.name.lowercase()).joinToString("-")
-            compose.onRoot().captureRoboImage("build/screens/$name-$suffix.png")
+            compose.waitForIdle()
+            // The handles of the text cursor are roots of their own.
+            (if (typing) compose.onAllNodes(isRoot()).onFirst() else compose.onRoot()).captureRoboImage("build/screens/$name-$suffix.png")
         }
     }
 
@@ -337,6 +357,9 @@ class ScreenshotTest {
     fun portionRaw() = shoot("portion-raw") { PortionContent(portion("chicken breast", StateKind.Uncooked, "g", "180"), true, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
+    fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
     fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
@@ -426,6 +449,31 @@ class ScreenshotTest {
     }
 
     @Test
+    fun settingsReminders() = shoot("settings-reminders", scrollTo = "Remind me") {
+        SettingsContent(SettingsState(Settings(remindAbout = setOf(1, 2, 3)), slots, health, false, canRemind = true), SettingsActions())
+    }
+
+    /** The home screen widget at each height that it adapts to. */
+    @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun widget() {
+        val context = RuntimeEnvironment.getApplication()
+        val usual = MealOffer(1, isUsual = true, today.minusDays(1), entries.filter { it.mealId == 1L })
+        val day = TodayWidget.Day(entries.map { it.nutrients.toDomain() }.total(), 0.0, slots[0], usual)
+        for (view in ViewStyle.entries) for ((name, least) in listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall)) {
+            val size = least.copy(width = 340.dp)
+            val last = LoggedMeal(slots[0], usual, today, listOf(1)).takeIf { name == "tall" }
+            val views = runBlocking { GlanceRemoteViews().compose(context, size) { GlanceTheme { TodayWidget().Content(day, today, Settings(view = view), last) } } }.remoteViews
+            val scale = context.resources.displayMetrics.density
+            val (width, height) = (size.width.value * scale).toInt() to (size.height.value * scale).toInt()
+            val drawn = views.apply(context, FrameLayout(context))
+            drawn.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            drawn.layout(0, 0, width, height)
+            createBitmap(width, height).also { drawn.draw(Canvas(it)) }.captureRoboImage("build/screens/widget-$name-${view.name.lowercase()}.png")
+        }
+    }
+
+    @Test
     fun goals() = shoot("goals") { GoalsScreen(GoalsStart(Settings(otherDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), otherDaysKcal = 2500)), null) {} }
 
     @Test
@@ -469,6 +517,9 @@ class ScreenshotTest {
             DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}), initiallyChosen = listOf(entries[0].id, entries[1].id, entries[4].id),
         )
     }
+
+    @Test
+    fun scale() = shoot("scale") { Column(Modifier.padding(top = 20.dp)) { ScaleSheet(Selection(entries.take(3)) {}) {} } }
 
     @Test
     fun place() = shoot("place") {

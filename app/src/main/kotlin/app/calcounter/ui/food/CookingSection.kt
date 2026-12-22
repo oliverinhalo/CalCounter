@@ -55,8 +55,8 @@ import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
-import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.SwitchMark
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.energy
@@ -270,9 +270,9 @@ private val AdditionRole.byEye: List<Pair<String, Double>>
 @Composable
 private fun AmountDialog(addition: Addition, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     var text by rememberSaveable { mutableStateOf(if (addition.grams > 0) Amounts.format(addition.grams) else "") }
-    val grams = Amounts.parse(text)?.takeIf { it <= 500 }
+    val grams = Amounts.sum(text)?.takeIf { it <= 500 }
     AppDialog(addition.name, "Save amount", { grams?.let(onSave) }, onDismiss, enabled = grams != null, dismiss = "Leave it out", onDismissAction = { onSave(0.0) }) {
-        NumberField(text, { text = it }, "For your portion", Modifier.fillMaxWidth(), "g", imeAction = ImeAction.Done)
+        SumField(text, { text = it }, "For your portion", Modifier.fillMaxWidth(), "g")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             addition.role.byEye.forEach { (label, amount) -> ChoiceChip(label, false, { onSave(amount) }, "${Amounts.format(amount)} g") }
         }

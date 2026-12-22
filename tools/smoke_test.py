@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 APP = "app.calcounter"
@@ -358,13 +359,33 @@ def cook_from_a_recipe(diary: str) -> None:
     eventually("the meal is saved", lambda: rows(diary, "SELECT name, servings FROM saved_meal") == [("Chilli", 4.0)])
     eventually("a serving is in the diary", lambda: rows(diary, "SELECT name FROM diary_entry") == [("Chilli",)])
 
-    step("Delete by selecting")
+    step("Type an amount as a sum")
+    see("Add food")
+    tap_in_diary("Chilli")
+    tap("How many")
+    type_text("3")
+    tap("Divided by")
+    type_text("2")
+    see("= 1.5")
+    shot("19-sum")
+    shell("input keyevent BACK")  # closes the keyboard
+    tap("Save,")
+    eventually("one and a half servings are in the diary", lambda: rows(diary, "SELECT quantity FROM diary_entry") == [(1.5,)])
+
+    step("Halve and delete by selecting")
     see("Add food")
     tap("More")
     tap("Select foods")
     tap("All")
     see("1 selected")
     shot("12-selected")
+    tap("Amount")
+    tap("Half")
+    eventually("half of it is in the diary", lambda: rows(diary, "SELECT quantity FROM diary_entry") == [(0.75,)])
+    see("Add food")
+    tap("More")
+    tap("Select foods")
+    tap("All")
     tap("Delete")
     eventually("the diary is empty", lambda: rows(diary, "SELECT count(*) FROM diary_entry") == [(0,)])
 
@@ -396,6 +417,55 @@ def what_fits() -> None:
     see("Up to")
     shot("16-fits")
     back_to("Trends")
+
+
+def set_clock(day: date, hour: int, minute: int) -> None:
+    """Moves the phone's clock, which it tells its apps about, as it does for alarms."""
+    shell("settings put global auto_time 0")
+    zone = datetime.strptime(shell("date +%z").strip(), "%z").tzinfo
+    shell(f"cmd alarm set-time {int(datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone).timestamp() * 1000)}")
+
+
+def be_reminded(diary: str) -> None:
+    step("Be reminded of breakfast, and add it from the reminder")
+    today = date.fromisoformat(shell("date +%F").strip())
+    set_clock(today, 8, 0)
+    tap("Settings")
+    scroll_to("Remind me")
+    tap("Remind me")
+    tap("Allow")
+    see("Breakfast")
+    tap("Diary")
+    tap("Add food")
+    tap("Calories")
+    see("Quick calories")
+    type_text("420")
+    tap("Add calories")
+    logged = "SELECT kcal FROM diary_entry ORDER BY id"
+    eventually("today's breakfast is in the diary", lambda: rows(diary, logged) == [(420.0,)])
+    back_to("Add food")
+    shell("input keyevent HOME")
+
+    set_clock(today + timedelta(days=1), 9, 5)
+    time.sleep(3)
+    shell("cmd statusbar expand-notifications")
+    see("Nothing logged for breakfast yet", 60)
+    time.sleep(1)
+    shot("17-reminder")
+    tap("Add it")
+    see("Added breakfast from yesterday")
+    shot("18-added")
+    eventually("the diary has it for the next day too", lambda: rows(diary, logged) == [(420.0,), (420.0,)])
+    tap("Undo")
+    eventually("it is gone again", lambda: rows(diary, logged) == [(420.0,)])
+    shell("cmd statusbar collapse")
+
+    step("Scan from Quick Settings")
+    shell(f"cmd statusbar add-tile {APP}/.ScanTile")
+    time.sleep(2)
+    shell(f"cmd statusbar click-tile {APP}/.ScanTile")
+    see(BEANS, 90)
+    back_to("Scan a barcode or label")
 
 
 def time_the_start() -> None:
@@ -443,6 +513,7 @@ def main() -> None:
         cook_from_a_recipe(diary)
         what_fits()
         look_around()
+        be_reminded(diary)
         time_the_start()
         crashed()
     finally:

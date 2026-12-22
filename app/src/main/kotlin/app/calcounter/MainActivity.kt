@@ -27,6 +27,7 @@ import app.calcounter.domain.RecipeTextParser
 import app.calcounter.domain.SharedLink
 import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
+import app.calcounter.ui.Target
 import app.calcounter.ui.scan.ScanMode
 import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
@@ -76,12 +77,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun read(intent: Intent): LaunchRequest? = when (intent.action) {
-        ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode)
+        ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode, readTarget(intent))
         ACTION_PHOTO -> LaunchRequest.Scan(ScanMode.Photo)
-        ACTION_ADD -> LaunchRequest.Search("")
+        ACTION_ADD -> readTarget(intent)?.let { LaunchRequest.Meal(it) } ?: LaunchRequest.Search("")
         Intent.ACTION_SEND -> readShare(intent)
         else -> null
     }
+
+    /** The meal that a reminder or the widget was about. */
+    private fun readTarget(intent: Intent): Target? =
+        if (intent.hasExtra(EXTRA_MEAL) && intent.hasExtra(EXTRA_DAY)) Target(intent.getLongExtra(EXTRA_DAY, 0), intent.getLongExtra(EXTRA_MEAL, 0)) else null
 
     private fun readShare(intent: Intent): LaunchRequest? {
         if (intent.type?.startsWith("image/") == true) {
@@ -120,6 +125,8 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SCAN = "app.calcounter.SCAN"
         const val ACTION_ADD = "app.calcounter.ADD"
         const val ACTION_PHOTO = "app.calcounter.PHOTO"
+        const val EXTRA_MEAL = "meal"
+        const val EXTRA_DAY = "day"
 
         /** Long enough for a shared line that lists a whole meal. */
         private const val LONGEST_SEARCH = 300

@@ -57,10 +57,9 @@ import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
-import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
-import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
@@ -200,12 +199,12 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
                 }
             }
         }
-        NumberField(
+        SumField(
             amount, { typed ->
                 amount = typed
-                Amounts.parse(typed)?.takeIf { it > 0 }?.let { change(portion.copy(quantity = it)) }
+                Amounts.sum(typed)?.let { change(portion.copy(quantity = it)) }
             },
-            "Amount", Modifier.fillMaxWidth(), suffix = if (portion.measure.isWeight) portion.measure.label else "× ${portion.measure.label.lowercaseFirst()}", imeAction = ImeAction.Done,
+            "Amount", Modifier.fillMaxWidth(), suffix = if (portion.measure.isWeight) portion.measure.label else "× ${portion.measure.label.lowercaseFirst()}",
         )
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {

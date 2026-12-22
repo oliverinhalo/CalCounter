@@ -1,5 +1,7 @@
 package app.calcounter.ui.settings
 
+import android.Manifest
+import android.content.Intent
 import android.database.SQLException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,10 +45,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.room.Update
 import app.calcounter.AppContainer
 import app.calcounter.BuildConfig
 import app.calcounter.R
+import app.calcounter.ScanTile
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.health.HealthLink
@@ -101,23 +103,51 @@ data class SettingsState(
     val health: HealthState,
     val hasClaudeKey: Boolean,
     val update: AppUpdate? = null,
-)
+    /** Whether the phone would show a reminder. */
+    val canRemind: Boolean = false,
+) {
+    val reminded: List<MealSlotEntity> get() = if (canRemind) meals.filter { it.id in settings.remindAbout } else emptyList()
+}
 
 class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     private val health = MutableStateFlow(HealthState())
+    private val canRemind = MutableStateFlow(false)
     private val update = MutableStateFlow<AppUpdate?>(null)
 
     val state: StateFlow<SettingsState?> =
         combine(app.settings.settings, app.diary.observeMeals(), health, app.secrets.hasClaudeKey, update, ::SettingsState)
+            .combine(canRemind) { state, canRemind -> state.copy(canRemind = canRemind) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun change(change: (Settings) -> Settings) {
         viewModelScope.launch { app.settings.update(change) }
     }
 
-    fun refreshHealth() {
+    /** Permissions can be changed outside the app at any time. */
+    fun refreshPermissions() {
+        canRemind.value = app.reminders.areAllowed
         viewModelScope.launch { health.value = app.health.state() }
     }
+
+    /** Switches reminders on for the main meals once the phone has been asked. */
+    fun onNotificationAnswer() {
+        canRemind.value = app.reminders.areAllowed
+        if (!canRemind.value) {
+            app.messages.show("Notifications are off for CalCounter", "Open settings") {
+                app.context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, app.context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            val meals = app.diary.meals()
+            val main = meals.filter { it.kind != MealKind.Snack }.ifEmpty { meals }.map { it.id }.toSet()
+            app.settings.update { it.remindingAbout(it.remindAbout.ifEmpty { main }) }
+        }
+    }
+
+    fun addTile() = ScanTile.offer(app.context) { app.messages.show("It's in Quick Settings already") }
 
     /** Switches [link] on once Health Connect has been asked, and offers the last month so the other side isn't empty before today. */
     fun onHealthAnswer(link: HealthLink) {
@@ -198,6 +228,8 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 data class SettingsActions(
     val change: ((Settings) -> Settings) -> Unit = {},
     val health: (HealthLink, Boolean) -> Unit = { _, _ -> },
+    val remind: (Boolean) -> Unit = {},
+    val addTile: () -> Unit = {},
     val goals: () -> Unit = {},
     val saveMeal: (MealSlotEntity) -> Unit = {},
     val deleteMeal: (MealSlotEntity) -> Unit = {},
@@ -213,9 +245,10 @@ data class SettingsActions(
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshHealth() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermissions() }
     var asked by rememberSaveable { mutableStateOf(HealthLink.Meals) }
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { viewModel.onHealthAnswer(asked) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.onNotificationAnswer() }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(viewModel::export) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(viewModel::exportCsv) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(viewModel::restore) }
@@ -233,7 +266,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onAbout: (
                         viewModel.change { it.with(link, on = false) }
                     }
                 },
-                goals = onGoals, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
+                remind = { on ->
+                    if (on) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.change { it.remindingAbout(emptySet()) }
+                },
+                addTile = viewModel::addTile, goals = onGoals, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
                 backup = { backup.launch("calcounter-${LocalDate.now()}.json") }, restore = { confirmRestore = true },
                 csv = { csv.launch("calcounter-${LocalDate.now()}.csv") }, checkForUpdate = viewModel::checkForUpdate, about = onAbout,
@@ -275,9 +311,11 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                         if (index > 0) RowLine()
                         ActionRow(meal.name, { editing = meal }, value = clock(meal.minuteOfDay))
                     }
+                    RowLine()
+                    Reminders(state, actions)
                 }
             }
-            section("Adding food") { Adding(settings, actions.change) }
+            section("Adding food") { Adding(settings, actions) }
             section("Photo estimates") { Photos(state, actions) { enteringKey = true } }
             section("Your data") {
                 ActionRow("Save a backup", actions.backup, icon = R.drawable.ic_upload)
@@ -397,7 +435,23 @@ private val HealthLink.icon: Int
     }
 
 @Composable
-private fun ColumnScope.Adding(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
+private fun ColumnScope.Reminders(state: SettingsState, actions: SettingsActions) {
+    val chosen = state.reminded.map { it.id }.toSet()
+    SwitchRow(
+        "Remind me", chosen.isNotEmpty(), actions.remind, icon = R.drawable.ic_notifications,
+        body = "When a meal still isn't logged a while after its usual time. You can add your usual one right from the reminder.",
+    )
+    if (chosen.isEmpty()) return
+    FlowRow(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        state.meals.forEach { meal ->
+            ToggleChip(meal.name, meal.id in chosen) { on -> actions.change { it.remindingAbout(if (on) chosen + meal.id else chosen - meal.id) } }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Adding(settings: Settings, actions: SettingsActions) {
+    val change = actions.change
     Padded {
         Labelled("I usually weigh food") {
             Choice(listOf("Before cooking", "After cooking"), if (settings.preferredState == StateKind.Cooked) 1 else 0) { index ->
@@ -410,6 +464,8 @@ private fun ColumnScope.Adding(settings: Settings, change: ((Settings) -> Settin
         "Suggest what goes with it", settings.suggestFoods, { on -> change { it.copy(suggestFoods = on) } }, icon = R.drawable.ic_nutrition,
         body = "After each food, shows what you're likely to have with it. Learns from your diary, on this phone.",
     )
+    RowLine()
+    ActionRow("Add the scanner to Quick Settings", actions.addTile, icon = R.drawable.ic_dashboard_customize, body = "Scan from any screen by swiping down.")
 }
 
 @Composable

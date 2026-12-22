@@ -7,5 +7,8 @@
     <string name="shortcut_search">Add food</string>
     <string name="shortcut_photo">Estimate from photo</string>
     <string name="widget_name">Today</string>
-    <string name="widget_description">Energy left today, with quick add and scan</string>
+    <string name="widget_description">Energy left today, with search, scan and your usual meal one tap away</string>
+    <string name="reminders_channel">Meal reminders</string>
+    <string name="reminders_channel_description">When a meal hasn\'t been logged a while after its usual time</string>
+    <string name="tile_scan">Scan food</string>
 </resources>

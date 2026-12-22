@@ -23,6 +23,8 @@ import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.SecretStore
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.remind.MealReminders
+import app.calcounter.remind.OneTapMeals
 import app.calcounter.ui.Messages
 import app.calcounter.widget.TodayWidget
 import java.util.concurrent.TimeUnit
@@ -55,8 +57,13 @@ class AppContainer(
     val mealReader by lazy { MealReader(foods, settings) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
     val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }
-    val diary = DiaryRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
+    val diary = DiaryRepository(database, healthSync, onChanged = {
+        TodayWidget.refresh(context)
+        reminders.onDiaryChanged()
+    })
     val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
+    val oneTapMeals by lazy { OneTapMeals(this, onExpired = { TodayWidget.refresh(context) }) }
+    val reminders by lazy { MealReminders(this) }
     val backup by lazy { Backup(database, settings, context.contentResolver) }
     val labelReader by lazy { LabelReader() }
     val updates by lazy { Updates(http) }
