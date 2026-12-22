@@ -70,6 +70,7 @@ class LinksGoalsAmountsTest {
         assertEquals(0.5, Amounts.parse("½"))
         assertEquals(1.5, Amounts.parse("1,5"))
         listOf("", "abc", "0", "-3", "1/0", "NaN", "Infinity").forEach { assertNull(Amounts.parse(it), it) }
+        assertEquals("?", Amounts.wholeNumber(Double.NaN))
     }
 
     @Test

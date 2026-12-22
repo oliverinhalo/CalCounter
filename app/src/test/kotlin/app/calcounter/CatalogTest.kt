@@ -1,5 +1,7 @@
 package app.calcounter
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodRepository
 import app.calcounter.data.Portion
@@ -162,5 +164,20 @@ class CatalogTest {
             val state = TypicalServings.of(key)!!.stateLabel ?: return@forEach
             assertTrue(foods.get(key)!!.states.any { it.label == state }, "$key has no state $state")
         }
+    }
+
+    @Test
+    fun `every food has values that can be shown and added up`() = runBlocking {
+        val codes = BundledSQLiteDriver().open("src/main/assets/foods.db", SQLITE_OPEN_READONLY).use { catalogue ->
+            catalogue.prepare("SELECT source, code FROM food WHERE is_primary = 1 AND (source = 0 OR id % 25 = 0)").use { rows ->
+                buildList { while (rows.step()) add((if (rows.getLong(0) == 0L) FoodCatalog.STAPLE else FoodCatalog.PRODUCT) + rows.getText(1)) }
+            }
+        }
+        val wrong = codes.filter { key ->
+            val food = foods.get(key)!!
+            food.states.any { state -> with(state.per100 * Portion.initial(food, state).grams) { listOf(kcal, protein, carbs, fat).any { !it.isFinite() || it < 0 } } }
+        }
+        assertEquals(emptyList(), wrong)
+        listOf("cofid:water", "cofid:tea-black", "cofid:green-tea").forEach { assertEquals(0.0, foods.get(it)!!.defaultState.per100.kcal) }
     }
 }

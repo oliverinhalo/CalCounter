@@ -105,7 +105,7 @@ object MealText {
             .replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
 
     fun read(text: String): List<Mention> =
-        CookingWords.joined(tidy(text)).split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
+        CookingWords.joined(tidy(text)).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
             .flatMap(::splitAtAmounts).flatMap { splitRun(withoutIntroduction(it)) }.mapNotNull(::mention)
 
     /** Splits "two eggs two slices of toast" before the second amount, and "chicken 200g rice 150g" behind the first. */
