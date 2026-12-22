@@ -104,12 +104,12 @@ import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.food.StartingAmount
 import app.calcounter.ui.inWords
 import app.calcounter.ui.label
-import app.calcounter.ui.labelInside
+import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.shortName
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
-import app.calcounter.voice.rememberListening
+import app.calcounter.voice.rememberSpeechInputOrNull
 import java.time.LocalDate
 import kotlin.math.floor
 import kotlinx.coroutines.delay
@@ -133,9 +133,9 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val offer by viewModel.offer.collectAsStateWithLifecycle()
     val fits by viewModel.fits.collectAsStateWithLifecycle()
-    // Offline results come first; the network is only used by itself when they're nearly empty.
-    LaunchedEffect(search.answered) {
-        if (search.answered.length < 3 || search.answered != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
+    // The network is only used by itself when there is next to nothing on the phone.
+    LaunchedEffect(search.answeredQuery) {
+        if (search.answeredQuery.length < 3 || search.answeredQuery != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
         // Open Food Facts allows ten searches a minute, so wait until the typing stops.
         delay(ONLINE_PAUSE_MS)
         viewModel.searchOnline()
@@ -144,7 +144,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
             query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
-            open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, toggleKinds = viewModel::toggleKinds, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
+            open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, toggleKinds = viewModel::toggleKinds, logMeal = viewModel::logMeal, searchAsOneFood = viewModel::searchAsOneFood,
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items,
         ),
@@ -164,7 +164,7 @@ data class AddActions(
     val open: (Food, Portion?) -> Unit = { _, _ -> },
     val toggleKinds: (Hit) -> Unit = {},
     val logMeal: () -> Unit = {},
-    val searchWhole: () -> Unit = {},
+    val searchAsOneFood: () -> Unit = {},
     val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
     val take: (MealOffer) -> Unit = {},
     val items: ReadActions = ReadActions(),
@@ -176,9 +176,9 @@ fun AddContent(
     focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null, fits: Fits? = null, startOn: Shelf = Shelf.Usual,
 ) {
     var shelf by rememberSaveable { mutableStateOf(startOn) }
-    var calories by remember { mutableStateOf<QuickStart?>(null) }
+    var calories by remember { mutableStateOf<QuickCaloriesStart?>(null) }
     val list = rememberLazyListState()
-    LaunchedEffect(search.answered) { list.scrollToItem(0) }
+    LaunchedEffect(search.answeredQuery) { list.scrollToItem(0) }
     // Whoever looks through a list needs the room more than the keyboard.
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(list, keyboard) { list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { keyboard?.hide() } }
@@ -192,14 +192,14 @@ fun AddContent(
         bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
     ) {
         if (meal != null) {
-            ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchWhole, Modifier.padding(horizontal = CardMargin)) } })
+            ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
             return@PanelScreen
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             if (search.isBlank) {
-                item(key = "shortcuts") { Shortcuts(target, navigation) { calories = QuickStart() } }
+                item(key = "shortcuts") { Shortcuts(target, navigation) { calories = QuickCaloriesStart() } }
                 if (offer != null) usualMeal(offer, meals.find { it.id == offer.mealId }?.name.orEmpty(), actions.take)
-                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
+                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickCaloriesStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
                 item(key = "shelves") {
                     // An ingredient doesn't have to fit a day.
@@ -225,8 +225,7 @@ fun AddContent(
     }
 }
 
-/** What the quick calories sheet starts with. */
-private data class QuickStart(val name: String = "", val nutrients: Nutrients? = null)
+private data class QuickCaloriesStart(val name: String = "", val nutrients: Nutrients? = null)
 
 @Composable
 internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit, onDone: (() -> Unit)? = onBack) {
@@ -270,7 +269,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (Stri
     }
     val colours = MaterialTheme.colorScheme
     val typing = rememberTyping(query, onQuery)
-    val listen = rememberListening { heard -> heard.firstOrNull()?.let(onHeard) }
+    val listen = rememberSpeechInputOrNull("Say what you had") { heard -> heard.firstOrNull()?.let(onHeard) }
     val minimal = LocalLook.current.isMinimal
     CompositionLocalProvider(LocalContentColor provides colours.onSurface) {
         Row(
@@ -333,9 +332,8 @@ private fun LazyListScope.usualMeal(offer: MealOffer, meal: String, onTake: (Mea
     Column(Modifier.padding(top = 12.dp)) { Card { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } } }
 }
 
-/** The likeliest next foods, one tap away. */
 private fun LazyListScope.goesWith(suggestions: Suggestions, onOpen: (DiaryEntryEntity) -> Unit, onAdd: (DiaryEntryEntity) -> Unit) {
-    item(key = "goes-with") { SectionTitle("Goes with ${suggestions.after.name.shortName()}", Modifier.padding(top = 4.dp)) }
+    item(key = "goes-with") { SectionTitle("Goes with ${suggestions.goesWith.name.shortName()}", Modifier.padding(top = 4.dp)) }
     itemsIndexed(suggestions.foods, key = { _, food -> "with-${food.entry.foodKey}" }) { index, food ->
         CardPiece(index, suggestions.foods.size, Modifier.animateItem()) { UsualRow(food.entry, { onOpen(food.entry) }, { onAdd(food.entry) }) }
     }
@@ -365,18 +363,17 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
     }
 }
 
-/** How much this meal can have, and what to have for it. */
 private fun LazyListScope.whatFits(fits: Fits, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
     item(key = "room") { Room(fits) }
-    if (fits.meals.isNotEmpty()) {
+    if (fits.sameMealBefore.isNotEmpty()) {
         item(key = "fitting-meals") { SectionTitle("Meals you've had") }
-        itemsIndexed(fits.meals, key = { _, offer -> "meal-${offer.date}" }) { index, offer ->
-            CardPiece(index, fits.meals.size) { PastMealRow(offer, LocalDate.now()) { actions.take(offer) } }
+        itemsIndexed(fits.sameMealBefore, key = { _, offer -> "meal-${offer.date}" }) { index, offer ->
+            CardPiece(index, fits.sameMealBefore.size) { PastMealRow(offer, LocalDate.now()) { actions.take(offer) } }
         }
     }
-    entries("Foods you have", fits.foods, actions, onOpen)
+    entries("Foods you have", fits.usualFoods, actions, onOpen)
     entries("Ideas", fits.ideas, actions, onOpen)
-    if (fits.meals.isEmpty() && fits.foods.isEmpty() && fits.ideas.isEmpty()) item(key = "nothing-fits") { EmptyState("Nothing you usually have fits", "Search for something smaller, or have a little less of it.") }
+    if (fits.sameMealBefore.isEmpty() && fits.usualFoods.isEmpty() && fits.ideas.isEmpty()) item(key = "nothing-fits") { EmptyState("Nothing you usually have fits", "Search for something smaller, or have a little less of it.") }
 }
 
 private fun LazyListScope.entries(title: String, entries: List<DiaryEntryEntity>, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
@@ -389,30 +386,28 @@ private fun LazyListScope.entries(title: String, entries: List<DiaryEntryEntity>
 
 @Composable
 private fun Room(fits: Fits) {
-    val day = fits.day.labelInside()
+    val day = fits.day.labelInSentence()
     val meal = fits.meal.name.lowercaseFirst()
     val left = when {
         fits.isUsedUp -> "Nothing is left for $day, but these are small."
-        fits.waiting.isEmpty() -> "That's all that is left for $day."
-        else -> "${energy(fits.left)} left for $day, with some kept for ${fits.waiting.map { it.name.lowercaseFirst() }.inWords()}."
+        fits.mealsToCome.isEmpty() -> "That's all that is left for $day."
+        else -> "${energy(fits.kcalLeftToday)} left for $day, with some kept for ${fits.mealsToCome.map { it.name.lowercaseFirst() }.inWords()}."
     }
-    val protein = if (fits.protein >= 5 && !fits.isUsedUp) " ${Amounts.wholeNumber(fits.protein)} g of protein to go." else ""
+    val protein = if (fits.missingProtein >= 5 && !fits.isUsedUp) " ${Amounts.wholeNumber(fits.missingProtein)} g of protein to go." else ""
     Column(Modifier.fillMaxWidth().padding(horizontal = if (LocalLook.current.isMinimal) Gutter else PageGutter).padding(top = 4.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
-        // Rounded down, because it's a limit.
+        // Rounded down, as it's a limit.
         Text("Up to ${energy(floor(fits.budget / 10) * 10)} for $meal", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Text(left + protein, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** A food logged before: tapping the row changes the amount, the plus logs the same again. */
 @Composable
 private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit) =
     FoodLine(entry.name, pictureOf(entry.name), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, onClick = onOpen, clickLabel = "Change amount") {
         LogButton("Add ${entry.name}, ${entry.amountText()}", onAdd)
     }
 
-/** @property isKind whether it's listed under the food that it is a kind of. */
-private data class ResultRow(val hit: Hit, val isKind: Boolean = false)
+private data class ResultRow(val hit: Hit, val isListedUnderItsFood: Boolean = false)
 
 private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
     if (search.corrected != null) {
@@ -420,10 +415,10 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
             Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isKind = true) } }.distinctBy { it.hit.food.key }
-    itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isKind) ->
+    val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isListedUnderItsFood = true) } }.distinctBy { it.hit.food.key }
+    itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isListedUnderItsFood) ->
         CardPiece(index, rows.size) {
-            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isKind) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log)
+            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isListedUnderItsFood) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log)
             if (hit.kinds.isNotEmpty()) KindsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) }
         }
     }
@@ -444,7 +439,6 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
     }
 }
 
-/** Lies under a food whose brands and varieties hardly differ, for whoever wants to say which one it was. */
 @Composable
 private fun KindsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")

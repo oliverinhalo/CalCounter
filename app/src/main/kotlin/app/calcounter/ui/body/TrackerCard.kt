@@ -51,14 +51,13 @@ import app.calcounter.ui.components.Plate
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
-import app.calcounter.ui.labelInside
+import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.number
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
 
-/** Water, exercise and weight at the end of a day, as far as the user wants to keep them. */
 @Composable
 fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Settings, actions: BodyActions, modifier: Modifier = Modifier) {
     var opened by remember(date) { mutableStateOf<Tracker?>(null) }
@@ -79,8 +78,8 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
                         body.exercise.forEach { key(it.source, it.startedAt, it.id) { ExerciseLine(it) { changing = it } } }
                     }
                     Tracker.Weight -> {
-                        val isOfDay = body.weight?.date == date.toEpochDay()
-                        TrackerRow("Weight", weightText(body.weight, isOfDay, settings.weightUnit, today), { PlateIcon(R.drawable.ic_monitor_weight) }, { opened = Tracker.Weight }) {
+                        val isOfDay = body.latestWeight?.date == date.toEpochDay()
+                        TrackerRow("Weight", weightText(body.latestWeight, isOfDay, settings.weightUnit, today), { PlateIcon(R.drawable.ic_monitor_weight) }, { opened = Tracker.Weight }) {
                             Add(if (isOfDay) R.drawable.ic_edit else R.drawable.ic_add, if (isOfDay) "Change weight" else "Log weight") { opened = Tracker.Weight }
                         }
                     }
@@ -89,14 +88,14 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
         }
     }
     val close = { opened = null; changing = null }
-    val ofDay = body.weight?.takeIf { it.date == date.toEpochDay() }
+    val ofDay = body.latestWeight?.takeIf { it.date == date.toEpochDay() }
     when {
-        changing != null || opened == Tracker.Exercise -> ExerciseSheet(date, changing, body.weight?.kg, settings.exerciseCounts, actions, close)
+        changing != null || opened == Tracker.Exercise -> ExerciseSheet(date, changing, body.latestWeight?.kg, settings.exerciseCounts, actions, close)
         opened == Tracker.Water -> WaterSheet(
-            if (date == today) "Water" else "Water, ${date.labelInside(today)}", WaterPlan(body.waterMl, settings.waterGoalMl, settings.glassMl), close,
+            if (date == today) "Water" else "Water, ${date.labelInSentence(today)}", WaterPlan(body.waterMl, settings.waterGoalMl, settings.glassMl), close,
         ) { close(); actions.saveWater(date, it) }
         opened == Tracker.Weight -> WeightSheet(
-            if (date == today) "Weight" else "Weight, ${date.labelInside(today)}", body.weight?.kg, settings.weightUnit, actions.setWeightUnit, close,
+            if (date == today) "Weight" else "Weight, ${date.labelInSentence(today)}", body.latestWeight?.kg, settings.weightUnit, actions.setWeightUnit, close,
             note = if (ofDay?.source != null) "Read from ${ofDay.source}. Saving here replaces it in CalCounter." else "The same time each day works best, such as before breakfast.",
             onDelete = ofDay?.takeIf { it.source == null }?.let { { close(); actions.deleteWeight(it) } },
         ) { close(); actions.saveWeight(date, it) }
@@ -110,7 +109,7 @@ private fun exerciseText(body: BodyDay, counts: Boolean): String =
 private fun weightText(weight: WeighInEntity?, isOfDay: Boolean, unit: WeightUnit, today: LocalDate): String = when {
     weight == null -> "Not logged yet"
     isOfDay -> unit.text(weight.kg)
-    else -> "${unit.text(weight.kg)}, ${LocalDate.ofEpochDay(weight.date).labelInside(today)}"
+    else -> "${unit.text(weight.kg)}, ${LocalDate.ofEpochDay(weight.date).labelInSentence(today)}"
 }
 
 @Composable
@@ -156,7 +155,6 @@ private fun PlateIcon(@DrawableRes icon: Int) = Plate {
     AppIcon(icon, null, Modifier.size(23.dp), tint = if (LocalLook.current.isDark) LocalLook.current.panel else MaterialTheme.colorScheme.primary)
 }
 
-/** A glass that fills up as the day's water is drunk. */
 @Composable
 fun WaterGlass(share: Float, modifier: Modifier = Modifier) {
     val level by animateFloatAsState(share.coerceIn(0f, 1f), spring(dampingRatio = 0.6f, stiffness = 180f), label = "water")

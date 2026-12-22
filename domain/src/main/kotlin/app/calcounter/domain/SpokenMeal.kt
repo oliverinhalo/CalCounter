@@ -5,11 +5,9 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 /**
- * What to log and where, out of one spoken sentence such as "add two eggs on toast to yesterday's breakfast".
+ * "Add two eggs on toast to yesterday's breakfast", taken apart.
  *
- * @property foods what is left when the command, the meal and the day are taken out, for [MealText].
- * @property meal one of the meals that were asked for by name, or [BREAKFAST], [LUNCH], [DINNER] or [SNACK]. Null when none was said.
- * @property day null when none was said.
+ * @property meal the name of one of the user's own meals, [BREAKFAST], [LUNCH], [DINNER] or [SNACK].
  */
 data class SpokenMeal(val foods: String, val meal: String? = null, val day: LocalDate? = null) {
     companion object {
@@ -53,20 +51,18 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
         private val spaces = Regex("\\s+")
         private val stray = Regex("^[ ,.:]+|[ ,.:]+$")
 
-        /** @param meals names that the user's own meals go by. */
-        fun read(text: String, today: LocalDate, meals: List<String> = emptyList()): SpokenMeal {
-            var rest = SpokenNumbers.toDigits(MealText.tidy(text), from = 13).replace(spaces, " ").trim().replace(ending, "").replace(command, "")
+        fun read(text: String, today: LocalDate, ownMealNames: List<String> = emptyList()): SpokenMeal {
+            var rest = SpokenNumbers.toDigits(MealText.tidy(text), smallest = 13).replace(spaces, " ").trim().replace(ending, "").replace(command, "")
             var day: LocalDate? = null
             var meal: String? = null
             for (phrase in days) {
                 val match = phrase.pattern.find(rest) ?: continue
                 day = phrase.day(today)
                 meal = phrase.meal
-                // "To yesterday's breakfast" is to breakfast.
                 rest = rest.replaceRange(match.range, "").replace(spaces, " ")
                 break
             }
-            for (phrase in namedMeals(meals)) {
+            for (phrase in mealPhrases(ownMealNames)) {
                 val match = phrase.pattern.find(rest) ?: continue
                 meal = phrase.meal
                 rest = rest.replaceRange(match.range, "").replace(spaces, " ")
@@ -75,22 +71,23 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
             return SpokenMeal(rest.replace(" ,", ",").replace(stray, ""), meal, day)
         }
 
-        private fun names(own: List<String>) =
+        private fun mealsByName(own: List<String>) =
             own.map { it.lowercase() to it } + listOf(BREAKFAST to BREAKFAST, "brekkie" to BREAKFAST, "brunch" to BREAKFAST, LUNCH to LUNCH, DINNER to DINNER, SNACK to SNACK)
 
-        /** The meal that goes by [name], as [read] would give it. */
         internal fun mealCalled(name: String, own: List<String>): String? =
-            if (name in setOf("tea", "supper")) DINNER else names(own).firstOrNull { (word) -> word == name || word == "${name}s" || "${word}s" == name }?.second
+            if (name in setOf("tea", "supper")) DINNER else mealsByName(own).firstOrNull { (word) -> word == name || word == "${name}s" || "${word}s" == name }?.second
 
-        private fun namedMeals(own: List<String>): List<Phrase> {
-            return names(own).sortedByDescending { it.first.length }.flatMap { (word, meal) ->
+        private fun mealPhrases(own: List<String>): List<Phrase> {
+            return mealsByName(own).sortedByDescending { it.first.length }.flatMap { (word, meal) ->
                 val name = Regex.escape(word) + if (word == SNACK) "s?" else ""
                 listOf(
                     Phrase("(?:for|to|at|as|into) (?:my |a |the |an )?$name(?: ?time)?", meal),
                     Phrase("(?:my )?$name (?:was|is|had)(?=$| )|^$name:", meal),
                 )
-            } + // Much of Britain has it for tea, but milk goes "to" the drink.
-                Phrase("(?:for|at) (?:my )?(?:tea|supper)(?: ?time)?", DINNER)
+            } + teaAsAMeal
         }
+
+        /** Without "to", because milk goes to the drink. */
+        private val teaAsAMeal = Phrase("(?:for|at) (?:my )?(?:tea|supper)(?: ?time)?", DINNER)
     }
 }

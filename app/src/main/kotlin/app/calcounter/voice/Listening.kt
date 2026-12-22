@@ -11,22 +11,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * Opens the phone's own speech input, which needs no permission. Null when it has none.
- *
- * @param onHeard gets every way in which the words could be heard, likeliest first, or nothing when it was closed.
- */
+/** The phone's own speech input needs no permission. */
 @Composable
-fun rememberListening(onHeard: (List<String>) -> Unit): (() -> Unit)? {
+fun rememberSpeechInputOrNull(prompt: String, onHeardOrClosed: (likeliestFirst: List<String>) -> Unit): (() -> Unit)? {
     val context = LocalContext.current
-    val heard by rememberUpdatedState(onHeard)
+    val heard by rememberUpdatedState(onHeardOrClosed)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         heard(result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty().filter { it.isNotBlank() })
     }
-    val request = remember {
+    val request = remember(prompt) {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, WAYS)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you had, or ask “how much have I got left?”")
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MOST_ALTERNATIVES)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
     }
     val works = remember { context.packageManager.resolveActivity(request, 0) != null }
     if (!works) return null
@@ -34,10 +30,10 @@ fun rememberListening(onHeard: (List<String>) -> Unit): (() -> Unit)? {
         try {
             launcher.launch(request)
         } catch (_: ActivityNotFoundException) {
-            // Removed since the check above.
+            // It was removed just now.
             heard(emptyList())
         }
     }
 }
 
-private const val WAYS = 5
+private const val MOST_ALTERNATIVES = 5

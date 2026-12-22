@@ -54,7 +54,7 @@ class BodyTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val context = RuntimeEnvironment.getApplication()
-    private val database = DiaryDatabase.create(context, name = null)
+    private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
     private val fake = FakeHealthConnect(HealthLink.entries.flatMap { it.permissions }.toSet())
     private val connection = HealthConnection { fake.client }
@@ -80,9 +80,9 @@ class BodyTest {
 
     @Test
     fun `quick taps on water all count, and it never goes below nothing`() = runBlocking {
-        List(10) { async { body.addWater(today, 250) } }.awaitAll()
+        List(10) { async { body.changeWater(today, 250) } }.awaitAll()
         assertEquals(2500, day().waterMl)
-        body.addWater(today, -3000)
+        body.changeWater(today, -3000)
         assertEquals(0, day().waterMl)
     }
 
@@ -91,9 +91,9 @@ class BodyTest {
         weigh(80.0, today.minusDays(5))
         weigh(79.0, today.minusDays(2))
         weigh(78.8, today.minusDays(2))
-        assertEquals(78.8, day().weight?.kg)
-        assertEquals(80.0, day(today.minusDays(3)).weight?.kg)
-        assertNull(day(today.minusDays(9)).weight)
+        assertEquals(78.8, day().latestWeight?.kg)
+        assertEquals(80.0, day(today.minusDays(3)).latestWeight?.kg)
+        assertNull(day(today.minusDays(9)).latestWeight)
     }
 
     @Test
@@ -176,8 +176,6 @@ class BodyTest {
         }
     }
 
-    // ---- Health Connect ----
-
     private fun weighed(app: String, kg: Double, at: Long) = WeightRecord(Instant.ofEpochMilli(at), null, Mass.kilograms(kg), FakeHealthConnect.from(app, "$app-$at"))
 
     private fun session(app: String, type: Int, start: Long, minutes: Long) =
@@ -194,12 +192,11 @@ class BodyTest {
             weighed(samsung, 81.0, today.minusDays(2).at(7)), weighed(samsung, 79.2, yesterday.at(7)), weighed(samsung, 79.6, yesterday.at(21)),
             weighed(context.packageName, 55.0, today.minusDays(3).at(7)),
         )
-        reader.read(now = true)
+        reader.read(evenIfJustRead = true)
         val all = body.observeWeighIns(today.minusDays(10), today).first()
         assertEquals(listOf(78.0 to null, 79.6 to "Samsung Health"), all.map { it.kg to it.source })
-        // Deleted over there, gone here as well.
         fake.records.clear()
-        reader.read(now = true)
+        reader.read(evenIfJustRead = true)
         assertEquals(listOf(78.0), body.observeWeighIns(today.minusDays(10), today).first().map { it.kg })
     }
 
@@ -208,13 +205,13 @@ class BodyTest {
         settings.update { it.copy(healthExercise = true) }
         weigh(60.0, today.minusDays(4))
         body.saveExercise(ExerciseEntity(date = yesterday.toEpochDay(), kind = Exercise.Yoga, minutes = 20, kcal = 30.0, startedAt = yesterday.at(6)))
-        fake.energy[samsung] = null to 360.0
+        fake.activeAndTotalKcalByApp[samsung] = null to 360.0
         fake.records += listOf(
             session(samsung, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, yesterday.at(18), 30),
             session("com.strava", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, yesterday.at(18) + 20_000, 29),
             session("com.strava", ExerciseSessionRecord.EXERCISE_TYPE_YOGA, today.minusDays(2).at(9), 60),
         )
-        repeat(2) { reader.read(now = true) }
+        repeat(2) { reader.read(evenIfJustRead = true) }
         val exercise = body.observeExercise(today.minusDays(5), today).first()
         assertEquals(listOf("Yoga, 60 min, Strava", "Yoga, 20 min, null", "Running, 30 min, Samsung Health"), exercise.map { "${it.kind.label}, ${it.minutes} min, ${it.source}" })
         // 360 in all, less what 60 kg burn in half an hour of rest; and yoga by the book.
@@ -224,10 +221,10 @@ class BodyTest {
     @Test
     fun `nothing is read unless it was switched on and allowed`() = runBlocking {
         fake.records += listOf(weighed(samsung, 80.0, yesterday.at(7)), session(samsung, ExerciseSessionRecord.EXERCISE_TYPE_WALKING, yesterday.at(12), 30))
-        reader.read(now = true)
+        reader.read(evenIfJustRead = true)
         settings.update { it.copy(healthBody = true, healthExercise = true) }
         fake.granted = HealthLink.Meals.permissions
-        reader.read(now = true)
+        reader.read(evenIfJustRead = true)
         assertTrue(body.observeWeighIns(today.minusDays(5), today).first().isEmpty() && body.observeExercise(today.minusDays(5), today).first().isEmpty())
     }
 
@@ -237,7 +234,7 @@ class BodyTest {
         fake.granted = HealthLink.Body.permissions
         weigh(78.4)
         assertTrue(sync.writePending())
-        assertEquals(1, fake.written.size)
+        assertEquals(1, fake.writtenByClientId.size)
         fake.granted = emptySet()
         weigh(78.2)
         assertTrue(sync.writePending())
@@ -250,14 +247,14 @@ class BodyTest {
         weigh(78.4, yesterday)
         body.setWater(yesterday, 1750)
         assertTrue(sync.writePending())
-        assertEquals(listOf(78.4), fake.written.values.filterIsInstance<WeightRecord>().map { it.weight.inKilograms })
-        val water = fake.written.values.filterIsInstance<HydrationRecord>().single()
+        assertEquals(listOf(78.4), fake.writtenByClientId.values.filterIsInstance<WeightRecord>().map { it.weight.inKilograms })
+        val water = fake.writtenByClientId.values.filterIsInstance<HydrationRecord>().single()
         assertEquals(1750.0, water.volume.inMilliliters, 1e-6)
         assertEquals(yesterday, water.startTime.atZone(ZoneId.systemDefault()).toLocalDate())
         assertEquals(yesterday, water.endTime.atZone(ZoneId.systemDefault()).toLocalDate())
         body.deleteWeight(yesterday.toEpochDay())
         body.setWater(yesterday, 0)
         assertTrue(sync.writePending())
-        assertTrue(fake.written.isEmpty())
+        assertTrue(fake.writtenByClientId.isEmpty())
     }
 }

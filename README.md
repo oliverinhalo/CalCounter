@@ -12,6 +12,7 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
   <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
   <img src="docs/screenshots/fits.webp" width="200" alt="What fits: up to 740 kcal for dinner, with two past dinners and four regular foods to add">
   <img src="docs/screenshots/recipe.webp" width="200" alt="A chilli recipe read as mince, tomatoes, onions and beans, 291 kcal a serving">
+  <img src="docs/screenshots/photo.webp" width="200" alt="A photo of crisps, chocolate and a sausage roll: named by hand, with the brand and weight read from the packs">
   <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme: 1,949 kcal a day on average, and a weight trend of 78.2 kg">
 </p>
 
@@ -35,7 +36,8 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 - **Several barcodes in a row**, for everything on the table at once.
 - **Sums in every weight,** such as 1250−380 for a pot without its pan.
 - **Move, copy, halve or delete** many foods together: press and hold one in the diary.
-- **Scan** a barcode or label, **share** a product from a shop's app, or take a **photo** for an estimate.
+- **A photo with a word of help:** say "crisps, chocolate, sausage roll", and the photo adds the brands and sizes that it shows. Without help it tries by itself.
+- **Scan** a barcode or label, or **share** a product from a shop's app.
 - **Just calories** when that's all you know.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
 - **Different goals on some days**, such as the weekend.

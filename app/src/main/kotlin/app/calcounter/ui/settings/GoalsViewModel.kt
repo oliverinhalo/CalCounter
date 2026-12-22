@@ -33,9 +33,8 @@ class GoalsViewModel(private val app: AppContainer) : ViewModel() {
     }
 }
 
-/** Saves the goal, and the weight it was worked out from as today's. */
 suspend fun AppContainer.saveGoals(chosen: ChosenGoals, alsoChange: (Settings) -> Settings = { it }) {
-    val kg = chosen.weightKg
+    val kg = chosen.newWeightKg
     if (kg != null) body.saveWeight(WeighInEntity(LocalDate.now().toEpochDay(), kg, System.currentTimeMillis()))
     settings.update { alsoChange(chosen.change(it)) }
 }

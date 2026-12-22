@@ -33,11 +33,6 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.theme.LocalMacroColours
 
-/**
- * Protein, carbs and fat against their goals: three bars, or one line of text in the minimal view.
- *
- * @param onPanel uses the colours that show up on cobalt.
- */
 @Composable
 fun MacroGoals(total: Nutrients, goals: Goals, modifier: Modifier = Modifier, onPanel: Boolean = false) {
     val look = LocalLook.current
@@ -88,7 +83,6 @@ private fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
     }
 }
 
-/** Protein, carbs and fat of one portion. */
 @Composable
 fun MacroLine(n: Nutrients, modifier: Modifier = Modifier) {
     val macros = LocalMacroColours.current
@@ -118,7 +112,7 @@ fun Nutrients.extra(which: ExtraNutrient): Double? = when (which) {
     ExtraNutrient.Salt -> salt
 }
 
-/** The nutrients labels list under the macros. Values the source doesn't give say so instead of showing zero. */
+/** Values that the source doesn't give say so, instead of showing zero. */
 @Composable
 fun ExtraNutrients(n: Nutrients, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {

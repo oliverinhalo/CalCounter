@@ -52,8 +52,6 @@ import androidx.compose.ui.unit.dp
 import app.calcounter.ui.theme.Figures
 
 /**
- * Keeps a text box and the caller's string the same.
- *
  * Every keystroke is reported before the box itself shows it, so a caller that stores the string in snapshot state can never
  * be behind and put an older text back while somebody types.
  */
@@ -87,7 +85,6 @@ fun rememberTyping(value: String, onChange: (String) -> Unit, longest: Int = 300
     return typing
 }
 
-/** A filled box with its label inside, above what is typed. */
 @Composable
 fun AppField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, suffix: String? = null, supporting: String? = null, isError: Boolean = false,
@@ -131,7 +128,6 @@ fun AppField(
     }
 }
 
-/** Fields next to each other, or below each other when large text leaves too little room for their labels. */
 @Composable
 fun SideBySide(vararg fields: @Composable (Modifier) -> Unit) {
     if (LocalDensity.current.fontScale > 1.3f) {
@@ -152,7 +148,6 @@ fun NumberField(
     keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
 )
 
-/** An amount typed straight into its big figure. @param sums whether it may be a sum, see [SumKeys]. */
 @Composable
 fun FigureField(amount: String, onChange: (String) -> Unit, label: String, modifier: Modifier, sums: Boolean = false) {
     val focus = LocalFocusManager.current

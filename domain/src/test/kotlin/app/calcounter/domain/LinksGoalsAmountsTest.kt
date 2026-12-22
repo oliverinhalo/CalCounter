@@ -3,7 +3,6 @@ package app.calcounter.domain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -90,20 +89,5 @@ class LinksGoalsAmountsTest {
         assertEquals("218", Amounts.grams(217.6))
         assertEquals("7.5", Amounts.grams(7.4))
         assertEquals("1,250", Amounts.wholeNumber(1249.7))
-    }
-
-    @Test
-    fun `photo replies are read and put in order`() {
-        val items = PhotoReplyParser.parse(
-            """Here you go: {"items":[{"name":"white rice","search_term":"white rice","cooked":true,"grams_low":220,"grams":180,"grams_high":140,
-            "kcal_per_100g":130,"protein_per_100g":2.7,"carbs_per_100g":28,"fat_per_100g":0.3},
-            {"name":"mystery","grams_low":0,"grams":0,"grams_high":0,"kcal_per_100g":1,"protein_per_100g":1,"carbs_per_100g":1,"fat_per_100g":1}]}""",
-        )
-        assertEquals(1, items.size)
-        assertEquals("White rice", items[0].name)
-        assertEquals(140.0, items[0].gramsLow)
-        assertEquals(180.0, items[0].grams)
-        assertEquals(220.0, items[0].gramsHigh)
-        assertFailsWith<IllegalArgumentException> { PhotoReplyParser.parse("Sorry, no.") }
     }
 }

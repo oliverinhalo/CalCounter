@@ -25,7 +25,6 @@ import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SideBySide
 
-/** @property glassMl what one tap in the diary adds. */
 data class WaterPlan(val drunkMl: Int, val goalMl: Int, val glassMl: Int)
 
 @Composable

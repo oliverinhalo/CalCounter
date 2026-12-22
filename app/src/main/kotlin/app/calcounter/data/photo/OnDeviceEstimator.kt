@@ -1,58 +1,76 @@
 package app.calcounter.data.photo
 
-import app.calcounter.domain.PhotoItem
-import app.calcounter.domain.PhotoPrompt
-import app.calcounter.domain.PhotoReplyParser
+import android.graphics.Bitmap
+import app.calcounter.domain.PhotoQuestion
+import app.calcounter.domain.SeenFood
+import app.calcounter.domain.ShortPhotoReply
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.ImagePart
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
+import kotlinx.coroutines.delay
 
-/** Estimates with Gemini Nano on the phone. Free, private and works offline once the model is installed. */
 class OnDeviceEstimator : PhotoEstimator {
-    override suspend fun estimate(request: PhotoRequest, progress: (String) -> Unit): List<PhotoItem> {
+    override suspend fun estimate(photo: Bitmap, question: PhotoQuestion, progress: (String) -> Unit): List<SeenFood> {
         val model = Generation.getClient()
         try {
             prepare(model, progress)
-            progress("Looking at your plate")
-            val prompt = PhotoPrompt.build(request.plateCm, request.note) + "\n" + PhotoPrompt.JSON_FORMAT
-            val content = generateContentRequest(ImagePart(request.photo.scaledTo(MAX_SIDE)), TextPart(prompt)) {
+            progress("Looking at the photo")
+            val content = generateContentRequest(ImagePart(photo.scaledDownTo(MAX_SIDE)), TextPart(question.inShort())) {
                 temperature = 0.1f
                 topK = 10
                 candidateCount = 1
             }
-            val reply = model.generateContent(content).candidates.firstOrNull()?.text.orEmpty()
-            return PhotoReplyParser.parse(reply)
+            return ShortPhotoReply.parse(answer(model, content), question.named.size)
         } catch (e: GenAiException) {
-            throw EstimateException("The on-device model couldn't read this photo. Try again, or switch to Claude in Settings.", e)
-        } catch (e: IllegalArgumentException) {
-            throw EstimateException("The on-device model gave an answer that made no sense. Try a clearer photo from above.", e)
+            throw EstimateException(describe(e.errorCode), e)
         } finally {
             model.close()
         }
+    }
+
+    private suspend fun answer(model: GenerativeModel, content: GenerateContentRequest): String {
+        repeat(TRIES_WHILE_BUSY) { tried ->
+            try {
+                return model.generateContent(content).candidates.firstOrNull()?.text.orEmpty()
+            } catch (e: GenAiException) {
+                if (e.errorCode != GenAiException.ErrorCode.BUSY || tried == TRIES_WHILE_BUSY - 1) throw e
+                delay(e.retryDelay.toMillis().takeIf { it in 1..LONGEST_WAIT_MS } ?: (FIRST_WAIT_MS shl tried))
+            }
+        }
+        error("The last try either answers or throws")
+    }
+
+    private fun describe(errorCode: Int): String = when (errorCode) {
+        GenAiException.ErrorCode.BUSY -> "The phone's model is busy. Try again in a moment."
+        GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> "The phone's model has done all it may for now, to spare the battery."
+        GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> "The phone's model needs more free storage."
+        GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE, GenAiException.ErrorCode.AICORE_INCOMPATIBLE -> "The phone's model needs a system update first."
+        else -> "The phone's model couldn't read this photo."
     }
 
     private suspend fun prepare(model: GenerativeModel, progress: (String) -> Unit) {
         when (model.checkStatus()) {
             FeatureStatus.AVAILABLE -> return
             FeatureStatus.UNAVAILABLE ->
-                throw EstimateException("This phone has no on-device model. Add a Claude key in Settings to estimate from photos.")
+                throw EstimateException("This phone has no model that can look at photos. Settings has another one that can.")
         }
         var total = 0L
         model.download().collect { status ->
             when (status) {
                 is DownloadStatus.DownloadStarted -> {
                     total = status.bytesToDownload
-                    progress("Downloading the on-device model")
+                    progress("Downloading the phone's model")
                 }
                 is DownloadStatus.DownloadProgress ->
-                    if (total > 0) progress("Downloading the on-device model, ${status.totalBytesDownloaded * 100 / total}%")
+                    if (total > 0) progress("Downloading the phone's model, ${status.totalBytesDownloaded * 100 / total}%")
                 is DownloadStatus.DownloadFailed ->
-                    throw EstimateException("The on-device model didn't download. Check your connection and try again.", status.e)
+                    throw EstimateException("The phone's model didn't download. Check your connection and try again.", status.e)
                 else -> Unit
             }
         }
@@ -60,5 +78,8 @@ class OnDeviceEstimator : PhotoEstimator {
 
     private companion object {
         const val MAX_SIDE = 1024
+        const val TRIES_WHILE_BUSY = 4
+        const val FIRST_WAIT_MS = 700L
+        const val LONGEST_WAIT_MS = 10_000L
     }
 }

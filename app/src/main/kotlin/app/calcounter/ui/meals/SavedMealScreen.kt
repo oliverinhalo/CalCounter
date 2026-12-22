@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Every change is stored as it is made, so there is nothing to lose and no save button to forget. */
+/** Stores every change as it is made, so there is no save button to forget. */
 class SavedMealViewModel(private val app: AppContainer, private val id: Long) : ViewModel() {
     private val writing = Mutex()
 
@@ -101,8 +101,7 @@ class SavedMealViewModel(private val app: AppContainer, private val id: Long) : 
         then()
     }
 
-    /** Drops a meal that was started and never filled in. */
-    fun onLeave() {
+    fun deleteIfLeftEmpty() {
         app.scope.launch {
             val meal = app.savedMeals.get(id) ?: return@launch
             if (meal.items.isEmpty() && meal.entity.name.isBlank()) app.savedMeals.delete(id)
@@ -119,7 +118,7 @@ data class SavedMealActions(
 fun SavedMealScreen(viewModel: SavedMealViewModel, onBack: () -> Unit, onAddItem: () -> Unit, onLog: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val leave = {
-        viewModel.onLeave()
+        viewModel.deleteIfLeftEmpty()
         onBack()
     }
     BackHandler(onBack = leave)

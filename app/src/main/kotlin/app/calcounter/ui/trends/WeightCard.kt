@@ -40,7 +40,7 @@ import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.WeighIn
 import app.calcounter.domain.WeightTrend
 import app.calcounter.domain.WeightUnit
-import app.calcounter.ui.aboutThen
+import app.calcounter.ui.labelWithoutWeekday
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.WeightSheet
 import app.calcounter.ui.components.ActionRow
@@ -53,7 +53,7 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
 import app.calcounter.ui.label
-import app.calcounter.ui.labelInside
+import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.theme.Figures
 import java.time.LocalDate
 import kotlin.math.abs
@@ -61,7 +61,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** The weight that hides behind the daily ups and downs, where it is heading, and every weigh-in. */
 @Composable
 fun WeightCard(state: TrendsState, actions: BodyActions) {
     val unit = state.settings.weightUnit
@@ -83,7 +82,7 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
             Column(Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
                 Text(unit.text(now), style = Figures.Medium)
                 val last = points.last()
-                Note("Your trend, which leaves out the ups and downs of single days. Last weighed ${unit.text(last.kg)}, ${LocalDate.ofEpochDay(last.day).labelInside(state.today)}.")
+                Note("Your trend, which leaves out the ups and downs of single days. Last weighed ${unit.text(last.kg)}, ${LocalDate.ofEpochDay(last.day).labelInSentence(state.today)}.")
                 Note(pace(recent, now, unit, state))
             }
             if (shown.size >= 2) WeightChart(state, points, shown, Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp))
@@ -96,7 +95,7 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
     logging?.let { day ->
         val ofDay = state.weighIns.find { it.date == day.toEpochDay() }
         WeightSheet(
-            if (day == state.today) "Weight" else "Weight, ${day.labelInside(state.today)}", (ofDay ?: state.weighIns.lastOrNull())?.kg, unit, actions.setWeightUnit, { logging = null },
+            if (day == state.today) "Weight" else "Weight, ${day.labelInSentence(state.today)}", (ofDay ?: state.weighIns.lastOrNull())?.kg, unit, actions.setWeightUnit, { logging = null },
             note = if (ofDay?.source != null) "Read from ${ofDay.source}. Saving here replaces it in CalCounter." else null,
             onDelete = ofDay?.takeIf { it.source == null }?.let { { logging = null; actions.deleteWeight(it) } },
         ) { logging = null; actions.saveWeight(day, it) }
@@ -105,31 +104,29 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
         val height = state.settings.heightCm
         WeightSheet(
             "Goal weight", state.settings.goalWeightKg ?: state.weighIns.lastOrNull()?.kg, unit, actions.setWeightUnit, { settingGoal = false }, action = "Save goal weight",
-            note = height?.let { "At your height, the NHS calls ${unit.text(healthyKg(it, 18.5))} to ${unit.text(healthyKg(it, 25.0))} a healthy weight for most adults." },
+            note = height?.let { "At your height, the NHS calls ${unit.text(kgAtBodyMassIndex(it, 18.5))} to ${unit.text(kgAtBodyMassIndex(it, 25.0))} a healthy weight for most adults." },
             onDelete = state.settings.goalWeightKg?.let { { settingGoal = false; actions.setGoalWeight(null) } }, deleteLabel = "Remove goal weight",
         ) { settingGoal = false; actions.setGoalWeight(it) }
     }
     if (listing) WeighInList(state, { listing = false }) { listing = false; logging = it }
 }
 
-/** From the body mass index, a figure for adults in general. */
-private fun healthyKg(heightCm: Double, index: Double) = index * heightCm * heightCm / 10_000
+private fun kgAtBodyMassIndex(heightCm: Double, index: Double) = index * heightCm * heightCm / 10_000
 
 private fun pace(recent: List<WeighIn>, now: Double, unit: WeightUnit, state: TrendsState): String {
     val change = WeightTrend.change(recent)?.takeIf { recent.last().day - recent.first().day >= 7 } ?: return "Your trend so far. Its direction shows after a week or so."
-    val isSteady = abs(change.perWeek) < 0.05 || abs(change.perDay) < change.error
-    val way = if (isSteady) "Holding steady" else "${if (change.perDay < 0) "Down" else "Up"} ${unit.change(change.perWeek)} a week"
+    val isSteady = abs(change.perWeek) < 0.05 || abs(change.perDay) < change.standardError
+    val way = if (isSteady) "Holding steady" else "${if (change.perDay < 0) "Down" else "Up"} ${unit.changeWithoutSign(change.perWeek)} a week"
     val goal = state.settings.goalWeightKg ?: return "$way."
     val left = goal - now
     val days = if (isSteady) null else WeightTrend.daysUntil(goal, now, change.perDay)
     return when {
         abs(left) < 0.3 -> "$way, and at your goal of ${unit.text(goal)}."
-        days != null -> "$way. At this pace you reach ${unit.text(goal)} around ${state.today.plusDays(days.toLong()).aboutThen(state.today)}."
-        else -> "$way, with ${unit.change(left)} to ${if (left < 0) "lose" else "gain"}."
+        days != null -> "$way. At this pace you reach ${unit.text(goal)} around ${state.today.plusDays(days.toLong()).labelWithoutWeekday(state.today)}."
+        else -> "$way, with ${unit.changeWithoutSign(left)} to ${if (left < 0) "lose" else "gain"}."
     }
 }
 
-/** Dots for the weigh-ins and a line for the trend. Touch or drag to read one day. */
 @Composable
 private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<WeighIn>, modifier: Modifier) {
     val unit = state.settings.weightUnit
@@ -189,10 +186,10 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
     }
 }
 
-/** A line of the scale. Stones are cut into pounds, so 172 lb says "12 st 4". */
+/** Stones are cut into pounds: 172 lb says "12 st 4". */
 private fun WeightUnit.mark(value: Double): String = if (this != WeightUnit.Stones) Amounts.format(value) else value.roundToInt().let { "${it / WeightUnit.POUNDS_PER_STONE} st ${it % WeightUnit.POUNDS_PER_STONE}" }
 
-/** A scale that fits the weights closely, because a kilogram is a lot and would vanish on one that starts at nothing. */
+/** Fits the weights closely, because a kilogram is a lot and would vanish on a scale that starts at nothing. */
 internal class Scale(val from: Double, val to: Double, private val step: Double) {
     val lines: List<Double> get() = generateSequence(ceil(from / step - 1e-6) * step) { it + step }.takeWhile { it <= to + step * 1e-6 }.toList()
 
@@ -212,7 +209,6 @@ internal class Scale(val from: Double, val to: Double, private val step: Double)
     }
 }
 
-/** Every weigh-in shown in the chart, newest first. A tap changes one. */
 @Composable
 private fun WeighInList(state: TrendsState, onDismiss: () -> Unit, onOpen: (LocalDate) -> Unit) = BottomSheet(onDismiss) {
     Text("Weigh-ins", Modifier.padding(horizontal = Gutter, vertical = 6.dp), style = MaterialTheme.typography.titleLarge)
@@ -224,7 +220,6 @@ private fun WeighInList(state: TrendsState, onDismiss: () -> Unit, onOpen: (Loca
     }
 }
 
-/** What the food and the weight together say about how much energy is used. */
 @Composable
 fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
     TextCard("What your body burns in a day") {
@@ -238,7 +233,7 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
             }
             is EnergyNeed.NotYet -> {
                 val missing = listOfNotNull(
-                    need.weighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.loggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
+                    need.moreWeighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.moreLoggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
                 )
                 Note("Your weight and your food can show how much you really burn, which no formula knows. For that, ${missing.inWords()}.")
             }
@@ -247,7 +242,6 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
     }
 }
 
-/** A card of words and figures, in line with the lists in the cards around it. */
 @Composable
 internal fun TextCard(title: String, content: @Composable ColumnScope.() -> Unit) = Card {
     Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp), Arrangement.spacedBy(12.dp)) {

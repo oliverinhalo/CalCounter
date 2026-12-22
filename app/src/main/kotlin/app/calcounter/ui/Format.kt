@@ -46,13 +46,10 @@ fun LocalDate.label(today: LocalDate = LocalDate.now()): String = when {
     else -> format(withYear)
 }
 
-/** [label] for the middle of a sentence: "today", "yesterday", "Sat 19 Dec". */
-fun LocalDate.labelInside(today: LocalDate = LocalDate.now()): String = label(today).let { if (abs(toEpochDay() - today.toEpochDay()) <= 1) it.lowercaseFirst() else it }
+fun LocalDate.labelInSentence(today: LocalDate = LocalDate.now()): String = label(today).let { if (abs(toEpochDay() - today.toEpochDay()) <= 1) it.lowercaseFirst() else it }
 
-/** "27 Jan", or with the year when it is far off. For dates that are only roughly known. */
-fun LocalDate.aboutThen(today: LocalDate = LocalDate.now()): String = if (abs(toEpochDay() - today.toEpochDay()) < 300) format(dayWithoutName) else label(today)
+fun LocalDate.labelWithoutWeekday(today: LocalDate = LocalDate.now()): String = if (abs(toEpochDay() - today.toEpochDay()) < 300) format(dayWithoutName) else label(today)
 
-/** "150 g", "330 ml", "2 × Medium egg (116 g)", "½ × Large spoon (≈ 22 g)". */
 fun amountText(quantity: Double, measureId: String, measureLabel: String, grams: Double, isLiquid: Boolean): String {
     val unit = if (isLiquid) "ml" else "g"
     if (measureId == Measure.GRAMS || measureId == Measure.MILLILITRES) return "${Amounts.grams(grams)} $unit"
@@ -64,20 +61,16 @@ fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText
 
 fun Portion.amountText() = amountText(quantity, measure.id, measure.label, grams, food.isLiquid)
 
-/** The state worth showing beside a portion's weight; null when nobody could confuse it. */
-fun Portion.stateTag(): String? = state.label?.takeIf { state.kind != StateKind.AsEaten }
+fun Portion.stateIfItMatters(): String? = state.label?.takeIf { state.kind != StateKind.AsEaten }
 
-/** "Stainless steel pan, olive oil 6 g, butter 15 g". Salt and pepper go without saying. */
 fun DiaryEntryEntity.cookingText(): String? {
     val cooking = cooking?.toPlan()?.cooking ?: return null
-    val added = cooking.additions.filter { it.role != AdditionRole.Salt && it.role != AdditionRole.Pepper }.map { "${it.name} ${Amounts.format(it.grams)} g" }
-    return (listOfNotNull(cooking.method?.label) + added).joinToString(", ") { it.lowercaseFirst() }.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { null }
+    val withoutSeasoning = cooking.additions.filter { it.role != AdditionRole.Salt && it.role != AdditionRole.Pepper }.map { "${it.name} ${Amounts.format(it.grams)} g" }
+    return (listOfNotNull(cooking.method?.label) + withoutSeasoning).joinToString(", ") { it.lowercaseFirst() }.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { null }
 }
 
-/** The state worth showing beside a weight; null when nobody could confuse it. */
-fun DiaryEntryEntity.stateTag(): String? = stateLabel?.takeIf { stateKind != StateKind.AsEaten }
+fun DiaryEntryEntity.stateIfItMatters(): String? = stateLabel?.takeIf { stateKind != StateKind.AsEaten }
 
-/** "115 kcal per 100 g raw". */
 @Composable
 @ReadOnlyComposable
 fun Food.per100Text(state: FoodState = defaultState): String {
@@ -94,12 +87,11 @@ fun Provenance.describe(): String = when (this) {
     Provenance.Personal -> "Your own values"
 }
 
-/** Where the values come from, and which of its brands and kinds they stand for. */
 @Composable
 @ReadOnlyComposable
-fun Food.source(state: FoodState): String {
+fun Food.sourceText(state: FoodState): String {
     val source = state.provenance.describe()
-    val kinds = kindsKcal ?: return source
+    val kinds = kcalOfLightAndRichKinds ?: return source
     val inThisState = state.per100.kcal / defaultState.per100.kcal
     val lowest = LocalEnergyUnit.current.number(kinds.start * inThisState)
     val highest = energy(kinds.endInclusive * inThisState)
@@ -112,22 +104,17 @@ fun Food.title(): String {
     return if (first in SearchText.words(name)) name else "$maker $name"
 }
 
-/** "Usual breakfast", or "Breakfast from yesterday". */
 fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
-    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInside(today)}"
+    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInSentence(today)}"
 
-/** "Porridge, banana, coffee" */
 fun MealOffer.foodNames(): String = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
 
-/** "chicken breast" for "Chicken breast, skinless": enough to say which food is meant in a title. */
 fun String.shortName() = substringBefore(',').lowercaseFirst()
 
 fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }
 
 fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-/** "lunch", "lunch and dinner", "lunch, snacks and dinner". */
 fun List<String>.inWords(): String = if (size < 2) firstOrNull().orEmpty() else "${dropLast(1).joinToString(", ")} and ${last()}"
 
-/** "1 food", "3 foods". */
 fun foods(count: Int): String = if (count == 1) "1 food" else "$count foods"

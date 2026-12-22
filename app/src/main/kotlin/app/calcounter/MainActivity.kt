@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private var settings: Settings? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The splash stays up until the settings are read, so the first frame already has the right theme and goals.
+        // Then the first frame already has the right theme and goals.
         installSplashScreen().setKeepOnScreenCondition { settings == null }
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -77,18 +77,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun read(intent: Intent): LaunchRequest? = when (intent.action) {
-        ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode, readTarget(intent))
+        ACTION_SCAN -> LaunchRequest.Scan(ScanMode.Barcode, readMealAndDay(intent))
         ACTION_PHOTO -> LaunchRequest.Scan(ScanMode.Photo)
         ACTION_ADD -> {
             val words = intent.getStringExtra(Intent.EXTRA_TEXT)
-            if (words != null) LaunchRequest.Said(words.take(LONGEST_SEARCH)) else readTarget(intent)?.let { LaunchRequest.Meal(it) } ?: LaunchRequest.Search("")
+            if (words != null) LaunchRequest.Spoken(words.take(LONGEST_MEAL_IN_WORDS)) else readMealAndDay(intent)?.let { LaunchRequest.Meal(it) } ?: LaunchRequest.Search("")
         }
         Intent.ACTION_SEND -> readShare(intent)
         else -> null
     }
 
-    /** The meal that a reminder or the widget was about. */
-    private fun readTarget(intent: Intent): Target? =
+    private fun readMealAndDay(intent: Intent): Target? =
         if (intent.hasExtra(EXTRA_MEAL) && intent.hasExtra(EXTRA_DAY)) Target(intent.getLongExtra(EXTRA_DAY, 0), intent.getLongExtra(EXTRA_MEAL, 0)) else null
 
     private fun readShare(intent: Intent): LaunchRequest? {
@@ -97,11 +96,11 @@ class MainActivity : ComponentActivity() {
         }
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return null
         val link = SharedLink.parse(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))
-        val recipe = if (RecipeTextParser.isRecipe(text)) RecipeTextParser.parse(text) else null
+        val recipe = if (RecipeTextParser.looksLikeRecipe(text)) RecipeTextParser.parse(text) else null
         return when {
             recipe != null -> LaunchRequest.Cook(recipe)
             link != null -> LaunchRequest.Link(link)
-            else -> LaunchRequest.Search(text.take(LONGEST_SEARCH))
+            else -> LaunchRequest.Search(text.take(LONGEST_MEAL_IN_WORDS))
         }
     }
 
@@ -110,7 +109,7 @@ class MainActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         if (!settings.checkUpdates || now - settings.lastUpdateCheck < TimeUnit.DAYS.toMillis(1)) return
         try {
-            val update = app.updates.check()
+            val update = app.updates.newerVersion()
             app.settings.update { it.copy(lastUpdateCheck = now) }
             if (update != null) {
                 app.messages.show("Version ${update.version} is ready", "Download") {
@@ -118,7 +117,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         } catch (_: IOException) {
-            // Offline: tomorrow is soon enough.
+            // Offline: the next start tries again.
         } catch (_: SerializationException) {
             // GitHub changed its reply; Settings still offers a check by hand.
         }
@@ -131,7 +130,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_MEAL = "meal"
         const val EXTRA_DAY = "day"
 
-        /** Long enough for a shared or spoken line that lists a whole meal. */
-        const val LONGEST_SEARCH = 300
+        const val LONGEST_MEAL_IN_WORDS = 300
     }
 }

@@ -28,10 +28,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Takes over weigh-ins and workouts that a watch, scales or another app put into Health Connect.
- *
- * Health Connect only answers while the app is open, so what was read is kept in the database for the widget and for
- * days when it doesn't answer.
+ * Takes over weigh-ins and workouts from other apps. Health Connect only answers while this app is open, so what was read
+ * is kept in the database, for the widget too.
  */
 class HealthReader(
     private val context: Context,
@@ -41,27 +39,26 @@ class HealthReader(
     private val connection: HealthConnection = HealthConnection(context),
 ) {
     private val mutex = Mutex()
-    private var lastTry = 0L
+    private var lastTriedAt = 0L
 
-    /** @param now reads even if that was done a moment ago, for when a link has just been switched on. */
-    suspend fun read(now: Boolean = false): Unit = mutex.withLock {
+    suspend fun read(evenIfJustRead: Boolean = false): Unit = mutex.withLock {
         val current = settings.current()
         if (!current.healthBody && !current.healthExercise) return
-        val time = System.currentTimeMillis()
-        if (!now && time - lastTry < PAUSE_MS) return
-        lastTry = time
+        val now = System.currentTimeMillis()
+        if (!evenIfJustRead && now - lastTriedAt < PAUSE_MS) return
+        lastTriedAt = now
         val client = connection.client() ?: return
         val granted = connection.granted()
         val zone = ZoneId.systemDefault()
-        val from = firstDay(if (now) 0 else current.lastHealthRead, zone)
-        val range = TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), Instant.ofEpochMilli(time))
+        val from = firstDay(if (evenIfJustRead) 0 else current.lastHealthRead, zone)
+        val range = TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), Instant.ofEpochMilli(now))
         try {
             val weights = if (current.healthBody && HealthPermission.getReadPermission(WeightRecord::class) in granted) weights(client, range, zone) else null
             val exercise = if (current.healthExercise && HealthLink.Exercise.isAllowed(granted)) exercise(client, range, granted, zone) else null
-            // A workout from before midnight of the first day belongs to a day that isn't being read again.
             val first = from.toEpochDay()
-            database.body().replaceRead(first, weights?.filter { it.date >= first }, exercise?.filter { it.date >= first })
-            settings.update { it.copy(lastHealthRead = time) }
+            val startedInRange = exercise?.filter { it.date >= first }
+            database.body().replaceWhatOtherAppsRecorded(first, weights?.filter { it.date >= first }, startedInRange)
+            settings.update { it.copy(lastHealthRead = now) }
             onChanged()
         } catch (e: CancellationException) {
             throw e
@@ -70,10 +67,10 @@ class HealthReader(
         }
     }
 
-    /** From a little before the last time, because a watch hands over its workouts late. Health Connect keeps older ones back anyway. */
+    /** Starts a little before the last time, because a watch hands over its workouts late. Health Connect gives out no older ones than a month. */
     private fun firstDay(lastRead: Long, zone: ZoneId): LocalDate {
-        val longestAgo = LocalDate.now(zone).minusDays(LONGEST_DAYS)
-        return maxOf(longestAgo, Instant.ofEpochMilli(lastRead).atZone(zone).toLocalDate().minusDays(OVERLAP_DAYS))
+        val longestAgo = LocalDate.now(zone).minusDays(DAYS_GIVEN_OUT)
+        return maxOf(longestAgo, Instant.ofEpochMilli(lastRead).atZone(zone).toLocalDate().minusDays(DAYS_A_WATCH_IS_LATE))
     }
 
     private suspend fun weights(client: HealthConnectClient, range: TimeRangeFilter, zone: ZoneId): List<WeighInEntity> =
@@ -82,7 +79,7 @@ class HealthReader(
             .map { (day, records) -> records.maxBy { it.time }.let { WeighInEntity(day, it.weight.inKilograms, it.time.toEpochMilli(), appName(it.metadata.dataOrigin.packageName)) } }
 
     private suspend fun exercise(client: HealthConnectClient, range: TimeRangeFilter, granted: Set<String>, zone: ZoneId): List<ExerciseEntity> {
-        val kg = database.body().latestWeight()?.kg ?: Exercise.TYPICAL_KG
+        val kg = database.body().latestWeight()?.kg ?: Exercise.KG_WHEN_UNKNOWN
         val energy = buildSet {
             if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
             if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
@@ -114,7 +111,7 @@ class HealthReader(
         } while (page != null)
     }
 
-    /** The usual ones are listed, because Android only tells an app the names of a few others. */
+    /** Android only tells an app the names of a few others. */
     private fun appName(packageName: String): String = KNOWN_APPS[packageName] ?: try {
         val packages = context.packageManager
         packages.getApplicationLabel(packages.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))).toString()
@@ -124,8 +121,8 @@ class HealthReader(
 
     private companion object {
         const val PAUSE_MS = 60_000L
-        const val LONGEST_DAYS = 29L
-        const val OVERLAP_DAYS = 3L
+        const val DAYS_GIVEN_OUT = 29L
+        const val DAYS_A_WATCH_IS_LATE = 3L
         val KNOWN_APPS = mapOf(
             "com.sec.android.app.shealth" to "Samsung Health", "com.google.android.apps.fitness" to "Google Fit", "com.fitbit.FitbitMobile" to "Fitbit",
             "com.strava" to "Strava", "com.garmin.android.apps.connectmobile" to "Garmin Connect", "com.withings.wiscale2" to "Withings",
@@ -133,7 +130,6 @@ class HealthReader(
     }
 }
 
-/** Health Connect's kinds of exercise as this app knows them. */
 internal object ExerciseTypes {
     private val kinds = mapOf(
         ExerciseSessionRecord.EXERCISE_TYPE_WALKING to Exercise.Walking,

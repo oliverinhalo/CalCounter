@@ -2,6 +2,19 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.9.0
+
+You say what's in the photo, and the photo only has to show the brand and size.
+
+- **Name the foods.** Say or type "crisps, chocolate, sausage roll", before the photo or after it. They're on the list at once, and the photo then adds what it can see: the brand and flavour printed on a pack, its weight, and how big the rest looks.
+- **It reads the packs.** "Walkers", "Cheese & Onion" and "25g" on a bag are enough to find that very product. When nothing on a pack can be read, the food keeps its usual amount.
+- **You see where each amount comes from:** "from the pack", "guessed", or what you said yourself. Whatever you correct stays corrected while the rest is still being worked out.
+- **Without names it still tries by itself,** and puts what it found in the box, ready to correct.
+- **Sharper photos,** and packs held close come into focus sooner: barcode and label scanning now zoom in as far as your camera's lens needs.
+- **Lists without commas** work too, as speech comes out: "crisps chocolate sausage roll" is three foods, here and wherever else you type or say a meal.
+- Fixed: turning off "Answer out loud" is remembered.
+- Tidier code throughout, with clearer names in place of many comments.
+
 ## 1.8.0
 
 One "Apple" instead of thirty, and plain words everywhere.

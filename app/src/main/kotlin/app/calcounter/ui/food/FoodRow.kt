@@ -18,12 +18,7 @@ import app.calcounter.ui.per100Text
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
 
-/**
- * One food from a search or a list.
- *
- * @param portion the amount to show and to log with the plus. Without one, the row shows the values per 100 g and tags for
- * the states it can be weighed in, so it's clear before tapping that raw and cooked are both covered.
- */
+/** Without a [portion] it shows the values per 100 g and the states it can be weighed in, so it's clear that both raw and cooked are covered. */
 @Composable
 fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, portion: Portion? = null, onLog: ((Portion) -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null) {
     if (portion != null) {

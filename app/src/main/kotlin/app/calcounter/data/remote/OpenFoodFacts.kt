@@ -24,7 +24,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Live lookups for products that aren't in the shipped catalogue. */
 class OpenFoodFacts(private val client: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -38,8 +37,7 @@ class OpenFoodFacts(private val client: OkHttpClient) {
     private data class Product(
         val code: String = "",
         @SerialName("product_name") val name: String? = null,
-        // A string from the product API, a list from the search API.
-        val brands: JsonElement? = null,
+        @SerialName("brands") val brandTextOrList: JsonElement? = null,
         @SerialName("serving_size") val servingSize: String? = null,
         @SerialName("serving_quantity") val servingQuantity: JsonPrimitive? = null,
         @SerialName("product_quantity") val productQuantity: JsonPrimitive? = null,
@@ -47,8 +45,7 @@ class OpenFoodFacts(private val client: OkHttpClient) {
         val nutriments: JsonObject = JsonObject(emptyMap()),
     )
 
-    /** @return null when the product is unknown or its nutrition is incomplete. */
-    suspend fun product(barcode: String): Food? {
+    suspend fun productWithNutrition(barcode: String): Food? {
         val url = "https://world.openfoodfacts.org/api/v2/product/$barcode.json".toHttpUrl().newBuilder()
             .addQueryParameter("fields", FIELDS).build()
         val body = get(url) ?: return null
@@ -86,8 +83,8 @@ class OpenFoodFacts(private val client: OkHttpClient) {
             fat = value("fat") ?: return null,
             sugar = value("sugars"), saturates = value("saturated-fat"), fibre = value("fiber"), salt = value("salt"),
         )
-        if (per100.kcal > 905) return null
-        val brand = when (val b = brands) {
+        if (per100.kcal > MOST_KCAL_PER_100G) return null
+        val brand = when (val b = brandTextOrList) {
             is JsonPrimitive -> b.contentOrNull
             is JsonArray -> (b.firstOrNull() as? JsonPrimitive)?.contentOrNull
             else -> null
@@ -104,6 +101,8 @@ class OpenFoodFacts(private val client: OkHttpClient) {
     }
 
     private companion object {
+        /** Pure fat, with room for rounding. */
+        const val MOST_KCAL_PER_100G = 905
         const val FIELDS = "code,product_name,brands,serving_size,serving_quantity,product_quantity,product_quantity_unit,nutriments"
     }
 }

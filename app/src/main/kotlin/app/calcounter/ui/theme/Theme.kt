@@ -82,25 +82,21 @@ private val DarkMacros = MacroColours(protein = Color(0xFFD9566F), carbs = Color
 private val PanelMacros = MacroColours(protein = Color(0xFFFF9DB0), carbs = Color(0xFFFFC861), fat = Color(0xFF7FE0C0))
 
 /**
- * What the two views differ in. Screens are written once: in the minimal view the panel takes the colour of the page,
- * cards lose their surface, and [app.calcounter.ui.components] leaves out drawings and extras.
+ * Screens are written once for both views. In the minimal view the panel takes the colour of the page, cards lose their
+ * surface, and [app.calcounter.ui.components] leaves out drawings and extras.
  */
 @Immutable
 data class Look(
     val isMinimal: Boolean,
     val isDark: Boolean,
-    /** The enamel panel behind each screen's title. */
     val panel: Color,
     val onPanel: Color,
     val onPanelMuted: Color,
-    /** The unfilled part of a bar on the panel. */
     val panelTrack: Color,
-    /** The filled part, and what goes past the goal. */
     val panelFill: Color,
     val panelOver: Color,
     val panelMacros: MacroColours,
 ) {
-    /** The system's clock and battery sit on the panel. */
     val hasLightStatusIcons: Boolean get() = panel.luminance() < 0.4f
 
     companion object {
@@ -119,7 +115,7 @@ data class Look(
     }
 }
 
-/** One plain page: no worktop, no cards. True black at night, so the screen's pixels are off. */
+/** True black at night, so that the screen's pixels are off. */
 private fun ColorScheme.flat(dark: Boolean): ColorScheme {
     val page = if (dark) Color.Black else Color.White
     return copy(background = page, surface = page, surfaceContainerLowest = page)
@@ -138,10 +134,10 @@ private fun archivo(weight: Int, width: Float) = Font(
 
 private val Archivo = FontFamily(archivo(400, 100f), archivo(500, 100f), archivo(600, 100f), archivo(700, 100f))
 
-/** The wide cut, used only for figures so that a weight reads like a scale's display. */
+/** Only for figures, so that a weight reads like a scale's display. */
 private val ArchivoWide = FontFamily(archivo(500, 118f), archivo(600, 118f))
 
-/** Styles for numbers. Digits share one width so values don't shift as they change. */
+/** Digits share one width, so that values don't shift as they change. */
 object Figures {
     private fun figure(size: Int, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
         fontFamily = ArchivoWide, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.08).sp,
@@ -185,7 +181,7 @@ private val Corners = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** CalCounter's own colours, for places outside the theme such as the widget. */
+/** For places outside the theme, such as the widget. */
 internal fun appColours(view: ViewStyle, dark: Boolean): Pair<ColorScheme, Look> = (if (dark) Dark else Light).dressed(view, dark, wallpaper = false)
 
 private fun ColorScheme.dressed(view: ViewStyle, dark: Boolean, wallpaper: Boolean): Pair<ColorScheme, Look> =
@@ -211,7 +207,7 @@ fun CalCounterTheme(
         wallpaperColours -> dynamicLightColorScheme(context).let { it.copy(background = it.surfaceContainer, surface = it.surfaceContainerLowest) }.dressed(view, dark = false, wallpaper = true)
         else -> appColours(view, dark)
     }
-    SystemIcons(look)
+    KeepSystemIconsReadable(look)
     CompositionLocalProvider(
         LocalMacroColours provides if (dark) DarkMacros else LightMacros,
         LocalEnergyUnit provides energyUnit,
@@ -223,9 +219,8 @@ fun CalCounterTheme(
     }
 }
 
-/** Keeps the clock and the navigation handle readable on what this theme draws behind them. */
 @Composable
-private fun SystemIcons(look: Look) {
+private fun KeepSystemIconsReadable(look: Look) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     DisposableEffect(window, look.hasLightStatusIcons, look.isDark) {

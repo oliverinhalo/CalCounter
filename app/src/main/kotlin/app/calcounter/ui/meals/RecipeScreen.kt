@@ -24,7 +24,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.SavedMealRepository
-import app.calcounter.data.SavedMealRepository.Companion.toItems
+import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Recipe
@@ -54,19 +54,16 @@ import app.calcounter.ui.theme.LocalEnergyUnit
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** @property leftOut ingredients with no amount or next to no energy, which aren't counted. */
 data class RecipeState(
-    val name: String, val servings: String, val leftOut: List<String> = emptyList(), val pageKcal: Double? = null,
-    /** False while the ingredients are looked up. */
-    val ready: Boolean = false,
+    val name: String, val servings: String, val notCounted: List<String> = emptyList(), val pageKcal: Double? = null,
+    val areIngredientsRead: Boolean = false,
 ) {
     val count: Double? get() = Amounts.parse(servings)?.takeIf { it > 0 }
 }
 
-/** Turns a recipe's list of ingredients into a saved meal, once whoever cooks it has looked it over. */
 class RecipeViewModel(private val app: AppContainer, recipe: Recipe) : ViewModel() {
     val draft = MealDraft(app, inRecipe = true)
-    var state by mutableStateOf(RecipeState(recipe.name, Amounts.format(recipe.servings), pageKcal = recipe.kcalPerServing))
+    var state by mutableStateOf(RecipeState(recipe.name, Amounts.format(recipe.servings), pageKcal = recipe.statedKcalPerServing))
         private set
     private var saved = false
 
@@ -74,7 +71,7 @@ class RecipeViewModel(private val app: AppContainer, recipe: Recipe) : ViewModel
         viewModelScope.launch {
             val read = app.mealReader.readIngredients(recipe.ingredients)
             draft.add(read.items)
-            state = state.copy(leftOut = read.leftOut, ready = true)
+            state = state.copy(notCounted = read.withoutEnergyWorthCounting, areIngredientsRead = true)
         }
     }
 
@@ -91,7 +88,7 @@ class RecipeViewModel(private val app: AppContainer, recipe: Recipe) : ViewModel
         saved = true
         val today = LocalDate.now()
         val now = System.currentTimeMillis()
-        val items = draft.meal.known.mapNotNull { it.toEntry(today, 0, now) }.flatMap { it.toItems() }
+        val items = draft.meal.known.mapNotNull { it.toEntry(today, 0, now) }.flatMap { it.toIngredients() }
         viewModelScope.launch { then(app.savedMeals.save(SavedMealEntity(name = state.name.trim(), servings = state.count ?: 1.0, cookedGrams = null, updatedAt = now), items)) }
     }
 }
@@ -114,7 +111,7 @@ fun RecipeScreen(viewModel: RecipeViewModel, onBack: () -> Unit, onSaved: (Long)
 fun RecipeContent(state: RecipeState, meal: ReadMeal, actions: RecipeActions) = Screen(
     "Recipe", actions.back, Modifier.imePadding(),
     bottom = {
-        if (state.ready) Row(Modifier.padding(horizontal = CardMargin, vertical = 10.dp), Arrangement.spacedBy(10.dp)) {
+        if (state.areIngredientsRead) Row(Modifier.padding(horizontal = CardMargin, vertical = 10.dp), Arrangement.spacedBy(10.dp)) {
             val canSave = state.name.isNotBlank() && state.count != null && meal.known.isNotEmpty()
             SecondaryButton("Save", actions.save, Modifier.weight(1f).asTallAsPrimary(), enabled = canSave)
             PrimaryButton("Save and log", actions.saveAndLog, Modifier.weight(1.4f), enabled = canSave)
@@ -128,9 +125,9 @@ fun RecipeContent(state: RecipeState, meal: ReadMeal, actions: RecipeActions) = 
             if (meal.items.isNotEmpty()) item(key = "title") { SectionTitle("Ingredients", Modifier.padding(top = 8.dp)) }
         },
         below = {
-            if (state.leftOut.isNotEmpty()) item(key = "left out") {
+            if (state.notCounted.isNotEmpty()) item(key = "left out") {
                 Text(
-                    "Not counted, as there's no amount or next to no energy: ${state.leftOut.joinToString(", ")}.",
+                    "Not counted, as there's no amount or next to no energy: ${state.notCounted.joinToString(", ")}.",
                     Modifier.padding(horizontal = PageGutter, vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -151,7 +148,6 @@ private fun Summary(state: RecipeState, meal: ReadMeal, actions: RecipeActions) 
     if (state.pageKcal != null) Text("The recipe itself says ${energy(state.pageKcal)}.", style = MaterialTheme.typography.bodyMedium, color = muted)
 }
 
-/** Takes a link to a recipe, or its ingredients as text. */
 @Composable
 fun ColumnScope.RecipeInput(onLink: (SharedLink) -> Unit, onRecipe: (Recipe) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }

@@ -50,7 +50,6 @@ class LibraryViewModel(private val app: AppContainer) : ViewModel() {
     val state: StateFlow<LibraryState?> = combine(app.savedMeals.observe(), app.foods.observeOwn(), ::LibraryState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Logs the usual amount, or one serving of a meal that is new. */
     fun log(food: Food) {
         viewModelScope.launch { TargetWriter(app).add(app.mealReader.portion(food, SaidFood(food.name), null), Target.today()) }
     }

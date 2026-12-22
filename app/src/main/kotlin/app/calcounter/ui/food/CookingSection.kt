@@ -75,11 +75,10 @@ data class CookingActions(
 private const val METHODS_SHOWN = 5
 private const val SAUCES_SHOWN = 4
 
-/** How the food was cooked, with the oil, seasoning, butter and sauces that went with it. */
 @Composable
 fun CookingSection(state: PortionState, actions: CookingActions) {
     val choices = state.cooking ?: return
-    val cooking = state.cooked ?: Cooking()
+    val cooking = state.cookingOfThisAmount ?: Cooking()
     val method = cooking.method
     var changing by remember { mutableStateOf<Addition?>(null) }
     var pickingSauce by rememberSaveable { mutableStateOf(false) }
@@ -96,7 +95,7 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
         if (method != null) {
             Group {
                 Tip(method.how)
-                choices.type.done?.let { Tip(it) }
+                choices.type.whenReady?.let { Tip(it) }
             }
             if (CookingGuide.includesFat(state.state)) {
                 Tip("The values for “${state.state.label.orEmpty().lowercaseFirst()}” already include the fat, so none is added.")
@@ -104,10 +103,10 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
                 Fats(choices, cooking, method, actions)
             }
         }
-        val rows = rows(choices, cooking)
-        if (rows.isNotEmpty()) Column { rows.forEach { row -> AdditionRow(row, onChange = actions.set, onType = { changing = row }) } }
-        if (method?.isPan == true && choices.type.steams) SplashSwitch(cooking.splash, actions.setSplash)
-        if (method?.isPan == true && choices.type.bastes) {
+        val additions = additionRows(choices, cooking)
+        if (additions.isNotEmpty()) Column { additions.forEach { row -> AdditionRow(row, onChange = actions.set, onType = { changing = row }) } }
+        if (method?.isPan == true && choices.type.finishesWithSplash) SplashSwitch(cooking.splash, actions.setSplash)
+        if (method?.isPan == true && choices.type.suitsBasting) {
             if (cooking.find(AdditionRole.Baste) != null) Tip(CookingGuide.BASTE) else Basting(choices, actions.set)
         }
         Sauces(choices, cooking, actions.set) { pickingSauce = true }
@@ -122,7 +121,7 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
         val known = CookingGuide.sauces.mapNotNull { choices.pantry[it] }
         SauceSheet(known, actions.findSauces, onDismiss = { pickingSauce = false }) { food ->
             pickingSauce = false
-            actions.set(food.asAddition(AdditionRole.Sauce, CookingGuide.sauceGrams(food)))
+            actions.set(food.asAddition(AdditionRole.Sauce, CookingGuide.usualHelping(food)))
         }
     }
 }
@@ -146,49 +145,43 @@ private fun Question(text: String, options: @Composable FlowRowScope.() -> Unit)
     Chips(options)
 }
 
-/** Sits among the chips and opens the rest of them. */
-@Composable
-private fun MoreLink(text: String, onClick: () -> Unit) = TextAction(text, onClick)
-
 @Composable
 private fun Methods(state: PortionState, choices: CookingChoices, selected: CookingMethod?, onSelect: (CookingMethod) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
-    val methods = remember(choices.type, choices.past, state.state) { CookingGuide.methods(choices.type, state.state, choices.past) }
-    // The chosen one stays in sight even when it isn't among the likely ones.
-    val likely = methods.take(METHODS_SHOWN).let { if (selected == null || selected in it) it else it + selected }
+    val methods = remember(choices.type, choices.pastNewestFirst, state.state) { CookingGuide.methods(choices.type, state.state, choices.pastNewestFirst) }
+    val likelyAndSelected = methods.take(METHODS_SHOWN).let { if (selected == null || selected in it) it else it + selected }
     Chips {
-        (if (all) methods else likely).forEach { method ->
+        (if (all) methods else likelyAndSelected).forEach { method ->
             val note = when {
                 method != methods.first() -> null
-                choices.past.any { it.cooking.method == method } -> "usual"
+                choices.pastNewestFirst.any { it.cooking.method == method } -> "usual"
                 method == choices.type.methods.first() -> "best"
                 else -> null
             }
             ChoiceChip(method.label, method == selected, { onSelect(method) }, note)
         }
-        if (!all && methods.size > likely.size) MoreLink("More ways") { all = true }
+        if (!all && methods.size > likelyAndSelected.size) TextAction("More ways", { all = true })
     }
 }
 
-/** Oil, butter or nothing. */
 @Composable
 private fun Fats(choices: CookingChoices, cooking: Cooking, method: CookingMethod, actions: CookingActions) {
     var menu by remember { mutableStateOf(false) }
     val chosen = cooking.find(AdditionRole.Fat)
-    val shown = (CookingGuide.fats.take(2) + method.fat + listOfNotNull(chosen?.key)).distinct().mapNotNull { choices.pantry[it] }
+    val shown = (CookingGuide.fats.take(2) + method.usualFat + listOfNotNull(chosen?.key)).distinct().mapNotNull { choices.pantry[it] }
     val others = CookingGuide.fats.mapNotNull { choices.pantry[it] }.filter { it !in shown }
     Question("What did you cook it in?") {
         shown.forEach { fat -> ChoiceChip(fat.name, fat.key == chosen?.key, { actions.setFat(fat) }) }
         ChoiceChip("Nothing", chosen == null, actions.removeFat)
         if (others.isNotEmpty()) Box {
-            MoreLink("Other") { menu = true }
+            TextAction("Other", { menu = true })
             Menu(menu, { menu = false }) { others.forEach { fat -> MenuItem(fat.name, { menu = false; actions.setFat(fat) }) } }
         }
     }
 }
 
-/** What was added, with salt and pepper always there once a method is chosen so they can be brought back from none. */
-private fun rows(choices: CookingChoices, cooking: Cooking): List<Addition> {
+/** Salt and pepper are always there once a method is chosen, so that they can be brought back from none. */
+private fun additionRows(choices: CookingChoices, cooking: Cooking): List<Addition> {
     val seasoning = if (cooking.method == null) emptyList() else listOf(AdditionRole.Salt to CookingGuide.SALT, AdditionRole.Pepper to CookingGuide.PEPPER)
         .filter { (role, _) -> cooking.find(role) == null }
         .mapNotNull { (role, key) -> choices.pantry[key]?.asAddition(role, 0.0) }
@@ -242,7 +235,7 @@ private fun Basting(choices: CookingChoices, onAdd: (Addition) -> Unit) {
     val butter = choices.pantry[CookingGuide.BUTTER] ?: return
     Question("Butter for basting?") {
         ChoiceChip("None", true, {})
-        CookingGuide.basting.forEach { grams -> ChoiceChip("${Amounts.format(grams)} g", false, { onAdd(butter.asAddition(AdditionRole.Baste, grams)) }) }
+        CookingGuide.bastingButterGrams.forEach { grams -> ChoiceChip("${Amounts.format(grams)} g", false, { onAdd(butter.asAddition(AdditionRole.Baste, grams)) }) }
     }
 }
 
@@ -250,14 +243,13 @@ private fun Basting(choices: CookingChoices, onAdd: (Addition) -> Unit) {
 private fun Sauces(choices: CookingChoices, cooking: Cooking, onAdd: (Addition) -> Unit, onOther: () -> Unit) {
     val added = cooking.additions.map { it.key }.toSet()
     Question(if (cooking.find(AdditionRole.Sauce) == null) "Any sauce?" else "Another sauce?") {
-        choices.sauces.filter { it.key !in added }.take(SAUCES_SHOWN).forEach { sauce ->
+        choices.saucesUsedBeforeFirst.filter { it.key !in added }.take(SAUCES_SHOWN).forEach { sauce ->
             ChoiceChip(sauce.name, false, { onAdd(sauce) }, "${Amounts.format(sauce.grams)} g")
         }
-        MoreLink("Other sauce", onOther)
+        TextAction("Other sauce", onOther)
     }
 }
 
-/** Amounts people know by sight, for when nothing was weighed. */
 private val AdditionRole.byEye: List<Pair<String, Double>>
     get() = when (this) {
         AdditionRole.Fat -> listOf("Spray" to 1.0, "Teaspoon" to 4.5, "Tablespoon" to 14.0)
@@ -279,7 +271,6 @@ private fun AmountDialog(addition: Addition, onDismiss: () -> Unit, onSave: (Dou
     }
 }
 
-/** The usual sauces, or anything in the food search. */
 @Composable
 private fun SauceSheet(known: List<Food>, find: suspend (String) -> List<Food>, onDismiss: () -> Unit, onPick: (Food) -> Unit) = BottomSheet(onDismiss) {
     var query by rememberSaveable { mutableStateOf("") }

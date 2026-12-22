@@ -23,9 +23,8 @@ class CookingTest {
     private fun plan(method: CookingMethod, grams: Double, type: CookedAs = CookedAs.Poultry, state: FoodState = raw, past: List<CookingPlan> = emptyList()) =
         CookingGuide.plan(type, method, state, CookingGuide.uncookedGrams(state, grams), past, pantry)
 
-    /** What the user would see for [grams] of food. */
     private fun suggest(role: AdditionRole, method: CookingMethod, grams: Double, type: CookedAs = CookedAs.Poultry, state: FoodState = raw) =
-        plan(method, grams, type, state).let { it.at(it.raw).find(role)?.grams } ?: 0.0
+        plan(method, grams, type, state).let { it.at(it.rawGrams).find(role)?.grams } ?: 0.0
 
     @Test
     fun `a chicken breast in a steel pan`() {
@@ -112,7 +111,7 @@ class CookingTest {
                 val fat = CookingGuide.suggest(AdditionRole.Fat, type, method, raw, 150.0)
                 assertTrue(fat in 0.0..15.0, "$type $method $fat")
             }
-            if (type.steams || type.bastes) assertTrue(type.methods.any { it.isPan }, type.name)
+            if (type.finishesWithSplash || type.suitsBasting) assertTrue(type.methods.any { it.isPan }, type.name)
         }
         assertEquals(CookingMethod.entries.size, CookingMethod.entries.map { it.id }.toSet().size)
     }

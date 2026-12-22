@@ -28,12 +28,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** What still fits a meal, worked out from a real diary. */
 @RunWith(RobolectricTestRunner::class)
 class FitTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val database = DiaryDatabase.create(RuntimeEnvironment.getApplication(), name = null)
+    private val database = DiaryDatabase.create(RuntimeEnvironment.getApplication(), fileOrNullForMemory = null)
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
     private val saved = SavedMealRepository(database.savedMeals())
     private val foods = FoodRepository(database, FoodCatalog { File("src/main/assets/foods.db") }, OpenFoodFacts(OkHttpClient()), saved)
@@ -65,23 +64,22 @@ class FitTest {
         eat("Dinner", today.minusDays(3), "chicken-breast-skinless" to 150.0, "white-rice-basmati" to 80.0)
         eat("Lunch", today, "white-bread-sliced" to 500.0)
         val dinner = fits("Dinner")
-        assertEquals(dinner.left, dinner.budget, "nothing else is still to come at seven in the evening")
-        assertTrue(dinner.meals.all { it.kcal <= dinner.budget * 1.05 })
-        assertEquals(listOf(today.minusDays(1)), dinner.meals.map { it.date }, "the same dinner is offered once, as it was the last time")
-        assertTrue(dinner.protein > 50)
-        assertEquals("chicken-breast-skinless", keys(dinner.foods).first(), "it was had twice and has the protein")
+        assertEquals(dinner.kcalLeftToday, dinner.budget, "nothing else is still to come at seven in the evening")
+        assertTrue(dinner.sameMealBefore.all { it.kcal <= dinner.budget * 1.05 })
+        assertEquals(listOf(today.minusDays(1)), dinner.sameMealBefore.map { it.date }, "the same dinner is offered once, as it was the last time")
+        assertTrue(dinner.missingProtein > 50)
+        assertEquals("chicken-breast-skinless", keys(dinner.usualFoods).first(), "it was had twice and has the protein")
     }
 
     @Test
     fun `meals to come are kept in mind, and once eaten they aren't`() = runBlocking {
         hour = 12
         val before = fits("Lunch")
-        assertEquals(listOf("Snacks", "Dinner"), before.waiting.map { it.name })
-        assertTrue(before.budget < before.left / 2)
+        assertEquals(listOf("Snacks", "Dinner"), before.mealsToCome.map { it.name })
+        assertTrue(before.budget < before.kcalLeftToday / 2)
         eat("Dinner", today, "tofu" to 100.0)
-        assertEquals(listOf("Snacks"), fits("Lunch").waiting.map { it.name })
-        // Tomorrow, everything is still to come.
-        assertEquals(3, fits("Dinner", today.plusDays(1)).waiting.size)
+        assertEquals(listOf("Snacks"), fits("Lunch").mealsToCome.map { it.name })
+        assertEquals(3, fits("Dinner", today.plusDays(1)).mealsToCome.size)
     }
 
     @Test
@@ -90,24 +88,23 @@ class FitTest {
         val evening = fits("Snacks")
         assertTrue(evening.isUsedUp)
         assertTrue(evening.ideas.isNotEmpty() && evening.ideas.all { it.nutrients.kcal <= 105 })
-        // The day of the week and exercise can both make more room.
         settings.update { it.copy(otherDays = setOf(today.dayOfWeek), otherDaysKcal = 4000) }
         assertFalse(fits("Snacks").isUsedUp)
-        assertTrue(fits("Snacks", today.plusDays(1)).left <= 2000)
-        assertEquals(4000 - 2496.0, finder.left(today), 60.0)
+        assertTrue(fits("Snacks", today.plusDays(1)).kcalLeftToday <= 2000)
+        assertEquals(4000 - 2496.0, finder.kcalLeft(today), 60.0)
     }
 
     @Test
     fun `ideas fill in for an empty diary, and what is there already isn't offered again`() = runBlocking {
         val empty = fits("Dinner")
-        assertTrue(empty.meals.isEmpty() && empty.foods.isEmpty())
+        assertTrue(empty.sameMealBefore.isEmpty() && empty.usualFoods.isEmpty())
         assertEquals(empty.ideas.size, empty.ideas.distinctBy { it.foodKey }.size)
         assertTrue(empty.ideas.first().nutrients.protein > 20, "protein is missing, so it comes first")
         eat("Dinner", today, empty.ideas.first().foodKey.removePrefix("cofid:") to 150.0)
         eat("Dinner", today.minusDays(1), "butter" to 20.0, "banana" to 100.0)
         val after = fits("Dinner")
         assertFalse(empty.ideas.first().foodKey in after.ideas.map { it.foodKey })
-        assertEquals(listOf("banana"), keys(after.foods), "butter isn't something to eat by itself")
-        assertTrue(after.meals.isEmpty(), "dinner has begun, so another whole one isn't offered")
+        assertEquals(listOf("banana"), keys(after.usualFoods), "butter isn't something to eat by itself")
+        assertTrue(after.sameMealBefore.isEmpty(), "dinner has begun, so another whole one isn't offered")
     }
 }

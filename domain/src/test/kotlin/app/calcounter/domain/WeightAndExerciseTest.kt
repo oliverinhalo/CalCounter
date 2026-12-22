@@ -28,9 +28,9 @@ class WeightAndExerciseTest {
 
     @Test
     fun `a change in stones is given in pounds until it is a stone`() {
-        assertEquals("0.6 kg", WeightUnit.Kilograms.change(-0.6))
-        assertEquals("1.3 lb", WeightUnit.Stones.change(-0.6))
-        assertEquals("1 st 1.4 lb", WeightUnit.Stones.change(7.0))
+        assertEquals("0.6 kg", WeightUnit.Kilograms.changeWithoutSign(-0.6))
+        assertEquals("1.3 lb", WeightUnit.Stones.changeWithoutSign(-0.6))
+        assertEquals("1 st 1.4 lb", WeightUnit.Stones.changeWithoutSign(7.0))
     }
 
     @Test
@@ -88,11 +88,11 @@ class WeightAndExerciseTest {
 
     @Test
     fun `too little to go on says how much is missing`() {
-        assertEquals(EnergyNeed.NotYet(weighIns = 8, loggedDays = 14), EnergyNeed.measure(emptyList(), emptyMap(), today))
+        assertEquals(EnergyNeed.NotYet(moreWeighIns = 8, moreLoggedDays = 14), EnergyNeed.measure(emptyList(), emptyMap(), today))
         val week = EnergyNeed.measure(weighIns(0.0, 0.0, 21..28), eaten(2000.0, 21..28), today)
-        assertEquals(EnergyNeed.NotYet(weighIns = 1, loggedDays = 7), week)
+        assertEquals(EnergyNeed.NotYet(moreWeighIns = 1, moreLoggedDays = 7), week)
         val unlogged = EnergyNeed.measure(weighIns(0.0, 0.0), eaten(2000.0, 0..9), today)
-        assertEquals(EnergyNeed.NotYet(weighIns = 0, loggedDays = 11), unlogged)
+        assertEquals(EnergyNeed.NotYet(moreWeighIns = 0, moreLoggedDays = 11), unlogged)
     }
 
     @Test
@@ -103,10 +103,10 @@ class WeightAndExerciseTest {
 
     @Test
     fun `goals from a measured need`() {
-        val goals = GoalCalculator.suggest(need = 2350.0, weightKg = 80.0, pace = Pace.Lose)
+        val goals = GoalCalculator.suggest(burnedInADay = 2350.0, weightKg = 80.0, pace = Pace.Lose)
         assertEquals(1800, goals.kcal)
         assertEquals(144, goals.protein)
-        assertEquals(1200, GoalCalculator.suggest(need = 1500.0, weightKg = 50.0, pace = Pace.LoseFaster).kcal)
+        assertEquals(1200, GoalCalculator.suggest(burnedInADay = 1500.0, weightKg = 50.0, pace = Pace.LoseFaster).kcal)
     }
 
     @Test

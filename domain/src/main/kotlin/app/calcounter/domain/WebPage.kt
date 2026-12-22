@@ -7,14 +7,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** What the in-app browser read from a shop's or a recipe's page. */
 data class WebPage(val title: String?, val text: String, val jsonLd: List<String>) {
-    /** Everything the page describes for search engines, however deeply it is nested. */
+    /** What the page describes for search engines, however deeply it is nested. */
     internal fun structuredData(): List<JsonObject> =
         jsonLd.mapNotNull { runCatching { json.parseToJsonElement(it) }.getOrNull() }.flatMap(::objects)
 
-    /** Whether the page says it is about a [type], such as "Product". */
-    fun isOf(type: String): Boolean = structuredData().any { it.isType(type) }
+    fun isAbout(type: String): Boolean = structuredData().any { it.isType(type) }
 
     private companion object {
         val json = Json { isLenient = true; ignoreUnknownKeys = true }
@@ -29,7 +27,7 @@ data class WebPage(val title: String?, val text: String, val jsonLd: List<String
 
 internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-/** All texts under [key], which pages write either as one or as a list. */
+/** Pages write either one text or a list of them. */
 internal fun JsonObject.strings(key: String): List<String> = when (val value = this[key]) {
     is JsonPrimitive -> listOfNotNull(value.contentOrNull)
     is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }

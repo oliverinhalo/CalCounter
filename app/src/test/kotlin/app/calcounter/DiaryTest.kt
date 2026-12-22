@@ -7,7 +7,7 @@ import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
 import app.calcounter.data.Portion
 import app.calcounter.data.SavedMealRepository
-import app.calcounter.data.SavedMealRepository.Companion.toItems
+import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.MealKind
@@ -18,7 +18,16 @@ import app.calcounter.data.photo.ClaudeEstimator
 import app.calcounter.data.photo.EstimateException
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.data.remote.Updates
+import app.calcounter.data.settings.ClaudeModel
+import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.ExtraNutrient
+import app.calcounter.data.settings.PhotoEngine
+import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.data.settings.ThemeMode
+import app.calcounter.data.settings.Tracker
+import app.calcounter.data.settings.ViewStyle
+import app.calcounter.domain.Activity
 import app.calcounter.domain.Addition
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -29,9 +38,13 @@ import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasurePrecision
 import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Pace
+import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.cookingText
 import java.io.File
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,6 +58,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import org.junit.Rule
@@ -58,7 +73,7 @@ class DiaryTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val context = RuntimeEnvironment.getApplication()
-    private val database = DiaryDatabase.create(context, name = null)
+    private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
     private val diary by lazy { DiaryRepository(database, HealthSync(context, database, settings), onChanged = {}) }
     private val meals = SavedMealRepository(database.savedMeals())
@@ -110,16 +125,34 @@ class DiaryTest {
     fun `deleting a meal moves its food to the nearest one`() = runBlocking {
         val snacks = diary.meals().first { it.kind == MealKind.Snack }
         diary.add(portion(100.0).toEntry(today, snacks.id))
-        diary.deleteMeal(snacks)
+        diary.deleteMealMovingItsEntries(snacks)
         val entry = diary.observeDay(today).first().single()
         assertEquals("Lunch", diary.meals().first { it.id == entry.mealId }.name)
+    }
+
+    @Test
+    fun `every setting is still there the next time the app opens`() = runBlocking {
+        val changed = Settings(
+            setupDone = true, goalKcal = 1850, goalProtein = 120, goalCarbs = 200, goalFat = 60, otherDays = setOf(DayOfWeek.SATURDAY), otherDaysKcal = 2300,
+            energyUnit = EnergyUnit.Kj, theme = ThemeMode.Dark, view = ViewStyle.Minimal, wallpaperColours = true, showRemaining = false,
+            extraNutrients = setOf(ExtraNutrient.Salt), preferredState = StateKind.Cooked, suggestFoods = false, remindAbout = setOf(2, 4), remindedUntil = 1,
+            voiceReply = false, photoEngine = PhotoEngine.Claude, claudeModel = ClaudeModel.Haiku, plateCm = 25, trackers = setOf(Tracker.Water), waterGoalMl = 2500,
+            glassMl = 300, weightUnit = WeightUnit.Stones, goalWeightKg = 70.5, exerciseCounts = true, sex = Sex.Female, birthYear = 1990, heightCm = 171.5,
+            activity = Activity.entries.last(), pace = Pace.entries.first(), healthSync = true, healthBody = true, healthExercise = true, lastHealthRead = 2,
+            checkUpdates = false, lastUpdateCheck = 3,
+        )
+        val everything = Json { encodeDefaults = true }
+        val untouched = everything.encodeToJsonElement(Settings()).jsonObject
+        assertEquals(emptyList(), everything.encodeToJsonElement(changed).jsonObject.filter { (name, value) -> value == untouched[name] }.keys.toList(), "Not covered here yet")
+        settings.update { changed }
+        assertEquals(changed, settings.current())
     }
 
     @Test
     fun `copying a day leaves the original alone`() = runBlocking {
         diary.add(portion(100.0).toEntry(today, 1))
         diary.add(portion(200.0).toEntry(today, 2))
-        assertEquals(1, diary.copy(today, today.plusDays(1), mealId = 2).size)
+        assertEquals(1, diary.copyDay(today, today.plusDays(1), onlyMealId = 2).size)
         assertEquals(2, diary.observeDay(today).first().size)
         assertEquals(200.0, diary.observeDay(today.plusDays(1)).first().single().grams)
     }
@@ -139,7 +172,7 @@ class DiaryTest {
 
     @Test
     fun `a weighed pot spreads its energy over the cooked weight`() = runBlocking {
-        val items = portion(400.0).toEntry(today, 0).toItems()
+        val items = portion(400.0).toEntry(today, 0).toIngredients()
         val id = meals.save(SavedMealEntity(name = "Curry", servings = 2.0, cookedGrams = 300.0, updatedAt = 0), items)
         val food = assertNotNull(meals.asFood("meal:$id"))
         assertEquals(424.0 / 3, food.defaultState.per100.kcal, 1e-6)
@@ -178,10 +211,10 @@ class DiaryTest {
         assertEquals(212.0 + 89.9, entry.nutrients.kcal, 1e-6)
         assertEquals(212.0, entry.foodNutrients.kcal, 1e-6)
         assertEquals("Stainless steel pan, olive oil 10 g", entry.cookingText())
-        val plan = foods.cookedBefore(CookedAs.Poultry).single()
+        val plan = foods.cookedBeforeNewestFirst(CookedAs.Poultry).single()
         assertEquals(fried.cooking, plan.cooking)
-        assertEquals(200.0, plan.raw)
-        assertTrue(foods.cookedBefore(CookedAs.Fish).isEmpty())
+        assertEquals(200.0, plan.rawGrams)
+        assertTrue(foods.cookedBeforeNewestFirst(CookedAs.Fish).isEmpty())
         assertTrue("\"Stainless steel pan; Splash of water; Olive oil 10 g; Salt 1 g\"" in Backup.csv(listOf(entry), emptyMap()))
     }
 
@@ -215,9 +248,9 @@ class DiaryTest {
         assertEquals(150.0, first.foods.first().entry.grams)
         assertEquals("Medium wrap", first.foods[1].entry.measureLabel)
 
-        predictor.learn(today, 3, listOf(slaw.key))
+        predictor.learnBeforeLogging(today, 3, listOf(slaw.key))
         assertEquals(4, database.suggestions().after(breaded.key).count { it.shown == 1 })
-        predictor.learn(today, 3, listOf(slaw.key))
+        predictor.learnBeforeLogging(today, 3, listOf(slaw.key))
         assertEquals(4, database.suggestions().after(breaded.key).sumOf { it.shown }, "nothing was on screen the second time")
 
         for (back in 1L..5L) {
@@ -225,7 +258,7 @@ class DiaryTest {
             log(slaw, today.minusDays(back), 75.0)
         }
         val learned = assertNotNull(suggest()).foods.first()
-        assertEquals("Coleslaw" to 5, learned.entry.name to learned.timesTogether)
+        assertEquals("Coleslaw" to 5, learned.entry.name to learned.mealsWithBoth)
         assertEquals(75.0, learned.entry.grams, "one tap adds the usual amount")
 
         settings.update { it.copy(suggestFoods = false) }
@@ -266,7 +299,7 @@ class DiaryTest {
         assertEquals("default", request["fallbacks"].toString().trim('"'))
         assertFalse("fallbacks" in ClaudeEstimator.requestBody("claude-haiku-5-5", "", ""))
         assertTrue("json_schema" in request["output_config"]!!.jsonObject["format"].toString())
-        val item = """{"name":"rice","search_term":"white rice","cooked":true,"grams_low":120,"grams":150,"grams_high":190,"kcal_per_100g":130,"protein_per_100g":2.6,"carbs_per_100g":28,"fat_per_100g":0.3}"""
+        val item = """{"name":"rice","on_pack":"","number":0,"cooked":true,"grams_low":120,"grams":150,"grams_high":190,"kcal_per_100g":130,"protein_per_100g":2.6,"carbs_per_100g":28,"fat_per_100g":0.3}"""
         fun reply(stop: String, text: String) = """{"stop_reason":"$stop","content":[{"type":"thinking","thinking":""},{"type":"text","text":${kotlinx.serialization.json.JsonPrimitive(text)}}]}"""
         assertEquals(150.0, ClaudeEstimator.readReply(reply("end_turn", """{"items":[$item]}""")).single().grams)
         assertFailsWith<EstimateException> { ClaudeEstimator.readReply(reply("refusal", "")) }

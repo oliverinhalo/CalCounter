@@ -27,8 +27,8 @@ class RecipeTest {
         assertEquals(6.0, recipe(""","recipeYield":"Serves 6-8"""")?.servings)
         assertEquals(12.0, recipe(""","recipeYield":12""")?.servings)
         assertEquals(1.0, recipe("")?.servings)
-        assertEquals(500.0, recipe(""","nutrition":{"calories":"2092 kJ"}""")?.kcalPerServing)
-        assertNull(recipe("")?.kcalPerServing)
+        assertEquals(500.0, recipe(""","nutrition":{"calories":"2092 kJ"}""")?.statedKcalPerServing)
+        assertNull(recipe("")?.statedKcalPerServing)
     }
 
     @Test
@@ -45,7 +45,7 @@ class RecipeTest {
             amount.grams != null -> "${Amounts.format(amount.grams)} g"
             else -> listOfNotNull(amount.number?.let(Amounts::format), amount.size, amount.unit).joinToString(" ")
         }
-        "$much ${names.last()}"
+        "$much ${namesMostExactFirst.last()}"
     }
 
     private fun check(vararg expected: Pair<String, String>) = assertEquals(emptyList(), expected.mapNotNull { (line, wanted) -> read(line).takeIf { it != wanted }?.let { "$line: $it" } })
@@ -105,13 +105,13 @@ class RecipeTest {
     @Test
     fun `flavourings and open amounts aren't counted`() {
         val lines = listOf("500ml boiling water", "2 tbsp cold water", "1 tsp vanilla extract", "2 bay leaves", "handful fresh parsley leaves", "salt, to taste", "pinch of sugar", "2 tbsp olive oil", "200ml coconut water", "160g tuna in spring water")
-        assertEquals(listOf("2 tbsp olive oil", "200ml coconut water", "160g tuna in spring water"), lines.filter { IngredientText.read(it)!!.counts })
+        assertEquals(listOf("2 tbsp olive oil", "200ml coconut water", "160g tuna in spring water"), lines.filter { IngredientText.read(it)!!.hasEnergyWorthCounting })
     }
 
     @Test
     fun `a food is looked up by its exact name first`() {
-        assertEquals(listOf("finely chopped red onion", "chopped red onion", "red onion"), IngredientText.read("1 finely chopped red onion")?.names)
-        assertEquals("vegetable oil", IngredientText.read("2 tbsp vegetable or sunflower oil")?.names?.first())
+        assertEquals(listOf("finely chopped red onion", "chopped red onion", "red onion"), IngredientText.read("1 finely chopped red onion")?.namesMostExactFirst)
+        assertEquals("vegetable oil", IngredientText.read("2 tbsp vegetable or sunflower oil")?.namesMostExactFirst?.first())
     }
 
     @Test
@@ -125,7 +125,7 @@ class RecipeTest {
         assertEquals(listOf("2 eggs", "50g butter"), RecipeTextParser.parse("2 eggs\n50g butter\nhttps://example.com/omelette")?.ingredients)
         assertNull(RecipeTextParser.parse("Easy omelette https://example.com/omelette"))
         assertNull(RecipeTextParser.parse("Easy omelette\nBy the test kitchen\nServes 2\nhttps://example.com/omelette"))
-        assertEquals(listOf(true, true, false), listOf("Eggs\nServes 2", "Ingredients:\n2 eggs", "2 eggs\n1 banana\nserved with toast").map(RecipeTextParser::isRecipe))
+        assertEquals(listOf(true, true, false), listOf("Eggs\nServes 2", "Ingredients:\n2 eggs", "2 eggs\n1 banana\nserved with toast").map(RecipeTextParser::looksLikeRecipe))
     }
 
     @Test

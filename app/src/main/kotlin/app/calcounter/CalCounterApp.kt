@@ -18,8 +18,12 @@ class CalCounterApp : Application() {
         container.scope.launch {
             container.settings.settings.map { listOf(it.goals, it.otherDays, it.otherDaysKcal, it.exerciseCounts, it.energyUnit, it.view, it.wallpaperColours) }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@CalCounterApp) }
         }
-        container.scope.launch { container.reminders.keepUp() }
-        // Picks up anything a previous run couldn't write, including days that were still in the future.
-        container.scope.launch { if (container.settings.current().let { it.isOn(HealthLink.Meals) || it.isOn(HealthLink.Body) }) container.healthSync.schedule() }
+        container.scope.launch { container.reminders.keepAlarmInStep() }
+        container.scope.launch { writeHealthLeftFromEarlierRuns() }
+    }
+
+    private suspend fun writeHealthLeftFromEarlierRuns() {
+        val settings = container.settings.current()
+        if (settings.isOn(HealthLink.Meals) || settings.isOn(HealthLink.Body)) container.healthSync.schedule()
     }
 }

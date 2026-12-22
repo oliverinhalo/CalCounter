@@ -31,12 +31,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Reminders about meals, with a clock of their own. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class RemindersTest {
     private val context = RuntimeEnvironment.getApplication()
-    private val app = AppContainer(context, DiaryDatabase.create(context, name = null), FoodCatalog { File("src/main/assets/foods.db") })
+    private val app = AppContainer(context, DiaryDatabase.create(context, fileOrNullForMemory = null), FoodCatalog { File("src/main/assets/foods.db") })
     private val today: LocalDate = LocalDate.of(2026, 12, 22)
     private var now = today.atTime(8, 0)
     private val reminders = MealReminders(app) { now }
@@ -65,7 +64,7 @@ class RemindersTest {
 
     private fun check(hour: Int, minute: Int = 0) = runBlocking {
         now = today.atTime(hour, minute)
-        reminders.check()
+        reminders.askAboutWhatIsDue()
     }
 
     private suspend fun diary(): List<DiaryEntryEntity> = app.diary.observeDay(today).first()
@@ -98,14 +97,14 @@ class RemindersTest {
     fun `adding from the reminder logs the meal once, and can be undone`() = runBlocking {
         breakfastsBefore()
         check(9)
-        reminders.add(slot("Breakfast"), today)
+        reminders.logOffered(slot("Breakfast"), today)
         assertEquals(listOf("Porridge", "Banana", "Coffee, white"), diary().map { it.name })
         val added = shown().single()
         assertEquals("Added usual breakfast", added.title)
         assertEquals("300 kcal, 1,700 kcal left today", added.text)
         assertEquals(listOf("Undo"), added.buttons)
 
-        reminders.add(slot("Breakfast"), today)
+        reminders.logOffered(slot("Breakfast"), today)
         assertEquals(3, diary().size, "a second tap changes nothing")
 
         reminders.undo(slot("Breakfast"), today, diary().map { it.id })
@@ -126,14 +125,14 @@ class RemindersTest {
     fun `logging the meal in the app takes the reminder away`() = runBlocking {
         val breakfast = app.diary.meals().first { it.name == "Breakfast" }
         now = today.atStartOfDay().plusMinutes(breakfast.minuteOfDay + 61L)
-        reminders.check()
+        reminders.askAboutWhatIsDue()
         assertEquals("Tap to add what you had.", shown().single().text)
         assertEquals(listOf("Scan"), shown().single().buttons, "there is nothing to offer yet")
         eat("Lunch", now, "Soup")
-        reminders.onDiaryChanged()
+        reminders.removeThoseAboutLoggedMeals()
         assertEquals(1, shown().size)
         eat("Breakfast", now, "Toast")
-        reminders.onDiaryChanged()
+        reminders.removeThoseAboutLoggedMeals()
         assertEquals(emptyList(), shown())
     }
 
@@ -149,7 +148,7 @@ class RemindersTest {
     fun `no alarm without reminders`() = runBlocking {
         check(8)
         assertNotNull(nextAlarm())
-        app.settings.update { it.remindingAbout(emptySet()) }
+        app.settings.update { it.remindingFromNowOn(emptySet()) }
         check(8, 1)
         assertNull(nextAlarm())
         assertTrue(shown().isEmpty())

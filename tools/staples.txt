@@ -258,7 +258,7 @@ Potato crisps | ready salted walkers | As eaten=~Potato crisps, fried in sunflow
 Digestive biscuits | mcvities biscuit | As eaten=~Biscuits, digestive, plain | Biscuit=15
 Plain flour | white wheat | As eaten=11-886 |
 Self-raising flour | white wheat | As eaten=11-888 |
-Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Square=5; Small bar=45
+Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Small bar=45; Square=5
 Dark chocolate | plain | As eaten=17-491 | Square=8
 
 # Drinks
@@ -433,7 +433,7 @@ Oatcakes | nairns cracker | As eaten=11-823 | Oatcake=10
 Popcorn, salted | cinema | As eaten=17-692 | Small bag=17; Large handful=10; Cinema medium=90
 Popcorn, sweet | toffee caramel cinema butterkist | As eaten=17-691 | Small bag=25; Cinema medium=110
 Tortilla chips | nachos doritos | As eaten=17-644 | Chip=3; Handful=20; Small bag=30
-White chocolate | milkybar buttons | As eaten=17-091 | Square=5; Small bar=45
+White chocolate | milkybar buttons | As eaten=17-091 | Small bar=45; Square=5
 Chocolate wafer biscuit, Kit Kat type | kit kat kitkat blue riband | As eaten=11-812 | Two fingers=21; Four fingers=42
 Chocolate caramel bar, Mars type | mars bar | As eaten=17-668 | Fun size=18; Bar=51
 Toffees | sweets chewy | As eaten=17-646 | Toffee=8

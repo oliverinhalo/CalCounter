@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 
 enum class Basis { Per100, PerServing }
 
-/** A food being typed in or checked. Fields hold text exactly as typed, so nothing is lost while editing. */
+/** Fields hold the text exactly as typed, so that nothing is lost while editing. */
 @Serializable
 data class FoodDraft(
     val key: String? = null,
@@ -35,7 +35,6 @@ data class FoodDraft(
     val packGrams: String = "",
     val fromLabel: Boolean = false,
 ) {
-    /** Values as typed, or null while one of the four required ones is missing. */
     private val typed: Nutrients?
         get() = Nutrients(
             kcal = number(kcal) ?: return null, protein = number(protein) ?: return null,
@@ -49,8 +48,7 @@ data class FoodDraft(
             Basis.PerServing -> Amounts.parse(servingGrams)?.let { serving -> typed?.times(100 / serving) }
         }
 
-    /** What stops the food being saved, in the order the user should fix it. */
-    val problem: String?
+    val firstProblem: String?
         get() {
             if (name.isBlank()) return "Give it a name"
             if (basis == Basis.PerServing && Amounts.parse(servingGrams) == null) return "Enter how much a serving weighs"
@@ -60,17 +58,17 @@ data class FoodDraft(
             return null
         }
 
-    /** Something that looks like a typing or reading mistake but may be right, as with alcohol or sweeteners. */
+    /** May be right after all, as with alcohol or sweeteners. */
     val warning: String?
         get() {
             val values = per100 ?: return null
-            if (values.isConsistent()) return null
+            if (values.energyMatchesMacros()) return null
             return "Fat, carbohydrate and protein suggest about ${Amounts.wholeNumber(values.energyFromMacros)} kcal per 100 g, not " +
                 "${Amounts.wholeNumber(values.kcal)}. Check for a misread number."
         }
 
     fun toFood(newId: () -> String = { UUID.randomUUID().toString() }): Food? {
-        if (problem != null) return null
+        if (firstProblem != null) return null
         val serving = Amounts.parse(servingGrams)
         return CookingRules.withCookedState(
             Food(
@@ -100,8 +98,7 @@ data class FoodDraft(
         }
     }
 
-    /** Fills in what a label scan or product page gave, keeping anything it didn't. */
-    fun with(reading: LabelReading) = copy(
+    fun filledInFrom(reading: LabelReading) = copy(
         isLiquid = reading.isLiquid || isLiquid,
         kcal = show(reading.kcal).ifEmpty { kcal }, fat = show(reading.fat).ifEmpty { fat }, saturates = show(reading.saturates).ifEmpty { saturates },
         carbs = show(reading.carbs).ifEmpty { carbs }, sugar = show(reading.sugar).ifEmpty { sugar }, fibre = show(reading.fibre).ifEmpty { fibre },

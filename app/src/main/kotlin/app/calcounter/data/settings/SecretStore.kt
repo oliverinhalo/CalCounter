@@ -15,9 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Holds the user's Claude API key, encrypted with a key that never leaves the phone's secure hardware. */
+/** Encrypts with a key that never leaves the phone's secure hardware. */
 class SecretStore(context: Context) {
-    // Kept out of the no-backup-excluded settings file on purpose: ciphertext is useless on another device.
     private val file = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
     private val _hasClaudeKey = MutableStateFlow(file.contains(CLAUDE))
     val hasClaudeKey: StateFlow<Boolean> = _hasClaudeKey.asStateFlow()
@@ -34,14 +33,14 @@ class SecretStore(context: Context) {
         _hasClaudeKey.value = false
     }
 
-    /** @return null when no key is saved or it can no longer be decrypted, for example after a restore. */
-    fun claudeKey(): String? {
+    fun claudeKeyOrNull(): String? {
         val sealed = file.getString(CLAUDE, null)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return null
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, masterKey(), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
             String(cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES))
         } catch (_: GeneralSecurityException) {
+            // As after a move to another phone.
             clearClaudeKey()
             null
         }

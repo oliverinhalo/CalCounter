@@ -124,7 +124,7 @@ import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
 import app.calcounter.ui.foodNames
 import app.calcounter.ui.label
-import app.calcounter.ui.labelInside
+import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.offerTitle
@@ -137,7 +137,6 @@ import app.calcounter.ui.value
 import java.time.LocalDate
 import java.util.Locale
 
-/** What the diary can ask the rest of the app to do. */
 data class DiaryNavigation(
     val add: (date: LocalDate, mealId: Long?, search: Boolean) -> Unit,
     val scan: (LocalDate) -> Unit,
@@ -150,7 +149,7 @@ data class DiaryNavigation(
 fun DiaryScreen(viewModel: DiaryViewModel, navigation: DiaryNavigation) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
-    val offers by viewModel.offers.collectAsStateWithLifecycle()
+    val offers by viewModel.offersForEmptyMeals.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     Box(Modifier.fillMaxSize()) {
         state?.let { DiaryContent(it, viewModel.actions(), navigation, suggestions, offers) }
@@ -178,19 +177,19 @@ data class DiaryActions(
 private fun DiaryViewModel.actions() =
     DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, body.actions())
 
-/** @param initiallyChosen the ids of foods that are selected from the start, for pictures of the screen. */
+/** @param initiallyChosen for pictures of the screen. */
 @Composable
 fun DiaryContent(
     state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null, offers: Map<Long, MealOffer> = emptyMap(), initiallyChosen: List<Long>? = null,
 ) {
     val list = rememberLazyListState()
     val minimal = LocalLook.current.isMinimal
-    // Once the big figure has scrolled away, the bar takes over telling it.
-    val figureEnds = with(LocalDensity.current) { (if (minimal) 64.dp else 130.dp).roundToPx() }
-    val tellsInBar by remember(figureEnds) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > figureEnds } }
+    val bigFigureEnds = with(LocalDensity.current) { (if (minimal) 64.dp else 130.dp).roundToPx() }
+    val tellsInBar by remember(bigFigureEnds) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > bigFigureEnds } }
     var changing by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     val open = { entry: DiaryEntryEntity -> if (entry.isQuick) changing = entry else navigation.edit(entry) }
     var chosen by rememberSaveable(state.date) { mutableStateOf(initiallyChosen) }
+    val isFuture = state.date > state.today
     val selection = chosen?.let { ids -> Selection(state.meals.flatMap { it.entries }.filter { it.id in ids }) { chosen = it } }
     BackHandler(enabled = selection != null) { chosen = null }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -203,8 +202,7 @@ fun DiaryContent(
                     val offer = offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal && selection == null }
                     MealCard(meal, state, actions, open, next, offer, selection, { chosen = listOf(it.id) }) { navigation.add(state.date, meal.slot.id, false) }
                 }
-                // Nobody has weighed themselves tomorrow.
-                if (selection == null && state.date <= state.today && state.settings.trackers.isNotEmpty()) {
+                if (selection == null && !isFuture && state.settings.trackers.isNotEmpty()) {
                     item(key = "body") { TrackerCard(state.date, state.today, state.body, state.settings, actions.body) }
                 }
             }
@@ -277,7 +275,6 @@ fun DayPicker(date: LocalDate, confirm: String, onDismiss: () -> Unit, onPick: (
 
 private const val DAY_MS = 86_400_000L
 
-/** The day's one number and what it means: "1,240" and "kcal left". */
 private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
     val left = goalKcal - total.kcal
     return when {
@@ -329,7 +326,6 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
     }
 }
 
-/** The week as seven small plates whose rims fill up. A tap goes to that day. */
 @Composable
 private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
     val look = LocalLook.current
@@ -460,21 +456,18 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
     }
 }
 
-/** The meal that is likeliest next, logged whole with one tap. */
 @Composable
 fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.foodNames().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
 
-/** One of several meals eaten before, told apart by what was in them. */
 @Composable
-fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foodNames(), offer.date.label(today), offer.date.labelInside(today), onTake)
+fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foodNames(), offer.date.label(today), offer.date.labelInSentence(today), onTake)
 
-/** @param aside [detail] as it reads after the title on the same line. */
 @Composable
-private fun MealRow(offer: MealOffer, title: String, detail: String, aside: String, onTake: () -> Unit) {
+private fun MealRow(offer: MealOffer, title: String, detail: String, detailInSentence: String, onTake: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val add = @Composable { LogButton("Add ${title.lowercaseFirst()}, ${energy(offer.kcal)}", onTake) }
     if (LocalLook.current.isMinimal) {
-        FoodLine(title, pictureOf(title), aside, kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
+        FoodLine(title, pictureOf(title), detailInSentence, kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
         return
     }
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -488,7 +481,6 @@ private fun MealRow(offer: MealOffer, title: String, detail: String, aside: Stri
     }
 }
 
-/** Up to three plates, overlapping. */
 @Composable
 fun PlateStack(names: List<String>, modifier: Modifier = Modifier) {
     val shown = names.take(3)
@@ -497,13 +489,12 @@ fun PlateStack(names: List<String>, modifier: Modifier = Modifier) {
     }
 }
 
-/** The likeliest next foods. A tap adds one, with the usual message to undo it. */
 @Composable
 private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
         Text(
-            "Goes with ${suggestions.after.name.shortName()}", Modifier.padding(horizontal = Gutter),
+            "Goes with ${suggestions.goesWith.name.shortName()}", Modifier.padding(horizontal = Gutter),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
@@ -529,7 +520,6 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
     }
 }
 
-/** Search, scan and photo, always within reach of a thumb. */
 @Composable
 private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onSpeak: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) = FloatingBar(modifier) {
     val colours = MaterialTheme.colorScheme
@@ -547,7 +537,6 @@ private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onSpeak: () -> Unit
     }
 }
 
-/** What floats above the end of the diary. */
 @Composable
 internal fun FloatingBar(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme

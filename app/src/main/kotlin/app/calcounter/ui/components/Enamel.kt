@@ -53,16 +53,13 @@ import app.calcounter.ui.theme.LocalLook
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** How far the page's rounded top reaches over the panel. */
-private val Lip = 24.dp
+private val PageReachOverPanel = 24.dp
 
-/** Margin around cards, which have their own [Gutter] inside. */
 val CardMargin = 12.dp
 
 /**
- * The white flecks of enamelware. They thin out towards the start of the panel, where the words are.
- *
- * Drawn from a fixed seed, so the pattern stays the same from one frame and one visit to the next.
+ * The flecks thin out towards the start of the panel, where the words are. A fixed seed keeps the pattern the same from one
+ * frame and one visit to the next.
  */
 private fun Modifier.flecked(colour: Color): Modifier = drawWithCache {
     val random = Random(11)
@@ -82,25 +79,21 @@ private fun Modifier.flecked(colour: Color): Modifier = drawWithCache {
     }
 }
 
-/**
- * The cobalt panel along the top of a screen, reaching behind the clock. A plain header in the minimal view.
- *
- * @param endsInLip draws the page's rounded top edge over the bottom, for a panel that scrolls together with the page.
- */
+/** @param endsInLip draws the page's rounded top edge over the bottom, for a panel that scrolls together with the page. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, endsInLip: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
     val enamel = if (look.isMinimal) Modifier else Modifier.flecked(look.onPanel).then(if (endsInLip) Modifier.lip(MaterialTheme.colorScheme.background) else Modifier)
     CompositionLocalProvider(LocalContentColor provides look.onPanel) {
-        Column(modifier.then(if (endsInLip && !look.isMinimal) Modifier.reachDown(Lip) else Modifier).fillMaxWidth().background(look.panel).then(enamel)) {
+        Column(modifier.then(if (endsInLip && !look.isMinimal) Modifier.reachUnderNext(PageReachOverPanel) else Modifier).fillMaxWidth().background(look.panel).then(enamel)) {
             content()
-            if (endsInLip && !look.isMinimal) Spacer(Modifier.height(Lip))
+            if (endsInLip && !look.isMinimal) Spacer(Modifier.height(PageReachOverPanel))
         }
     }
 }
 
 private fun Modifier.lip(page: Color): Modifier = drawBehind {
-    val lip = Lip.toPx()
+    val lip = PageReachOverPanel.toPx()
     // Runs on below, where only the page is.
     drawRoundRect(page, Offset(0f, size.height - lip), Size(size.width, lip * 2), CornerRadius(lip))
 }
@@ -120,12 +113,6 @@ fun TitleBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
     }
 }
 
-/**
- * A screen with its title on the enamel panel and the page below, whose rounded top edge lies over the panel.
- *
- * @param header goes on the panel under the title.
- * @param bottom stays in place under the page, for the screen's main button.
- */
 @Composable
 fun Screen(
     title: String, onBack: (() -> Unit)? = null, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {},
@@ -140,23 +127,21 @@ fun PanelScreen(panel: @Composable ColumnScope.() -> Unit, modifier: Modifier = 
         Column(modifier.fillMaxSize().background(page)) {
             Panel {
                 panel()
-                if (!look.isMinimal) Box(Modifier.size(Lip))
+                if (!look.isMinimal) Box(Modifier.size(PageReachOverPanel))
             }
-            val overlap = if (look.isMinimal) Modifier else Modifier.reachUp(Lip).clip(RoundedCornerShape(topStart = Lip, topEnd = Lip)).background(page)
+            val overlap = if (look.isMinimal) Modifier else Modifier.reachOverPrevious(PageReachOverPanel).clip(RoundedCornerShape(topStart = PageReachOverPanel, topEnd = PageReachOverPanel)).background(page)
             Column(Modifier.weight(1f).fillMaxWidth().then(overlap), content = content)
             bottom()
         }
     }
 }
 
-/** Lies partly under whatever comes next. */
-private fun Modifier.reachDown(by: Dp) = layout { measurable, constraints ->
+private fun Modifier.reachUnderNext(by: Dp) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height - by.roundToPx()) { placeable.place(0, 0) }
 }
 
-/** Grows upwards over whatever is above. */
-private fun Modifier.reachUp(by: Dp) = layout { measurable, constraints ->
+private fun Modifier.reachOverPrevious(by: Dp) = layout { measurable, constraints ->
     val extra = by.roundToPx()
     val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
     layout(placeable.width, placeable.height - extra) { placeable.place(0, -extra) }
@@ -168,7 +153,6 @@ fun Modifier.softShadow(shape: Shape, strength: Float = 1f): Modifier {
     return dropShadow(shape, Shadow(18.dp, Color(0xFF1C3FAA).copy(alpha = 0.09f * strength), offset = DpOffset(0.dp, 5.dp)))
 }
 
-/** A white surface on the worktop. In the minimal view only what's on it remains. */
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     if (LocalLook.current.isMinimal) {
@@ -181,12 +165,11 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
     }
 }
 
-/** A card with form fields or text on it. */
 @Composable
 fun FormCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Card(modifier) { Column(Modifier.padding(horizontal = if (LocalLook.current.isMinimal) Gutter else 14.dp, vertical = if (LocalLook.current.isMinimal) 4.dp else 14.dp), Arrangement.spacedBy(12.dp), content = content) }
 
-/** One row of a card inside a lazy list, where the rows are laid out one by one. */
+/** For a card inside a lazy list, which lays its rows out one by one. */
 @Composable
 fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     if (LocalLook.current.isMinimal) {
@@ -209,7 +192,6 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
 @Composable
 fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = 46.dp) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f)) }
 
-/** White enamel with a cobalt rim. */
 @Composable
 fun Plate(modifier: Modifier = Modifier, size: Dp = 46.dp, content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current

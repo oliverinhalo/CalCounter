@@ -47,7 +47,6 @@ fun MenuItem(text: String, onClick: () -> Unit, @DrawableRes icon: Int? = null) 
     { Text(text, style = MaterialTheme.typography.bodyLarge) }, onClick, leadingIcon = icon?.let { { AppIcon(it, null, tint = MaterialTheme.colorScheme.primary) } },
 )
 
-/** @param dismiss the quiet way out, "Cancel" unless leaving means something else. */
 @Composable
 fun AppDialog(
     title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true, dismiss: String = "Cancel", onDismissAction: () -> Unit = onDismiss,
@@ -61,7 +60,6 @@ fun AppDialog(
     dismissButton = { TextAction(dismiss, onDismissAction, colour = MaterialTheme.colorScheme.onSurfaceVariant) },
 )
 
-/** Slides up over the screen for a detail that doesn't need a screen of its own. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
@@ -70,7 +68,6 @@ fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
     dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.outlineVariant)) },
 ) { Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 12.dp), content = content) }
 
-/** What just happened, with a way to undo it. */
 @Composable
 fun Notice(data: SnackbarData) {
     val colours = MaterialTheme.colorScheme

@@ -38,18 +38,17 @@ import app.calcounter.ui.components.RulerDial
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.theme.LocalLook
 
-/** A weight being typed, in one box or, for stones, in two. The text stays as typed; [kg] is what it means. */
+/** The text stays as typed, and [kg] is what it means, if a grown person could weigh that. */
 @Stable
 class WeightTyping(val unit: WeightUnit, stones: String, rest: String) {
     var stones by mutableStateOf(stones)
     var rest by mutableStateOf(rest)
 
-    /** Null while there is no weight a grown person could have. */
     val kg: Double? get() {
         val typed = if (rest.isBlank() || rest.trim() == "0") 0.0 else Amounts.parse(rest) ?: return null
         val whole = if (unit != WeightUnit.Stones) 0 else if (stones.isBlank()) 0 else stones.trim().toIntOrNull() ?: return null
         if (unit == WeightUnit.Stones && typed >= WeightUnit.POUNDS_PER_STONE) return null
-        return unit.toKg(whole * WeightUnit.POUNDS_PER_STONE + typed).takeIf { it in WeightUnit.POSSIBLE_KG }
+        return unit.toKg(whole * WeightUnit.POUNDS_PER_STONE + typed).takeIf { it in WeightUnit.KG_OF_A_GROWN_PERSON }
     }
     val isWrong: Boolean get() = kg == null && (if (unit == WeightUnit.Stones) stones.length >= 2 else rest.length >= 3)
 
@@ -68,7 +67,6 @@ class WeightTyping(val unit: WeightUnit, stones: String, rest: String) {
     }
 }
 
-/** Starts anew with [kg] when the unit changes. */
 @Composable
 fun rememberWeightTyping(unit: WeightUnit, kg: Double?): WeightTyping {
     var known by rememberSaveable { mutableStateOf(kg) }
@@ -77,12 +75,6 @@ fun rememberWeightTyping(unit: WeightUnit, kg: Double?): WeightTyping {
     return typing
 }
 
-/**
- * Logs the weight of one day.
- *
- * @param start what to begin with: the weight of that day, or else the latest before it.
- * @param onDelete null when nothing has been logged for the day yet.
- */
 @Composable
 fun WeightSheet(title: String, start: Double?, unit: WeightUnit, onUnit: (WeightUnit) -> Unit, onDismiss: () -> Unit, action: String = "Save weight", note: String? = null, onDelete: (() -> Unit)? = null, deleteLabel: String = "Remove this weigh-in", onSave: (Double) -> Unit) =
     BottomSheet(onDismiss) { WeightForm(title, start, unit, onUnit, action, note, onDelete, deleteLabel, onSave) }
@@ -92,7 +84,7 @@ fun WeightForm(title: String, start: Double?, unit: WeightUnit, onUnit: (WeightU
     val typing = rememberWeightTyping(unit, start)
     val kg = typing.kg
     val figure = remember { FocusRequester() }
-    // Yesterday's weight is only a turn of the dial away; without one, or without a dial, it has to be typed.
+    // The last weight is only a turn of the dial away.
     val mustType = start == null || LocalLook.current.isMinimal
     LaunchedEffect(Unit) { if (mustType) figure.requestFocus() }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -110,7 +102,7 @@ fun WeightForm(title: String, start: Double?, unit: WeightUnit, onUnit: (WeightU
         }
         if (!LocalLook.current.isMinimal) {
             RulerDial(
-                value = unit.value(kg ?: start ?: USUAL_KG), step = if (unit == WeightUnit.Kilograms) 0.1 else 0.2, max = unit.value(WeightUnit.POSSIBLE_KG.endInclusive),
+                value = unit.value(kg ?: start ?: USUAL_KG), step = if (unit == WeightUnit.Kilograms) 0.1 else 0.2, max = unit.value(WeightUnit.KG_OF_A_GROWN_PERSON.endInclusive),
                 description = "Weight", valueText = kg?.let(unit::text).orEmpty(), onChange = { typing.set(unit.toKg(it)) },
             )
         }
@@ -122,7 +114,6 @@ fun WeightForm(title: String, start: Double?, unit: WeightUnit, onUnit: (WeightU
     }
 }
 
-/** Says the unit, and lets it be changed. */
 @Composable
 private fun Unit(text: String, onUnit: (WeightUnit) -> Unit, modifier: Modifier) {
     var menu by remember { mutableStateOf(false) }

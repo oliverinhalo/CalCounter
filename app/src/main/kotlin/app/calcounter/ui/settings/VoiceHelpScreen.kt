@@ -21,7 +21,6 @@ import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 
-/** How to get from "Hey Google" or "Hi Bixby" to a food in the diary. */
 @Composable
 fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Your diary by voice", onBack) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {

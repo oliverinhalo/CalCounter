@@ -10,12 +10,12 @@ class UsualMealsTest {
     @Test
     fun `the meal had most often is found among others`() {
         val meals = listOf(setOf("toast", "egg"), porridge + "honey", porridge, setOf("croissant"), porridge, setOf("toast", "jam"))
-        assertEquals(1, UsualMeals.typical(meals))
+        assertEquals(1, UsualMeals.mostTypical(meals))
     }
 
     @Test
-    fun `twice isn't a habit`() = assertNull(UsualMeals.typical(listOf(porridge, porridge, setOf("toast"))))
+    fun `twice isn't a habit`() = assertNull(UsualMeals.mostTypical(listOf(porridge, porridge, setOf("toast"))))
 
     @Test
-    fun `nothing logged gives nothing`() = assertNull(UsualMeals.typical(emptyList()))
+    fun `nothing logged gives nothing`() = assertNull(UsualMeals.mostTypical(emptyList()))
 }

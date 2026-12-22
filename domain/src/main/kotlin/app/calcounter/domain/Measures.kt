@@ -1,13 +1,8 @@
 package app.calcounter.domain
 
-/** How sure we are of a measure's weight. */
 enum class MeasurePrecision { Exact, Typical, Rough }
 
-/**
- * A unit the user can count in.
- *
- * @property id stable identity used to remember the last unit and personal calibrations.
- */
+/** The [id] stays the same between versions, because the last unit and the user's own weights are remembered by it. */
 data class Measure(val id: String, val label: String, val grams: Double, val precision: MeasurePrecision) {
     val isWeight: Boolean get() = id == GRAMS || id == MILLILITRES
 
@@ -17,7 +12,7 @@ data class Measure(val id: String, val label: String, val grams: Double, val pre
     }
 }
 
-/** Physical form of a food, which decides how much of it fits on a spoon and which measures make sense. */
+/** Decides how much of a food fits on a spoon, and which measures make sense for it. */
 enum class FoodForm(internal val density: Double) {
     Liquid(1.0),
     Oil(0.91),
@@ -99,12 +94,7 @@ enum class FoodForm(internal val density: Double) {
     }
 }
 
-/**
- * Builds the list of sensible measures for a food.
- *
- * Volumes are what the utensil holds in normal use, not level laboratory volumes: a "large spoon" of rice is heaped.
- * Every weight can be overridden by the user's own calibration.
- */
+/** Volumes are what a utensil holds in normal use, not level ones: a "large spoon" of rice is heaped. */
 object MeasureCatalog {
     private enum class Utensil(val id: String, val label: String, val millilitres: Double) {
         Teaspoon("tsp", "Teaspoon", 5.0),
@@ -159,7 +149,6 @@ object MeasureCatalog {
         FoodForm.Solid to emptyList(),
     )
 
-    /** Light foods are grabbed in bigger fistfuls than their loose volume suggests. */
     private val handfulGrams = mapOf(
         FoodForm.Leaves to 25.0,
         FoodForm.Crisps to 12.0,
@@ -173,21 +162,17 @@ object MeasureCatalog {
     private val bowlGrams = mapOf(FoodForm.Leaves to 40.0, FoodForm.Crisps to 25.0)
 
     private val chunkable = setOf(FoodForm.Solid, FoodForm.Cheese, FoodForm.Vegetables)
-    private val uncookedPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
-    /** Rice in a microwave pouch is sold cooked. */
+    private val rawPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
     private val cookedPiece = Regex("\\b(cooked|pouch)\\b", RegexOption.IGNORE_CASE)
     private val dryPiece = Regex("\\bdry\\b", RegexOption.IGNORE_CASE)
 
-    /**
-     * @param calibrations personal gram weights keyed by measure id; they replace the typical weight and are exact.
-     */
-    fun forFood(food: Food, state: FoodState, calibrations: Map<String, Double> = emptyMap()): List<Measure> {
+    fun forFood(food: Food, state: FoodState, ownGramsById: Map<String, Double> = emptyMap()): List<Measure> {
         val form = FoodForm.of(food, state)
         val result = mutableListOf(
             if (food.isLiquid) Measure(Measure.MILLILITRES, "ml", 1.0, MeasurePrecision.Exact)
             else Measure(Measure.GRAMS, "g", 1.0, MeasurePrecision.Exact),
         )
-        food.pieces.filter { fits(it, state) }.mapTo(result) {
+        food.pieces.filter { suitsState(it, state) }.mapTo(result) {
             Measure("piece:${it.name}", it.name, it.grams, MeasurePrecision.Typical)
         }
         food.servingGrams?.let { result += Measure("serving", "Serving", it, MeasurePrecision.Exact) }
@@ -199,17 +184,15 @@ object MeasureCatalog {
         }
         if (form in chunkable) result += chunks
         return result.distinctBy { it.label.lowercase() }.map { measure ->
-            calibrations[measure.id]?.takeUnless { measure.isWeight }
+            ownGramsById[measure.id]?.takeUnless { measure.isWeight }
                 ?.let { measure.copy(grams = it, precision = MeasurePrecision.Exact) }
                 ?: measure
         }
     }
 
-    /** A utensil that isn't usually offered for the food but was asked for by name, such as a tablespoon of chicken. */
-    fun anyUtensil(id: String, food: Food, state: FoodState): Measure? = Utensil.entries.find { it.id == id }
+    fun utensilOutsideTheUsualOnes(id: String, food: Food, state: FoodState): Measure? = Utensil.entries.find { it.id == id }
         ?.let { Measure(it.id, it.label, utensilGrams(it, FoodForm.of(food, state)), MeasurePrecision.Rough) } ?: chunks.find { it.id == id }
 
-    /** The piece meant by "an apple": the medium one, or else the first. */
     fun naturalPiece(measures: List<Measure>): Measure? {
         val pieces = measures.filter { it.id.startsWith("piece:") }
         return pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == "serving" }
@@ -225,10 +208,9 @@ object MeasureCatalog {
         return if (grams < 10) Math.round(grams * 2) / 2.0 else Math.round(grams).toDouble()
     }
 
-    /** Hides "Rasher, cooked" when the raw state is selected and the other way round. */
-    private fun fits(piece: Piece, state: FoodState): Boolean = when (state.kind) {
+    private fun suitsState(piece: Piece, state: FoodState): Boolean = when (state.kind) {
         StateKind.Uncooked -> !cookedPiece.containsMatchIn(piece.name)
-        StateKind.Cooked -> !uncookedPiece.containsMatchIn(piece.name) && !dryPiece.containsMatchIn(piece.name)
+        StateKind.Cooked -> !rawPiece.containsMatchIn(piece.name) && !dryPiece.containsMatchIn(piece.name)
         StateKind.AsEaten -> true
     }
 }

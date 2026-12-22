@@ -32,12 +32,6 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.value
 
-/**
- * Logs calories without looking for a food.
- *
- * @param nutrients what to start with: the same as before, or the entry being changed.
- * @param action what the button says.
- */
 @Composable
 fun QuickCaloriesSheet(onDismiss: () -> Unit, name: String = "", nutrients: Nutrients? = null, action: String = "Add calories", onDelete: (() -> Unit)? = null, onSave: (String, Nutrients) -> Unit) = BottomSheet(onDismiss) {
     val unit = LocalEnergyUnit.current

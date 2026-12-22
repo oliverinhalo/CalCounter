@@ -8,15 +8,14 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Changes weight, water and exercise for the diary and for trends, each with a message to undo it. */
 class BodyLog(private val app: AppContainer, private val scope: CoroutineScope) {
     private val body = app.body
 
     fun addGlass(date: LocalDate) {
         scope.launch {
             val glass = app.settings.current().glassMl
-            body.addWater(date, glass)
-            app.messages.show("Added $glass ml of water", "Undo") { body.addWater(date, -glass) }
+            body.changeWater(date, glass)
+            app.messages.show("Added $glass ml of water", "Undo") { body.changeWater(date, -glass) }
         }
     }
 

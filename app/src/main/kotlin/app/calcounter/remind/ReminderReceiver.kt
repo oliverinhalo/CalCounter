@@ -8,7 +8,7 @@ import app.calcounter.MainActivity
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** Wakes up for the next reminder, after a restart and when the clock changes, and takes the taps on the buttons of reminders and the widget. */
+/** Also runs after a restart and when the clock changes, because alarms don't survive those. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = (context.applicationContext as CalCounterApp).container
@@ -18,10 +18,10 @@ class ReminderReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 when (intent.action) {
-                    ACTION_ADD -> app.reminders.add(meal, day)
-                    ACTION_LOG -> app.oneTapMeals.log(meal, day)
+                    ACTION_ADD_FROM_REMINDER -> app.reminders.logOffered(meal, day)
+                    ACTION_LOG_FROM_WIDGET -> app.oneTapMeals.logOnce(meal, day)
                     ACTION_UNDO -> app.reminders.undo(meal, day, intent.getLongArrayExtra(EXTRA_IDS)?.toList().orEmpty())
-                    else -> app.reminders.check()
+                    else -> app.reminders.askAboutWhatIsDue()
                 }
             } finally {
                 result.finish()
@@ -32,11 +32,9 @@ class ReminderReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_CHECK = "app.calcounter.CHECK_MEALS"
 
-        /** From a reminder, which then says what was added. */
-        const val ACTION_ADD = "app.calcounter.ADD_MEAL"
+        const val ACTION_ADD_FROM_REMINDER = "app.calcounter.ADD_MEAL"
 
-        /** From the widget, which shows it by itself. */
-        const val ACTION_LOG = "app.calcounter.LOG_MEAL"
+        const val ACTION_LOG_FROM_WIDGET = "app.calcounter.LOG_MEAL"
         const val ACTION_UNDO = "app.calcounter.UNDO_MEAL"
         const val EXTRA_IDS = "ids"
     }

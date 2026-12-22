@@ -33,15 +33,12 @@ enum class ViewStyle { Full, Minimal }
 
 enum class EnergyUnit(val label: String) { Kcal("kcal"), Kj("kJ") }
 
-/** Extra nutrients that can be shown under the day's macros. */
 enum class ExtraNutrient(val label: String) { Fibre("Fibre"), Sugar("Sugars"), Saturates("Saturates"), Salt("Salt") }
 
-/** What the diary keeps besides food. */
 enum class Tracker(val label: String) { Water("Water"), Exercise("Exercise"), Weight("Weight") }
 
 enum class PhotoEngine(val label: String) { OnDevice("This phone"), Claude("Claude, online") }
 
-/** Models offered for photo estimates, most accurate first. */
 enum class ClaudeModel(val id: String, val label: String, val note: String) {
     Opus("claude-opus-5-6", "Opus 5.6", "Most accurate"),
     Sonnet("claude-sonnet-5-6", "Sonnet 5.6", "Half the price"),
@@ -51,51 +48,44 @@ enum class ClaudeModel(val id: String, val label: String, val note: String) {
 @Serializable
 data class Settings(
     val setupDone: Boolean = false,
-    val goalKcal: Int = Goals.Default.kcal,
-    val goalProtein: Int = Goals.Default.protein,
-    val goalCarbs: Int = Goals.Default.carbs,
-    val goalFat: Int = Goals.Default.fat,
-    /** Days of the week with an energy goal of their own, such as the weekend. */
+    val goalKcal: Int = Goals.UkReferenceIntake.kcal,
+    val goalProtein: Int = Goals.UkReferenceIntake.protein,
+    val goalCarbs: Int = Goals.UkReferenceIntake.carbs,
+    val goalFat: Int = Goals.UkReferenceIntake.fat,
+    /** Days with a goal of their own, [otherDaysKcal], such as the weekend. */
     val otherDays: Set<DayOfWeek> = emptySet(),
-    val otherDaysKcal: Int = Goals.Default.kcal,
+    val otherDaysKcal: Int = Goals.UkReferenceIntake.kcal,
     val energyUnit: EnergyUnit = EnergyUnit.Kcal,
     val theme: ThemeMode = ThemeMode.System,
     val view: ViewStyle = ViewStyle.Full,
     val wallpaperColours: Boolean = false,
     val showRemaining: Boolean = true,
     val extraNutrients: Set<ExtraNutrient> = setOf(ExtraNutrient.Fibre),
-    /** Which state is preselected for a food that hasn't been logged before. */
+    /** For food that hasn't been logged before. */
     val preferredState: StateKind = StateKind.Uncooked,
-    /** Predict what goes with the food just added. */
     val suggestFoods: Boolean = true,
-    /** The meals to send a reminder about while nothing is logged for them. */
     val remindAbout: Set<Long> = emptySet(),
-    /** Reminders have been seen to up to this moment. */
     val remindedUntil: Long = 0,
-    /** Say aloud what was added by voice. */
     val voiceReply: Boolean = true,
     val photoEngine: PhotoEngine = PhotoEngine.OnDevice,
     val claudeModel: ClaudeModel = ClaudeModel.Opus,
     val plateCm: Int = 27,
     val trackers: Set<Tracker> = Tracker.entries.toSet(),
     val waterGoalMl: Int = 2000,
-    /** What one tap adds. */
     val glassMl: Int = 250,
     val weightUnit: WeightUnit = WeightUnit.Kilograms,
     val goalWeightKg: Double? = null,
-    /** Exercise makes room for more food that day. Off at first, because a goal that includes activity already counts it. */
+    /** Off at first, because a goal that includes activity already counts exercise. */
     val exerciseCounts: Boolean = false,
-    /** What the goal was last worked out from, to save typing it again. */
+    /** From here to [pace]: what the goal was last worked out from. */
     val sex: Sex? = null,
     val birthYear: Int? = null,
     val heightCm: Double? = null,
     val activity: Activity = Activity.Light,
     val pace: Pace = Pace.Maintain,
-    /** Share meals with Health Connect. */
+    /** Whether each [app.calcounter.data.health.HealthLink] is on: meals, body and exercise. */
     val healthSync: Boolean = false,
-    /** Share weight and water, and take over weigh-ins from other apps. */
     val healthBody: Boolean = false,
-    /** Take over exercise from other apps. */
     val healthExercise: Boolean = false,
     val lastHealthRead: Long = 0,
     val checkUpdates: Boolean = true,
@@ -105,11 +95,9 @@ data class Settings(
 
     fun goalsOn(day: LocalDate): Goals = if (day.dayOfWeek in otherDays) goals.withEnergy(otherDaysKcal) else goals
 
-    /** What there is to eat on a day, with room for the exercise if that is wanted. */
     fun goalKcalOn(day: LocalDate, exerciseKcal: Double): Double = goalsOn(day).kcal + if (exerciseCounts) exerciseKcal else 0.0
 
-    /** Reminders start with what comes next, not with what has been missed today. */
-    fun remindingAbout(meals: Set<Long>) = copy(remindAbout = meals, remindedUntil = System.currentTimeMillis())
+    fun remindingFromNowOn(meals: Set<Long>) = copy(remindAbout = meals, remindedUntil = System.currentTimeMillis())
 
     fun withGoals(goals: Goals) =
         copy(goalKcal = goals.kcal, goalProtein = goals.protein, goalCarbs = goals.carbs, goalFat = goals.fat)
@@ -128,136 +116,69 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun current(): Settings = settings.first()
 
     suspend fun update(change: (Settings) -> Settings) {
-        store.edit { preferences -> write(preferences, change(read(preferences))) }
+        store.edit { preferences ->
+            val changed = change(read(preferences))
+            stored.forEach { it.write(changed, preferences) }
+        }
     }
 
-    private fun read(p: Preferences): Settings {
-        val d = Settings()
-        return Settings(
-            setupDone = p[SETUP] ?: d.setupDone,
-            goalKcal = p[KCAL] ?: d.goalKcal,
-            goalProtein = p[PROTEIN] ?: d.goalProtein,
-            goalCarbs = p[CARBS] ?: d.goalCarbs,
-            goalFat = p[FAT] ?: d.goalFat,
-            otherDays = p[OTHER_DAYS]?.mapNotNull { name -> DayOfWeek.entries.find { it.name == name } }?.toSet() ?: d.otherDays,
-            otherDaysKcal = p[OTHER_DAYS_KCAL] ?: d.otherDaysKcal,
-            energyUnit = enumOf(p[ENERGY], d.energyUnit),
-            theme = enumOf(p[THEME], d.theme),
-            view = enumOf(p[VIEW], d.view),
-            wallpaperColours = p[WALLPAPER] ?: d.wallpaperColours,
-            showRemaining = p[REMAINING] ?: d.showRemaining,
-            extraNutrients = p[EXTRAS]?.mapNotNull { name -> ExtraNutrient.entries.find { it.name == name } }?.toSet() ?: d.extraNutrients,
-            preferredState = enumOf(p[STATE], d.preferredState),
-            suggestFoods = p[SUGGEST] ?: d.suggestFoods,
-            remindAbout = p[REMIND]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: d.remindAbout,
-            remindedUntil = p[REMINDED] ?: d.remindedUntil,
-            photoEngine = enumOf(p[ENGINE], d.photoEngine),
-            claudeModel = enumOf(p[MODEL], d.claudeModel),
-            plateCm = p[PLATE] ?: d.plateCm,
-            trackers = p[TRACKERS]?.mapNotNull { name -> Tracker.entries.find { it.name == name } }?.toSet() ?: d.trackers,
-            waterGoalMl = p[WATER_GOAL] ?: d.waterGoalMl,
-            glassMl = p[GLASS] ?: d.glassMl,
-            weightUnit = enumOf(p[WEIGHT_UNIT], d.weightUnit),
-            goalWeightKg = p[GOAL_WEIGHT],
-            exerciseCounts = p[EXERCISE_COUNTS] ?: d.exerciseCounts,
-            sex = Sex.entries.find { it.name == p[SEX] },
-            birthYear = p[BIRTH_YEAR],
-            heightCm = p[HEIGHT],
-            activity = enumOf(p[ACTIVITY], d.activity),
-            pace = enumOf(p[PACE], d.pace),
-            healthSync = p[HEALTH] ?: d.healthSync,
-            healthBody = p[HEALTH_BODY] ?: d.healthBody,
-            healthExercise = p[HEALTH_EXERCISE] ?: d.healthExercise,
-            lastHealthRead = p[LAST_HEALTH_READ] ?: d.lastHealthRead,
-            checkUpdates = p[UPDATES] ?: d.checkUpdates,
-            lastUpdateCheck = p[LAST_UPDATE] ?: d.lastUpdateCheck,
-        )
-    }
+    private fun read(preferences: Preferences): Settings = stored.fold(Settings()) { settings, one -> one.read(preferences, settings) }
 
-    private fun write(p: MutablePreferences, s: Settings) {
-        p[SETUP] = s.setupDone
-        p[KCAL] = s.goalKcal
-        p[PROTEIN] = s.goalProtein
-        p[CARBS] = s.goalCarbs
-        p[FAT] = s.goalFat
-        p[OTHER_DAYS] = s.otherDays.map { it.name }.toSet()
-        p[OTHER_DAYS_KCAL] = s.otherDaysKcal
-        p[ENERGY] = s.energyUnit.name
-        p[THEME] = s.theme.name
-        p[VIEW] = s.view.name
-        p[WALLPAPER] = s.wallpaperColours
-        p[REMAINING] = s.showRemaining
-        p[EXTRAS] = s.extraNutrients.map { it.name }.toSet()
-        p[STATE] = s.preferredState.name
-        p[SUGGEST] = s.suggestFoods
-        p[REMIND] = s.remindAbout.map { it.toString() }.toSet()
-        p[REMINDED] = s.remindedUntil
-        p[ENGINE] = s.photoEngine.name
-        p[MODEL] = s.claudeModel.name
-        p[PLATE] = s.plateCm
-        p[TRACKERS] = s.trackers.map { it.name }.toSet()
-        p[WATER_GOAL] = s.waterGoalMl
-        p[GLASS] = s.glassMl
-        p[WEIGHT_UNIT] = s.weightUnit.name
-        p.setOrRemove(GOAL_WEIGHT, s.goalWeightKg)
-        p[EXERCISE_COUNTS] = s.exerciseCounts
-        p.setOrRemove(SEX, s.sex?.name)
-        p.setOrRemove(BIRTH_YEAR, s.birthYear)
-        p.setOrRemove(HEIGHT, s.heightCm)
-        p[ACTIVITY] = s.activity.name
-        p[PACE] = s.pace.name
-        p[HEALTH] = s.healthSync
-        p[HEALTH_BODY] = s.healthBody
-        p[HEALTH_EXERCISE] = s.healthExercise
-        p[LAST_HEALTH_READ] = s.lastHealthRead
-        p[UPDATES] = s.checkUpdates
-        p[LAST_UPDATE] = s.lastUpdateCheck
-    }
+    private class Stored<T : Any>(private val key: Preferences.Key<T>, private val get: (Settings) -> T?, private val set: Settings.(T) -> Settings) {
+        fun read(from: Preferences, into: Settings): Settings = from[key]?.let { into.set(it) } ?: into
 
-    private fun <T : Any> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
-        if (value == null) remove(key) else this[key] = value
+        fun write(from: Settings, into: MutablePreferences) {
+            val value = get(from)
+            if (value == null) into.remove(key) else into[key] = value
+        }
     }
-
-    private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T =
-        enumValues<T>().firstOrNull { it.name == name } ?: default
 
     private companion object {
-        val SETUP = booleanPreferencesKey("setup_done")
-        val KCAL = intPreferencesKey("goal_kcal")
-        val PROTEIN = intPreferencesKey("goal_protein")
-        val CARBS = intPreferencesKey("goal_carbs")
-        val FAT = intPreferencesKey("goal_fat")
-        val ENERGY = stringPreferencesKey("energy_unit")
-        val THEME = stringPreferencesKey("theme")
-        val VIEW = stringPreferencesKey("view")
-        val WALLPAPER = booleanPreferencesKey("wallpaper_colours")
-        val REMAINING = booleanPreferencesKey("show_remaining")
-        val EXTRAS = stringSetPreferencesKey("extra_nutrients")
-        val STATE = stringPreferencesKey("preferred_state")
-        val SUGGEST = booleanPreferencesKey("suggest_foods")
-        val REMIND = stringSetPreferencesKey("remind_about")
-        val REMINDED = longPreferencesKey("reminded_until")
-        val ENGINE = stringPreferencesKey("photo_engine")
-        val MODEL = stringPreferencesKey("claude_model")
-        val PLATE = intPreferencesKey("plate_cm")
-        val OTHER_DAYS = stringSetPreferencesKey("other_days")
-        val OTHER_DAYS_KCAL = intPreferencesKey("other_days_kcal")
-        val TRACKERS = stringSetPreferencesKey("trackers")
-        val WATER_GOAL = intPreferencesKey("water_goal_ml")
-        val GLASS = intPreferencesKey("glass_ml")
-        val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
-        val GOAL_WEIGHT = doublePreferencesKey("goal_weight_kg")
-        val EXERCISE_COUNTS = booleanPreferencesKey("exercise_counts")
-        val SEX = stringPreferencesKey("sex")
-        val BIRTH_YEAR = intPreferencesKey("birth_year")
-        val HEIGHT = doublePreferencesKey("height_cm")
-        val ACTIVITY = stringPreferencesKey("activity")
-        val PACE = stringPreferencesKey("pace")
-        val HEALTH = booleanPreferencesKey("health_sync")
-        val HEALTH_BODY = booleanPreferencesKey("health_body")
-        val HEALTH_EXERCISE = booleanPreferencesKey("health_exercise")
-        val LAST_HEALTH_READ = longPreferencesKey("last_health_read")
-        val UPDATES = booleanPreferencesKey("check_updates")
-        val LAST_UPDATE = longPreferencesKey("last_update_check")
+        val stored: List<Stored<*>> = listOf(
+            Stored(booleanPreferencesKey("setup_done"), { it.setupDone }) { copy(setupDone = it) },
+            Stored(intPreferencesKey("goal_kcal"), { it.goalKcal }) { copy(goalKcal = it) },
+            Stored(intPreferencesKey("goal_protein"), { it.goalProtein }) { copy(goalProtein = it) },
+            Stored(intPreferencesKey("goal_carbs"), { it.goalCarbs }) { copy(goalCarbs = it) },
+            Stored(intPreferencesKey("goal_fat"), { it.goalFat }) { copy(goalFat = it) },
+            choices("other_days", { it.otherDays }) { copy(otherDays = it) },
+            Stored(intPreferencesKey("other_days_kcal"), { it.otherDaysKcal }) { copy(otherDaysKcal = it) },
+            choice("energy_unit", { it.energyUnit }) { copy(energyUnit = it) },
+            choice("theme", { it.theme }) { copy(theme = it) },
+            choice("view", { it.view }) { copy(view = it) },
+            Stored(booleanPreferencesKey("wallpaper_colours"), { it.wallpaperColours }) { copy(wallpaperColours = it) },
+            Stored(booleanPreferencesKey("show_remaining"), { it.showRemaining }) { copy(showRemaining = it) },
+            choices("extra_nutrients", { it.extraNutrients }) { copy(extraNutrients = it) },
+            choice("preferred_state", { it.preferredState }) { copy(preferredState = it) },
+            Stored(booleanPreferencesKey("suggest_foods"), { it.suggestFoods }) { copy(suggestFoods = it) },
+            Stored(stringSetPreferencesKey("remind_about"), { s -> s.remindAbout.map(Long::toString).toSet() }) { ids -> copy(remindAbout = ids.mapNotNull(String::toLongOrNull).toSet()) },
+            Stored(longPreferencesKey("reminded_until"), { it.remindedUntil }) { copy(remindedUntil = it) },
+            Stored(booleanPreferencesKey("voice_reply"), { it.voiceReply }) { copy(voiceReply = it) },
+            choice("photo_engine", { it.photoEngine }) { copy(photoEngine = it) },
+            choice("claude_model", { it.claudeModel }) { copy(claudeModel = it) },
+            Stored(intPreferencesKey("plate_cm"), { it.plateCm }) { copy(plateCm = it) },
+            choices("trackers", { it.trackers }) { copy(trackers = it) },
+            Stored(intPreferencesKey("water_goal_ml"), { it.waterGoalMl }) { copy(waterGoalMl = it) },
+            Stored(intPreferencesKey("glass_ml"), { it.glassMl }) { copy(glassMl = it) },
+            choice("weight_unit", { it.weightUnit }) { copy(weightUnit = it) },
+            Stored(doublePreferencesKey("goal_weight_kg"), { it.goalWeightKg }) { copy(goalWeightKg = it) },
+            Stored(booleanPreferencesKey("exercise_counts"), { it.exerciseCounts }) { copy(exerciseCounts = it) },
+            choice("sex", { it.sex }) { copy(sex = it) },
+            Stored(intPreferencesKey("birth_year"), { it.birthYear }) { copy(birthYear = it) },
+            Stored(doublePreferencesKey("height_cm"), { it.heightCm }) { copy(heightCm = it) },
+            choice("activity", { it.activity }) { copy(activity = it) },
+            choice("pace", { it.pace }) { copy(pace = it) },
+            Stored(booleanPreferencesKey("health_sync"), { it.healthSync }) { copy(healthSync = it) },
+            Stored(booleanPreferencesKey("health_body"), { it.healthBody }) { copy(healthBody = it) },
+            Stored(booleanPreferencesKey("health_exercise"), { it.healthExercise }) { copy(healthExercise = it) },
+            Stored(longPreferencesKey("last_health_read"), { it.lastHealthRead }) { copy(lastHealthRead = it) },
+            Stored(booleanPreferencesKey("check_updates"), { it.checkUpdates }) { copy(checkUpdates = it) },
+            Stored(longPreferencesKey("last_update_check"), { it.lastUpdateCheck }) { copy(lastUpdateCheck = it) },
+        )
+
+        inline fun <reified E : Enum<E>> choice(name: String, noinline get: (Settings) -> E?, noinline set: Settings.(E) -> Settings) =
+            Stored(stringPreferencesKey(name), { get(it)?.name }) { saved -> enumValues<E>().find { it.name == saved }?.let { set(it) } ?: this }
+
+        inline fun <reified E : Enum<E>> choices(name: String, noinline get: (Settings) -> Set<E>, noinline set: Settings.(Set<E>) -> Settings) =
+            Stored(stringSetPreferencesKey(name), { settings -> get(settings).map { it.name }.toSet() }) { saved -> set(enumValues<E>().filter { it.name in saved }.toSet()) }
     }
 }

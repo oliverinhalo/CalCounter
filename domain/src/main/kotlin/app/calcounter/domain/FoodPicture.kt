@@ -1,11 +1,5 @@
 package app.calcounter.domain
 
-/**
- * The drawing shown for a food.
- *
- * @property names what foods with this drawing are called, in the singular.
- * @property categories first letters of the UK food table groups to use it for when no name fits.
- */
 enum class FoodPicture(private val names: String, private val categories: String = "") {
     Chicken("chicken|turkey|poultry|drumstick|thigh|wing|poussin|duck|goose|kfc", "MC"),
     Breaded("nugget|goujon|kiev|breaded chicken|chicken dipper|popcorn chicken|chicken strip|chicken tender|schnitzel|scampi|croquette|falafel|hash brown|bhaji|pakora|onion ring"),
@@ -112,32 +106,25 @@ enum class FoodPicture(private val names: String, private val categories: String
     companion object {
         private val joiners = Regex(",| with | in |\\(| on | - ")
 
-        /** The table groups, the most specific first: DAP (chips) before DA (potatoes). */
-        private val byCategory: List<Pair<String, FoodPicture>> =
+        private val byMostSpecificCategory: List<Pair<String, FoodPicture>> =
             entries.flatMap { picture -> picture.categories.split(' ').filter { it.isNotEmpty() }.map { it to picture } }.sortedByDescending { it.first.length }
 
         private val byName: Map<String, FoodPicture> by lazy {
-            // The first drawing to claim a name keeps it.
-            entries.asReversed().flatMap { picture -> picture.names.split('|').filter { it.isNotEmpty() }.map { plain(it).joinToString(" ") to picture } }.toMap()
+            val claims = entries.flatMap { picture -> picture.names.split('|').filter { it.isNotEmpty() }.map { plain(it).joinToString(" ") to picture } }
+            claims.groupBy({ it.first }, { it.second }).mapValues { (_, pictures) -> pictures.first() }
         }
         private val longestName: Int by lazy { byName.keys.maxOf { name -> name.count { it == ' ' } + 1 } }
 
         private fun plain(text: String): List<String> = SearchText.words(text).map(Synonyms::canonical)
 
-        /**
-         * Finds the drawing for a name.
-         *
-         * English names what a thing is last: a chicken pie is a pie and an apple is no pie. So the match nearest the end of
-         * the first part of the name wins, and of two that end together the longer one ("peanut butter").
-         */
+        /** English says last what a thing is: a chicken pie is a pie. So the match nearest the end wins, and the longer of two there. */
         fun of(name: String, category: String = "X"): FoodPicture {
             val text = " ${name.lowercase()} "
-            // "Bacon, lettuce and tomato sandwich"
             if (" sandwich" in text) return Sandwich
-            return inPart(text.split(joiners).first()) ?: inPart(text) ?: ofCategory(category) ?: Plate
+            return lastMatch(text.split(joiners).first()) ?: lastMatch(text) ?: ofCategory(category) ?: Plate
         }
 
-        private fun inPart(part: String): FoodPicture? {
+        private fun lastMatch(part: String): FoodPicture? {
             val words = plain(part)
             for (end in words.size downTo 1) {
                 for (start in (end - longestName).coerceAtLeast(0) until end) {
@@ -147,6 +134,6 @@ enum class FoodPicture(private val names: String, private val categories: String
             return null
         }
 
-        private fun ofCategory(category: String): FoodPicture? = byCategory.firstOrNull { (prefix, _) -> category.startsWith(prefix) }?.second
+        private fun ofCategory(category: String): FoodPicture? = byMostSpecificCategory.firstOrNull { (prefix, _) -> category.startsWith(prefix) }?.second
     }
 }

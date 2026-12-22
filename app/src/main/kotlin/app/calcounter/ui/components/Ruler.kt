@@ -42,12 +42,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/**
- * The day drawn as a ruler on the panel: filled from the left, one block per meal, with the goal marked on the scale. Past
- * the goal the scale stretches and the overshoot changes colour, so going over is never hidden.
- *
- * @param parts energy of each meal, in the same unit as [goal].
- */
+/** Past the goal, the scale stretches and the overshoot changes colour, so that going over is never hidden. */
 @Composable
 fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: Modifier = Modifier) {
     val eaten = parts.sum()
@@ -89,7 +84,7 @@ fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: M
     }
 }
 
-/** 100, 250, 500, 1,000…: the round number that gives between four and ten labelled ticks. */
+/** The round number that gives between four and ten labelled ticks. */
 internal fun majorStep(scale: Float): Float {
     var step = 100f
     val factors = floatArrayOf(2.5f, 2f, 2f)
@@ -98,11 +93,7 @@ internal fun majorStep(scale: Float): Float {
     return step
 }
 
-/**
- * A ruler that slides under a fixed pointer, like the scale on a kitchen balance. Each step gives a haptic tick.
- *
- * @param step value of one tick; dragging snaps to it, while [value] itself may lie between ticks after typing.
- */
+/** Dragging snaps to [step], but [value] may lie between two steps after it was typed. */
 @Composable
 fun RulerDial(
     value: Double, step: Double, max: Double, description: String, valueText: String,

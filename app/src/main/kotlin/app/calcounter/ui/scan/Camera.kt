@@ -1,11 +1,15 @@
 package app.calcounter.ui.scan
 
 import android.content.Context
+import android.hardware.camera2.CameraCharacteristics
 import android.util.Size
 import androidx.annotation.Keep
 import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.FocusMeteringAction
@@ -36,6 +40,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.calcounter.data.photo.LabelReader
 import app.calcounter.data.photo.await
+import app.calcounter.domain.CloseUp
 import app.calcounter.domain.LabelReading
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -57,7 +62,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 @Keep
 enum class ScanMode(val label: String) { Barcode("Barcode"), Label("Label"), Photo("Photo") }
 
-/** Owns the camera while the scan screen is open. */
 class CameraController(private val labels: LabelReader) {
     var request by mutableStateOf<SurfaceRequest?>(null)
         private set
@@ -66,20 +70,24 @@ class CameraController(private val labels: LabelReader) {
     var torchOn by mutableStateOf(false)
         private set
 
-    /** Which reading is wanted from the preview. Read on the analysis thread for every frame. */
+    /** Read on the analysis thread for every frame. */
     @Volatile var mode: ScanMode = ScanMode.Barcode
+        set(value) {
+            field = value
+            zoomForMode()
+        }
 
     private var camera: Camera? = null
+    private var closeUpZoom = 1f
     private val barcodes by lazy {
         BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E).build(),
         )
     }
     private val preview = Preview.Builder().build().apply { setSurfaceProvider { request = it } }
-    private val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-        .setResolutionSelector(resolution(2400, 1800)).build()
+    private val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+        .setResolutionSelector(resolution(4000, 3000)).build()
 
-    /** Runs the camera until cancelled. */
     suspend fun run(context: Context, owner: LifecycleOwner, onBarcode: (String) -> Unit, onLabel: (LabelReading) -> Unit) {
         val executor = Executors.newSingleThreadExecutor()
         val screen = currentCoroutineContext()
@@ -98,7 +106,9 @@ class CameraController(private val labels: LabelReader) {
             provider.unbindAll()
             camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, capture).also {
                 hasTorch = it.cameraInfo.hasFlashUnit()
+                closeUpZoom = it.cameraInfo.closeUpZoom()
             }
+            zoomForMode()
             awaitCancellation()
         } finally {
             provider.unbindAll()
@@ -123,6 +133,20 @@ class CameraController(private val labels: LabelReader) {
         } catch (_: Exception) {
             // A single unreadable frame doesn't matter; the next one arrives in a few milliseconds.
         }
+    }
+
+    private fun zoomForMode() {
+        camera?.cameraControl?.setZoomRatio(if (mode == ScanMode.Photo) 1f else closeUpZoom)
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun CameraInfo.closeUpZoom(): Float {
+        // The phone is held upright and its sensor lies on its side, so the sensor's height is the width of the view.
+        val sensorHeight = cameraCharacteristics.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.height
+        val focalLength = cameraCharacteristics.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val widthPerDistance = if (sensorHeight != null && focalLength != null) sensorHeight / focalLength else null
+        val most = zoomState.value?.maxZoomRatio ?: 1f
+        return CloseUp.zoom(cameraCharacteristics.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), widthPerDistance).coerceAtMost(most)
     }
 
     fun toggleTorch() {

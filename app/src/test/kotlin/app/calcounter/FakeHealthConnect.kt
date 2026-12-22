@@ -19,11 +19,9 @@ import kotlin.reflect.KClass
 class FakeHealthConnect(var granted: Set<String>) {
     val records = mutableListOf<Record>()
 
-    /** What was written, by the id the app gave it. */
-    val written = mutableMapOf<String, Record>()
+    val writtenByClientId = mutableMapOf<String, Record>()
 
-    /** Active and total energy, by the app that recorded them. */
-    val energy = mutableMapOf<String, Pair<Double?, Double?>>()
+    val activeAndTotalKcalByApp = mutableMapOf<String, Pair<Double?, Double?>>()
 
     private val permissions = proxy(PermissionController::class) { name, _ -> if (name == "getGrantedPermissions") granted else null }
 
@@ -35,12 +33,12 @@ class FakeHealthConnect(var granted: Set<String>) {
                 ReadRecordsResponse::class.java.constructors.first().newInstance(*fill(ReadRecordsResponse::class.java.constructors.first().parameterTypes, records.filter { type.isInstance(it) }))
             }
             name == "aggregate" -> {
-                val (active, total) = (arguments[0] as AggregateRequest).read<Set<DataOrigin>>("dataOriginFilter").firstNotNullOf { energy[it.packageName] ?: (null to null) }
+                val (active, total) = (arguments[0] as AggregateRequest).read<Set<DataOrigin>>("dataOriginFilter").firstNotNullOf { activeAndTotalKcalByApp[it.packageName] ?: (null to null) }
                 val values = listOfNotNull(active?.let { "ActiveCaloriesBurned_energy_total" to it }, total?.let { "TotalCaloriesBurned_energy_total" to it }).toMap()
                 AggregationResult::class.java.constructors.first { it.parameterCount == 3 }.newInstance(emptyMap<String, Long>(), values, emptySet<DataOrigin>())
             }
-            name == "insertRecords" -> null.also { (arguments[0] as List<*>).forEach { written[(it as Record).metadata.clientRecordId!!] = it } }
-            name.startsWith("deleteRecords") -> null.also { (arguments[2] as List<*>).forEach { written.remove(it) } }
+            name == "insertRecords" -> null.also { (arguments[0] as List<*>).forEach { writtenByClientId[(it as Record).metadata.clientRecordId!!] = it } }
+            name.startsWith("deleteRecords") -> null.also { (arguments[2] as List<*>).forEach { writtenByClientId.remove(it) } }
             else -> error("Not expected: $name")
         }
     }
@@ -48,7 +46,6 @@ class FakeHealthConnect(var granted: Set<String>) {
     private fun fill(types: Array<Class<*>>, records: List<Record>): Array<Any?> = types.map { if (it == List::class.java) records else null }.toTypedArray()
 
     companion object {
-        /** As a record looks that [app] has written. */
         fun from(app: String, id: String = "$app-1"): Metadata = Metadata.unknownRecordingMethod().also {
             it.write("id", id)
             it.write("dataOrigin", DataOrigin(app))

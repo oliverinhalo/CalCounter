@@ -27,11 +27,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** Reads meals as people type or say them, against the database that ships in the app. */
 @RunWith(RobolectricTestRunner::class)
 class MealReaderTest {
     private val context = RuntimeEnvironment.getApplication()
-    private val database = DiaryDatabase.create(context, name = null)
+    private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
     private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), SavedMealRepository(database.savedMeals()))
     private val reader = MealReader(foods, SettingsStore(context))
@@ -53,6 +52,14 @@ class MealReaderTest {
 
     private fun check(vararg expected: Pair<String, String>) =
         assertEquals(emptyList(), expected.mapNotNull { (text, wanted) -> read(text).joinToString("; ") { it.short() }.takeIf { it != wanted }?.let { "$text: $it" } })
+
+    @Test
+    fun `foods that were said without a pause are told apart`() = check(
+        "crisps chocolate sausage roll" to "1 small bag of potato crisps; 1 small bar of milk chocolate; 1 medium roll of sausage roll",
+        "sandwich crisps coke" to "1 sandwich of ham salad sandwich; 1 small bag of potato crisps; 1 can of cola",
+        "2 eggs toast butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
+        "cheese and onion crisps" to "1 serving of cheese & onion crisps",
+    )
 
     @Test
     fun `whole meals are read in one go`() = check(
@@ -88,7 +95,6 @@ class MealReaderTest {
     @Test
     fun `how it was cooked decides which values are used`() = check(
         "2 fried eggs" to "2 medium egg of egg (fried in oil)", "150g grilled salmon" to "150 g salmon fillet (grilled)", "150g raw salmon" to "150 g salmon fillet (raw)",
-        // Rice comes on a spoon or in a bowl once it's cooked.
         "large spoon of rice" to "1 large serving spoon of white rice, basmati (boiled)", "bowl of pasta" to "200 g white pasta (boiled)", "bowl of porridge" to "40 g porridge oats (dry)",
     )
 
@@ -143,10 +149,9 @@ class MealReaderTest {
         repeat(2) { database.diary().insert(large.toEntry(LocalDate.of(2026, 12, 20), 1)) }
         check("eggs" to "3 medium egg of egg (poached)", "2 eggs" to "2 medium egg of egg (poached)")
 
-        // Whoever has oat milk every day means that by "milk".
         val oat = foods.search("oat milk").foods.first()
         repeat(3) { database.diary().insert(Portion.initial(oat, StateKind.Uncooked).toEntry(LocalDate.of(2026, 12, 18 + it), 1)) }
-        reader.forget()
+        reader.forgetResults()
         assertEquals(oat.key, assertIs<ReadItem.Found>(read("milk").single()).portion.food.key)
     }
 
@@ -249,7 +254,7 @@ class MealReaderTest {
         runBlocking { repeat(3) { database.diary().insert(eaten) } }
         val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
         assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede", "? flurble"), read.items.map { it.short() })
-        assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isGuess })
-        assertEquals(listOf("salt", "boiling water"), read.leftOut)
+        assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
+        assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
     }
 }

@@ -47,7 +47,6 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-/** Uses the whole app the way a person does, from the first screen to the database. */
 class AppFlowTest : AppTest() {
     private fun launch(intent: Intent.() -> Unit = {}): ActivityScenario<MainActivity> =
         ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).apply(intent))
@@ -70,7 +69,6 @@ class AppFlowTest : AppTest() {
             tap("Start tracking")
             find("chicken breast", "Chicken breast, skinless")
             tap("Grilled")
-            // Straight from the scale, while the portion is still counted in breasts.
             compose.onNode(hasSetTextAction()).performTextReplacement("150")
             tap("Use 150 g")
             tap(addButton())
@@ -158,19 +156,17 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             tap("Add food")
-            typeFast("chicken breast")
+            typeWithoutWaiting("chicken breast")
             see(hasSetTextAction() and hasText("chicken breast"))
             tap("Chicken breast, skinless")
             see(hasText("Add,", substring = true))
-            // Tapping the amount selects it, so typing replaces it.
             tap(hasSetTextAction())
-            typeFast("1875")
+            typeWithoutWaiting("1875")
             see(hasSetTextAction() and hasText("1875"))
         }
     }
 
-    /** A key every frame through the keyboard, without waiting for the app to catch up. */
-    private fun typeFast(text: String) {
+    private fun typeWithoutWaiting(text: String) {
         see(hasSetTextAction() and isFocused())
         val keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray())
         compose.mainClock.autoAdvance = false
@@ -206,7 +202,6 @@ class AppFlowTest : AppTest() {
             assertEquals("White rice, basmati" to StateKind.Uncooked, rice.name to rice.stateKind)
             assertTrue(rice.grams in 50.0..80.0, "a normal helping, weighed dry, not ${rice.grams} g")
 
-            // Opening it again shows the same choices, and saving changes nothing.
             tap(hasContentDescription("Back"))
             tap("Chicken breast, skinless")
             see("What did you cook it in?")
@@ -348,7 +343,6 @@ class AppFlowTest : AppTest() {
             tap("Undo")
             await("the undo") { diary().associate { it.name to it.nutrients.kcal } == before }
 
-            // From the menu this time, and a whole meal at once.
             tap(hasContentDescription("More"))
             tap("Select foods")
             tap("All")
@@ -391,7 +385,6 @@ class AppFlowTest : AppTest() {
         }
     }
 
-    /** Without a camera, so the codes are handed over as if one had read them. */
     @Test
     fun `products scanned in a row are logged together, each once`() {
         skipSetup()
@@ -495,10 +488,9 @@ class AppFlowTest : AppTest() {
             }
             see("40 min")
             val day = runBlocking { app.body.observeDay(LocalDate.now()).first() }
-            assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.weight?.kg, day.exercise.size))
+            assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.latestWeight?.kg, day.exercise.size))
             assertEquals(Exercise.Running.extraKcal(40.0, 80.0), day.exerciseKcal, 1.0)
 
-            // Counting it is asked for where it is logged.
             tap("Running")
             tap("Add exercise to my goal")
             await("the setting") { runBlocking { app.settings.current().exerciseCounts } }
