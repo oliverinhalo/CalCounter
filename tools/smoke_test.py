@@ -118,6 +118,13 @@ def tap_in_diary(text: str) -> None:
 
 
 def type_text(text: str) -> None:
+    """Waits for a box to have the focus, as somebody does who waits for the keyboard: a key pressed before that goes nowhere."""
+    deadline = time.time() + 30
+    while not any(node.get("focused") == "true" and node.get("class") == "android.widget.EditText" for node in nodes()):
+        if time.time() > deadline:
+            shot("failed")
+            raise AssertionError(f"Nothing to type '{text}' into")
+        time.sleep(0.5)
     shell("input text " + shlex.quote(text.replace(" ", "%s")))
 
 
@@ -244,6 +251,7 @@ def say_a_meal(diary: str) -> None:
 
     step("Log plain calories")
     tap("Calories")
+    see("Quick calories")  # until then the search box still has the focus
     type_text("640")
     tap("Add calories")
     eventually("the diary has the calories", lambda: rows(diary, "SELECT kcal FROM diary_entry WHERE foodKey LIKE 'quick:%'") == [(640.0,)])
