@@ -69,4 +69,24 @@ class SearchTest {
         assertNull(corrector.correct("xylophone"))
         assertNull(corrector.correct("ric"))
     }
+
+    @Test
+    fun `a plain word finds the staple, a brand finds the product`() {
+        val foods = listOf(
+            SearchCandidate("Milk chocolate", null, 1.0), SearchCandidate("Milk", "Aldi", 0.3), SearchCandidate("Milk, whole", null, 1.0),
+            SearchCandidate("Tea with semi-skimmed milk", null, 1.0),
+        )
+        fun top(query: String) = foods.maxBy { FoodRanker.score(SearchText.queryWords(query), it) }.name
+        assertEquals("Milk, whole", top("milk"))
+        assertEquals("Milk chocolate", top("milk chocolate"))
+        assertEquals("Aldi", foods.filter { it.brand != null }.maxBy { FoodRanker.score(listOf("aldi", "milk"), it) }.brand)
+    }
+
+    @Test
+    fun `misspellings that exist in product names are corrected, rare real words are left alone`() {
+        val corrector = SpellingCorrector(listOf("broccoli" to 375, "brocolli" to 11, "cornflake" to 34, "mornflake" to 36))
+        assertEquals("broccoli", corrector.correctRare("brocolli"))
+        assertNull(corrector.correctRare("mornflake"))
+        assertNull(corrector.correctRare("broccoli"))
+    }
 }

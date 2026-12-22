@@ -1,0 +1,309 @@
+package app.calcounter.ui.trends
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.calcounter.AppContainer
+import app.calcounter.R
+import app.calcounter.data.BodyNeed
+import app.calcounter.data.db.DayTotal
+import app.calcounter.data.db.ExerciseEntity
+import app.calcounter.data.db.WaterEntity
+import app.calcounter.data.db.WeighInEntity
+import app.calcounter.data.settings.Settings
+import app.calcounter.data.settings.Tracker
+import app.calcounter.domain.Amounts
+import app.calcounter.domain.EnergyNeed
+import app.calcounter.domain.Goals
+import app.calcounter.domain.Nutrients
+import app.calcounter.ui.body.BodyActions
+import app.calcounter.ui.body.BodyLog
+import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.MacroGoals
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.Screen
+import app.calcounter.ui.components.majorStep
+import app.calcounter.ui.energy
+import app.calcounter.ui.label
+import app.calcounter.ui.number
+import app.calcounter.ui.text
+import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.theme.LocalEnergyUnit
+import app.calcounter.ui.value
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+enum class Span(val days: Int, val label: String) { Week(7, "7 days"), Month(30, "30 days"), Quarter(90, "90 days") }
+
+/** @property weighIns reaches further back than [span], so that the trend is steady from its first day. */
+data class TrendsState(
+    val span: Span, val today: LocalDate, val days: List<DayTotal>, val settings: Settings, val weighIns: List<WeighInEntity> = emptyList(), val water: List<WaterEntity> = emptyList(),
+    val exercise: List<ExerciseEntity> = emptyList(), val need: EnergyNeed = EnergyNeed.NotYet(0, 0),
+) {
+    val firstDay: Long get() = today.toEpochDay() - span.days + 1
+    private val burned: Map<Long, Double> = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
+    val exerciseKcal: Double = burned.values.sum()
+    /** Today is left out of averages until it's over, because a half-eaten day would drag them down. */
+    private val finished = days.filter { it.date < today.toEpochDay() }.ifEmpty { days }
+    val averageOver: Int = finished.size
+    val average: Nutrients = if (finished.isEmpty()) Nutrients.Zero else finished.fold(Nutrients.Zero) { sum, day ->
+        sum + Nutrients(day.kcal, day.protein, day.carbs, day.fat)
+    } * (1.0 / finished.size)
+    /** What was aimed for on an average day of those that [average] is taken over. */
+    val goals: Goals = if (settings.otherDays.isEmpty() || finished.isEmpty()) settings.goals else settings.goals.withEnergy(finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)).kcal }.average().roundToInt())
+    val onTarget: Int = finished.count { day -> settings.goalKcalOn(LocalDate.ofEpochDay(day.date), burned[day.date] ?: 0.0).let { goal -> abs(day.kcal - goal) <= goal * 0.1 } }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TrendsViewModel(app: AppContainer) : ViewModel() {
+    private val span = MutableStateFlow(Span.Week)
+    val body = BodyLog(app, viewModelScope)
+
+    val state: StateFlow<TrendsState?> = span.flatMapLatest { span ->
+        val today = LocalDate.now()
+        val from = today.minusDays(span.days - 1L)
+        val body = combine(app.body.observeWeighIns(from.minusDays(TREND_REACH_DAYS), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
+        combine(app.diary.observeTotals(from, today), body, app.settings.settings) { totals, (weighIns, water, exercise, need), settings ->
+            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun show(which: Span) {
+        span.value = which
+    }
+
+    private data class Body(val weighIns: List<WeighInEntity>, val water: List<WaterEntity>, val exercise: List<ExerciseEntity>, val need: BodyNeed)
+
+    private companion object {
+        /** So that the trend of the first day shown rests on weigh-ins on both sides of it. */
+        const val TREND_REACH_DAYS = 28L
+    }
+}
+
+@Composable
+fun TrendsScreen(viewModel: TrendsViewModel, onDay: (LocalDate) -> Unit, onGoals: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    state?.let { TrendsContent(it, viewModel.body.actions(), viewModel::show, onDay, onGoals) }
+}
+
+@Composable
+fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit, onDay: (LocalDate) -> Unit, onGoals: () -> Unit) = Screen(
+    "Trends", header = { Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = CardMargin).padding(bottom = 12.dp), onPanel = true) { onSpan(Span.entries[it]) } },
+) {
+    val tracksWeight = Tracker.Weight in state.settings.trackers
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.days.isEmpty()) {
+            item { EmptyState("No food logged in this time", "Your daily energy and averages appear here once you've logged some.") }
+        } else {
+            item {
+                Card {
+                    Average(state)
+                    EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 16.dp))
+                }
+            }
+        }
+        if (tracksWeight) {
+            item(key = "weight") { WeightCard(state, body) }
+            if (state.weighIns.isNotEmpty()) item(key = "need") { NeedCard(state, onGoals) }
+        }
+        if (state.days.isNotEmpty()) {
+            item {
+                TextCard("Daily averages") {
+                    MacroGoals(state.average, state.goals)
+                    OtherAverages(state)
+                }
+            }
+            item {
+                Card {
+                    Text("Days", Modifier.padding(start = Gutter, top = 14.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    state.days.asReversed().forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Water over the days it was kept, and exercise over all days, because a day without any is a real zero. */
+@Composable
+private fun OtherAverages(state: TrendsState) {
+    val said = listOfNotNull(
+        state.water.filter { it.ml > 0 }.takeIf { it.isNotEmpty() && Tracker.Water in state.settings.trackers }?.let { days -> "Water ${Amounts.wholeNumber(days.sumOf { it.ml }.toDouble() / days.size)} ml" },
+        state.exerciseKcal.takeIf { it > 0 && Tracker.Exercise in state.settings.trackers }?.let { "Exercise ${energy(it / state.span.days)}" },
+    )
+    if (said.isNotEmpty()) Text(said.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Average(state: TrendsState) {
+    val unit = LocalEnergyUnit.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(horizontal = Gutter).padding(top = 14.dp), Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.semantics(mergeDescendants = true) {}) {
+            RollingFigure(unit.number(state.average.kcal), Figures.Large, Modifier.alignByBaseline())
+            Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
+        }
+        Text(
+            "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} within 10% of your goal.",
+            style = MaterialTheme.typography.bodyMedium, color = muted,
+        )
+    }
+}
+
+@Composable
+private fun DayRow(day: DayTotal, state: TrendsState, onDay: (LocalDate) -> Unit) {
+    val date = LocalDate.ofEpochDay(day.date)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open this day", role = Role.Button) { onDay(date) }.heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(date.label(state.today), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Protein ${Amounts.wholeNumber(day.protein)} g, carbs ${Amounts.wholeNumber(day.carbs)} g, fat ${Amounts.wholeNumber(day.fat)} g",
+                style = MaterialTheme.typography.bodySmall, color = muted,
+            )
+        }
+        Text(LocalEnergyUnit.current.number(day.kcal), style = Figures.Small)
+        AppIcon(R.drawable.ic_chevron_right, null, Modifier.padding(start = 4.dp).size(20.dp), tint = muted)
+    }
+}
+
+/** The days that get a label under a chart, counted back from today so that today always has one. */
+internal inline fun dayLabels(span: Span, label: (index: Int, text: (LocalDate) -> String) -> Unit) {
+    val every = when (span) { Span.Week -> 1; Span.Month -> 7; Span.Quarter -> 30 }
+    for (index in span.days - 1 downTo 0 step every) {
+        label(index) { date -> if (span == Span.Week) date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) else "${date.dayOfMonth}/${date.monthValue}" }
+    }
+}
+
+/** Energy per day against the goal. Touch or drag to read one day. */
+@Composable
+private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
+    val unit = LocalEnergyUnit.current
+    val colours = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    val axis = MaterialTheme.typography.labelSmall.copy(color = colours.onSurfaceVariant)
+    val first = state.firstDay
+    val values = remember(state.days, unit) { state.days.associate { (it.date - first).toInt() to unit.value(it.kcal).toFloat() } }
+    val goals = remember(state.settings, unit, first) { List(state.span.days) { unit.value(state.settings.goalsOn(LocalDate.ofEpochDay(first + it)).kcal.toDouble()).toFloat() } }
+    val gutter = with(LocalDensity.current) { 38.dp.toPx() }
+    fun dayAt(x: Float, width: Int) = ((x - gutter) / (width - gutter) * state.span.days).toInt().coerceIn(0, state.span.days - 1)
+    var selected by remember(state.span) { mutableStateOf<Int?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val reading = selected?.let { index ->
+            val day = LocalDate.ofEpochDay(first + index).label(state.today)
+            values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} ${unit.label}" } ?: "$day, nothing logged"
+        }
+        Text(
+            reading ?: "Dashed line: goal, ${goals.distinct().sorted().joinToString(" or ") { Amounts.wholeNumber(it.toDouble()) }} ${unit.label}",
+            style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant,
+        )
+        Canvas(
+            Modifier.fillMaxWidth().height(200.dp)
+                .semantics { contentDescription = "Bar chart of energy per day. The same figures are listed below." }
+                .pointerInput(state.span) {
+                    detectTapGestures { tap ->
+                        val index = dayAt(tap.x, size.width)
+                        selected = if (selected == index) null else index
+                    }
+                }
+                .pointerInput(state.span) {
+                    detectHorizontalDragGestures { change, _ -> selected = dayAt(change.position.x, size.width) }
+                },
+        ) {
+            val labels = 22.dp.toPx()
+            val plot = size.height - labels
+            val top = maxOf(goals.max(), values.values.maxOrNull() ?: 0f) * 1.08f
+            fun y(value: Float) = plot - value / top * plot
+
+            val step = majorStep(top) * 2
+            var line = 0f
+            while (line <= top) {
+                drawLine(colours.outlineVariant, Offset(gutter, y(line)), Offset(size.width, y(line)), 1.dp.toPx())
+                val text = measurer.measure(Amounts.wholeNumber(line.toDouble()), axis)
+                drawText(text, topLeft = Offset(gutter - text.size.width - 6.dp.toPx(), (y(line) - text.size.height / 2).coerceAtLeast(0f)))
+                line += step
+            }
+            val slot = (size.width - gutter) / state.span.days
+            val width = minOf(slot - 2.dp.toPx(), 24.dp.toPx())
+            val radius = CornerRadius(minOf(4.dp.toPx(), width / 2))
+            values.forEach { (index, value) ->
+                val left = gutter + index * slot + (slot - width) / 2
+                val bar = Path().apply { addRoundRect(RoundRect(Rect(Offset(left, y(value)), Size(width, plot - y(value))), topLeft = radius, topRight = radius)) }
+                drawPath(bar, if (selected == null || selected == index) colours.primary else colours.primary.copy(alpha = 0.35f))
+            }
+            // One line, with a step where a day has a goal of its own.
+            val aim = Path().apply {
+                moveTo(gutter, y(goals.first()))
+                goals.forEachIndexed { index, goal ->
+                    lineTo(gutter + index * slot, y(goal))
+                    lineTo(gutter + (index + 1) * slot, y(goal))
+                }
+            }
+            drawPath(aim, colours.onSurfaceVariant, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+            dayLabels(state.span) { index, label ->
+                val text = measurer.measure(label(LocalDate.ofEpochDay(first + index)), axis)
+                val x = (gutter + index * slot + slot / 2 - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
+                drawText(text, topLeft = Offset(x, plot + 5.dp.toPx()))
+            }
+        }
+    }
+}

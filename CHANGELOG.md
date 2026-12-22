@@ -1,0 +1,71 @@
+# What's new
+
+Newest first. The release workflow uses the section that matches `versionName` as the release notes.
+
+## 1.4.1
+
+- The keyboard gets out of the way when you scroll through foods or switch between the lists, so more of them show.
+- "Lunch, snacks and dinner" instead of "lunch and snacks and dinner", and a tin of beans on foods called Beanz.
+
+## 1.4.0
+
+What still fits today, different goals on different days, and a faster start.
+
+- **What fits.** When you add food, a new list shows how much this meal can have, with room kept for the meals still to come, and what to have for it: meals you've had before, your saved meals and the foods you usually eat. If protein is missing, what brings it comes first. A new diary gets ideas instead.
+- **See it before you add it.** The amount screen says what each portion leaves for the day, and follows along as you turn the dial.
+- **Different goals on some days.** Choose the days when you eat more or less, such as the weekend or when you train, and their energy. Protein stays the same, and carbs and fat share the rest. The diary, widget, week and trends all use the right goal for each day.
+- **Faster start.** The app brings a list of its own code for the phone to prepare in advance, which it does while charging, so it opens and scrolls more smoothly from then on.
+
+## 1.3.0
+
+Weight, water and exercise, and a daily goal measured from your own diary.
+
+- **Weight.** Log it at the end of the day's diary. Trends draws the line through the daily ups and downs, says how fast you are really changing, and when you would reach your goal weight. Kilograms, pounds or stones.
+- **What you really use.** After two or three weeks of logging food and weight, Trends works out how much energy you use in a day, and can set your goal from it. No formula knows that as well.
+- **Water.** One tap adds a glass, in the size you choose.
+- **Exercise.** Pick what you did and for how long, and the energy is worked out for your weight, without what you'd have burned anyway. It only makes room in your goal if you ask for that.
+- **From Samsung Health and your watch.** Workouts and weigh-ins come in through Health Connect, each counted once even when two apps recorded it. Your weight and water can be shared the other way.
+- Goals can be worked out in feet and stones, remember your age and height, and no longer suggest more protein than is sensible for a high body weight.
+- Hide any of the three in Settings. If you turn on only one kind of sharing with Health Connect, the others no longer hold it up.
+- **Fixed:** the app could close by itself just after it had read a barcode or a label.
+
+## 1.2.0
+
+Recipes, several barcodes at once, and changing many diary entries together.
+
+- **Recipes from a link.** Share a recipe page to CalCounter, or paste its link or its ingredients under Meals. Each ingredient is found with its raw weight, divided by the servings, and ready to save and log. Amounts that had to be guessed say so, and what isn't counted is listed.
+- **Several barcodes in a row.** Turn it on while scanning, point at one pack after another, then check the amounts and add everything together. A pack that comes past twice is only added once.
+- **Select several foods in the diary.** Press and hold one, or use the diary's menu, then move or copy them to another day or meal, save them as a meal, or delete them. One tap undoes it.
+- Sharing the text of a recipe or a longer list of food from another app works too.
+- The protein, carbs and fat goals no longer get squeezed at large text sizes.
+
+## 1.1.0
+
+Log a whole meal in one go, and a new look with a minimal version of it.
+
+- **A whole meal in one line.** Type "2 eggs, toast with butter and a flat white" and every food is found with its amount, ready to add together. Tap one to change it. Weights, counts, spoons, slices, tins, "half a", "grilled" and "toasted" are all understood.
+- **Or say it.** The microphone in the search box does the same with your phone's own speech input.
+- **Search with the amount.** "180g grilled chicken breast" finds the chicken with 180 g and grilled already chosen. The plus next to each result adds it straight away.
+- **Your usual meals.** An empty meal offers what you usually have then, or yesterday's, to add in one tap.
+- **Quick calories.** Log just the energy when that's all you know.
+- **Undo** takes back everything that was added together.
+- **Plain words find plain food.** "Milk", "toast", "chicken" or "coffee" give the everyday food first, and the kind you always have comes before that.
+- **A new look.** Enamelware colours, about a hundred food drawings, the week at the top of the diary, and light and dark versions of it all.
+- **Minimal view.** Just your number and one line per food. Switch in the diary's menu, in Settings, or when you first open the app.
+- Large text sizes fit better, and the home screen widget matches the view you chose.
+
+## 1.0.0
+
+The first release.
+
+- **Raw or cooked is always clear.** One result per food, with a switch for how it was when you weighed it. The matching weight the other way is shown next to it.
+- **Search that finds things.** Over 2,000 foods with lab-measured values and about 150,000 UK products are stored on the phone. Word order doesn't matter and spelling mistakes are corrected.
+- **Scan** a barcode, or read the nutrition table off a label.
+- **Share a link** from Ocado or another shop to log that product.
+- **Photos.** Get the food and its weight estimated from a picture, always marked as an estimate.
+- **Sensible measures** such as a large spoon, handful, chunk or bowl. Weigh yours once and it is right from then on.
+- **What goes with it.** After each food the likeliest next ones are one tap away: chips or a wrap after breaded chicken. It learns from what you really eat together.
+- **How you cooked it.** Pick stainless steel, non-stick, air fryer, steam and more. The usual oil, salt and pepper for that weight are filled in, and it asks about butter for basting and sauces. Change an amount once and it is used next time.
+- **Quick to repeat.** Foods you've had before are one tap, with the same amount. Save meals and recipes, including the cooked weight of the whole pot.
+- **Samsung Health and Google.** Each meal's totals go to Health Connect, and are retried until they arrive.
+- Goals, meals, units and nutrients to suit you, trends, a home screen widget, backup and restore.

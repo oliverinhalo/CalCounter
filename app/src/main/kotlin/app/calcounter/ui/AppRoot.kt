@@ -1,0 +1,432 @@
+package app.calcounter.ui
+
+import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.calcounter.AppContainer
+import app.calcounter.R
+import app.calcounter.domain.Recipe
+import app.calcounter.domain.SharedLink
+import app.calcounter.ui.add.AddNavigation
+import app.calcounter.ui.add.AddScreen
+import app.calcounter.ui.add.AddViewModel
+import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Notice
+import app.calcounter.ui.diary.DiaryNavigation
+import app.calcounter.ui.diary.DiaryScreen
+import app.calcounter.ui.diary.DiaryViewModel
+import app.calcounter.ui.food.FoodDraft
+import app.calcounter.ui.food.FoodEditorScreen
+import app.calcounter.ui.food.FoodEditorViewModel
+import app.calcounter.ui.food.PortionNavigation
+import app.calcounter.ui.food.PortionScreen
+import app.calcounter.ui.food.PortionViewModel
+import app.calcounter.ui.food.StartingAmount
+import app.calcounter.ui.link.LinkScreen
+import app.calcounter.ui.link.LinkViewModel
+import app.calcounter.ui.meals.LibraryNavigation
+import app.calcounter.ui.meals.LibraryScreen
+import app.calcounter.ui.meals.LibraryViewModel
+import app.calcounter.ui.meals.RecipeScreen
+import app.calcounter.ui.meals.RecipeViewModel
+import app.calcounter.ui.meals.SavedMealScreen
+import app.calcounter.ui.meals.SavedMealViewModel
+import app.calcounter.ui.photo.PhotoScreen
+import app.calcounter.ui.photo.PhotoViewModel
+import app.calcounter.ui.photo.rememberPhotoLoader
+import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.scan.ScanNavigation
+import app.calcounter.ui.scan.ScanScreen
+import app.calcounter.ui.scan.ScanViewModel
+import app.calcounter.ui.settings.AboutScreen
+import app.calcounter.ui.settings.GoalsScreen
+import app.calcounter.ui.settings.GoalsViewModel
+import app.calcounter.ui.settings.SettingsScreen
+import app.calcounter.ui.settings.SettingsViewModel
+import app.calcounter.ui.theme.LocalLook
+import app.calcounter.ui.trends.TrendsScreen
+import app.calcounter.ui.trends.TrendsViewModel
+import com.google.mlkit.vision.barcode.common.Barcode
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** What opened the app, other than its icon. */
+sealed interface LaunchRequest {
+    data class Link(val link: SharedLink) : LaunchRequest
+    data class Cook(val recipe: Recipe) : LaunchRequest
+    data class Photo(val uri: Uri) : LaunchRequest
+    data class Search(val query: String) : LaunchRequest
+    data class Scan(val mode: ScanMode) : LaunchRequest
+}
+
+// Not private: the serializer reads them by reflection, which fails on private classes.
+@Serializable internal data object DiaryRoute
+@Serializable internal data object LibraryRoute
+@Serializable internal data object TrendsRoute
+@Serializable internal data object SettingsRoute
+/** @property workOut opens on working the goal out. */
+@Serializable internal data class GoalsRoute(val workOut: Boolean = false)
+@Serializable internal data object AboutRoute
+@Serializable internal data class SavedMealRoute(val id: Long)
+
+// Targets are flattened into the routes that need one, because routes only take simple values.
+@Serializable internal data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
+@Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long, val amount: String?)
+@Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
+@Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
+@Serializable internal data class RecipeRoute(val recipe: String)
+@Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
+
+/**
+ * @property thenLog opens the portion screen once saved; otherwise the editor just closes.
+ * @property entryId the diary entry the food was opened from, so it is changed rather than logged a second time.
+ */
+@Serializable
+internal data class EditorRoute(val key: String?, val draft: String, val thenLog: Boolean, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
+
+private class Tab(val route: Any, val label: String, val icon: Int, val selectedIcon: Int)
+
+private val tabs = listOf(
+    Tab(DiaryRoute, "Diary", R.drawable.ic_menu_book, R.drawable.ic_menu_book_fill),
+    Tab(LibraryRoute, "Meals", R.drawable.ic_skillet, R.drawable.ic_skillet_fill),
+    Tab(TrendsRoute, "Trends", R.drawable.ic_monitoring, R.drawable.ic_monitoring),
+    Tab(SettingsRoute, "Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
+)
+
+private fun NavController.recipe(recipe: Recipe) = open(RecipeRoute(Json.encodeToString(recipe)))
+
+private fun NavController.link(link: SharedLink) = open(LinkRoute(link.url, link.shop, link.guessedName, Target.today().date))
+
+/** Single top, so a double tap doesn't open the same screen twice. */
+private fun NavController.open(route: Any) = navigate(route) { launchSingleTop = true }
+
+private fun NavController.add(target: Target, search: Boolean = false, query: String = "") =
+    open(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
+
+private fun NavController.portion(key: String, target: Target, entryId: Long = 0, amount: StartingAmount? = null) =
+    open(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId, amount?.let(Json::encodeToString)))
+
+private fun NavController.scan(mode: ScanMode, target: Target, draft: FoodDraft = FoodDraft()) =
+    open(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
+
+private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(), key: String? = null, thenLog: Boolean = true, entryId: Long = 0) =
+    open(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId, entryId))
+
+@Composable
+fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Unit) {
+    val nav = rememberNavController()
+    val snackbars = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        app.messages.flow.collect { message ->
+            // A newer message replaces the last one, so quick logging never builds up a queue.
+            snackbars.currentSnackbarData?.dismiss()
+            launch {
+                val result = snackbars.showSnackbar(message.text, message.actionLabel, duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) app.scope.launch { message.action() }
+            }
+        }
+    }
+    val destination = nav.currentBackStackEntryAsState().value?.destination
+    val showTabs = tabs.any { destination?.hasRoute(it.route::class) == true }
+    val isCamera = destination?.hasRoute<ScanRoute>() == true
+    val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.weight(1f).consumeWindowInsets(bottomInset)) {
+            Screens(app, nav)
+            // After Screens, because the navigation graph only exists once that has been composed.
+            LaunchedEffect(request) {
+                if (request == null) return@LaunchedEffect
+                onRequestTaken()
+                nav.follow(request)
+            }
+            // Clear of the keyboard and of whatever is along the bottom, so the next food can be added straight away.
+            val clearance = when {
+                destination?.hasRoute<DiaryRoute>() == true -> 80.dp
+                showTabs || isCamera || destination?.hasRoute<AddRoute>() == true -> 0.dp
+                else -> 74.dp
+            }
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = clearance)) { Notice(it) }
+        }
+        if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))
+    }
+}
+
+private fun NavHostController.follow(request: LaunchRequest) {
+    popBackStack(graph.findStartDestination().id, inclusive = false)
+    val today = Target.today()
+    when (request) {
+        is LaunchRequest.Link -> link(request.link)
+        is LaunchRequest.Cook -> recipe(request.recipe)
+        is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
+        is LaunchRequest.Search -> add(today, search = true, query = request.query)
+        is LaunchRequest.Scan -> scan(request.mode, today)
+    }
+}
+
+private fun NavHostController.switchTo(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val minimal = LocalLook.current.isMinimal
+    val at by animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.8f, stiffness = 420f), label = "tab")
+    Row(
+        Modifier.fillMaxWidth().background(if (minimal) colours.background else colours.surface).navigationBarsPadding().height(if (minimal) 52.dp else 66.dp)
+            .drawBehind {
+                if (minimal) return@drawBehind
+                val slot = size.width / tabs.size
+                val pill = Size(60.dp.toPx(), 32.dp.toPx())
+                drawRoundRect(colours.primaryContainer, Offset((at + 0.5f) * slot - pill.width / 2, 8.dp.toPx()), pill, CornerRadius(pill.height / 2))
+            }.selectableGroup(),
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val isSelected = index == selected
+            val ink by animateColorAsState(if (!isSelected) colours.onSurfaceVariant else if (minimal) colours.onSurface else colours.onPrimaryContainer, label = "ink")
+            Column(
+                Modifier.weight(1f).fillMaxHeight().selectable(isSelected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) }.padding(top = if (minimal) 0.dp else 12.dp),
+                if (minimal) Arrangement.Center else Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+            ) {
+                if (!minimal) AppIcon(if (isSelected) tab.selectedIcon else tab.icon, null, tint = ink)
+                Text(tab.label, style = if (minimal && isSelected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = ink)
+            }
+        }
+    }
+}
+
+private fun isTab(entry: NavBackStackEntry) = tabs.any { entry.destination.hasRoute(it.route::class) }
+
+@Composable
+private fun Screens(app: AppContainer, nav: NavHostController) {
+    // A screen that is already closing ignores further taps; otherwise a double tap would close the one below as well.
+    val back: () -> Unit = {
+        if (nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
+    }
+    NavHost(
+        nav, DiaryRoute, Modifier.fillMaxSize(),
+        enterTransition = { if (isTab(targetState)) fadeIn(tween(160)) else slideInHorizontally(tween(240)) { it / 10 } + fadeIn(tween(180)) },
+        exitTransition = { fadeOut(tween(90)) },
+        popEnterTransition = { fadeIn(tween(160)) },
+        popExitTransition = { if (isTab(initialState)) fadeOut(tween(90)) else slideOutHorizontally(tween(200)) { it / 10 } + fadeOut(tween(140)) },
+    ) {
+        composable<DiaryRoute> { entry ->
+            val model = viewModel { DiaryViewModel(app) }
+            val day by entry.savedStateHandle.getStateFlow<Long?>(DAY, null).collectAsStateWithLifecycle()
+            LaunchedEffect(day) {
+                day?.let { model.show(LocalDate.ofEpochDay(it)) }
+                entry.savedStateHandle[DAY] = null
+            }
+            DiaryScreen(
+                model,
+                DiaryNavigation(
+                    add = { date, mealId, search -> nav.add(Target(date.toEpochDay(), mealId ?: 0), search) },
+                    scan = { nav.scan(ScanMode.Barcode, Target(it.toEpochDay())) },
+                    photo = { nav.scan(ScanMode.Photo, Target(it.toEpochDay())) },
+                    edit = { nav.portion(it.foodKey, Target(it.date, it.mealId), it.id) },
+                ),
+            )
+        }
+        composable<LibraryRoute> {
+            LibraryScreen(
+                viewModel { LibraryViewModel(app) },
+                LibraryNavigation(
+                    meal = { nav.open(SavedMealRoute(it)) },
+                    food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
+                    link = { nav.link(it) }, recipe = { nav.recipe(it) },
+                ),
+            )
+        }
+        composable<SavedMealRoute> { entry ->
+            val id = entry.toRoute<SavedMealRoute>().id
+            SavedMealScreen(
+                viewModel { SavedMealViewModel(app, id) }, back,
+                onAddItem = { nav.add(Target(LocalDate.now().toEpochDay(), savedMealId = id), search = true) },
+                onLog = { nav.portion(it, Target.today()) },
+            )
+        }
+        composable<RecipeRoute> { entry ->
+            RecipeScreen(
+                viewModel { RecipeViewModel(app, Json.decodeFromString(entry.toRoute<RecipeRoute>().recipe)) }, back,
+                onSaved = { nav.popBackStack(); nav.open(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
+            )
+        }
+        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.open(GoalsRoute(workOut = true)) }) }
+        composable<SettingsRoute> {
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute()) }, onAbout = { nav.open(AboutRoute) })
+        }
+        composable<GoalsRoute> { entry ->
+            GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
+        }
+        composable<AboutRoute> { AboutScreen(back) }
+
+        composable<AddRoute> { entry ->
+            val route = entry.toRoute<AddRoute>()
+            val model = viewModel { AddViewModel(app, Target(route.date, route.mealId, route.savedMealId), route.query) }
+            // The portion screen says when something was logged, so the next search starts clean.
+            val logged by entry.savedStateHandle.getStateFlow(LOGGED, false).collectAsStateWithLifecycle()
+            LaunchedEffect(logged) {
+                if (logged) {
+                    entry.savedStateHandle[LOGGED] = false
+                    model.onQuery("")
+                }
+            }
+            AddScreen(
+                model, focusSearch = route.search,
+                AddNavigation(
+                    back = back, portion = { target, key, amount -> nav.portion(key, target, amount = amount) }, scan = { nav.scan(ScanMode.Barcode, it) },
+                    photo = { nav.scan(ScanMode.Photo, it) }, newFood = { target, name -> nav.editor(target, FoodDraft(name = name.trim().replaceFirstChar(Char::uppercase))) },
+                ),
+            )
+        }
+        composable<PortionRoute> { entry ->
+            val route = entry.toRoute<PortionRoute>()
+            val target = Target(route.date, route.mealId, route.savedMealId)
+            PortionScreen(
+                viewModel { PortionViewModel(app, route.key, target, route.entryId, route.amount?.let(Json::decodeFromString)) },
+                PortionNavigation(
+                    back = back,
+                    saved = {
+                        nav.previousBackStackEntry?.savedStateHandle?.set(LOGGED, true)
+                        nav.popBackStack()
+                    },
+                    editFood = {
+                        nav.popBackStack()
+                        nav.editor(target, FoodDraft.of(it), entryId = route.entryId)
+                    },
+                ),
+            )
+        }
+        composable<EditorRoute> { entry ->
+            val route = entry.toRoute<EditorRoute>()
+            val target = Target(route.date, route.mealId, route.savedMealId)
+            val model = viewModel { FoodEditorViewModel(app, createSavedStateHandle(), Json.decodeFromString(route.draft), route.key) }
+            val scanned by entry.savedStateHandle.getStateFlow<String?>(SCANNED, null).collectAsStateWithLifecycle()
+            LaunchedEffect(scanned) {
+                scanned?.let { model.update(Json.decodeFromString(it)) }
+                entry.savedStateHandle[SCANNED] = null
+            }
+            FoodEditorScreen(
+                model, back,
+                onScanLabel = { nav.scan(ScanMode.Label, target, model.draft) },
+                onSaved = {
+                    nav.popBackStack()
+                    if (route.thenLog) nav.portion(it, target, route.entryId)
+                },
+                onDeleted = { nav.popBackStack() },
+            )
+        }
+        composable<ScanRoute> { entry ->
+            val route = entry.toRoute<ScanRoute>()
+            val target = Target(route.date, route.mealId, route.savedMealId)
+            val isForLabel = nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() == true
+            ScanScreen(
+                viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft), target) },
+                // A photo is logged as several diary entries, which isn't what an ingredient or a label needs.
+                modes = if (target.isDiary && !isForLabel) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
+                canGather = !isForLabel,
+                ScanNavigation(
+                    back = back,
+                    found = { nav.popBackStack(); nav.portion(it, target) },
+                    label = { draft ->
+                        nav.popBackStack()
+                        val editor = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
+                        if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else nav.editor(target, draft)
+                    },
+                    photo = { nav.popBackStack(); nav.open(PhotoRoute(it.toString(), target.date, target.mealId)) },
+                    search = { nav.popBackStack(); nav.add(target, search = true) },
+                ),
+            )
+        }
+        composable<PhotoRoute> { entry ->
+            val route = entry.toRoute<PhotoRoute>()
+            val load = rememberPhotoLoader()
+            PhotoScreen(
+                viewModel { PhotoViewModel(app, route.uri.toUri(), load, Target(route.date, route.mealId)) },
+                onBack = back, onSaved = { nav.popBackStack() }, onSettings = { nav.open(SettingsRoute) },
+            )
+        }
+        composable<LinkRoute> { entry ->
+            val route = entry.toRoute<LinkRoute>()
+            val target = Target(route.date)
+            LinkScreen(
+                viewModel { LinkViewModel(app, SharedLink(route.url, route.shop, route.name)) }, back,
+                onFood = { nav.popBackStack(); nav.portion(it, target) },
+                onCheck = { nav.popBackStack(); nav.editor(target, it) },
+                onRecipe = { nav.popBackStack(); nav.recipe(it) },
+                onSearch = { nav.popBackStack(); nav.add(target, search = true, query = it) },
+            )
+        }
+    }
+}
+
+private fun NavHostController.showDay(day: LocalDate) {
+    getBackStackEntry<DiaryRoute>().savedStateHandle[DAY] = day.toEpochDay()
+    popBackStack<DiaryRoute>(inclusive = false)
+}
+
+private const val LOGGED = "logged"
+private const val DAY = "day"
+private const val SCANNED = "scanned"

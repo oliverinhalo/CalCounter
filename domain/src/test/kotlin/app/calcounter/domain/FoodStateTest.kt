@@ -108,6 +108,12 @@ class FoodStateTest {
     }
 
     @Test
+    fun `a pouch of ready rice is never counted as dry rice`() {
+        val pouched = rice.copy(pieces = listOf(Piece("Microwave pouch", 250.0)))
+        assertEquals(listOf(false, true), pouched.states.map { state -> MeasureCatalog.forFood(pouched, state).any { it.id == "piece:Microwave pouch" } })
+    }
+
+    @Test
     fun `unknown nutrients stay unknown and known ones add up`() {
         val a = Nutrients(100.0, 1.0, 1.0, 1.0, salt = 0.5)
         val b = Nutrients(50.0, 1.0, 1.0, 1.0)

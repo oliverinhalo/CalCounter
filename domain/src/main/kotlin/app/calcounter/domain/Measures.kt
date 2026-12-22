@@ -121,6 +121,7 @@ object MeasureCatalog {
         SmallBowl("bowl-small", "Small bowl", 250.0),
         LargeBowl("bowl-large", "Large bowl", 450.0),
         Handful("handful", "Handful", 65.0),
+        Scoop("scoop", "Scoop", 55.0),
     }
 
     private val chunks = listOf(
@@ -139,7 +140,7 @@ object MeasureCatalog {
         FoodForm.Syrup to spoons + Utensil.Drizzle,
         FoodForm.Spread to spoons,
         FoodForm.Sugar to spoons,
-        FoodForm.Flour to listOf(Utensil.Tablespoon, Utensil.HeapedTablespoon, Utensil.Teaspoon, Utensil.Cup),
+        FoodForm.Flour to listOf(Utensil.Tablespoon, Utensil.HeapedTablespoon, Utensil.Teaspoon, Utensil.Scoop, Utensil.Cup),
         FoodForm.DryGrain to listOf(Utensil.Handful, Utensil.HeapedTablespoon, Utensil.Cup, Utensil.Mug),
         FoodForm.DryPasta to listOf(Utensil.Handful, Utensil.Cup, Utensil.Mug),
         FoodForm.Flakes to listOf(Utensil.HeapedTablespoon, Utensil.Handful, Utensil.Cup, Utensil.SmallBowl),
@@ -173,7 +174,8 @@ object MeasureCatalog {
 
     private val chunkable = setOf(FoodForm.Solid, FoodForm.Cheese, FoodForm.Vegetables)
     private val uncookedPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
-    private val cookedPiece = Regex("\\bcooked\\b", RegexOption.IGNORE_CASE)
+    /** Rice in a microwave pouch is sold cooked. */
+    private val cookedPiece = Regex("\\b(cooked|pouch)\\b", RegexOption.IGNORE_CASE)
     private val dryPiece = Regex("\\bdry\\b", RegexOption.IGNORE_CASE)
 
     /**
@@ -201,6 +203,16 @@ object MeasureCatalog {
                 ?.let { measure.copy(grams = it, precision = MeasurePrecision.Exact) }
                 ?: measure
         }
+    }
+
+    /** A utensil that isn't usually offered for the food but was asked for by name, such as a tablespoon of chicken. */
+    fun anyUtensil(id: String, food: Food, state: FoodState): Measure? = Utensil.entries.find { it.id == id }
+        ?.let { Measure(it.id, it.label, utensilGrams(it, FoodForm.of(food, state)), MeasurePrecision.Rough) } ?: chunks.find { it.id == id }
+
+    /** The piece meant by "an apple": the medium one, or else the first. */
+    fun naturalPiece(measures: List<Measure>): Measure? {
+        val pieces = measures.filter { it.id.startsWith("piece:") }
+        return pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == "serving" }
     }
 
     private fun utensilGrams(utensil: Utensil, form: FoodForm): Double {

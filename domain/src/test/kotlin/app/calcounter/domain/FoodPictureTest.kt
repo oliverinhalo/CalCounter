@@ -1,0 +1,33 @@
+package app.calcounter.domain
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class FoodPictureTest {
+    @Test
+    fun `the last word says what a food is`() {
+        val expected = mapOf(
+            "Chicken pie" to FoodPicture.Pie, "Apple" to FoodPicture.Apple, "Apple pie" to FoodPicture.Pie, "Apple juice" to FoodPicture.Juice, "Peanut butter" to FoodPicture.PeanutButter,
+            "Egg fried rice, takeaway" to FoodPicture.Rice, "Fish cakes" to FoodPicture.Fish, "Fish fingers" to FoodPicture.Fish, "Sweet potato" to FoodPicture.SweetPotato, "Tomato soup, cream of" to FoodPicture.Soup,
+            "Chocolate digestive" to FoodPicture.Biscuit, "Hot chocolate" to FoodPicture.Coffee, "Bacon, lettuce and tomato sandwich" to FoodPicture.Sandwich, "Tea with semi-skimmed milk" to FoodPicture.Tea,
+            "Sardines in tomato sauce" to FoodPicture.Fish, "Tuna steak" to FoodPicture.Fish, "Chocolate brownies" to FoodPicture.Cake, "Sweet and sour chicken" to FoodPicture.Curry,
+            "Black pepper" to FoodPicture.Seasoning, "Red pepper" to FoodPicture.Pepper, "Beanz Baked Beans in tomato sauce" to FoodPicture.Beans, "0% Fat Greek Yoghurt" to FoodPicture.Yogurt,
+            "H J Heinz Beanz in a rich tomato sauce" to FoodPicture.Beans, "Lunch out" to FoodPicture.Plate,
+        )
+        assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
+    }
+
+    @Test
+    fun `the food group decides when the name says nothing`() {
+        assertEquals(FoodPicture.Chips, FoodPicture.of("Curly ones", "DAP"))
+        assertEquals(FoodPicture.Potato, FoodPicture.of("King Edwards", "DAM"))
+        assertEquals(FoodPicture.Plate, FoodPicture.of("Xyzzy", "X"))
+    }
+
+    @Test
+    fun `every staple has its own drawing`() {
+        val names = File("../tools/staples.txt").readLines().filter { '|' in it && !it.startsWith("#") }.map { it.substringBefore(" |") }
+        assertEquals(emptyList(), names.filter { FoodPicture.of(it) == FoodPicture.Plate })
+    }
+}

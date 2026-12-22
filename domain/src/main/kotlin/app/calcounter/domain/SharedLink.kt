@@ -1,15 +1,19 @@
 package app.calcounter.domain
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /** Text shared from a shop's app or a browser. */
 data class SharedLink(val url: String, val shop: String, val guessedName: String?) {
+    /** The page without tracking extras. Some shops name the product in the query, so the rest of it counts. */
+    val identity: String
+        get() {
+            val page = url.substringBefore('#')
+            val query = page.substringAfter('?', "").split('&').filter { it.isNotEmpty() && !tracking.containsMatchIn(it) }.sorted()
+            return page.substringBefore('?').trimEnd('/') + if (query.isEmpty()) "" else query.joinToString("&", "?")
+        }
+
     companion object {
+        private val tracking = Regex("^(utm_|gclid|gbraid|wbraid|fbclid|msclkid|srsltid|ref=|source=|share|cmpid|_ga)", RegexOption.IGNORE_CASE)
         private val urlPattern = Regex("https?://[^\\s<>\"]+")
         private val shops = mapOf(
             "ocado" to "Ocado", "tesco" to "Tesco", "sainsburys" to "Sainsbury's", "waitrose" to "Waitrose",
@@ -44,9 +48,6 @@ data class SharedLink(val url: String, val shop: String, val guessedName: String
     }
 }
 
-/** What the in-app browser read from a product page. */
-data class ProductPage(val title: String?, val text: String, val jsonLd: List<String>)
-
 data class LinkedProduct(
     val name: String?,
     val brand: String?,
@@ -56,11 +57,10 @@ data class LinkedProduct(
 )
 
 object ProductPageParser {
-    private val json = Json { isLenient = true; ignoreUnknownKeys = true }
     private val packSize = Regex("(?:(\\d+)\\s?x\\s?)?(\\d+(?:\\.\\d+)?)\\s?(kg|g|ml|cl|l)\\b", RegexOption.IGNORE_CASE)
 
-    fun parse(page: ProductPage): LinkedProduct {
-        val nodes = page.jsonLd.mapNotNull { runCatching { json.parseToJsonElement(it) }.getOrNull() }.flatMap(::objects)
+    fun parse(page: WebPage): LinkedProduct {
+        val nodes = page.structuredData()
         val product = nodes.firstOrNull { it.isType("Product") }
         val nutrition = nodes.firstOrNull { it.isType("NutritionInformation") }
         val title = product?.string("name") ?: page.title
@@ -106,19 +106,5 @@ object ProductPageParser {
         }
         val count = match.groupValues[1].toIntOrNull() ?: 1
         return (match.groupValues[2].toDouble() * scale * count).takeIf { it in 1.0..20000.0 }
-    }
-
-    private fun objects(element: JsonElement): List<JsonObject> = when (element) {
-        is JsonObject -> listOf(element) + element.values.flatMap(::objects)
-        is JsonArray -> element.flatMap(::objects)
-        else -> emptyList()
-    }
-
-    private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
-
-    private fun JsonObject.isType(type: String): Boolean = when (val value = this["@type"]) {
-        is JsonPrimitive -> value.contentOrNull == type
-        is JsonArray -> value.any { (it as? JsonPrimitive)?.contentOrNull == type }
-        else -> false
     }
 }

@@ -1,6 +1,7 @@
 package app.calcounter.data.remote
 
 import app.calcounter.BuildConfig
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.SerialName
@@ -24,7 +25,9 @@ class Updates(private val client: OkHttpClient) {
     /** @return the newer version, or null when this is the latest. Throws IOException when offline. */
     suspend fun check(): AppUpdate? = runInterruptible(Dispatchers.IO) {
         client.newCall(Request.Builder().url(LATEST).build()).execute().use { response ->
-            if (!response.isSuccessful) return@use null
+            // Nothing has been released yet.
+            if (response.code == 404) return@use null
+            if (!response.isSuccessful) throw IOException("GitHub replied ${response.code}")
             val release = json.decodeFromString<Release>(response.body.string())
             val version = release.tag.removePrefix("v")
             if (!isNewer(version, BuildConfig.VERSION_NAME)) return@use null

@@ -1,0 +1,226 @@
+package app.calcounter
+
+import app.calcounter.data.FoodRepository
+import app.calcounter.data.MealReader
+import app.calcounter.data.Portion
+import app.calcounter.data.ReadItem
+import app.calcounter.data.SavedMealRepository
+import app.calcounter.data.catalog.FoodCatalog
+import app.calcounter.data.db.DiaryDatabase
+import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.settings.SettingsStore
+import app.calcounter.domain.Amounts
+import app.calcounter.domain.CommonNames
+import app.calcounter.domain.StateKind
+import java.io.File
+import java.time.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** Reads meals as people type or say them, against the database that ships in the app. */
+@RunWith(RobolectricTestRunner::class)
+class MealReaderTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val database = DiaryDatabase.create(context, name = null)
+    private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
+    private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), SavedMealRepository(database.savedMeals()))
+    private val reader = MealReader(foods, SettingsStore(context))
+
+    @AfterTest
+    fun close() = database.close()
+
+    private fun read(text: String) = runBlocking { reader.read(text) }
+
+    /** "2 medium egg", "150 g white rice, basmati (boiled)". */
+    private fun ReadItem.short(): String = when (this) {
+        is ReadItem.Found -> with(portion) {
+            val amount = if (measure.isWeight) "${Amounts.grams(grams)} g" else "${Amounts.format(quantity)} ${measure.label.lowercase()} of"
+            "$amount ${food.name.lowercase()}" + if (food.hasCookingChoice || state.label == "Toasted") " (${state.label?.lowercase()})" else ""
+        }
+        is ReadItem.Calories -> "${Amounts.format(kcal)} kcal $name"
+        is ReadItem.Unknown -> "? ${said.name}"
+    }
+
+    private fun check(vararg expected: Pair<String, String>) =
+        assertEquals(emptyList(), expected.mapNotNull { (text, wanted) -> read(text).joinToString("; ") { it.short() }.takeIf { it != wanted }?.let { "$text: $it" } })
+
+    @Test
+    fun `whole meals are read in one go`() = check(
+        "2 eggs, 2 slices of toast with butter and a flat white" to
+            "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter; 1 flat white of latte or cappuccino",
+        "fish and chips" to "1 small of cod in batter, chip shop; 240 g chips, chip shop",
+        "200g chicken breast, 150g cooked rice, 80g broccoli" to "200 g chicken breast, skinless (raw); 150 g white rice, basmati (boiled); 80 g broccoli (raw)",
+        "two eggs two slices of toast a banana" to "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 1 medium banana of banana",
+        "3 fish fingers, chips and beans" to "3 fish finger of fish fingers; 150 g oven chips; 1 half tin of baked beans",
+        "cornflakes with milk" to "1 medium bowl of cornflakes; 125 g milk, semi-skimmed",
+        "greek yogurt with berries and granola" to "150 g greek yogurt; 80 g strawberries; 45 g granola",
+        "2 eggs, toast and butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
+        "gin and tonic" to "1 single of spirits, 40%; 150 g tonic water",
+        "tea with 2 sugars" to "1 mug of tea with semi-skimmed milk; 2 cube of white sugar",
+    )
+
+    @Test
+    fun `one food stays one food however many words it has`() = check(
+        "macaroni and cheese" to "1 medium portion of macaroni cheese",
+        "ham and cheese sandwich" to "1 sandwich of ham and cheese sandwich, buttered white bread",
+        "3 egg omelette with cheese" to "1 omelette, 3 eggs of omelette, cheese",
+        "chicken tikka masala with pilau rice" to "1 medium portion of chicken tikka masala; 1 takeaway tub of pilau rice",
+    )
+
+    @Test
+    fun `amounts use the food's own pieces and sensible spoons`() = check(
+        "half an avocado" to "0.5 whole of avocado", "2 rashers of bacon" to "2 rasher, raw of back bacon (raw)", "large banana" to "1 large banana of banana",
+        "a tin of tuna" to "1 tin, drained of tuna in brine, drained", "half a tin of baked beans" to "0.5 whole tin of baked beans", "a handful of almonds" to "1 handful of almonds",
+        "pint of lager" to "1 pint of lager", "4 chicken nuggets" to "4 nugget of breaded chicken", "4 squares of dark chocolate" to "4 square of dark chocolate",
+        "double vodka" to "1 double of spirits, 40%", "2 chocolate digestives" to "2 biscuit of chocolate digestive", "2 coffees" to "2 mug of coffee with semi-skimmed milk",
+    )
+
+    @Test
+    fun `how it was cooked decides which values are used`() = check(
+        "2 fried eggs" to "2 medium egg of egg (fried in oil)", "150g grilled salmon" to "150 g salmon fillet (grilled)", "150g raw salmon" to "150 g salmon fillet (raw)",
+        // Rice comes on a spoon or in a bowl once it's cooked.
+        "large spoon of rice" to "1 large serving spoon of white rice, basmati (boiled)", "bowl of pasta" to "200 g white pasta (boiled)", "bowl of porridge" to "40 g porridge oats (dry)",
+    )
+
+    @Test
+    fun `calories alone are enough`() {
+        check("lunch out 650 kcal" to "650 kcal Lunch out", "200 cals" to "200 kcal Quick calories")
+        val entry = assertNotNull(read("lunch out 650 kcal").single().toEntry(LocalDate.of(2026, 12, 21), 2, 0))
+        assertEquals(650.0, entry.nutrients.kcal)
+        assertEquals("Lunch out", entry.name)
+    }
+
+    @Test
+    fun `a food nobody knows is never guessed`() {
+        val item = assertIs<ReadItem.Unknown>(read("subway meatball marinara xyzzy").single())
+        assertTrue(item.nearest.isNotEmpty())
+        assertEquals(emptyList(), read("  ").map { it.short() })
+    }
+
+    @Test
+    fun `what was logged last time is what's meant next time`() = runBlocking {
+        val egg = foods.search("egg").foods.first()
+        val state = egg.states.first { it.label == "Poached" }
+        val large = Portion.initial(egg, StateKind.Uncooked).copy(state = state, quantity = 3.0)
+        repeat(2) { database.diary().insert(large.toEntry(LocalDate.of(2026, 12, 20), 1)) }
+        check("eggs" to "3 medium egg of egg (poached)", "2 eggs" to "2 medium egg of egg (poached)")
+
+        // Whoever has oat milk every day means that by "milk".
+        val oat = foods.search("oat milk").foods.first()
+        repeat(3) { database.diary().insert(Portion.initial(oat, StateKind.Uncooked).toEntry(LocalDate.of(2026, 12, 18 + it), 1)) }
+        reader.forget()
+        assertEquals(oat.key, assertIs<ReadItem.Found>(read("milk").single()).portion.food.key)
+    }
+
+    @Test
+    fun `every common name points to a food that exists`() = runBlocking {
+        assertEquals(emptyList(), CommonNames.keys.filter { catalog.get(it) == null })
+    }
+
+    private fun checkIngredients(vararg expected: Pair<String, String>) = assertEquals(
+        emptyList(),
+        expected.mapNotNull { (line, wanted) -> runBlocking { reader.readIngredients(listOf(line)) }.items.joinToString("; ") { it.short() }.takeIf { it != wanted }?.let { "$line: $it" } },
+    )
+
+    @Test
+    fun `ingredients of recipes are found with their raw weight`() = checkIngredients(
+        "1 tbsp olive oil" to "1 tablespoon of olive oil",
+        "500g lean beef mince" to "500 g beef mince, lean 5% fat (raw)",
+        "1 large onion, finely chopped" to "1 large onion of onions (raw)",
+        "2 garlic cloves, crushed" to "2 clove of garlic",
+        "2 x 400g tins chopped tomatoes" to "800 g chopped tomatoes, canned",
+        "400g can red kidney beans, drained and rinsed" to "240 g kidney beans (boiled)",
+        "1 red pepper, deseeded and diced" to "1 whole pepper of red pepper (raw)",
+        "1 heaped tsp hot chilli powder" to "1 teaspoon of hot chilli powder",
+        "1 tsp ground cumin" to "1 teaspoon of ground cumin",
+        "2 tbsp tomato purée" to "2 tablespoon of tomato puree",
+        "1 beef stock cube" to "1 serving of beef stock cubes",
+        "300ml hot chicken stock" to "300 g stock, chicken, ready made, retail",
+        "200g long grain rice" to "200 g white rice, long grain (dry)",
+        "4 skinless, boneless chicken breasts (about 600g)" to "600 g chicken breast, skinless (raw)",
+        "250g plain flour, plus extra for dusting" to "250 g plain flour",
+        "100g unsalted butter, softened" to "100 g butter",
+        "2 large free-range eggs, beaten" to "2 large egg of egg (raw)",
+        "150g caster sugar" to "150 g white sugar",
+        "1 tsp baking powder" to "1 teaspoon of baking powder",
+        "250ml semi-skimmed milk" to "250 g milk, semi-skimmed",
+        "juice of 1 lemon" to "35 g lemon juice",
+        "thumb-sized piece ginger, grated" to "15 g ginger",
+        "300g dried spaghetti" to "300 g spaghetti (dry)",
+        "75g parmesan, finely grated" to "75 g parmesan",
+        "150g smoked streaky bacon rashers, chopped" to "150 g streaky bacon (raw)",
+        "2 carrots, peeled and chopped" to "2 medium carrot of carrots (raw)",
+        "2 celery sticks, sliced" to "2 stick of celery (raw)",
+        "1kg Maris Piper potatoes, peeled" to "1000 g potatoes, white (raw)",
+        "2 tbsp soy sauce" to "2 tablespoon of soy sauce",
+        "1 tbsp clear honey" to "1 tablespoon of clear honey",
+        "200ml double cream" to "200 g double cream",
+        "1 tbsp cornflour" to "1 tablespoon of cornflour",
+        "2 tbsp vegetable or sunflower oil" to "2 tablespoon of vegetable oil",
+        "100g mature cheddar, grated" to "100 g cheddar cheese",
+        "4 salmon fillets (about 120g each)" to "480 g salmon fillet (raw)",
+        "2 tbsp Thai green curry paste" to "2 tablespoon of thai green curry paste",
+        "150g green beans, trimmed" to "150 g green beans (raw)",
+        "200g dark chocolate, melted" to "200 g dark chocolate",
+        "1 tin chickpeas" to "240 g chickpeas (boiled)",
+        "200g red lentils" to "200 g red lentils (dry)",
+        "2 sweet potatoes" to "2 medium of sweet potato (raw)",
+        "3 spring onions" to "3 serving of spring onions",
+        "2 red chillies, deseeded" to "2 chilli of red chilli",
+        "400g diced lamb" to "400 g lamb, stewing, lean and fat (raw)",
+        "1 whole chicken (about 1.5kg)" to "1500 g roast chicken, meat only (raw)",
+        "500g pork shoulder" to "500 g pork, shoulder joint (collar), lean and fat (raw)",
+        "2 tbsp crème fraîche" to "2 tablespoon of crème fraîche",
+        "100g light brown soft sugar" to "100 g brown sugar",
+        "375g pack ready-rolled puff pastry" to "375 g pastry, flaky/puff, retail (raw)",
+        "1 egg yolk" to "1 from 1 egg of egg yolk (raw)",
+        "2 corn on the cob" to "2 cob, kernels only of corn on the cob (raw)",
+        "200g cooked prawns" to "200 g prawns, small, cooked",
+        "300g egg noodles" to "300 g egg noodles (dry)",
+        "1 butternut squash" to "1 whole squash, peeled of butternut squash (raw)",
+        "200g spinach" to "200 g spinach (raw)",
+        "100g porridge oats" to "100 g porridge oats (dry)",
+        "4 burger buns" to "4 medium roll of white roll, soft",
+        "8 pork sausages" to "8 sausage, raw of pork sausages (raw)",
+        "12 rashers streaky bacon" to "12 rasher, raw of streaky bacon (raw)",
+        "200g basmati rice" to "200 g white rice, basmati (dry)",
+        "1 leek, sliced" to "1 medium leek of leeks (raw)",
+        "1 x 160g can tuna in spring water, drained" to "160 g tuna in brine, drained",
+        "150g icing sugar" to "150 g white sugar",
+        "half a white cabbage" to "0.5 whole cabbage of cabbage (raw)",
+        "1 cauliflower, cut into florets" to "1 whole head of cauliflower (raw)",
+        "1 lemon" to "35 g lemon juice",
+        "150ml soured cream" to "150 g soured cream",
+        "100g breadcrumbs" to "100 g white bread, sliced",
+        "200ml vegetable stock" to "200 g stock, chicken, ready made, retail",
+        "7g sachet dried yeast" to "7 g yeast, dried",
+        "3 tbsp Greek yogurt" to "3 tablespoon of greek yogurt",
+        "200g smoked haddock" to "200 g smoked haddock",
+        "half a savoy cabbage" to "0.5 whole cabbage of cabbage (raw)",
+        "400g tin coconut milk" to "400 g coconut milk",
+        "400g tin tomatoes" to "400 g chopped tomatoes, canned",
+        "1 pack of tofu (about 280g), drained" to "280 g tofu",
+        "250g pouch cooked puy lentils" to "250 g puy lentils (boiled)",
+        "100g chorizo, sliced" to "100 g chorizo",
+    )
+
+    @Test
+    fun `an ingredient is never what was eaten last, and its size is only guessed openly`() {
+        val rice = runBlocking { foods.search("white rice, long grain") }.foods.first()
+        val eaten = Portion.initial(rice, StateKind.Cooked).toEntry(LocalDate.of(2026, 12, 20), 3)
+        runBlocking { repeat(3) { database.diary().insert(eaten) } }
+        val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
+        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede", "? flurble"), read.items.map { it.short() })
+        assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isGuess })
+        assertEquals(listOf("salt", "boiling water"), read.leftOut)
+    }
+}

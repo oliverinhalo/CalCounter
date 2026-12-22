@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "e573edd446ddd1bdcbf63aaa3b3a7345",
+    "identityHash": "9a551a37359ced6c0982105a9d3f104a",
     "entities": [
       {
         "tableName": "meal_slot",
@@ -42,7 +42,7 @@
       },
       {
         "tableName": "diary_entry",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, `mealId` INTEGER NOT NULL, `foodKey` TEXT NOT NULL, `name` TEXT NOT NULL, `brand` TEXT, `stateLabel` TEXT, `stateKind` TEXT NOT NULL, `provenance` TEXT NOT NULL, `isLiquid` INTEGER NOT NULL, `grams` REAL NOT NULL, `quantity` REAL NOT NULL, `measureId` TEXT NOT NULL, `measureLabel` TEXT NOT NULL, `loggedAt` INTEGER NOT NULL, `kcal` REAL NOT NULL, `protein` REAL NOT NULL, `carbs` REAL NOT NULL, `fat` REAL NOT NULL, `sugar` REAL, `saturates` REAL, `fibre` REAL, `salt` REAL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, `mealId` INTEGER NOT NULL, `foodKey` TEXT NOT NULL, `name` TEXT NOT NULL, `brand` TEXT, `stateLabel` TEXT, `stateKind` TEXT NOT NULL, `provenance` TEXT NOT NULL, `isLiquid` INTEGER NOT NULL, `grams` REAL NOT NULL, `quantity` REAL NOT NULL, `measureId` TEXT NOT NULL, `measureLabel` TEXT NOT NULL, `loggedAt` INTEGER NOT NULL, `cooking` TEXT, `kcal` REAL NOT NULL, `protein` REAL NOT NULL, `carbs` REAL NOT NULL, `fat` REAL NOT NULL, `sugar` REAL, `saturates` REAL, `fibre` REAL, `salt` REAL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -131,6 +131,11 @@
             "columnName": "loggedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "cooking",
+            "columnName": "cooking",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "nutrients.kcal",
@@ -576,11 +581,48 @@
             "date"
           ]
         }
+      },
+      {
+        "tableName": "suggestion",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`trigger` TEXT NOT NULL, `candidate` TEXT NOT NULL, `shown` INTEGER NOT NULL, `taken` INTEGER NOT NULL, PRIMARY KEY(`trigger`, `candidate`))",
+        "fields": [
+          {
+            "fieldPath": "trigger",
+            "columnName": "trigger",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "candidate",
+            "columnName": "candidate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shown",
+            "columnName": "shown",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taken",
+            "columnName": "taken",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "trigger",
+            "candidate"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e573edd446ddd1bdcbf63aaa3b3a7345')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9a551a37359ced6c0982105a9d3f104a')"
     ]
   }
 }

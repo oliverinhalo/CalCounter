@@ -1,0 +1,56 @@
+package app.calcounter.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.calcounter.ui.components.FormCard
+import app.calcounter.ui.components.Screen
+
+private val sections = listOf(
+    "What stays on your phone" to
+        "Your diary, foods, meals, goals, weight, water and exercise are stored on this phone. There is no account, no advertising and no tracking. " +
+        "Android may include them in your own Google backup if you have that switched on.",
+    "Health Connect" to
+        "Nothing is exchanged until you switch it on in Settings, and each switch asks for its own permission. With them on, CalCounter writes the energy and " +
+        "nutrients of each meal, your weight and your water to Health Connect, so that Samsung Health and other apps you choose can read them. " +
+        "It reads weigh-ins and workouts from other apps, to show them in the diary and to work out what you burn. " +
+        "What it reads stays on this phone. Switching one off stops it from then on.",
+    "Suggestions and usual meals" to
+        "Foods that go together, usual meals and how you cook are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
+    "When it goes online" to
+        "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
+        "Update checks ask GitHub for the latest version. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. If you choose Claude for photo estimates, the photo and your note are sent to Anthropic using your key.",
+    "Food composition" to
+        "Staple foods come from McCance and Widdowson's The Composition of Foods Integrated Dataset 2021. Contains public sector information " +
+        "licensed under the Open Government Licence v3.0.",
+    "Products" to
+        "Packaged foods come from Open Food Facts (openfoodfacts.org), made available under the Open Database Licence. Anyone can add to it, " +
+        "so check the pack if a value looks wrong. You can correct any food from its pencil button.",
+    "Estimates" to
+        "Cooked weights worked out from a label use typical yields, and photo weights are estimates. Both are marked as such wherever they appear. " +
+        "CalCounter isn't medical advice.",
+    "Energy for exercise" to
+        "Without a measurement from a watch, exercise is worked out from the 2024 Adult Compendium of Physical Activities, your weight and the time.",
+    "Typeface and icons" to "Archivo by Omnibus-Type, SIL Open Font Licence. Material Symbols by Google, Apache Licence 2.0.",
+)
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) = Screen("Privacy and data sources", onBack) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
+        sections.forEach { (title, body) ->
+            FormCard {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

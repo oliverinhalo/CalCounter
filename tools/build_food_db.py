@@ -164,7 +164,12 @@ def read_staples(path, rows):
         parsed = []
         for state in states.split(";"):
             label, ref = (s.strip() for s in state.split("=", 1))
-            row = by_name[ref[1:]] if ref.startswith("~") else by_code[ref]
+            if ref.startswith("~"):
+                row = by_name[ref[1:]]
+            elif ref.startswith("*"):
+                row = Row("", name, "WY", 0, *map(float, ref[1:].split(",")))
+            else:
+                row = by_code[ref]
             parsed.append((label, state_kind(label), row))
         pieces = ";".join(p.strip() for p in pieces.split(";") if p.strip()) or None
         groups.append(Group(name, aliases, parsed[0][2].group, parsed, pieces, rank=1.0))
@@ -233,6 +238,15 @@ def clean_text(text, limit):
     if len(text) > 6 and (text.isupper() or text.islower()):
         text = re.sub(r"[^\W\d_]+('[a-z]+)?", lambda m: m.group(0).capitalize(), text.lower())
     return text[:limit].strip() or None
+
+
+COMPANY = re.compile(r",?\s+(foods?\s+)?((uk|gb)\s+)?(ltd|limited|plc|inc|llc|gmbh( & co\.? kg)?|s\.?p\.?a)\.?$", re.I)
+
+
+def clean_brand(text):
+    """'H J Heinz Foods UK Ltd' -> 'H J Heinz'. A pack shows the brand, not the company that owns it."""
+    brand = clean_text(text, 40)
+    return brand and (COMPANY.sub("", brand).strip(" ,") or brand)
 
 
 CATEGORIES = [  # first match wins; values reuse CoFID's first-letter scheme where one fits
@@ -339,7 +353,7 @@ def read_off(path):
          protein, carbs, fat, sugar, saturates, fibre, salt) in uk_rows(path):
         stats["uk"] += 1
         code = (code or "").strip()
-        name, brand = clean_text(name, 90), clean_text((brand or "").split(",")[0], 40)
+        name, brand = clean_text(name, 90), clean_brand((brand or "").split(",")[0])
         if not code.isdigit() or not 7 <= len(code) <= 14 or not name or len(name) < 3:
             stats["bad name or code"] += 1
             continue

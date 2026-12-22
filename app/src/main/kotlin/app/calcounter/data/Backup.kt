@@ -5,13 +5,19 @@ import android.net.Uri
 import app.calcounter.data.db.CalibrationEntity
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.FavouriteEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.OwnFoodEntity
 import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.db.SavedMealItemEntity
+import app.calcounter.data.db.SuggestionEntity
+import app.calcounter.data.db.WaterEntity
+import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.domain.Amounts
+import app.calcounter.domain.Cooking
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +38,10 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         val favourites: List<FavouriteEntity>,
         val savedMeals: List<SavedMealEntity>,
         val savedMealItems: List<SavedMealItemEntity>,
+        val suggestions: List<SuggestionEntity> = emptyList(),
+        val weighIns: List<WeighInEntity> = emptyList(),
+        val water: List<WaterEntity> = emptyList(),
+        val exercise: List<ExerciseEntity> = emptyList(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -44,6 +54,7 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
             Contents(
                 settings = settings.current(), mealSlots = dao.mealSlots(), diary = dao.diary(), ownFoods = dao.ownFoods(),
                 calibrations = dao.calibrations(), favourites = dao.favourites(), savedMeals = dao.savedMeals(), savedMealItems = dao.savedMealItems(),
+                suggestions = dao.suggestions(), weighIns = dao.weighIns(), water = dao.water(), exercise = dao.exercise(),
             ),
         )
     }
@@ -61,10 +72,12 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         require(contents.format <= FORMAT) { "Made by a newer version of CalCounter" }
         require(contents.mealSlots.isNotEmpty()) { "No meals in backup" }
         with(contents) {
-            database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems)
+            database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems, suggestions, weighIns, water, exercise)
         }
-        // Permissions don't travel with a backup, so sync has to be switched on again on this phone.
-        settings.update { current -> contents.settings.copy(healthSync = current.healthSync) }
+        // Permissions don't travel with a backup, so what is shared stays as it is on this phone.
+        settings.update { current ->
+            contents.settings.copy(healthSync = current.healthSync, healthBody = current.healthBody, healthExercise = current.healthExercise, lastHealthRead = 0)
+        }
     }
 
     /** One row per diary entry, for spreadsheets. */
@@ -82,15 +95,19 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         private const val FORMAT = 1
 
         internal fun csv(rows: List<DiaryEntryEntity>, meals: Map<Long, String>): String = buildString {
-            appendLine("Date,Meal,Food,Brand,Weighed as,Grams,kcal,Protein g,Carbs g,Fat g,Fibre g,Sugars g,Saturates g,Salt g")
+            appendLine("Date,Meal,Food,Brand,Weighed as,Grams,kcal,Protein g,Carbs g,Fat g,Fibre g,Sugars g,Saturates g,Salt g,Cooked")
             rows.forEach { e ->
                 val n = e.nutrients
                 val numbers = listOf(e.grams, n.kcal, n.protein, n.carbs, n.fat, n.fibre, n.sugar, n.saturates, n.salt)
                 val cells = listOf(LocalDate.ofEpochDay(e.date).toString(), meals[e.mealId].orEmpty(), e.name, e.brand.orEmpty(), e.stateLabel.orEmpty())
                     .map(::quoted) + numbers.map { value -> value?.let { (Math.round(it * 100) / 100.0).toString() }.orEmpty() }
-                appendLine(cells.joinToString(","))
+                appendLine((cells + quoted(e.cooking?.toPlan()?.cooking?.let(::describe).orEmpty())).joinToString(","))
             }
         }
+
+        private fun describe(cooking: Cooking): String = listOfNotNull(
+            cooking.method?.label, "Splash of water".takeIf { cooking.splash }, *cooking.additions.map { "${it.name} ${Amounts.format(it.grams)} g" }.toTypedArray(),
+        ).joinToString("; ")
 
         /** Quotes text, and defuses a leading formula character that a spreadsheet would run. */
         private fun quoted(text: String): String {

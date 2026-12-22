@@ -32,9 +32,12 @@ object Amounts {
         else String.format(Locale.UK, "%.2f", rounded).trimEnd('0')
     }
 
-    /** Whole grams above 10, half grams below, because kitchen scales don't resolve more. */
-    fun grams(value: Double): String =
-        if (value >= 10) value.roundToLong().toString() else format((value * 2).roundToLong() / 2.0)
+    /** Whole grams above 10 and half grams below, because kitchen scales don't resolve more. Tenths for a pinch of salt. */
+    fun grams(value: Double): String = when {
+        value >= 10 -> value.roundToLong().toString()
+        value >= 2 -> format((value * 2).roundToLong() / 2.0)
+        else -> format((value * 10).roundToLong() / 10.0)
+    }
 
     /** One decimal below 10 g, none above, as food labels do. */
     fun nutrient(value: Double): String =
