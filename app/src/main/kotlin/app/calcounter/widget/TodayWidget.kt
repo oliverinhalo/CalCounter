@@ -18,6 +18,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -63,15 +64,16 @@ import app.calcounter.ui.offerTitle
 import app.calcounter.ui.text
 import app.calcounter.ui.theme.Look
 import app.calcounter.ui.theme.appColours
+import app.calcounter.voice.VoiceActivity
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
-/** Energy left today, with search, scan and the usual meal one tap away. */
+/** Energy left today, with voice, scan, search and the usual meal one tap away. */
 class TodayWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(OneRow, Bar, Low, Middle, Tall))
+    override val sizeMode = SizeMode.Responsive(listOf(OneRow, Bar, Low, Middle, Tall).flatMap { listOf(it, it.wide()) }.toSet())
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = (context.applicationContext as CalCounterApp).container
@@ -101,7 +103,7 @@ class TodayWidget : GlanceAppWidget() {
         val left = goal - total.kcal
         val unit = settings.energyUnit
         val colours = Colours.of(settings)
-        val height = LocalSize.current.height
+        val (width, height) = LocalSize.current
         Column(
             GlanceModifier.fillMaxSize().background(colours.panel).cornerRadius(24.dp).padding(horizontal = 16.dp, vertical = if (height < Bar.height) 8.dp else 16.dp).clickable(open(Intent.ACTION_MAIN)),
             verticalAlignment = Alignment.CenterVertically,
@@ -111,9 +113,13 @@ class TodayWidget : GlanceAppWidget() {
                     Text(unit.number(abs(left)), style = TextStyle(if (left < 0) colours.over else colours.ink, 34.sp, FontWeight.Bold))
                     Text("${unit.label} ${if (left < 0) "over" else "left"}", style = TextStyle(colours.muted, 14.sp))
                 }
-                Shortcut(R.drawable.ic_barcode_scanner, "Scan barcode", MainActivity.ACTION_SCAN, colours)
+                if (width >= WIDE) {
+                    Shortcut(R.drawable.ic_mic, "Say it", actionStartActivity(Intent(LocalContext.current, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), colours)
+                    Spacer(GlanceModifier.width(8.dp))
+                }
+                Shortcut(R.drawable.ic_barcode_scanner, "Scan barcode", open(MainActivity.ACTION_SCAN), colours)
                 Spacer(GlanceModifier.width(8.dp))
-                Shortcut(R.drawable.ic_add, "Add food", MainActivity.ACTION_ADD, colours)
+                Shortcut(R.drawable.ic_add, "Add food", open(MainActivity.ACTION_ADD), colours)
             }
             if (height >= Bar.height) {
                 Spacer(GlanceModifier.height(10.dp))
@@ -180,9 +186,9 @@ class TodayWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Shortcut(icon: Int, description: String, action: String, colours: Colours) {
+    private fun Shortcut(icon: Int, description: String, action: Action, colours: Colours) {
         Box(
-            GlanceModifier.size(48.dp).cornerRadius(16.dp).background(colours.button).clickable(open(action)),
+            GlanceModifier.size(48.dp).cornerRadius(16.dp).background(colours.button).clickable(action),
             contentAlignment = Alignment.Center,
         ) {
             Image(ImageProvider(icon), description, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(colours.onButton))
@@ -201,6 +207,11 @@ class TodayWidget : GlanceAppWidget() {
         internal val Low = DpSize(160.dp, 142.dp)
         internal val Middle = DpSize(160.dp, 170.dp)
         internal val Tall = DpSize(160.dp, 196.dp)
+
+        /** From here on there is room for a microphone beside a four-figure number. */
+        private val WIDE = 290.dp
+
+        private fun DpSize.wide() = copy(width = WIDE)
 
         suspend fun refresh(context: Context) = TodayWidget().updateAll(context)
     }

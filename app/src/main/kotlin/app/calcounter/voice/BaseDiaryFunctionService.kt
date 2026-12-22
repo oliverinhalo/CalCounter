@@ -9,11 +9,13 @@ import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import app.calcounter.CalCounterApp
 import app.calcounter.data.ReadItem
-import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.Settings
+import app.calcounter.domain.Exercise
+import app.calcounter.domain.SaidWorkout
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.add.kcal
 import app.calcounter.ui.amountText
 import app.calcounter.ui.inWords
-import app.calcounter.ui.text
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -58,40 +60,107 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
     /**
      * Adds what the user ate or drank to their CalCounter food diary and counts its calories.
      *
-     * Use this when the user asks CalCounter, "Cal Add" or "cal add" to add, log or track food. The app looks up the foods, weights and calories itself.
+     * Use this when the user asks CalCounter, "Cal Add" or "cal add" to add, log or track food. The app looks up the foods, weights and calories itself. It also repeats meals, such as "my usual breakfast" or "the same lunch as yesterday".
      *
      * @param foods The foods in the user's own words, with everything that was said about amounts, sizes, how it was cooked, the meal and the day. For example "250 gram sirloin steak in frying pan with a large plate of chips" or "two eggs for yesterday's breakfast".
      * @param isConfirmed Whether the user has agreed to what an earlier reply said the foods were taken to be. False at first.
      * @return Whether it was logged, and what to tell the user.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    suspend fun logFood(foods: String, isConfirmed: Boolean): FoodLogReply = withContext(Dispatchers.Default) {
-        if (foods.isBlank()) throw AppFunctionInvalidArgumentException("There are no foods in the request")
-        val unit = app.settings.current().energyUnit
-        val heard = app.voiceLog.understand(listOf(foods)) ?: return@withContext FoodLogReply(false, "CalCounter found no food in “$foods”.", 0.0, app.whatFits.left(LocalDate.now()))
+    suspend fun logFood(foods: String, isConfirmed: Boolean): FoodLogReply {
+        require(foods.isNotBlank()) { "There are no foods in the request" }
+        return withContext(Dispatchers.Default) { reply(foods, isConfirmed) }
+    }
+
+    private suspend fun reply(foods: String, isConfirmed: Boolean): FoodLogReply {
+        val settings = app.settings.current()
+        suspend fun nothing(message: String) = FoodLogReply(false, message, 0.0, app.whatFits.left(LocalDate.now()))
+        return when (val heard = app.voiceLog.understand(listOf(foods))) {
+            null -> nothing("CalCounter found no food in “$foods”.")
+            is Heard -> logFood(heard, isConfirmed, settings)
+            is Asked -> {
+                val change = heard.change
+                when {
+                    change is Change.Workout && change.minutes == null -> nothing("Nothing is logged yet. How long was it?")
+                    heard.isSure || isConfirmed -> app.voiceLog.make(change).let { FoodLogReply(true, it.inWords(settings), (it as? LoggedWords)?.kcal ?: 0.0, it.left) }
+                    else -> nothing(listOfNotNull("Nothing is logged yet.", "CalCounter took it to be ${change.what(settings)}.", change.context(settings), "Is that right?").joinToString(" "))
+                }
+            }
+            is DaySoFar -> nothing(heard.inWords(settings))
+            is NothingToRepeat -> nothing("${heard.title()}. ${heard.reason()}")
+            Understood.Undo -> nothing(undoLast())
+            Understood.Nothing -> nothing("Nothing was changed.")
+        }
+    }
+
+    private suspend fun logFood(heard: Heard, isConfirmed: Boolean, settings: Settings): FoodLogReply {
         val unknown = heard.items.filterIsInstance<ReadItem.Unknown>().map { "“${it.said.name}”" }
         if (!heard.isSure && (!isConfirmed || unknown.isNotEmpty())) {
-            val known = heard.items.mapNotNull { it.inWords() }
+            val known = heard.items.mapNotNull { it.inWords(settings.energyUnit) }
             val message = listOfNotNull(
                 "Nothing is logged yet.", "CalCounter took it to be ${known.inWords()}.".takeIf { known.isNotEmpty() }, "It didn't find ${unknown.inWords()}.".takeIf { unknown.isNotEmpty() },
                 if (unknown.isEmpty()) "Is that right?" else "Say it another way, or leave it out.",
             )
-            return@withContext FoodLogReply(false, message.joinToString(" "), heard.items.sumOf { it.kcal }, app.whatFits.left(heard.day))
+            return FoodLogReply(false, message.joinToString(" "), heard.items.sumOf { it.kcal }, app.whatFits.left(heard.day))
         }
         val logged = app.voiceLog.log(heard.items, heard.meal, heard.day)
-        FoodLogReply(true, logged.inWords(unit), logged.kcal, logged.left)
+        return FoodLogReply(true, logged.inWords(settings), logged.kcal, logged.left)
     }
 
     /**
-     * Takes the food that was last added with logFood out of the CalCounter diary again.
+     * Adds water the user drank today to their CalCounter diary. Other drinks go through logFood.
+     *
+     * @param millilitres How much water it was. A glass is 250, a pint 568.
+     * @return What to tell the user.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun logWater(millilitres: Int): String {
+        require(millilitres in 1..MOST_ML) { "The amount has to be between 1 and $MOST_ML millilitres" }
+        return make(Change.Water(millilitres, LocalDate.now()))
+    }
+
+    /**
+     * Logs what the user weighs today in their CalCounter diary.
+     *
+     * @param kilograms The user's body weight, converted when they said it in pounds or stones.
+     * @return What to tell the user.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun logWeight(kilograms: Double): String {
+        val possible = WeightUnit.POSSIBLE_KG
+        require(kilograms in possible) { "The weight has to be between ${possible.start} and ${possible.endInclusive} kilograms" }
+        val today = LocalDate.now()
+        return make(Change.Weight(kilograms, today, app.body.observeDay(today).first().weight))
+    }
+
+    /**
+     * Logs exercise the user did today in their CalCounter diary and works out what it burned.
+     *
+     * @param exercise The kind of exercise in a word or two, such as "running", "weights" or "brisk walk".
+     * @param minutes How long it took. Ask the user when they didn't say.
+     * @return What to tell the user.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun logExercise(exercise: String, minutes: Int): String {
+        require(minutes in 1..MINUTES_PER_DAY) { "The time has to be between 1 and $MINUTES_PER_DAY minutes" }
+        val today = LocalDate.now()
+        return make(Change.Workout(SaidWorkout.kind(exercise) ?: Exercise.Other, minutes, saidKcal = null, today, app.body.observeDay(today).first().weight?.kg))
+    }
+
+    private suspend fun make(change: Change): String = withContext(Dispatchers.Default) { app.voiceLog.make(change).inWords(app.settings.current()) }
+
+    /** Tells the assistant what it got wrong. Not to be called inside withContext, where such an exception can get lost on its way out. */
+    private inline fun require(isRight: Boolean, message: () -> String) {
+        if (!isRight) throw AppFunctionInvalidArgumentException(message())
+    }
+
+    /**
+     * Takes whatever was last logged with these functions out of the CalCounter diary again.
      *
      * @return What to tell the user.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    suspend fun undoLastFood(): String = withContext(Dispatchers.Default) {
-        val logged = app.voiceLog.undoLast() ?: return@withContext "There is nothing to take back."
-        "Took ${logged.entries.map { it.name }.inWords()} out of the diary again."
-    }
+    suspend fun undoLast(): String = withContext(Dispatchers.Default) { "${app.voiceLog.undoLast().takenBack(app.settings.current())}." }
 
     /**
      * Tells how many calories the user has left today, and what they have eaten.
@@ -101,13 +170,12 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun getToday(): DaySummary = withContext(Dispatchers.Default) {
         val today = LocalDate.now()
-        val entries = app.diary.observeDay(today).first()
-        DaySummary(app.whatFits.left(today), entries.sumOf { it.nutrients.kcal }, entries.sumOf { it.nutrients.protein }, entries.map { "${it.name}, ${it.amountText()}" })
+        val day = app.voiceLog.soFar(today)
+        DaySummary(day.left, day.eaten.kcal, day.eaten.protein, app.diary.observeDay(today).first().map { "${it.name}, ${it.amountText()}" })
     }
-}
 
-private fun ReadItem.inWords(): String? = when (this) {
-    is ReadItem.Found -> "${portion.food.name}, ${portion.amountText()}"
-    is ReadItem.Calories -> "$name, ${EnergyUnit.Kcal.text(kcal)}"
-    is ReadItem.Unknown -> null
+    private companion object {
+        const val MOST_ML = 5_000
+        const val MINUTES_PER_DAY = 1_440
+    }
 }

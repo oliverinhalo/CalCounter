@@ -9,6 +9,7 @@ import app.calcounter.data.health.HealthSync
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.EnergyNeed
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -58,6 +59,15 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
         changed(weighIn.date)
     }
 
+    /** Logs a weight that was taken just now, or on an earlier day. @return what puts back whatever was known for that day. */
+    suspend fun logWeight(date: LocalDate, kg: Double): suspend () -> Unit {
+        val before = weighIn(date)
+        // Without a time of its own, an earlier day gets the time when most people weigh themselves.
+        val time = if (date == LocalDate.now()) System.currentTimeMillis() else before?.takenAt ?: date.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        saveWeight(WeighInEntity(date.toEpochDay(), kg, time))
+        return { if (before != null) saveWeight(before) else deleteWeight(date.toEpochDay()) }
+    }
+
     suspend fun deleteWeight(date: Long) {
         body.deleteWeight(date)
         changed(date)
@@ -74,10 +84,8 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
         changed(date.toEpochDay())
     }
 
-    suspend fun saveExercise(exercise: ExerciseEntity) {
-        body.saveExercise(exercise)
-        onChanged()
-    }
+    /** @return its id. */
+    suspend fun saveExercise(exercise: ExerciseEntity): Long = body.saveExercise(exercise).also { onChanged() }
 
     suspend fun deleteExercise(id: Long) {
         body.deleteExercise(id)

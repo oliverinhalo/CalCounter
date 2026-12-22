@@ -25,10 +25,10 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 
 ## Logging quickly
 
-- **By voice:** "Hey Google, open Cal Add", then "250 gram sirloin steak in a frying pan with a large plate of chips". It's logged with its oil, read back, and shown first if anything isn't clear. Bixby and the side button can start it too: see Settings, **Add food by voice**.
+- **By voice:** "Hey Google, open Cal Add", then "250 gram sirloin steak in a frying pan with a large plate of chips". It's logged with its oil, read back, and shown first if anything isn't clear. It also takes water, weight and exercise, and answers "how much have I got left?". There's a microphone in the diary, the widget and Quick Settings, and Bixby or the side button can start it too: see Settings, **Your diary by voice**.
 - **One line for a meal:** type or say "2 eggs, toast with butter and a flat white", check the list, add it all.
 - **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
-- **Without opening the app:** a reminder when a meal isn't logged, and a home screen widget, both with your usual meal one tap away. The scanner can sit in Quick Settings.
+- **Without opening the app:** a reminder when a meal isn't logged, and a home screen widget, both with your usual meal one tap away. The scanner and the microphone can sit in Quick Settings.
 - **What fits:** meals and foods that suit the energy and protein you have left, with room kept for later meals.
 - **Recipes** from a shared link or pasted ingredients, worked out per serving.
 - **Several barcodes in a row**, for everything on the table at once.

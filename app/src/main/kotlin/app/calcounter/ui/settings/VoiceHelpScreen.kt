@@ -23,17 +23,18 @@ import app.calcounter.ui.components.Screen
 
 /** How to get from "Hey Google" or "Hi Bixby" to a food in the diary. */
 @Composable
-fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Add food by voice", onBack) {
+fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Your diary by voice", onBack) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
         Topic("Cal Add") {
-            Words("CalCounter has a second icon, Cal Add. It listens as soon as it opens, puts the food in your diary and closes again. If anything isn't clear, it shows you first.")
+            Words("CalCounter has a second icon, Cal Add. It listens as soon as it opens, does what you say and closes again. If anything isn't clear, it shows you first.")
+            Words("The microphone in the diary, the widget and Quick Settings does the same.")
             PrimaryButton("Try it", onTry, Modifier.fillMaxWidth(), icon = R.drawable.ic_mic)
         }
-        Topic("What you can say") {
-            examples.forEach { Words("“$it”") }
+        examples.forEach { (title, sentences) ->
+            Topic(title) { sentences.forEach { Words("“$it”") } }
         }
         Topic("Hey Google") {
-            Words("Say “Hey Google, open Cal Add”. When it listens, say the food.")
+            Words("Say “Hey Google, open Cal Add”. When it listens, say the rest.")
         }
         Topic("Hi Bixby") {
             Words("Give Bixby a phrase of your own once:")
@@ -42,7 +43,7 @@ fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Add food by
                 "Under My commands, tap Add and type the phrase: cal add.",
                 "Tap Add a command, type “open Cal Add” and save.",
             )
-            Words("From then on, say “Hi Bixby, cal add”. When it listens, say the food.")
+            Words("From then on, say “Hi Bixby, cal add”. When it listens, say the rest.")
         }
         Topic("Side button") {
             Words("In your phone's Settings, open Advanced features, Side button, Double press, and choose Cal Add. Then two presses are enough, with no phrase to say first.")
@@ -50,18 +51,22 @@ fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Add food by
         Topic("The whole sentence at once") {
             Words(
                 "“Hey Google, cal add a red apple” only works if Gemini passes your words on, which Google is still trying out with selected apps. " +
-                    "CalCounter is ready for it on Android 16 and later. Until then, and with Bixby, the phrase comes first and the food after it.",
+                    "CalCounter is ready for it on Android 16 and later. Until then, and with Bixby, the phrase comes first and the rest after it.",
             )
         }
     }
 }
 
 private val examples = listOf(
-    "A red apple",
-    "250 grams of sirloin steak in a frying pan with a large plate of chips",
-    "Two eggs fried in butter, and toast for breakfast",
-    "Chicken breast in the air fryer and rice for yesterday's dinner",
-    "Lunch out, 650 calories",
+    "What you had" to listOf(
+        "A red apple",
+        "250 grams of sirloin steak in a frying pan with a large plate of chips",
+        "Chicken breast in the air fryer and rice for yesterday's dinner",
+        "Lunch out, 650 calories",
+        "My usual breakfast",
+        "The same lunch as yesterday",
+    ),
+    "Everything else" to listOf("How much have I got left?", "How many calories are in a flat white?", "A pint of water", "I weigh 78.4 kilos", "I ran for half an hour", "Undo that"),
 )
 
 @Composable

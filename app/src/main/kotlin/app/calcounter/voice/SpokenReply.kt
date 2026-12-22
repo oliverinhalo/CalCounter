@@ -5,15 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import app.calcounter.data.settings.EnergyUnit
-import app.calcounter.ui.inWords
-import app.calcounter.ui.labelInside
-import app.calcounter.ui.lowercaseFirst
-import app.calcounter.ui.number
-import app.calcounter.ui.shortName
 import java.util.Locale
 import kotlin.coroutines.resume
-import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -55,15 +48,3 @@ class SpokenReply(context: Context) {
         const val LONGEST_MS = 12_000L
     }
 }
-
-/** "Added sirloin steak and oven chips to dinner, 840 calories. 510 left for today." */
-fun LoggedWords.inWords(unit: EnergyUnit): String {
-    val names = entries.map { it.name.shortName() }
-    val what = if (names.size <= MOST_NAMES) names.inWords() else "${names.size} foods"
-    val day = day.labelInside()
-    val energy = if (unit == EnergyUnit.Kj) "kilojoules" else "calories"
-    return "Added $what to ${meal.name.lowercaseFirst()}, ${unit.number(kcal)} $energy. ${unit.number(abs(left))} ${if (left < 0) "over" else "left"} for $day."
-}
-
-/** More than this is quicker to read than to listen to. */
-private const val MOST_NAMES = 4

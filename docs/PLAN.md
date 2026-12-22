@@ -36,7 +36,8 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Offline search with ranking and spelling correction
 - [x] Whole meals from one typed or spoken line, with amounts
 - [x] Food added by speaking to a second icon that any assistant can open, logged at once when it's clear and shown first when it isn't
-- [x] App functions for assistants on Android 16 and later: add food, take it back, today so far
+- [x] App functions for assistants on Android 16 and later: add food, water, weight and exercise, take the last thing back, today so far
+- [x] The same words for everything in the diary: what's left, what's in a food, water, weight, exercise, a usual meal, undo
 - [x] Amounts in the search, and one tap to log a result
 - [x] Usual meals offered whole
 - [x] Calories without a food
@@ -54,7 +55,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Customisable goals, meals, units, theme, and a full or minimal view
 - [x] Trends
 - [x] Home screen widget and app shortcuts
-- [x] Meal reminders that log the usual meal, the same in the widget, and a Quick Settings tile for the scanner
+- [x] Meal reminders that log the usual meal, the same in the widget, and Quick Settings tiles for the scanner and the microphone
 - [x] How the week is going, and what evens it out
 - [x] Sums wherever a weight is typed, and changing the amount of several foods at once
 - [x] Backup and restore, update check

@@ -26,7 +26,7 @@ fun rememberListening(onHeard: (List<String>) -> Unit): (() -> Unit)? {
     val request = remember {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, WAYS)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you had, such as “two eggs and toast with butter”")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you had, or ask “how much have I got left?”")
     }
     val works = remember { context.packageManager.resolveActivity(request, 0) != null }
     if (!works) return null

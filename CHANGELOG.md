@@ -2,6 +2,18 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.7.0
+
+Everything in the diary by voice, and a microphone wherever you are.
+
+- **Ask how you're doing.** "How much have I got left?" shows and says it, with each meal, protein and water. "How many calories are in a flat white?" answers without logging anything, and adds it if you like.
+- **Water, weight and exercise.** "A pint of water", "I weigh 78.4 kilos" or "twelve stone four", "I ran for half an hour". If you don't say how long, it asks. A weight far from your last one is shown first, in case it was misheard.
+- **Say it once more.** "My usual breakfast" and "the same lunch as yesterday" log the whole meal.
+- **"Undo that"** takes back the last thing you said, and one tap puts it back.
+- **More microphones.** In the diary, where it adds to the day you're looking at, in the widget when that is wide enough, and in Quick Settings: add it under Settings, Voice.
+- **For assistants that Android trusts with it:** water, weight and exercise as well as food.
+- Fixed: "another coffee", "a pound and a half of mince" and "for today" are understood.
+
 ## 1.6.0
 
 Say what you had, and it's in the diary.

@@ -154,6 +154,10 @@ import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
+import app.calcounter.voice.Change
+import app.calcounter.voice.DaySoFar
+import app.calcounter.voice.Heard
+import app.calcounter.voice.LoggedChange
 import app.calcounter.voice.LoggedWords
 import app.calcounter.voice.VoiceActions
 import app.calcounter.voice.VoiceCard
@@ -470,8 +474,8 @@ class ScreenshotTest {
         val context = RuntimeEnvironment.getApplication()
         val usual = MealOffer(1, isUsual = true, today.minusDays(1), entries.filter { it.mealId == 1L })
         val day = TodayWidget.Day(entries.map { it.nutrients.toDomain() }.total(), 0.0, slots[0], usual)
-        for (view in ViewStyle.entries) for ((name, least) in listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall)) {
-            val size = least.copy(width = 340.dp)
+        for (view in ViewStyle.entries) for ((name, least) in listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall, "narrow" to TodayWidget.Tall)) {
+            val size = if (name == "narrow") least.copy(width = 230.dp) else least.copy(width = 340.dp)
             val last = LoggedMeal(slots[0], usual, today, listOf(1)).takeIf { name == "tall" }
             val views = runBlocking { GlanceRemoteViews().compose(context, size) { GlanceTheme { TodayWidget().Content(day, today, Settings(view = view), last) } } }.remoteViews
             val scale = context.resources.displayMetrics.density
@@ -502,15 +506,15 @@ class ScreenshotTest {
     private val app by lazy { RuntimeEnvironment.getApplication().let { AppContainer(it, DiaryDatabase.create(it, name = null), catalog) } }
 
     /** The card as it stands on its sheet, over another app. */
-    private fun shootVoice(name: String, state: VoiceState) = shoot(name) {
+    private fun shootVoice(name: String, state: VoiceState, settings: Settings = Settings()) = shoot(name) {
         Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp)) {
-                VoiceCard(state, slots, VoiceActions())
+                VoiceCard(state, slots, settings, VoiceActions())
             }
         }
     }
 
-    private fun heard(said: String) = runBlocking { app.voiceLog.understand(listOf(said))!! }
+    private fun heard(said: String) = runBlocking { app.voiceLog.understand(listOf(said)) as Heard }
 
     @Test
     fun voiceAdded() {
@@ -525,13 +529,37 @@ class ScreenshotTest {
     }
 
     @Test
+    fun voiceQuestion() {
+        val heard = heard("how many calories are in a banana")
+        shootVoice("voice-question", VoiceState.Checking(MealDraft(app).apply { add(heard.items) }, slots[1], heard.day, heard.said, isQuestion = true))
+    }
+
+    @Test
+    fun voiceWater() = shootVoice("voice-water", VoiceState.Added(LoggedChange(Change.Water(568, today), BodyDay(waterMl = 1318), 512.0) {}))
+
+    @Test
+    fun voiceWeight() =
+        shootVoice("voice-weight", VoiceState.Asking(Change.Weight(87.4, today, WeighInEntity(today.toEpochDay() - 3, 78.9, 0)), "I weigh 87.4 kilos"))
+
+    @Test
+    fun voiceHowLong() = shootVoice("voice-how-long", VoiceState.Asking(Change.Workout(Exercise.Running, null, null, today, 78.4), "I went for a run"))
+
+    @Test
+    fun voiceSoFar() = shootVoice(
+        "voice-so-far", VoiceState.SoFar(DaySoFar(today, 842.0, Nutrients(1158.0, 64.0, 120.0, 40.0), listOf("Breakfast" to 402.0, "Lunch" to 756.0), 1318)),
+    )
+
+    @Test
+    fun voiceTookBack() = shootVoice("voice-took-back", VoiceState.TookBack(LoggedChange(Change.Water(568, today), BodyDay(), 512.0) {}))
+
+    @Test
     fun voiceNoFood() = shootVoice("voice-nothing", VoiceState.NoFood("what is the weather like"))
 
     @Test
     fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
 
     @Test
-    fun settingsVoice() = shoot("settings-voice", scrollTo = "Say what was added") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
+    fun settingsVoice() = shoot("settings-voice", scrollTo = "Answer out loud") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
 
     @Test
     fun about() = shoot("about") { AboutScreen {} }

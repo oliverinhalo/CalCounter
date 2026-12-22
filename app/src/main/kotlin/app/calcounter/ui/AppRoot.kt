@@ -64,6 +64,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.calcounter.AppContainer
+import app.calcounter.MainActivity
 import app.calcounter.R
 import app.calcounter.domain.Recipe
 import app.calcounter.domain.SharedLink
@@ -287,6 +288,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         popExitTransition = { if (isTab(initialState)) fadeOut(tween(90)) else slideOutHorizontally(tween(200)) { it / 10 } + fadeOut(tween(140)) },
     ) {
         composable<DiaryRoute> { entry ->
+            val context = LocalContext.current
             val model = viewModel { DiaryViewModel(app) }
             val day by entry.savedStateHandle.getStateFlow<Long?>(DAY, null).collectAsStateWithLifecycle()
             LaunchedEffect(day) {
@@ -300,6 +302,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                     scan = { nav.scan(ScanMode.Barcode, Target(it.toEpochDay())) },
                     photo = { nav.scan(ScanMode.Photo, Target(it.toEpochDay())) },
                     edit = { nav.portion(it.foodKey, Target(it.date, it.mealId), it.id) },
+                    speak = { context.startActivity(Intent(context, VoiceActivity::class.java).putExtra(MainActivity.EXTRA_DAY, it.toEpochDay())) },
                 ),
             )
         }

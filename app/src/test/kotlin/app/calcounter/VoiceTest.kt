@@ -6,24 +6,34 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.speech.RecognizerIntent
+import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.Exercise
 import app.calcounter.ui.Target
 import app.calcounter.ui.add.AddViewModel
+import app.calcounter.voice.Asked
 import app.calcounter.voice.DiaryFunctionService
+import app.calcounter.voice.Heard
+import app.calcounter.voice.NothingToRepeat
+import app.calcounter.voice.Understood
 import app.calcounter.voice.VoiceActivity
 import app.calcounter.voice.inWords
+import app.calcounter.voice.result
+import app.calcounter.voice.title
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -37,7 +47,11 @@ class VoiceTest : AppTest() {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val today = LocalDate.now()
 
-    private fun understand(vararg said: String) = runBlocking { app.voiceLog.understand(said.toList()) }
+    private fun ask(vararg said: String) = runBlocking { app.voiceLog.understand(said.toList()) }
+
+    private fun understand(vararg said: String) = ask(*said) as Heard?
+
+    private val settings get() = runBlocking { app.settings.current() }
 
     @Test
     fun `an apple is an apple`() {
@@ -94,8 +108,8 @@ class VoiceTest : AppTest() {
         val heard = understand("two eggs and toast for breakfast")!!
         val logged = app.voiceLog.log(heard.items, heard.meal, heard.day)
         val kcal = logged.kcal.roundToInt()
-        assertEquals("Added egg and white bread to breakfast, $kcal calories. ${"%,d".format((2000 - logged.kcal).roundToInt())} left for today.", logged.inWords(EnergyUnit.Kcal))
-        assertEquals(2, app.voiceLog.undoLast()?.ids?.size)
+        assertEquals("Added egg and white bread to breakfast. $kcal calories added, ${"%,d".format((2000 - logged.kcal).roundToInt())} calories left for today.", logged.inWords(settings))
+        assertEquals(logged, app.voiceLog.undoLast())
         assertTrue(diary().isEmpty())
         assertNull(app.voiceLog.undoLast())
     }
@@ -105,7 +119,7 @@ class VoiceTest : AppTest() {
         val service = Robolectric.buildService(DiaryFunctionService::class.java).create().get()
         assertTrue(service.logFood("cal add red apple", false).isLogged)
         assertEquals("Apple", diary().single().name)
-        assertEquals("Took Apple out of the diary again.", service.undoLastFood())
+        assertEquals("Took apple out again.", service.undoLast())
         assertTrue(diary().isEmpty())
 
         val asked = service.logFood("chicken wrap for lunch", false)
@@ -120,7 +134,70 @@ class VoiceTest : AppTest() {
         assertEquals(1, diary().size)
     }
 
-    private fun open(words: String? = null): ActivityScenario<VoiceActivity> {
+    @Test
+    fun `an assistant keeps track of water, weight and exercise too`() = runBlocking {
+        val service = Robolectric.buildService(DiaryFunctionService::class.java).create().get()
+        assertEquals("Added 500 millilitres of water. 500 of 2,000 millilitres today.", service.logWater(500))
+        assertEquals("Logged 78.4 kilos.", service.logWeight(78.4))
+        assertTrue(service.logExercise("a run", 30).startsWith("Added 30 minutes of running. "))
+        assertEquals("Took 30 minutes of running out again.", service.undoLast())
+        assertEquals("Nothing to take back.", service.undoLast())
+        assertFailsWith<AppFunctionInvalidArgumentException> { service.logWeight(784.0) }
+        // The sentence may come through the wrong door.
+        assertTrue(service.logFood("a pint of water", false).isLogged)
+        assertEquals(1068, body().waterMl)
+        assertEquals("Nothing is logged yet. How long was it?", service.logFood("I went for a run", true).message)
+    }
+
+    private fun body(day: LocalDate = today) = runBlocking { app.body.observeDay(day).first() }
+
+    private fun log(said: String, day: LocalDate? = null) = runBlocking { understand(said)!!.let { app.voiceLog.log(it.items, it.meal, day ?: it.day) } }
+
+    @Test
+    fun `a weight far from the last one is asked about`() {
+        assertFalse((ask("I weigh 78.4 kilos") as Asked).isSure)
+        runBlocking { app.body.logWeight(today.minusDays(3), 78.9) }
+        val near = ask("I weigh 78.4 kilos") as Asked
+        assertTrue(near.isSure)
+        assertFalse((ask("I weigh 87.4 kilos") as Asked).isSure)
+        val logged = runBlocking { app.voiceLog.make(near.change) }
+        assertTrue(logged.result(settings).startsWith("0.5 kg less than on "), logged.result(settings))
+        assertEquals(78.4, body().weight!!.kg)
+        runBlocking { app.voiceLog.undo(logged) }
+        assertEquals(78.9, body().weight!!.kg)
+    }
+
+    @Test
+    fun `yesterday's lunch comes again, but not on top of today's`() = runBlocking {
+        assertEquals("No lunch to repeat", (ask("same lunch as yesterday") as NothingToRepeat).title())
+        log("two eggs and toast for lunch", today.minusDays(1))
+        val again = ask("same lunch as yesterday") as Asked
+        assertTrue(again.isSure)
+        val logged = app.voiceLog.make(again.change)
+        assertEquals("Added to lunch", logged.title(settings))
+        assertEquals(listOf("Egg", "White bread, sliced"), diary().map { it.name })
+        assertFalse((ask("same lunch as yesterday") as Asked).isSure)
+        // "Usual" is a habit, and one day is none.
+        assertFalse((ask("my usual lunch for today") as Asked).isSure)
+    }
+
+    @Test
+    fun `an undo further down the list is udon`() {
+        assertIs<Heard>(ask("udon noodles", "undo"))
+        assertEquals(Understood.Undo, ask("undo"))
+        assertEquals(Understood.Undo, ask("flurble", "undo"))
+    }
+
+    @Test
+    fun `without a place for water it's a drink like any other`() {
+        assertIs<Asked>(ask("a glass of water"))
+        val trackers = settings.trackers
+        runBlocking { app.settings.update { it.copy(trackers = trackers - Tracker.Water) } }
+        assertIs<Heard>(ask("a glass of water"))
+        runBlocking { app.settings.update { it.copy(trackers = trackers) } }
+    }
+
+    private fun open(words: String? = null, day: LocalDate? = null): ActivityScenario<VoiceActivity> {
         skipSetup()
         runBlocking { app.settings.update { it.copy(voiceReply = false) } }
         val speech = ComponentName("com.example.speech", "Speech")
@@ -128,7 +205,7 @@ class VoiceTest : AppTest() {
             addActivityIfNotPresent(speech)
             addIntentFilterForActivity(speech, IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH))
         }
-        return ActivityScenario.launch(Intent(context, VoiceActivity::class.java).putExtra(Intent.EXTRA_TEXT, words))
+        return ActivityScenario.launch(Intent(context, VoiceActivity::class.java).putExtra(Intent.EXTRA_TEXT, words).apply { if (day != null) putExtra(MainActivity.EXTRA_DAY, day.toEpochDay()) })
     }
 
     /** Has the phone's speech input, which is waited for, come back with [heard]. */
@@ -190,6 +267,93 @@ class VoiceTest : AppTest() {
         open("an apple").use {
             see("Is this right?")
             assertTrue(diary().isEmpty())
+        }
+    }
+
+    @Test
+    fun `water goes in at once, and out and in again`() {
+        open().use {
+            it.say("a pint of water")
+            see("Added 568 ml of water")
+            see("568 of 2,000 ml today")
+            tap("Add more")
+            it.say("undo that")
+            see("Took 568 ml of water out again")
+            assertEquals(0, body().waterMl)
+            tap("Put it back")
+            see("Added 568 ml of water")
+            assertEquals(568, body().waterMl)
+        }
+    }
+
+    @Test
+    fun `exercise asks how long it was`() {
+        open().use {
+            it.say("I went for a run")
+            see("How long was it?")
+            assertTrue(body().exercise.isEmpty())
+            tap("30 min")
+            see("Added 30 minutes of running")
+            with(body().exercise.single()) { assertEquals(Exercise.Running to 30, kind to minutes) }
+        }
+    }
+
+    @Test
+    fun `it says how the day is going`() {
+        skipSetup()
+        runBlocking { app.settings.update { it.copy(goalKcal = 2000, otherDays = emptySet()) } }
+        val kcal = log("two eggs and toast for breakfast").kcal
+        open().use {
+            it.say("how many calories have I got left")
+            see("${"%,d".format((2000 - kcal).roundToInt())} kcal left for today")
+            see("Breakfast")
+            assertEquals(2, diary().size)
+        }
+    }
+
+    @Test
+    fun `asking what's in something logs nothing`() {
+        open().use {
+            it.say("how many calories are in a banana")
+            see("Banana")
+            see(hasText("g protein", substring = true))
+            assertTrue(diary().isEmpty())
+            tap(hasText("Add 1 food", substring = true))
+            see(hasText("Added to", substring = true))
+            assertEquals("Banana", diary().single().name)
+        }
+    }
+
+    @Test
+    fun `from another day's page it goes to that day`() {
+        val yesterday = today.minusDays(1)
+        open(day = yesterday).use {
+            it.say("half a litre of water")
+            see("Added 500 ml of water, yesterday")
+            assertEquals(500 to 0, body(yesterday).waterMl to body().waterMl)
+        }
+    }
+
+    @Test
+    fun `another app can't undo or drink anything by itself`() {
+        log("an apple")
+        open("undo that").use {
+            see("No food in that")
+            assertEquals(1, diary().size)
+        }
+        open("a pint of water").use {
+            see("Is this right?")
+            assertEquals(0, body().waterMl)
+            tap("Add 568 ml of water")
+            see("Added 568 ml of water")
+        }
+    }
+
+    @Test
+    fun `never mind closes it`() {
+        open().use {
+            it.say("never mind")
+            await("closing") { it.closed() }
         }
     }
 

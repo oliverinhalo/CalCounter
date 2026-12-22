@@ -291,14 +291,30 @@ def add_by_voice(diary: str) -> None:
     step("Have an assistant undo it and add something else")
     # Android reads an app's functions some time after it was installed.
     eventually("Android knows what assistants can do here", lambda: f"{APP}.voice.BaseDiaryFunctionService#logFood" in shell("cmd app_function list-app-functions"))
-    print("  " + assistant("undoLastFood"))
+    print("  " + assistant("undoLast"))
     eventually("they are gone again", lambda: rows(diary, added) == [])
     print("  " + assistant("logFood", foods="cal add red apple", isConfirmed=False))
     eventually("the diary has the apple", lambda: rows(diary, added) == [("Apple", 150.0)])
     print("  " + assistant("getToday"))
-    print("  " + assistant("undoLastFood"))
+    print("  " + assistant("undoLast"))
     # The later steps count what is in the diary.
     eventually("it is gone again", lambda: rows(diary, added) == [])
+
+    step("Log water, weight and exercise the same way")
+    water, weight, exercise = "SELECT ml FROM water", "SELECT kg FROM weigh_in", "SELECT kind, minutes FROM exercise"
+    print("  " + assistant("logWater", millilitres=568))
+    eventually("the diary has the water", lambda: rows(diary, water) == [(568,)])
+    print("  " + assistant("undoLast"))
+    eventually("the water is gone again", lambda: sum(ml for ml, in rows(diary, water)) == 0)
+    print("  " + assistant("logExercise", exercise="running", minutes=30))
+    eventually("the diary has the run", lambda: rows(diary, exercise) == [("Running", 30)])
+    print("  " + assistant("undoLast"))
+    eventually("the run is gone again", lambda: rows(diary, exercise) == [])
+    before = rows(diary, weight)
+    print("  " + assistant("logWeight", kilograms=78.4))
+    eventually("the diary has the weight", lambda: rows(diary, weight) == before + [(78.4,)])
+    print("  " + assistant("undoLast"))
+    eventually("the weight is gone again", lambda: rows(diary, weight) == before)
 
 
 def assistant(function: str, **parameters) -> str:

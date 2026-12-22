@@ -140,6 +140,9 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
         return addAll(copies)
     }
 
+    /** What is in one meal of a day. */
+    suspend fun meal(date: LocalDate, mealId: Long): List<DiaryEntryEntity> = diary.day(date.toEpochDay()).filter { it.mealId == mealId }
+
     fun observeMeals(): Flow<List<MealSlotEntity>> = database.mealSlots().observe()
 
     suspend fun meals(): List<MealSlotEntity> = database.mealSlots().all()
