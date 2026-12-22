@@ -74,6 +74,15 @@ class LinksGoalsAmountsTest {
     }
 
     @Test
+    fun `sums are worked out while they are typed`() {
+        mapOf(
+            "512−476" to 36.0, "1250 - 380" to 870.0, "3×35" to 105.0, "250/4" to 62.5, "36.5÷2" to 18.25, "100+2*30" to 160.0, "½*150" to 75.0,
+            "512−" to 512.0, "512−476×" to 36.0, "150" to 150.0, "1 1/2" to 1.5, "1,5+1½" to 3.0,
+        ).forEach { (text, expected) -> assertEquals(expected, Amounts.sum(text) ?: 0.0, 1e-9, text) }
+        listOf("", "−", "476−512", "5−5", "5−−3", "1.2.3", "4/0", "−20", "×3", "x", "2**3", "5−x").forEach { assertNull(Amounts.sum(it), it) }
+    }
+
+    @Test
     fun `amounts are shown without false precision`() {
         assertEquals("2", Amounts.format(2.0))
         assertEquals("0.25", Amounts.format(0.25))

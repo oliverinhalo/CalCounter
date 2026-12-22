@@ -69,6 +69,10 @@ data class Settings(
     val preferredState: StateKind = StateKind.Uncooked,
     /** Predict what goes with the food just added. */
     val suggestFoods: Boolean = true,
+    /** The meals to send a reminder about while nothing is logged for them. */
+    val remindAbout: Set<Long> = emptySet(),
+    /** Reminders have been seen to up to this moment. */
+    val remindedUntil: Long = 0,
     val photoEngine: PhotoEngine = PhotoEngine.OnDevice,
     val claudeModel: ClaudeModel = ClaudeModel.Opus,
     val plateCm: Int = 27,
@@ -102,6 +106,9 @@ data class Settings(
 
     /** What there is to eat on a day, with room for the exercise if that is wanted. */
     fun goalKcalOn(day: LocalDate, exerciseKcal: Double): Double = goalsOn(day).kcal + if (exerciseCounts) exerciseKcal else 0.0
+
+    /** Reminders start with what comes next, not with what has been missed today. */
+    fun remindingAbout(meals: Set<Long>) = copy(remindAbout = meals, remindedUntil = System.currentTimeMillis())
 
     fun withGoals(goals: Goals) =
         copy(goalKcal = goals.kcal, goalProtein = goals.protein, goalCarbs = goals.carbs, goalFat = goals.fat)
@@ -141,6 +148,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             extraNutrients = p[EXTRAS]?.mapNotNull { name -> ExtraNutrient.entries.find { it.name == name } }?.toSet() ?: d.extraNutrients,
             preferredState = enumOf(p[STATE], d.preferredState),
             suggestFoods = p[SUGGEST] ?: d.suggestFoods,
+            remindAbout = p[REMIND]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: d.remindAbout,
+            remindedUntil = p[REMINDED] ?: d.remindedUntil,
             photoEngine = enumOf(p[ENGINE], d.photoEngine),
             claudeModel = enumOf(p[MODEL], d.claudeModel),
             plateCm = p[PLATE] ?: d.plateCm,
@@ -180,6 +189,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[EXTRAS] = s.extraNutrients.map { it.name }.toSet()
         p[STATE] = s.preferredState.name
         p[SUGGEST] = s.suggestFoods
+        p[REMIND] = s.remindAbout.map { it.toString() }.toSet()
+        p[REMINDED] = s.remindedUntil
         p[ENGINE] = s.photoEngine.name
         p[MODEL] = s.claudeModel.name
         p[PLATE] = s.plateCm
@@ -223,6 +234,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val EXTRAS = stringSetPreferencesKey("extra_nutrients")
         val STATE = stringPreferencesKey("preferred_state")
         val SUGGEST = booleanPreferencesKey("suggest_foods")
+        val REMIND = stringSetPreferencesKey("remind_about")
+        val REMINDED = longPreferencesKey("reminded_until")
         val ENGINE = stringPreferencesKey("photo_engine")
         val MODEL = stringPreferencesKey("claude_model")
         val PLATE = intPreferencesKey("plate_cm")

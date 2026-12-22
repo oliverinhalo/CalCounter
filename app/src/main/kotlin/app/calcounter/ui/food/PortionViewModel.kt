@@ -52,7 +52,7 @@ data class PortionState(
     val state: FoodState,
     val measures: List<Measure>,
     val measure: Measure,
-    /** What is typed in the amount box; may be briefly empty or half-written. */
+    /** What is typed in the amount box: a number or a sum, or for a moment nothing or half of it. */
     val amount: String,
     val target: Target,
     val meals: List<MealSlotEntity> = emptyList(),
@@ -64,7 +64,7 @@ data class PortionState(
     /** The energy left for the day before this food. Null for an ingredient. */
     val room: Double? = null,
 ) {
-    val quantity: Double? get() = Amounts.parse(amount)
+    val quantity: Double? get() = Amounts.sum(amount)
 
     /** The food alone. */
     private val plain: Portion? get() = quantity?.let { Portion(food, state, measure, it) }?.takeIf { it.grams <= MAX_GRAMS }

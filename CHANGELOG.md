@@ -2,6 +2,17 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.5.0
+
+Log your usual meals without opening the app, and do less arithmetic when you do.
+
+- **Meal reminders.** Turn them on in Settings, for the meals you choose. If a meal still isn't logged a while after you usually do it, a reminder says so and offers your usual one: "Add it" logs it on the spot, and "Undo" takes it back. The times follow your own habits.
+- **Your usual meal on the home screen.** The widget offers the meal that is due, logged with one tap and undone with another. It also adapts better to its size, and nothing gets cut off when it's low.
+- **Scan from anywhere.** Add the scanner to Quick Settings, and it's one swipe and a tap away in every app.
+- **Sums in every weight.** Type `512−476` for what came out of a jar, `1250−380` for a pot without its pan, or `210÷5` for one of five biscuits. The signs appear while you type, with the result underneath.
+- **Change several amounts at once.** Select foods in the diary, tap Amount, and make it all half, a third or double, along with what it was cooked in.
+- **This week.** Trends says how far over or under your goal the week is so far, and what evens it out by Sunday. If that would mean going hungry or having a feast, it says to leave it.
+
 ## 1.4.1
 
 - The keyboard gets out of the way when you scroll through foods or switch between the lists, so more of them show.

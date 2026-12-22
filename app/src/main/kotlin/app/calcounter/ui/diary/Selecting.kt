@@ -89,10 +89,12 @@ internal fun SelectionHeader(meal: DiaryMeal, selection: Selection) {
 @Composable
 internal fun SelectionActions(selection: Selection, state: DiaryState, actions: DiaryActions, modifier: Modifier) {
     var placing by rememberSaveable { mutableStateOf(false) }
+    var scaling by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
     val any = selection.entries.isNotEmpty()
     FloatingBar(modifier) {
         BarAction(R.drawable.ic_content_copy, "Move or copy", any) { placing = true }
+        BarAction(R.drawable.ic_scale, "Amount", any) { scaling = true }
         BarAction(R.drawable.ic_bookmark_add, "Save as meal", any) { naming = true }
         BarAction(R.drawable.ic_delete, "Delete", any) {
             actions.deleteAll(selection.entries)
@@ -103,6 +105,13 @@ internal fun SelectionActions(selection: Selection, state: DiaryState, actions: 
         PlaceSheet(selection.entries.size, state) { place ->
             placing = false
             actions.place(selection.entries, place)
+            selection.end()
+        }
+    }
+    if (scaling) BottomSheet({ scaling = false }) {
+        ScaleSheet(selection) { factor ->
+            scaling = false
+            actions.scale(selection.entries, factor)
             selection.end()
         }
     }
@@ -122,6 +131,26 @@ private fun RowScope.BarAction(@DrawableRes icon: Int, label: String, enabled: B
     ) {
         AppIcon(icon, null, tint = colours.primary)
         Text(label, style = MaterialTheme.typography.labelMedium, color = colours.onSurface, textAlign = TextAlign.Center)
+    }
+}
+
+private val shares = listOf("A quarter" to 0.25, "A third" to 1 / 3.0, "Half" to 0.5, "Two thirds" to 2 / 3.0, "Three quarters" to 0.75, "One and a half times" to 1.5, "Double" to 2.0)
+
+/** Asks how much of the foods it was after all. */
+@Composable
+fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
+    // The sheet takes a moment to close, and a second tap then would halve the half.
+    var scaled by remember { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
+        Text("How much was it really?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            shares.forEach { (name, factor) ->
+                ChoiceChip(name, false, {
+                    if (!scaled) onScale(factor)
+                    scaled = true
+                }, energy(selection.kcal * factor))
+            }
+        }
     }
 }
 

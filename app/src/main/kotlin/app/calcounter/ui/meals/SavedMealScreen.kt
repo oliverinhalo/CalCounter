@@ -51,6 +51,7 @@ import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.SideBySide
+import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
@@ -154,10 +155,10 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
                     Text("Once it's made", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     SideBySide(
                         { NumberField(servings, { text -> servings = text; Amounts.parse(text)?.let(actions.setServings) }, "Servings", it, isError = Amounts.parse(servings) == null) },
-                        { NumberField(cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.parse(text)) }, "Cooked weight", it, suffix = "g", imeAction = ImeAction.Done) },
+                        { SumField(cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.sum(text)) }, "Cooked weight", it, "g") },
                     )
                     Text(
-                        if (meal.entity.cookedGrams == null) "Ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. Weigh the finished dish, without the pan, and you can log portions straight from the pot."
+                        if (meal.entity.cookedGrams == null) "Ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. Weigh the finished dish and take off the pan, such as 1250−380, and you can log portions straight from the pot."
                         else "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

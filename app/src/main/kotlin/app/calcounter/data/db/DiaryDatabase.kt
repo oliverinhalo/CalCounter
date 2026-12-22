@@ -24,6 +24,9 @@ data class DayTotal(val date: Long, val kcal: Double, val protein: Double, val c
 
 data class FoodUse(val foodKey: String, val times: Int)
 
+/** @property at when the first food of a meal was logged. */
+data class MealLogged(val date: Long, val at: Long)
+
 /** The part of an entry that says what was eaten together. */
 data class EatenItem(val date: Long, val mealId: Long, val foodKey: String, val name: String, val cooking: CookingRecord?)
 
@@ -76,6 +79,9 @@ interface DiaryDao {
 
     @Query("SELECT * FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
     suspend fun pastMeals(mealId: Long, from: Long, before: Long): List<DiaryEntryEntity>
+
+    @Query("SELECT date, MIN(loggedAt) AS at FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before GROUP BY date")
+    suspend fun mealLogged(mealId: Long, from: Long, before: Long): List<MealLogged>
 
     @Query("SELECT * FROM diary_entry WHERE date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
     suspend fun between(from: Long, before: Long): List<DiaryEntryEntity>

@@ -2,6 +2,7 @@ package app.calcounter.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.isQuick
@@ -98,6 +99,13 @@ fun Food.title(): String {
     val first = SearchText.words(maker).firstOrNull() ?: return name
     return if (first in SearchText.words(name)) name else "$maker $name"
 }
+
+/** "Usual breakfast", or "Breakfast from yesterday". */
+fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
+    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInside(today)}"
+
+/** "Porridge, banana, coffee" */
+fun MealOffer.foodNames(): String = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
 
 /** "chicken breast" for "Chicken breast, skinless": enough to say which food is meant in a title. */
 fun String.shortName() = substringBefore(',').lowercaseFirst()

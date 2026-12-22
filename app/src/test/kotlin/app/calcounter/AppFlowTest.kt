@@ -367,6 +367,17 @@ class AppFlowTest {
             tap("Undo")
             await("the undo") { diary().size == 3 && tomorrow().isEmpty() }
 
+            val before = diary().associate { it.name to it.nutrients.kcal }
+            compose.onNode(hasText("Banana")).performTouchInput { longClick() }
+            tap("Select several")
+            tap("Almonds")
+            tap("Amount")
+            tap("Half")
+            await("the halves") { diary().first { it.name == "Banana" }.nutrients.kcal < before.getValue("Banana") }
+            assertEquals(before.mapValues { (name, kcal) -> if (name == "Porridge oats") kcal else kcal / 2 }, diary().associate { it.name to it.nutrients.kcal })
+            tap("Undo")
+            await("the undo") { diary().associate { it.name to it.nutrients.kcal } == before }
+
             // From the menu this time, and a whole meal at once.
             tap(hasContentDescription("More"))
             tap("Select foods")
