@@ -303,7 +303,7 @@ private fun Shortcuts(target: Target, navigation: AddNavigation, onCalories: () 
     val shortcuts = listOfNotNull(
         Triple("Scan", R.drawable.ic_barcode_scanner) { navigation.scan(target) },
         Triple("Photo", R.drawable.ic_photo_camera) { navigation.photo(target) }.takeIf { target.isDiary },
-        Triple("Calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
+        Triple("Quick calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
         Triple("New food", R.drawable.ic_edit) { navigation.newFood(target, "") },
     )
     Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin), Arrangement.spacedBy(8.dp)) {

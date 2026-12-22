@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -123,9 +124,19 @@ fun ActionRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
+/** A control under the question it answers, with a line to explain it where the question alone isn't clear. */
+@Composable
+fun Labelled(label: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    content()
+}
+
 @Composable
 private fun RowScope.Words(title: String, body: String?) {
-    Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
+    Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -58,6 +58,7 @@ import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthState
 import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
@@ -472,14 +473,22 @@ class ScreenshotTest {
     fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true), slots, health, false), SettingsActions()) }
 
     @Test
-    fun settingsHealth() = shoot("settings-health", scrollTo = "Bring in exercise") {
+    fun settingsHealth() = shoot("settings-health", scrollTo = "Show my workouts here") {
         SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true, exerciseCounts = true), slots, health, false), SettingsActions())
     }
 
     @Test
-    fun settingsReminders() = shoot("settings-reminders", scrollTo = "Remind me") {
+    fun settingsReminders() = shoot("settings-reminders", scrollTo = "Remind me to log") {
         SettingsContent(SettingsState(Settings(remindAbout = setOf(1, 2, 3)), slots, health, false, canRemind = true), SettingsActions())
     }
+
+    @Test
+    fun settingsPhotos() = shoot("settings-photos", scrollTo = "Remove Claude key") {
+        SettingsContent(SettingsState(Settings(photoEngine = PhotoEngine.Claude), slots, health, true), SettingsActions())
+    }
+
+    @Test
+    fun settingsData() = shoot("settings-data", scrollTo = "Privacy and data sources") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
 
     /** The home screen widget at each height that it adapts to. */
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)

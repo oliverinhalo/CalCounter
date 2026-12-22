@@ -47,8 +47,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.BuildConfig
-import app.calcounter.R
 import app.calcounter.QuickTile
+import app.calcounter.R
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.health.HealthLink
@@ -73,6 +73,7 @@ import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.Labelled
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SectionTitle
@@ -302,12 +303,13 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                     )
                 }
             }
-            section("Look") { Look(settings, actions.change) }
+            section("How it looks") { Look(settings, actions.change) }
             section("Water, exercise and weight") { Trackers(settings, actions.change) }
             section("Samsung Health and Google") { Health(state, actions.health) }
             item {
                 SectionTitle("Meals", SectionGap) { IconAction(R.drawable.ic_add, "Add a meal", { editing = MealSlotEntity(name = "", kind = MealKind.Snack, minuteOfDay = 16 * 60) }) }
                 Card {
+                    SectionNote("Food goes to the meal nearest the time you add it. Tap a meal to change its name or time.")
                     state.meals.forEachIndexed { index, meal ->
                         if (index > 0) RowLine()
                         ActionRow(meal.name, { editing = meal }, value = clock(meal.minuteOfDay))
@@ -320,22 +322,22 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
             section("Voice") {
                 ActionRow("Your diary by voice", actions.voice, icon = R.drawable.ic_mic, body = "What you can say, and how to start it with Google, Bixby or the side button.")
                 RowLine()
-                ActionRow("Add Cal Add to Quick Settings", { actions.addTile(QuickTile.Voice) }, icon = R.drawable.ic_dashboard_customize, body = "Speak from any screen by swiping down.")
+                ActionRow("Microphone for Quick Settings", { actions.addTile(QuickTile.Voice) }, icon = R.drawable.ic_dashboard_customize, body = "Adds Cal Add to the panel that you swipe down, to speak from any screen.")
                 RowLine()
-                SwitchRow("Answer out loud", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Unless the phone is on silent or vibrate.")
+                SwitchRow("Answer out loud", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Reads the answer to you, unless the phone is on silent or vibrate.")
             }
             section("Photo estimates") { Photos(state, actions) { enteringKey = true } }
             section("Your data") {
-                ActionRow("Save a backup", actions.backup, icon = R.drawable.ic_upload)
+                ActionRow("Save a backup", actions.backup, icon = R.drawable.ic_upload, body = "Your diary, foods, meals and settings in one file. Keep it in Google Drive, for example.")
                 RowLine()
-                ActionRow("Restore a backup", actions.restore, icon = R.drawable.ic_download)
+                ActionRow("Restore a backup", actions.restore, icon = R.drawable.ic_download, body = "Replaces everything in the app with what's in the file.")
                 RowLine()
-                ActionRow("Export diary as a spreadsheet", actions.csv, icon = R.drawable.ic_ios_share)
+                ActionRow("Export diary as a spreadsheet", actions.csv, icon = R.drawable.ic_ios_share, body = "Every food you logged, for Excel or Google Sheets.")
             }
             section("About") {
                 ActionRow("Check for updates", actions.checkForUpdate, value = BuildConfig.VERSION_NAME, icon = R.drawable.ic_sync)
                 RowLine()
-                SwitchRow("Check once a day", settings.checkUpdates, { on -> actions.change { it.copy(checkUpdates = on) } }, icon = R.drawable.ic_schedule)
+                SwitchRow("Look for updates every day", settings.checkUpdates, { on -> actions.change { it.copy(checkUpdates = on) } }, icon = R.drawable.ic_schedule, body = "Tells you when a new version is ready.")
                 RowLine()
                 ActionRow("Privacy and data sources", actions.about, icon = R.drawable.ic_info)
             }
@@ -368,9 +370,9 @@ private fun Update(update: AppUpdate) {
 private fun Look(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
     Padded {
         ViewChoice(settings.view) { view -> change { it.copy(view = view) } }
-        Labelled("Theme") { Choice(ThemeMode.entries.map { it.name }, settings.theme.ordinal) { index -> change { it.copy(theme = ThemeMode.entries[index]) } } }
-        Labelled("Energy in") { Choice(EnergyUnit.entries.map { it.label }, settings.energyUnit.ordinal) { index -> change { it.copy(energyUnit = EnergyUnit.entries[index]) } } }
-        Labelled("Also show each day") {
+        Labelled("Light or dark") { Choice(ThemeMode.entries.map { it.words }, settings.theme.ordinal) { index -> change { it.copy(theme = ThemeMode.entries[index]) } } }
+        Labelled("Show energy in") { Choice(EnergyUnit.entries.map { it.words }, settings.energyUnit.ordinal) { index -> change { it.copy(energyUnit = EnergyUnit.entries[index]) } } }
+        Labelled("Also show in the diary", "The day's total of each, under protein, carbs and fat.") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExtraNutrient.entries.forEach { which ->
                     ToggleChip(which.label, which in settings.extraNutrients) { shown -> change { it.copy(extraNutrients = if (shown) it.extraNutrients + which else it.extraNutrients - which) } }
@@ -379,13 +381,26 @@ private fun Look(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
         }
     }
     RowLine()
-    SwitchRow("Use wallpaper colours", settings.wallpaperColours, { on -> change { it.copy(wallpaperColours = on) } }, icon = R.drawable.ic_palette)
+    SwitchRow("Use wallpaper colours", settings.wallpaperColours, { on -> change { it.copy(wallpaperColours = on) } }, icon = R.drawable.ic_palette, body = "Colours the app to match your phone.")
 }
+
+private val ThemeMode.words
+    get() = when (this) {
+        ThemeMode.System -> "Like my phone"
+        ThemeMode.Light -> "Light"
+        ThemeMode.Dark -> "Dark"
+    }
+
+private val EnergyUnit.words
+    get() = when (this) {
+        EnergyUnit.Kcal -> "Calories (kcal)"
+        EnergyUnit.Kj -> "Kilojoules (kJ)"
+    }
 
 @Composable
 private fun ColumnScope.Trackers(settings: Settings, change: ((Settings) -> Settings) -> Unit) {
     Padded {
-        Labelled("Keep in the diary") {
+        Labelled("Track in the diary", "Switch off what you don't need. Nothing you logged is lost.") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tracker.entries.forEach { which ->
                     ToggleChip(which.label, which in settings.trackers) { kept -> change { it.copy(trackers = if (kept) it.trackers + which else it.trackers - which) } }
@@ -393,14 +408,14 @@ private fun ColumnScope.Trackers(settings: Settings, change: ((Settings) -> Sett
             }
         }
         if (Tracker.Weight in settings.trackers) {
-            Labelled("Weight in") { Choice(WeightUnit.entries.map { it.label }, settings.weightUnit.ordinal) { index -> change { it.copy(weightUnit = WeightUnit.entries[index]) } } }
+            Labelled("Show weight in") { Choice(WeightUnit.entries.map { it.label }, settings.weightUnit.ordinal) { index -> change { it.copy(weightUnit = WeightUnit.entries[index]) } } }
         }
     }
     if (Tracker.Exercise in settings.trackers) {
         RowLine()
         SwitchRow(
             "Add exercise to my goal", settings.exerciseCounts, { on -> change { it.copy(exerciseCounts = on) } }, icon = R.drawable.ic_exercise,
-            body = "Makes room for what you burn that day. Leave it off if your goal already counts how active you are.",
+            body = "Burn ${energy(300.0)} and you can eat ${energy(300.0)} more that day. Leave this off if your goal already counts how active you are.",
         )
     }
 }
@@ -411,6 +426,7 @@ private fun ColumnScope.Health(state: SettingsState, onLink: (HealthLink, Boolea
         Note("Health Connect isn't available on this phone.", Modifier.padding(Gutter))
         return
     }
+    SectionNote("These go through Health Connect, the part of Android where health apps share what they know.")
     val on = HealthLink.entries.filter { state.settings.isOn(it) && it in state.health.allowed }
     HealthLink.entries.forEach { link ->
         if (link != HealthLink.entries.first()) RowLine()
@@ -430,9 +446,9 @@ private fun ColumnScope.Health(state: SettingsState, onLink: (HealthLink, Boolea
 
 private val HealthLink.words: Pair<String, String>
     get() = when (this) {
-        HealthLink.Meals -> "Share meal totals" to "Sends the energy and nutrients of each meal to Health Connect."
-        HealthLink.Body -> "Share weight and water" to "Sends them to Health Connect, and takes over weigh-ins from your scales or watch."
-        HealthLink.Exercise -> "Bring in exercise" to "Shows workouts from Samsung Health, your watch and other apps in the diary."
+        HealthLink.Meals -> "Send what I eat" to "The calories and nutrients of each meal, for other health apps to show."
+        HealthLink.Body -> "Share weight and water" to "Sends what you log here, and brings in weigh-ins from your scales or watch."
+        HealthLink.Exercise -> "Show my workouts here" to "Brings them into the diary from Samsung Health, your watch and other apps."
     }
 
 private val HealthLink.icon: Int
@@ -446,8 +462,8 @@ private val HealthLink.icon: Int
 private fun ColumnScope.Reminders(state: SettingsState, actions: SettingsActions) {
     val chosen = state.reminded.map { it.id }.toSet()
     SwitchRow(
-        "Remind me", chosen.isNotEmpty(), actions.remind, icon = R.drawable.ic_notifications,
-        body = "When a meal still isn't logged a while after its usual time. You can add your usual one right from the reminder.",
+        "Remind me to log", chosen.isNotEmpty(), actions.remind, icon = R.drawable.ic_notifications,
+        body = "If a meal isn't in the diary a while after its usual time. You can add your usual one right from the reminder.",
     )
     if (chosen.isEmpty()) return
     FlowRow(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
@@ -461,7 +477,7 @@ private fun ColumnScope.Reminders(state: SettingsState, actions: SettingsActions
 private fun ColumnScope.Adding(settings: Settings, actions: SettingsActions) {
     val change = actions.change
     Padded {
-        Labelled("I usually weigh food") {
+        Labelled("I usually weigh food", "New foods start with this. You can switch it for each one.") {
             Choice(listOf("Before cooking", "After cooking"), if (settings.preferredState == StateKind.Cooked) 1 else 0) { index ->
                 change { it.copy(preferredState = if (index == 1) StateKind.Cooked else StateKind.Uncooked) }
             }
@@ -469,11 +485,11 @@ private fun ColumnScope.Adding(settings: Settings, actions: SettingsActions) {
     }
     RowLine()
     SwitchRow(
-        "Suggest what goes with it", settings.suggestFoods, { on -> change { it.copy(suggestFoods = on) } }, icon = R.drawable.ic_nutrition,
+        "Suggest what goes with a food", settings.suggestFoods, { on -> change { it.copy(suggestFoods = on) } }, icon = R.drawable.ic_nutrition,
         body = "After each food, shows what you're likely to have with it. Learns from your diary, on this phone.",
     )
     RowLine()
-    ActionRow("Add the scanner to Quick Settings", { actions.addTile(QuickTile.Scan) }, icon = R.drawable.ic_dashboard_customize, body = "Scan from any screen by swiping down.")
+    ActionRow("Scan button for Quick Settings", { actions.addTile(QuickTile.Scan) }, icon = R.drawable.ic_dashboard_customize, body = "Adds it to the panel that you swipe down, to scan from any screen.")
 }
 
 @Composable
@@ -481,7 +497,7 @@ private fun ColumnScope.Photos(state: SettingsState, actions: SettingsActions, o
     val settings = state.settings
     val change = actions.change
     Padded {
-        Labelled("Estimate with") {
+        Labelled("Who looks at the photo") {
             Choice(PhotoEngine.entries.map { it.label }, settings.photoEngine.ordinal) { index ->
                 if (index == 1 && !state.hasClaudeKey) onEnterKey() else change { it.copy(photoEngine = PhotoEngine.entries[index]) }
             }
@@ -491,7 +507,7 @@ private fun ColumnScope.Photos(state: SettingsState, actions: SettingsActions, o
             )
         }
         if (settings.photoEngine == PhotoEngine.Claude) {
-            Labelled("Model") {
+            Labelled("Which Claude") {
                 FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                     ClaudeModel.entries.forEach { model -> ChoiceChip(model.label, model == settings.claudeModel, { change { it.copy(claudeModel = model) } }) }
                 }
@@ -503,12 +519,12 @@ private fun ColumnScope.Photos(state: SettingsState, actions: SettingsActions, o
                 settings.plateCm.toFloat(), { value -> change { it.copy(plateCm = value.roundToInt()) } }, 18f..34f, steps = 15,
                 modifier = Modifier.semantics { contentDescription = "Plate size"; stateDescription = "${settings.plateCm} centimetres" },
             )
-            Note("Measure it once. It gives the estimate its sense of scale.")
+            Note("Measure it once. The plate in a photo shows how big the food on it is.")
         }
     }
     if (state.hasClaudeKey) {
         RowLine()
-        ActionRow("Remove Claude key", actions.removeClaudeKey, icon = R.drawable.ic_key)
+        ActionRow("Remove Claude key", actions.removeClaudeKey, icon = R.drawable.ic_key, body = "Photos are then looked at by this phone again.")
     }
 }
 
@@ -518,13 +534,10 @@ private fun clock(minute: Int) = "%02d:%02d".format(minute / 60, minute % 60)
 private fun Padded(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(Gutter), Arrangement.spacedBy(18.dp), content = content)
 
 @Composable
-private fun Labelled(label: String, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(label, style = MaterialTheme.typography.bodyLarge)
-    content()
-}
+private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SectionNote(text: String) = Note(text, Modifier.padding(horizontal = Gutter).padding(top = 14.dp, bottom = 4.dp))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

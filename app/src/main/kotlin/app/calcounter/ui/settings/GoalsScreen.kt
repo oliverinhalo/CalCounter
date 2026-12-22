@@ -55,6 +55,7 @@ import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.FormCard
+import app.calcounter.ui.components.Labelled
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PrimaryButton
@@ -83,7 +84,7 @@ private fun Pace.label(unit: WeightUnit): String {
     return "${if (kgPerWeek < 0) "Lose" else "Gain"} $change a week"
 }
 
-/** Choosing between the full and the minimal view before starting. */
+/** Choosing how the app looks before starting. */
 class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
 
 private val KCAL_RANGE = 800..10_000
@@ -174,14 +175,15 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             FormCard {
-                Choice(listOf("Work it out", "Type it in"), tab) { tab = it }
+                Choice(listOf("Work it out for me", "I'll type it in"), tab) { tab = it }
+                Hint(if (tab == 0) "Fill this in to get a goal that suits you." else "For when you already know how much you want to eat.")
                 if (tab == 0) {
                     if (start.need != null) {
-                        Options("Work it out from", listOf("My food and weight", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
-                        if (measured) Hint("Your diary shows that you use about ${energy(start.need.kcal.toDouble())} a day${if (before.exerciseCounts) ", besides the exercise that is added to your goal" else ""}.")
+                        Options("Work it out from", listOf("My own diary", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
+                        Hint(if (!measured) "What is average for someone of your age, height and weight." else "What you ate and weighed shows that you burn about ${energy(start.need.kcal.toDouble())} a day${if (before.exerciseCounts) ", besides the exercise that is added to your goal" else ""}.")
                     }
                     if (need == null) {
-                        Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] }
+                        Labelled("Sex", "The formula differs for women and men.") { Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] } }
                         SideBySide(
                             { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
                             { NumberField(height.large, { height.large = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
@@ -196,7 +198,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                     } else {
                         NumberField(weight.rest, { weight.rest = it }, "Weight", Modifier.fillMaxWidth(), unit.label, isError = weight.isWrong)
                     }
-                    Choice(listOf("kg, cm", "st, ft", "lb, ft"), unit.ordinal) { unit = WeightUnit.entries[it] }
+                    Labelled("Weight and height in") { Choice(listOf("kg, cm", "st, ft", "lb, ft"), unit.ordinal) { unit = WeightUnit.entries[it] } }
                 }
             }
             if (tab == 0) {
@@ -210,7 +212,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         when {
                             suggestion == null -> "What you enter stays on this phone."
                             need != null -> "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
-                            else -> "This is an estimate from the Mifflin-St Jeor equation. After two or three weeks of logging food and weight, Trends can measure what you really use."
+                            else -> "This is an estimate from the Mifflin-St Jeor equation. After two or three weeks of logging food and weight, Trends can measure what you really burn."
                         },
                     )
                 }
@@ -219,7 +221,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                 FormCard {
                     val kcalWrong = typed[0]?.let { it in KCAL_RANGE } != true
                     NumberField(
-                        kcal, { kcal = it }, "Energy a day", Modifier.fillMaxWidth(), "kcal",
+                        kcal, { kcal = it }, "Calories a day", Modifier.fillMaxWidth(), "kcal",
                         isError = kcalWrong, supporting = if (kcalWrong) "Between 800 and 10,000, without a comma" else null,
                     )
                     SideBySide(
@@ -227,12 +229,12 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         { NumberField(carbs, { carbs = it }, "Carbs", it, "g") },
                         { NumberField(fat, { fat = it }, "Fat", it, "g", imeAction = ImeAction.Done) },
                     )
-                    if (goals != null) Hint("These macros add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
+                    if (goals != null) Hint("Protein, carbs and fat add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
                 }
             }
             if (!isFirstRun && goals != null) {
                 FormCard {
-                    Text("Different on some days", style = MaterialTheme.typography.titleMedium)
+                    Text("A different goal on some days", style = MaterialTheme.typography.titleMedium)
                     WeekDays(otherDays) { day, on ->
                         otherDays = if (on) otherDays + day else otherDays - day
                         if (otherKcal.isBlank()) otherKcal = "${goals.kcal}"
@@ -241,13 +243,13 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         Hint("Choose the days when you eat more or less than usual, such as the weekend or when you train.")
                     } else {
                         NumberField(
-                            otherKcal, { otherKcal = it }, "Energy on ${if (otherDays.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
+                            otherKcal, { otherKcal = it }, "Calories on ${if (otherDays.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
                             isError = onOtherDays == null, supporting = if (onOtherDays == null) "Between 800 and 10,000, without a comma" else null, imeAction = ImeAction.Done,
                         )
                         if (onOtherDays != null) {
                             val (_, _, moreCarbs, moreFat) = goals.withEnergy(onOtherDays)
                             val average = (goals.kcal * (7 - otherDays.size) + onOtherDays * otherDays.size) / 7.0
-                            Hint("With $moreCarbs g carbs, $moreFat g fat and the same protein. Over the week that's ${Amounts.wholeNumber(average)} kcal a day.")
+                            Hint("With $moreCarbs g carbs, $moreFat g fat and the same protein. Over the whole week that makes ${Amounts.wholeNumber(average)} kcal a day on average.")
                         }
                     }
                 }
@@ -282,22 +284,9 @@ private fun WeekDays(chosen: Set<DayOfWeek>, onChange: (DayOfWeek, Boolean) -> U
 @Composable
 private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-/** The full or the minimal view, with a line that says what that means. */
 @Composable
-fun ViewChoice(view: ViewStyle, onChange: (ViewStyle) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Choice(ViewStyle.entries.map { it.label }, view.ordinal) { onChange(ViewStyle.entries[it]) }
-    Text(
-        if (view == ViewStyle.Minimal) "Just the numbers, with one line for each food. No pictures and no cards." else "Pictures of your food, the week at a glance, and suggestions in the diary.",
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun Options(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-            options.forEachIndexed { index, option -> ChoiceChip(option, index == selected, { onSelect(index) }) }
-        }
+private fun Options(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) = Labelled(title) {
+    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { index, option -> ChoiceChip(option, index == selected, { onSelect(index) }) }
     }
 }

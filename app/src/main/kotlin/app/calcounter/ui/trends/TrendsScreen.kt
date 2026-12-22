@@ -230,7 +230,7 @@ private fun Average(state: TrendsState) {
             Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
         }
         Text(
-            "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} within 10% of your goal.",
+            "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} of them came within 10% of your goal.",
             style = MaterialTheme.typography.bodyMedium, color = muted,
         )
     }

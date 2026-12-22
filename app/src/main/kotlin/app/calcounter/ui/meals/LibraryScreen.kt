@@ -1,9 +1,6 @@
 package app.calcounter.ui.meals
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,14 +25,15 @@ import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SharedLink
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.BottomSheet
-import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.LogButton
+import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.Screen
-import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.food.FoodRow
@@ -78,11 +76,13 @@ fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (F
     }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin), Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("New meal", onNewMeal, Modifier.weight(1f), icon = R.drawable.ic_skillet)
-                SecondaryButton("New food", navigation.newFood, Modifier.weight(1f), icon = R.drawable.ic_edit)
+            Card {
+                ActionRow("New meal", onNewMeal, body = "Put its ingredients together once, then log a portion in one tap.", icon = R.drawable.ic_skillet)
+                RowLine()
+                ActionRow("Meal from a recipe", { fromRecipe = true }, body = "Paste the link or the ingredients, and the rest is worked out.", icon = R.drawable.ic_download)
+                RowLine()
+                ActionRow("New food", navigation.newFood, body = "For something the search doesn't know. Scan or copy its label.", icon = R.drawable.ic_edit)
             }
-            SecondaryButton("Meal from a recipe", { fromRecipe = true }, Modifier.fillMaxWidth().padding(start = CardMargin, end = CardMargin, top = 10.dp), icon = R.drawable.ic_download)
         }
         if (state.meals.isEmpty() && state.foods.isEmpty()) {
             item {

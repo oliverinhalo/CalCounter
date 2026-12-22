@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.8.0
+
+One "Apple" instead of thirty, and plain words everywhere.
+
+- **Foods that are nearly the same share one row.** Search for apple and there's one Apple, not one for Aldi and another for Pink Lady. Tap "Choose a brand or kind" under it when you do want a certain one. Searching for a brand still lists its products, and whatever you've logged before keeps its own row.
+- **Guesses lean towards the higher end.** An apple can have 48 to 56 kcal per 100 g depending on its kind, so a plain Apple counts 56. The food's page says so, with the range.
+- **Everything explains itself.** Settings, goals, the add screen, trends and meals are reworded, with a line underneath wherever a name alone didn't say enough.
+- **"Full" and "Minimal" are now "With pictures" and "Just numbers"**, each with a small drawing of what you get.
+- **New meal, meal from a recipe and new food** say what each is for.
+
 ## 1.7.0
 
 Everything in the diary by voice, and a microphone wherever you are.

@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.add
 
-enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favourites("Favourites"), Mine("My own") }
+enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favourites("Favourites"), Mine("My foods") }
 
 enum class OnlineStatus { Idle, Searching, Failed, Done }
 

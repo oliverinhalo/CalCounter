@@ -253,7 +253,7 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
                     MenuItem("Copy all of ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, null) }, R.drawable.ic_content_copy)
                     if (!state.isEmpty) MenuItem("Select foods", { menu = false; onSelect() }, R.drawable.ic_check)
                     MenuItem(
-                        if (look.isMinimal) "Full view" else "Minimal view",
+                        if (look.isMinimal) "Show pictures" else "Show just numbers",
                         { menu = false; actions.setView(if (look.isMinimal) ViewStyle.Full else ViewStyle.Minimal) }, R.drawable.ic_visibility,
                     )
                 }

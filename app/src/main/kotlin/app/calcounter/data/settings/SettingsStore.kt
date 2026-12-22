@@ -29,8 +29,7 @@ import kotlinx.serialization.Serializable
 
 enum class ThemeMode { System, Light, Dark }
 
-/** The whole kitchen, or just names and numbers. */
-enum class ViewStyle(val label: String) { Full("Full"), Minimal("Minimal") }
+enum class ViewStyle { Full, Minimal }
 
 enum class EnergyUnit(val label: String) { Kcal("kcal"), Kj("kJ") }
 
@@ -40,7 +39,7 @@ enum class ExtraNutrient(val label: String) { Fibre("Fibre"), Sugar("Sugars"), S
 /** What the diary keeps besides food. */
 enum class Tracker(val label: String) { Water("Water"), Exercise("Exercise"), Weight("Weight") }
 
-enum class PhotoEngine(val label: String) { OnDevice("On this phone"), Claude("Claude") }
+enum class PhotoEngine(val label: String) { OnDevice("This phone"), Claude("Claude, online") }
 
 /** Models offered for photo estimates, most accurate first. */
 enum class ClaudeModel(val id: String, val label: String, val note: String) {

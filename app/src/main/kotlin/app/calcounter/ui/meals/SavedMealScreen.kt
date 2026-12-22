@@ -152,13 +152,13 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
             item(key = "add") { SecondaryButton("Add ingredient", actions.addItem, Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 12.dp), icon = R.drawable.ic_add) }
             if (meal.items.isNotEmpty()) item(key = "yield") {
                 FormCard {
-                    Text("Once it's made", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    Text("How much it makes", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     SideBySide(
                         { NumberField(servings, { text -> servings = text; Amounts.parse(text)?.let(actions.setServings) }, "Servings", it, isError = Amounts.parse(servings) == null) },
                         { SumField(cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.sum(text)) }, "Cooked weight", it, "g") },
                     )
                     Text(
-                        if (meal.entity.cookedGrams == null) "Ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. Weigh the finished dish and take off the pan, such as 1250−380, and you can log portions straight from the pot."
+                        if (meal.entity.cookedGrams == null) "The ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. If you also weigh the finished dish, less its pan (such as 1250−380), you can log portions straight from the pot."
                         else "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
