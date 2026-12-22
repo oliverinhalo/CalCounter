@@ -11,6 +11,7 @@ If something ever goes wrong again, you see what it was, and it can be fixed.
 - **Fewer reasons to close.** When something fails in the background, such as a search, saving or syncing, the app stays open, tells you that it didn't work, and "Details" shows why.
 - **Problem reports** in Settings keeps the last ten.
 - Before each release, a test on a phone now crashes the app on purpose and checks the report.
+- The readers of labels, links, recipes and web pages now get the same 60,000 odd texts as the search before each release.
 
 ## 1.10.1
 

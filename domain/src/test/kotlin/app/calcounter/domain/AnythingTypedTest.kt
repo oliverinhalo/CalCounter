@@ -4,8 +4,11 @@ import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
-/** These run on every keystroke, so half-finished and senseless text is the normal case. */
+/** Most of these run on every keystroke, so half-finished and senseless text is the normal case. The rest read what a camera or a web page made of it. */
 class AnythingTypedTest {
     private val random = Random(20_261_222)
 
@@ -14,9 +17,16 @@ class AnythingTypedTest {
         "é", "ß", "İ", "ﬁ", "鶏", "🍎", "👩‍🍳", "\u00a0", "\u200b", "٣", "²", "chicken", "chicken ", "eggs", "2 eggs", "slices", "of", "of ", "a slice of", "and", " and ", "with", " with ", "half", "half a", "a half", "and a half", "one and a half",
         "200g", "200 g", "g ", "kg", "500kcal", "kcal", "calories", "large", "small", "tin of", "dessert", "serving spoon", "handful", "grilled", "fried in butter", "in", "in a pan", "without oil", "for breakfast", "i had", "then", "plus", "ham and cheese",
         "mac and cheese", "omelette", "3 egg omelette", "yesterday", "how many", "undo", "i weigh", "st", "lb", "walked", "minutes", "glass of water", "for lunch", "s's", "ies", "es", "ss", "-s", "'s",
+        "|", "\n", "\t", "energy", "kJ", "1046kJ/250kcal", "per 100g", "per serving (30g)", "typical values", "fat", "of which saturates", "of which sugars", "salt", "<0.1g", "< 0.5 g", "0,5g", "trace", "%RI*",
     )
 
     private fun text() = buildString { repeat(random.nextInt(1, 7)) { append(pieces.random(random)); if (random.nextInt(3) == 0) append(' ') } }
+
+    private fun page(said: String): WebPage {
+        val fields = listOf("name", "brand", "recipeYield", "recipeIngredient", "calories", "servingSize", "proteinContent", "size", "description").associateWith { JsonPrimitive(said) }
+        val recipe = JsonObject(fields + mapOf("@type" to JsonArray(listOf(JsonPrimitive("Recipe"), JsonPrimitive("Product"))), "nutrition" to JsonObject(fields)))
+        return WebPage(said, said, listOf(said, recipe.toString()))
+    }
 
     private val everyKey = (' '..'~').map { it.toString() } + ('\u00a0'..'\u024f').map { it.toString() }
     private val everyPair = everyKey.take(95).flatMap { first -> everyKey.take(95).map { first + it } }
@@ -30,6 +40,11 @@ class AnythingTypedTest {
             "ingredient" to { said -> IngredientText.read(said) },
             "words" to { said -> SearchText.queryWords(said).let { words -> CommonNames.likeliestKeys(words) to words.map { Synonyms.of(it) to FoodRanker.singular(it) } } },
             "picture" to { said -> FoodPicture.of(said) },
+            "label from a page" to LabelParser::parseText,
+            "label from a photo" to { said -> LabelParser.parseBoxes(said.split(' ').mapIndexed { i, word -> TextBox(word, i % 3 * 100f, i / 3 * 20f, i % 3 * 100f + 90, i / 3 * 20f + 15) }) },
+            "shared link" to { said -> SharedLink.parse("https://www.ocado.com/products/$said", said)?.identity },
+            "recipe" to RecipeTextParser::parse,
+            "web page" to { said -> page(said).let { RecipePageParser.parse(it) to ProductPageParser.parse(it) } },
         )
         val typed = everyKey + everyPair + List(60_000) { text() }
         val failures = readers.flatMap { (name, read) ->

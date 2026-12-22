@@ -102,7 +102,7 @@ fun ProblemsContent(problems: List<Problem>, onBack: () -> Unit) = Screen("Probl
                 Modifier.padding(horizontal = Gutter),
             )
         }
-        items(problems, key = { it.at }) { problem ->
+        items(problems) { problem ->
             FormCard {
                 Report(problem, maxLines = LINES_IN_THE_LIST)
                 SecondaryButton("Share report", { context.share(problem) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_ios_share)
