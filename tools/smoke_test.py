@@ -384,10 +384,20 @@ def look_around() -> None:
     shot("15-link")
 
 
+def become_root() -> None:
+    """The emulator restarts its side of the connection for this, and drops it at first when it has only just started."""
+    for _ in range(20):
+        adb("root", check=False)
+        adb("wait-for-device")
+        if shell("id -u", check=False).strip() == "0":
+            return
+        time.sleep(3)
+    raise RuntimeError("The emulator doesn't give root access")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    adb("root")
-    adb("wait-for-device")
+    become_root()
     adb("install", "-r", sys.argv[1], timeout=300)
     health = ("WRITE_NUTRITION", "WRITE_WEIGHT", "WRITE_HYDRATION", "READ_WEIGHT")
     for permission in ("android.permission.CAMERA", *(f"android.permission.health.{name}" for name in health)):
