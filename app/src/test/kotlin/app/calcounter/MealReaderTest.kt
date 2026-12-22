@@ -191,7 +191,7 @@ class MealReaderTest {
         "2 celery sticks, sliced" to "2 stick of celery (raw)",
         "1kg Maris Piper potatoes, peeled" to "1000 g potatoes, white (raw)",
         "2 tbsp soy sauce" to "2 tablespoon of soy sauce",
-        "1 tbsp clear honey" to "1 tablespoon of clear honey",
+        "1 tbsp clear honey" to "1 tablespoon of honey",
         "200ml double cream" to "200 g double cream",
         "1 tbsp cornflour" to "1 tablespoon of cornflour",
         "2 tbsp vegetable or sunflower oil" to "2 tablespoon of vegetable oil",

@@ -84,6 +84,20 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `the brand of an everyday food can still be chosen`() {
+        skipSetup()
+        launch().use {
+            find("banana", "Banana")
+            tap(hasContentDescription("Back"))
+            tap(hasContentDescription("Choose a brand or kind of Banana"))
+            see(hasContentDescription("Hide kinds of Banana"))
+            compose.onAllNodes(hasContentDescription("Add ", substring = true))[1].performClick()
+            await("diary change") { diary().isNotEmpty() }
+            assertTrue(diary().single().foodKey.startsWith("off:"))
+        }
+    }
+
+    @Test
     fun `tapping add twice logs once`() {
         skipSetup()
         launch().use {

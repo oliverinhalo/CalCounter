@@ -1,6 +1,7 @@
 package app.calcounter.ui.add
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,11 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -141,7 +144,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
             query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
-            open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
+            open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, toggleKinds = viewModel::toggleKinds, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items,
         ),
@@ -159,6 +162,7 @@ data class AddActions(
     val logAgain: (DiaryEntryEntity) -> Unit = {},
     val log: (Portion) -> Unit = {},
     val open: (Food, Portion?) -> Unit = { _, _ -> },
+    val toggleKinds: (Hit) -> Unit = {},
     val logMeal: () -> Unit = {},
     val searchWhole: () -> Unit = {},
     val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
@@ -407,14 +411,21 @@ private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> U
         LogButton("Add ${entry.name}, ${entry.amountText()}", onAdd)
     }
 
+/** @property isKind whether it's listed under the food that it is a kind of. */
+private data class ResultRow(val hit: Hit, val isKind: Boolean = false)
+
 private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
     if (search.corrected != null) {
         item(key = "corrected") {
             Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    itemsIndexed(search.results, key = { _, hit -> hit.food.key }, contentType = { _, _ -> "food" }) { index, hit ->
-        CardPiece(index, search.results.size) { FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, portion = hit.portion, onLog = actions.log) }
+    val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isKind = true) } }.distinctBy { it.hit.food.key }
+    itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isKind) ->
+        CardPiece(index, rows.size) {
+            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isKind) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log)
+            if (hit.kinds.isNotEmpty()) KindsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) }
+        }
     }
     if (search.online.isNotEmpty()) {
         item(key = "online-title") { SectionTitle("Online", Modifier.padding(top = 8.dp)) }
@@ -432,6 +443,24 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
         }
     }
 }
+
+/** Lies under a food whose brands and varieties hardly differ, for whoever wants to say which one it was. */
+@Composable
+private fun KindsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" }
+            .heightIn(min = 40.dp).padding(start = if (LocalLook.current.isMinimal) Gutter else PLATE_AND_GAP, end = Gutter),
+        Arrangement.spacedBy(4.dp), Alignment.Top,
+    ) {
+        Text(if (isOpen) "Hide brands and kinds" else "Choose a brand or kind", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Lines text up with the names in [FoodLine]. */
+private val PLATE_AND_GAP = 70.dp
 
 @Composable
 private fun OnlineRow(search: SearchState, onSearch: () -> Unit) = when (search.onlineStatus) {

@@ -15,6 +15,7 @@ import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Food
+import app.calcounter.domain.FoodState
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
@@ -48,8 +49,12 @@ enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favouri
 
 enum class OnlineStatus { Idle, Searching, Failed, Done }
 
-/** @property portion what the plus logs: the amount that was typed, else the same as last time, else a normal helping. */
-data class Hit(val food: Food, val portion: Portion? = null)
+/**
+ * @property portion what the plus logs: the amount that was typed, else the same as last time, else a normal helping.
+ * @property kinds brands and varieties that this row stands for.
+ * @property openKinds those that are listed under it.
+ */
+data class Hit(val food: Food, val portion: Portion? = null, val kinds: List<Food> = emptyList(), val openKinds: List<Hit> = emptyList())
 
 /** A line such as "2 eggs, toast with butter" read as a list of foods, with the changes made to it since. */
 data class ReadMeal(val items: List<ReadItem>) {
@@ -71,6 +76,7 @@ data class SearchState(
     val answered: String = "",
     /** The words that name the food: "chicken breast" in "180g chicken breast". */
     val food: String = query.trim(),
+    val said: SaidFood = SaidFood(food),
     val results: List<Hit> = emptyList(),
     /** Set when the query names more than one food, or calories by themselves. */
     val meal: ReadMeal? = null,
@@ -202,10 +208,21 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         }
         val said = read.singleOrNull()?.said ?: SaidFood(query)
         val found = app.mealReader.search(said.name)
-        val hits = found.foods.mapIndexed { index, food ->
-            Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, found.states[food.key], inRecipe = inRecipe) else null)
+        val hits = withPortions(found.foods, said, found.states).map { it.copy(kinds = found.kinds[it.food.key].orEmpty()) }
+        return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, said, hits, corrected = found.correctedQuery)
+    }
+
+    private suspend fun withPortions(foods: List<Food>, said: SaidFood, states: Map<String, FoodState> = emptyMap()): List<Hit> =
+        foods.mapIndexed { index, food -> Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, states[food.key], inRecipe = inRecipe) else null) }
+
+    /** Lists the brands and varieties behind a food, or puts them away again. */
+    fun toggleKinds(hit: Hit) {
+        val asked = search
+        viewModelScope.launch {
+            val open = if (hit.openKinds.isEmpty()) withPortions(app.foods.kindsOf(hit.food, hit.kinds), asked.said) else emptyList()
+            if (search.answered != asked.answered) return@launch
+            search = search.copy(results = search.results.map { if (it.food.key == hit.food.key) it.copy(openKinds = open) else it })
         }
-        return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, hits, corrected = found.correctedQuery)
     }
 
     /** For "fish and chips from the shop" and the like, which can also be the name of one product. */

@@ -77,13 +77,13 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.sumText
-import app.calcounter.ui.describe
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInside
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.per100Text
+import app.calcounter.ui.source
 import app.calcounter.ui.text
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
@@ -309,7 +309,7 @@ private fun Nutrition(state: PortionState) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val sure = state.state.provenance == Provenance.Measured || state.state.provenance == Provenance.Label
             AppIcon(if (sure) R.drawable.ic_check else R.drawable.ic_info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.state.provenance.describe(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.food.source(state.state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

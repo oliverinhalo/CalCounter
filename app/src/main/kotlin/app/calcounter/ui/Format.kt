@@ -94,6 +94,18 @@ fun Provenance.describe(): String = when (this) {
     Provenance.Personal -> "Your own values"
 }
 
+/** Where the values come from, and which of its brands and kinds they stand for. */
+@Composable
+@ReadOnlyComposable
+fun Food.source(state: FoodState): String {
+    val source = state.provenance.describe()
+    val kinds = kindsKcal ?: return source
+    val inThisState = state.per100.kcal / defaultState.per100.kcal
+    val lowest = LocalEnergyUnit.current.number(kinds.start * inThisState)
+    val highest = energy(kinds.endInclusive * inThisState)
+    return "$source. Brands and kinds have $lowest to $highest per ${if (isLiquid) "100 ml" else "100 g"}, and this counts the higher end."
+}
+
 fun Food.title(): String {
     val maker = brand?.takeIf { it.isNotBlank() } ?: return name
     val first = SearchText.words(maker).firstOrNull() ?: return name

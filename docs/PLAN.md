@@ -24,6 +24,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - **Staples:** McCance & Widdowson's Composition of Foods 2021 (UK government, Open Government Licence). Raw and cooked rows are grouped into one food.
 - **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
 - `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly.
+- `tools/group_foods.py` finds the 12,600 products that are just another brand or kind of an everyday food. They share its row in searches, and the food counts towards the higher end of them.
 
 ## Structure
 

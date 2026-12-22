@@ -354,9 +354,23 @@ class ScreenshotTest {
     fun search() {
         val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
     }
+
+    @Test
+    fun searchKinds() {
+        val rows = listOf("apple", "apple pie", "apple juice", "apple crumble").map { hit(food(it), 120.0) }
+        val apple = rows.first().food
+        val kinds = runBlocking { catalog.kindsOf(apple, 60) }.filter { it.brand != null }.distinctBy { it.brand }.take(4)
+        val results = rows.map { row -> if (row.food.name == "Apple pie") row else row.copy(kinds = kinds, openKinds = if (row.food == apple) kinds.map { hit(it, 120.0) } else emptyList()) }
+        shoot("search-kinds") {
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("apple", "apple", results = results), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+        }
+    }
+
+    @Test
+    fun portionOfAnyKind() = shoot("portion-any-kind") { PortionContent(portion("apple", null, "medium", "1"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     private fun hit(food: Food, grams: Double) = Hit(food, Portion(food, food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams))
 
