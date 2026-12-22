@@ -16,6 +16,7 @@ class CalCounterApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        container.problems.recordCrashes()
         container.scope.launch { container.catalog.warmUp() }
         container.scope.launch {
             container.settings.settings.map { listOf(it.goals, it.otherDays, it.otherDaysKcal, it.exerciseCounts, it.energyUnit, it.view, it.wallpaperColours) }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@CalCounterApp) }

@@ -40,6 +40,7 @@ import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.WeighIn
 import app.calcounter.domain.WeightTrend
 import app.calcounter.domain.WeightUnit
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.labelWithoutWeekday
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.WeightSheet
@@ -249,6 +250,3 @@ internal fun TextCard(title: String, content: @Composable ColumnScope.() -> Unit
         content()
     }
 }
-
-@Composable
-private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

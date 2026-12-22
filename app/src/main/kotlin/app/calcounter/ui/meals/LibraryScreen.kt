@@ -46,7 +46,7 @@ import kotlinx.serialization.json.add
 
 data class LibraryState(val meals: List<SavedMeal>, val foods: List<Food>)
 
-class LibraryViewModel(private val app: AppContainer) : ViewModel() {
+class LibraryViewModel(private val app: AppContainer) : ViewModel(app.screenScope()) {
     val state: StateFlow<LibraryState?> = combine(app.savedMeals.observe(), app.foods.observeOwn(), ::LibraryState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

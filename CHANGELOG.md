@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.11.0
+
+If something ever goes wrong again, you see what it was, and it can be fixed.
+
+- **A report after a crash.** When CalCounter closed by itself, stopped responding or ran out of memory, the next start says so and shows what happened: what the app was doing, the screens you had open and what you last searched for. "Share report" sends it wherever you like. Nothing is sent by itself.
+- **An update, right there.** If a newer version is ready, that same screen offers it, so even a version that closes on every start can be replaced.
+- **Fewer reasons to close.** When something fails in the background, such as a search, saving or syncing, the app stays open, tells you that it didn't work, and "Details" shows why.
+- **Problem reports** in Settings keeps the last ten.
+- Before each release, a test on a phone now crashes the app on purpose and checks the report.
+
 ## 1.10.1
 
 Fixes the app closing by itself while you type in the search.

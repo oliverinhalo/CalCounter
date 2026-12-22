@@ -73,6 +73,7 @@ import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.Labelled
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SectionTitle
@@ -108,7 +109,7 @@ data class SettingsState(
     val reminded: List<MealSlotEntity> get() = if (canRemind) meals.filter { it.id in settings.remindAbout } else emptyList()
 }
 
-class SettingsViewModel(private val app: AppContainer) : ViewModel() {
+class SettingsViewModel(private val app: AppContainer) : ViewModel(app.screenScope()) {
     private val health = MutableStateFlow(HealthState())
     private val canRemind = MutableStateFlow(false)
     private val canInstallUpdates = MutableStateFlow(false)
@@ -174,8 +175,10 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     }
 
     fun saveClaudeKey(key: String) {
-        app.secrets.saveClaudeKey(key)
-        change { it.copy(photoEngine = PhotoEngine.Claude) }
+        viewModelScope.launch {
+            app.secrets.saveClaudeKey(key)
+            app.settings.update { it.copy(photoEngine = PhotoEngine.Claude) }
+        }
     }
 
     fun removeClaudeKey() {
@@ -249,11 +252,12 @@ data class SettingsActions(
     val checkForUpdate: () -> Unit = {},
     val showUpdate: () -> Unit = {},
     val installUpdates: (Boolean) -> Unit = {},
+    val problems: () -> Unit = {},
     val about: () -> Unit = {},
 )
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: () -> Unit, onProblems: () -> Unit, onAbout: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermissions() }
     var asked by rememberSaveable { mutableStateOf(HealthLink.Meals) }
@@ -284,7 +288,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: (
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
                 backUpDaily = { on -> if (on) dailyBackup.launch(BACKUP_NAME) else viewModel.stopBackingUp() }, backUpNow = viewModel::backUpNow,
                 backup = { backup.launch("CalCounter ${LocalDate.now()}.json") }, restore = { confirmRestore = true }, csv = { csv.launch("CalCounter ${LocalDate.now()}.csv") },
-                checkForUpdate = viewModel::checkForUpdate, showUpdate = viewModel::showUpdate, installUpdates = viewModel::installUpdatesByItself, about = onAbout,
+                checkForUpdate = viewModel::checkForUpdate, showUpdate = viewModel::showUpdate, installUpdates = viewModel::installUpdatesByItself, problems = onProblems, about = onAbout,
             ),
         )
     }
@@ -347,6 +351,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
                     "Install updates by itself", settings.installUpdates && state.canInstallUpdates, actions.installUpdates, icon = R.drawable.ic_download,
                     body = "On Wi-Fi, while you aren't using the app. Android asks you to allow this once.",
                 )
+                RowLine()
+                ActionRow("Problem reports", actions.problems, icon = R.drawable.ic_history, body = "When something goes wrong, what happened is written down here. You choose whether to share it.")
                 RowLine()
                 ActionRow("Privacy and data sources", actions.about, icon = R.drawable.ic_info)
             }
@@ -542,9 +548,6 @@ private fun clock(minute: Int) = clock(LocalTime.of(minute / 60, minute % 60))
 private fun Padded(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(Gutter), Arrangement.spacedBy(18.dp), content = content)
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
 private fun SectionNote(text: String) = Note(text, Modifier.padding(horizontal = Gutter).padding(top = 14.dp, bottom = 4.dp))
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -572,11 +575,13 @@ private fun kindAt(minute: Int): MealKind = when (minute) {
     else -> MealKind.Snack
 }
 
+private val claudeKey = Regex("sk-ant-[A-Za-z0-9_-]+")
+
 @Composable
 private fun KeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     // Not saveable, because a key must not end up in the system's saved state.
     var key by remember { mutableStateOf("") }
-    AppDialog("Your Claude API key", "Save key", { onSave(key) }, onDismiss, enabled = key.trim().startsWith("sk-ant-")) {
+    AppDialog("Your Claude API key", "Save key", { onSave(key) }, onDismiss, enabled = claudeKey.matches(key.trim())) {
         Text("Create one at platform.claude.com. It's encrypted on this phone and only ever sent to Anthropic.")
         AppField(key, { key = it }, "API key", Modifier.fillMaxWidth(), secret = true, keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done))
     }

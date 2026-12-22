@@ -171,10 +171,11 @@ def rows(database: str, query: str) -> list[tuple]:
             connection.close()
 
 
-def eventually(what: str, condition, seconds: int = 90) -> None:
+def eventually(what: str, condition, seconds: int = 90, after_crash: bool = False) -> None:
     deadline = time.time() + seconds
     while time.time() < deadline:
-        crashed()
+        if not after_crash:
+            crashed()
         try:
             if condition():
                 print(f"  ok: {what}", flush=True)
@@ -215,6 +216,17 @@ def log_chicken(diary: str) -> None:
     shot("3-portion")
     tap("Add,")
     eventually("the diary has the chicken", lambda: rows(diary, "SELECT stateLabel FROM diary_entry") == [("Grilled",)])
+
+
+def search_for_drinks() -> None:
+    step("Search for foods without calories")
+    tap("Add food")
+    tap("Food, brand or meal")
+    for typed, found in (("w", "Water"), ("te", "Tea, black"), ("green t", "Green tea")):
+        type_text(typed)
+        see(found)
+        tap("Clear")
+    back_to("Add food")
 
 
 def take_a_suggestion(diary: str) -> None:
@@ -547,6 +559,25 @@ def time_the_start() -> None:
     see("Add food")
 
 
+def crash_on_purpose() -> None:
+    step("Nothing went wrong that didn't show")
+    problems = f"/data/data/{APP}/no_backup/problems"
+    reports = f"cat {problems}/*.txt 2>/dev/null"
+    assert not (report := shell(reports, check=False)), report
+
+    step("Crash, and read about it on the next start")
+    shell(f"am crash {APP}")
+    eventually("there is a report", lambda: "Closed" in shell(f"ls {problems}"), after_crash=True)
+    print("  " + shell(reports)[:1500].replace("\n", "\n  "))
+    adb("logcat", "-b", "crash", "-c")
+    shell(f"am force-stop {APP}")
+    shell(f"am start -W -n {APP}/.MainActivity")
+    see("CalCounter closed by itself")
+    shot("22-closed")
+    tap("Carry on")
+    see("Add food")
+
+
 def become_root() -> None:
     """The emulator restarts its side of the connection for this, and drops it at first when it has only just started."""
     for _ in range(20):
@@ -570,6 +601,7 @@ def main() -> None:
     diary = f"/data/data/{APP}/databases/diary.db"
     try:
         first_run()
+        search_for_drinks()
         log_chicken(diary)
         take_a_suggestion(diary)
         cook_salmon(diary)
@@ -586,6 +618,7 @@ def main() -> None:
         be_reminded(diary)
         time_the_start()
         crashed()
+        crash_on_purpose()
     finally:
         (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))
     print("Everything works.")

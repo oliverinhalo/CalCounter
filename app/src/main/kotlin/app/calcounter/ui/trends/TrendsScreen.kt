@@ -119,7 +119,7 @@ data class TrendsState(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TrendsViewModel(app: AppContainer) : ViewModel() {
+class TrendsViewModel(app: AppContainer) : ViewModel(app.screenScope()) {
     private val span = MutableStateFlow(Span.Week)
     val body = BodyLog(app, viewModelScope)
 

@@ -66,7 +66,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Stores every change as it is made, so there is no save button to forget. */
-class SavedMealViewModel(private val app: AppContainer, private val id: Long) : ViewModel() {
+class SavedMealViewModel(private val app: AppContainer, private val id: Long) : ViewModel(app.screenScope()) {
     private val writing = Mutex()
 
     val state: StateFlow<SavedMeal?> = app.savedMeals.observe().map { all -> all.find { it.entity.id == id } }

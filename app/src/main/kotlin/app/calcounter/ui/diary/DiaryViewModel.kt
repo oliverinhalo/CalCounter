@@ -53,7 +53,7 @@ data class WeekDay(val eatenKcal: Double = 0.0, val exerciseKcal: Double = 0.0)
 data class Place(val day: LocalDate, val meal: MealSlotEntity?, val isCopy: Boolean)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class DiaryViewModel(private val app: AppContainer) : ViewModel() {
+class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope()) {
     private val diary = app.diary
     private val today = MutableStateFlow(LocalDate.now())
     private val date = MutableStateFlow(today.value)

@@ -103,7 +103,7 @@ sealed interface PortionScreenState {
 
 class PortionViewModel(
     private val app: AppContainer, private val key: String, target: Target, private val entryId: Long, private val startingAmount: StartingAmount? = null,
-) : ViewModel() {
+) : ViewModel(app.screenScope()) {
     private val writer = TargetWriter(app)
 
     /** Makes a second tap do nothing, so that the food isn't logged twice. */

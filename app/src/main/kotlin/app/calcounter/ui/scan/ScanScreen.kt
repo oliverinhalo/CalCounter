@@ -133,7 +133,7 @@ sealed interface ScanResult {
     data class Label(val draft: FoodDraft) : ScanResult
 }
 
-class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val draft: FoodDraft, initial: Target) : ViewModel() {
+class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val draft: FoodDraft, initial: Target) : ViewModel(app.screenScope()) {
     private val _state = MutableStateFlow(ScanState(mode))
     val state: StateFlow<ScanState> = _state
     private val _result = MutableStateFlow<ScanResult?>(null)

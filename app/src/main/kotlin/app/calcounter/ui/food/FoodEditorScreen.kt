@@ -45,7 +45,7 @@ import app.calcounter.ui.components.SideBySide
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-class FoodEditorViewModel(private val app: AppContainer, private val saved: SavedStateHandle, initial: FoodDraft, foodKey: String?) : ViewModel() {
+class FoodEditorViewModel(private val app: AppContainer, private val saved: SavedStateHandle, initial: FoodDraft, foodKey: String?) : ViewModel(app.screenScope()) {
     /** Mirrored into saved state, so that a half-typed label survives the app being closed in the background. */
     var draft: FoodDraft by mutableStateOf(saved.get<String>(DRAFT)?.let { Json.decodeFromString(it) } ?: initial)
         private set

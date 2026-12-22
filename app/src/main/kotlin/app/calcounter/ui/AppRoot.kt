@@ -102,6 +102,7 @@ import app.calcounter.ui.scan.ScanViewModel
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsViewModel
+import app.calcounter.ui.settings.ProblemsScreen
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
 import app.calcounter.ui.settings.UpdateSheet
@@ -135,6 +136,7 @@ sealed interface LaunchRequest {
 /** @property workOut opens on working the goal out. */
 @Serializable internal data class GoalsRoute(val workOut: Boolean = false)
 @Serializable internal data object AboutRoute
+@Serializable internal data object ProblemsRoute
 @Serializable internal data object VoiceHelpRoute
 @Serializable internal data class SavedMealRoute(val id: Long)
 
@@ -191,7 +193,8 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
             }
         }
     }
-    val destination = nav.currentBackStackEntryAsState().value?.destination
+    val entry = nav.currentBackStackEntryAsState().value
+    val destination = entry?.destination
     val showTabs = tabs.any { destination?.hasRoute(it.route::class) == true }
     val isCamera = destination?.hasRoute<ScanRoute>() == true
     val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
@@ -206,6 +209,13 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
                 onRequestTaken()
                 nav.follow(request, place)
             }
+            LaunchedEffect(entry) { entry?.let { app.problems.noteScreen(it.screenName(), it.arguments?.getString("key").orEmpty()) } }
+            val showProblems by app.problems.isShown.collectAsStateWithLifecycle()
+            LaunchedEffect(showProblems) {
+                if (!showProblems) return@LaunchedEffect
+                app.problems.isShown.value = false
+                nav.openOnce(ProblemsRoute)
+            }
             val heightOfBottomBar = when {
                 destination?.hasRoute<DiaryRoute>() == true -> 80.dp
                 showTabs || isCamera || destination?.hasRoute<AddRoute>() == true -> 0.dp
@@ -217,6 +227,9 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
         if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))
     }
 }
+
+/** "Portion" for a route such as "app.calcounter.ui.PortionRoute/{key}/{date}". */
+private fun NavBackStackEntry.screenName(): String = destination.route.orEmpty().substringBefore('/').substringBefore('?').substringAfterLast('.').removeSuffix("Route")
 
 private fun NavHostController.follow(request: LaunchRequest, spoken: PlacedFoods?) {
     popBackStack(graph.findStartDestination().id, inclusive = false)
@@ -326,12 +339,13 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         }
         composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.openOnce(GoalsRoute(workOut = true)) }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.openOnce(GoalsRoute()) }, onVoice = { nav.openOnce(VoiceHelpRoute) }, onAbout = { nav.openOnce(AboutRoute) })
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.openOnce(GoalsRoute()) }, onVoice = { nav.openOnce(VoiceHelpRoute) }, onProblems = { nav.openOnce(ProblemsRoute) }, onAbout = { nav.openOnce(AboutRoute) })
         }
         composable<GoalsRoute> { entry ->
             GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
         }
         composable<AboutRoute> { AboutScreen(back) }
+        composable<ProblemsRoute> { ProblemsScreen(app, back) }
         composable<VoiceHelpRoute> {
             val context = LocalContext.current
             VoiceHelpScreen(back, onTry = { context.startActivity(Intent(context, VoiceActivity::class.java)) })

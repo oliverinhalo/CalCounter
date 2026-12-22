@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.add
 
 enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favourites("Favourites"), Mine("My foods") }
@@ -93,7 +92,7 @@ data class ShelfState(
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class AddViewModel(private val app: AppContainer, initial: Target, query: String) : ViewModel() {
+class AddViewModel(private val app: AppContainer, initial: Target, query: String) : ViewModel(app.screenScope()) {
     private val writer = TargetWriter(app)
     private val inRecipe = !initial.isDiary
     private var searching: Job? = null
@@ -178,6 +177,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     fun onQuery(query: String) {
         searching?.cancel()
         searchingOnline?.cancel()
+        app.problems.note("Search", query)
         search = search.copy(query = query, food = query.trim(), online = emptyList(), onlineStatus = OnlineStatus.Idle)
         if (search.isBlank) {
             corrections.clear()
@@ -251,7 +251,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
                 search = search.copy(online = found, onlineStatus = OnlineStatus.Done)
             } catch (_: IOException) {
                 search = search.copy(onlineStatus = OnlineStatus.Failed)
-            } catch (_: SerializationException) {
+            } catch (_: IllegalArgumentException) {
                 search = search.copy(onlineStatus = OnlineStatus.Failed)
             }
         }

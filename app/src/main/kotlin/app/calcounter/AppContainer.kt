@@ -27,6 +27,7 @@ import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.SecretStore
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.problems.Problems
 import app.calcounter.remind.MealReminders
 import app.calcounter.remind.OneTapMeals
 import app.calcounter.ui.Messages
@@ -34,6 +35,7 @@ import app.calcounter.update.AppUpdater
 import app.calcounter.voice.VoiceLog
 import app.calcounter.widget.TodayWidget
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,14 +47,22 @@ class AppContainer(
     val database: DiaryDatabase = DiaryDatabase.create(context),
     val catalog: FoodCatalog = FoodCatalog.fromAssets(context, BuildConfig.VERSION_CODE),
 ) {
+    val messages = Messages()
+    val problems = Problems(context)
+
+    /** Work that fails in the background says so and is written down, instead of closing the app. */
+    val onFailure = CoroutineExceptionHandler { _, error ->
+        problems.record(error)
+        messages.show("Something didn't work", "Details") { problems.isShown.value = true }
+    }
+
     /** For work that has to finish even when the screen that started it closes. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + onFailure)
 
     private val http by lazy {
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     }
 
-    val messages = Messages()
     val settings = SettingsStore(context)
     val secrets by lazy { SecretStore(context) }
     val health = HealthConnection(context)
@@ -84,6 +94,9 @@ class AppContainer(
         HealthLink.entries.forEach { healthSync.writeLastMonth(it) }
         TodayWidget.refresh(context)
     }
+
+    /** For a view model, which ends it together with its screen. */
+    fun screenScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + onFailure)
 
     private suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
         PhotoEngine.OnDevice -> OnDeviceEstimator()

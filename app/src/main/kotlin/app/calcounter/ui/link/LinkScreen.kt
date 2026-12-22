@@ -69,7 +69,7 @@ sealed interface LinkResult {
     data class Dish(val recipe: Recipe) : LinkResult
 }
 
-class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel() {
+class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel(app.screenScope()) {
     private val _state = MutableStateFlow(LinkState(link))
     val state: StateFlow<LinkState> = _state
     private val _result = MutableStateFlow<LinkResult?>(null)

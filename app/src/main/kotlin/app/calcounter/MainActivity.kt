@@ -20,10 +20,12 @@ import androidx.lifecycle.lifecycleScope
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.RecipeTextParser
 import app.calcounter.domain.SharedLink
+import app.calcounter.problems.Problem
 import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
 import app.calcounter.ui.Target
 import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.settings.AfterAProblemScreen
 import app.calcounter.ui.settings.FirstRunScreen
 import app.calcounter.ui.settings.momentText
 import app.calcounter.ui.theme.CalCounterTheme
@@ -36,10 +38,11 @@ class MainActivity : ComponentActivity() {
     private val app by lazy { (application as CalCounterApp).container }
     private var request by mutableStateOf<LaunchRequest?>(null)
     private var settings: Settings? = null
+    private var lastEnding by mutableStateOf<LastEnding?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Then the first frame already has the right theme and goals.
-        installSplashScreen().setKeepOnScreenCondition { settings == null }
+        installSplashScreen().setKeepOnScreenCondition { settings == null || lastEnding == null }
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())
         enableEdgeToEdge(clear, clear)
@@ -48,15 +51,24 @@ class MainActivity : ComponentActivity() {
             val current by app.settings.settings.collectAsState(null)
             settings = current
             val loaded = current ?: return@setContent
+            val problem = (lastEnding ?: return@setContent).problem
             CalCounterTheme(loaded.theme, loaded.wallpaperColours, loaded.energyUnit, loaded.view) {
-                if (loaded.setupDone) {
+                if (problem != null) {
+                    AfterAProblemScreen(app, problem) { carryOnAfter(problem) }
+                } else if (loaded.setupDone) {
                     AppRoot(app, request) { request = null }
                 } else {
                     FirstRunScreen(app, loaded)
                 }
             }
         }
-        lifecycleScope.launch { saySomethingAtMostOnce() }
+        lifecycleScope.launch(app.onFailure) { lastEnding = LastEnding(app.problems.unseen()) }
+        lifecycleScope.launch(app.onFailure) { saySomethingAtMostOnce() }
+    }
+
+    private fun carryOnAfter(problem: Problem) {
+        lastEnding = LastEnding(problem = null)
+        app.scope.launch { app.problems.setSeen(problem) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -127,6 +139,9 @@ class MainActivity : ComponentActivity() {
     private fun isOver(since: Long, days: Long) = System.currentTimeMillis() - since >= TimeUnit.DAYS.toMillis(days)
 
     private fun open(page: String) = startActivity(Intent(Intent.ACTION_VIEW, page.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    /** @property problem null when the app ended as it should, the time before this one. */
+    private class LastEnding(val problem: Problem?)
 
     companion object {
         const val ACTION_SCAN = "app.calcounter.SCAN"

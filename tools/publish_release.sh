@@ -11,6 +11,10 @@ mkdir -p "$out"
 ./gradlew :app:assembleRelease
 cp app/build/outputs/apk/release/app-release.apk "$apk"
 
+# For tools/read_report.sh. Only this very build's own one fits.
+mapping=$out/CalCounter-$version-mapping.txt.gz
+gzip -9 -c app/build/outputs/mapping/release/mapping.txt > "$mapping"
+
 apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
 certificate=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p')
 [[ -n $certificate ]]
@@ -27,4 +31,4 @@ certificate=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate
 current=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> /dev/null) || current=v0
 newest=$(printf '%s\n' "$current" "v$version" | sort -V | tail -1)
 
-gh release create "v$version" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CalCounter $version" --notes-file "$out/notes.md" --latest="$([[ $newest == "v$version" ]] && echo true || echo false)"
+gh release create "v$version" "$apk" "$mapping" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CalCounter $version" --notes-file "$out/notes.md" --latest="$([[ $newest == "v$version" ]] && echo true || echo false)"
