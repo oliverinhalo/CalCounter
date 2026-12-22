@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.units.Energy
 import app.calcounter.R
@@ -77,13 +79,7 @@ fun FoodLine(
     ) {
         if (minimal) {
             val detail = (listOf(amount) + tags.map { it.label.lowercase() }).filter { it.isNotEmpty() }.joinToString(" ")
-            Row(Modifier.weight(1f)) {
-                Text(name, Modifier.alignByBaseline().weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    detail, Modifier.alignByBaseline().padding(start = 8.dp).widthIn(max = 160.dp),
-                    style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            NameAndDetail(name, detail, Modifier.weight(1f))
         } else {
             FoodPlate(picture)
             Column(Modifier.weight(1f).padding(start = 12.dp), Arrangement.spacedBy(2.dp)) {
@@ -97,6 +93,27 @@ fun FoodLine(
         }
         if (kcal != null) Energy(kcal, showUnit && !minimal)
         end?.invoke(this)
+    }
+}
+
+/** Both on one line. A long name is cut short before the weight is, but never to less than half of the line. */
+@Composable
+private fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
+    {
+        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    },
+    modifier,
+) { (first, second), constraints ->
+    val gap = 8.dp.roundToPx()
+    val room = (constraints.maxWidth - gap).coerceAtLeast(0)
+    val right = second.measure(Constraints(maxWidth = maxOf(room / 2, room - first.maxIntrinsicWidth(Constraints.Infinity))))
+    val left = first.measure(Constraints(maxWidth = room - right.width))
+    val baseline = maxOf(left[FirstBaseline], right[FirstBaseline])
+    val tops = listOf(left, right).map { it to baseline - it[FirstBaseline] }
+    layout(constraints.maxWidth, tops.maxOf { (text, top) -> top + text.height }) {
+        left.placeRelative(0, tops[0].second)
+        right.placeRelative(left.width + gap, tops[1].second)
     }
 }
 

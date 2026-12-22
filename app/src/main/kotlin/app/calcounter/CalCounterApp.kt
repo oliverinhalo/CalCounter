@@ -14,7 +14,7 @@ class CalCounterApp : Application() {
         super.onCreate()
         container.scope.launch { container.catalog.warmUp() }
         container.scope.launch {
-            container.settings.settings.map { it.goals to it.energyUnit }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@CalCounterApp) }
+            container.settings.settings.map { listOf(it.goals, it.energyUnit, it.view, it.wallpaperColours) }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@CalCounterApp) }
         }
         // Picks up anything a previous run couldn't write, including days that were still in the future.
         container.scope.launch { if (container.settings.current().healthSync) container.healthSync.schedule() }

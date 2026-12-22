@@ -33,13 +33,14 @@ import app.calcounter.domain.Goals
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
 import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
-import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.theme.LocalLook
 
 private val Activity.label
@@ -116,11 +117,11 @@ fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = nul
                 Choice(listOf("Work it out", "Type it in"), tab) { tab = it }
                 if (tab == 0) {
                     Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField(age, { age = it }, "Age", Modifier.weight(1f), isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null)
-                        NumberField(height, { height = it }, "Height", Modifier.weight(1f), "cm", isError = height.length >= 3 && cm == null)
-                        NumberField(weight, { weight = it }, "Weight", Modifier.weight(1f), "kg", isError = weight.length >= 3 && kg == null)
-                    }
+                    SideBySide(
+                        { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
+                        { NumberField(height, { height = it }, "Height", it, "cm", isError = height.length >= 3 && cm == null) },
+                        { NumberField(weight, { weight = it }, "Weight", it, "kg", isError = weight.length >= 3 && kg == null) },
+                    )
                 }
             }
             if (tab == 0) {

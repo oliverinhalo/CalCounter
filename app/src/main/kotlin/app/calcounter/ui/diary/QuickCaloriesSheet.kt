@@ -35,18 +35,19 @@ import app.calcounter.ui.value
 /**
  * Logs calories without looking for a food.
  *
- * @param nutrients what was entered before, when changing an entry.
+ * @param nutrients what to start with: the same as before, or the entry being changed.
+ * @param action what the button says.
  */
 @Composable
-fun QuickCaloriesSheet(onDismiss: () -> Unit, name: String = "", nutrients: Nutrients? = null, onDelete: (() -> Unit)? = null, onSave: (String, Nutrients) -> Unit) = BottomSheet(onDismiss) {
+fun QuickCaloriesSheet(onDismiss: () -> Unit, name: String = "", nutrients: Nutrients? = null, action: String = "Add calories", onDelete: (() -> Unit)? = null, onSave: (String, Nutrients) -> Unit) = BottomSheet(onDismiss) {
     val unit = LocalEnergyUnit.current
     val start = remember { FocusRequester() }
     LaunchedEffect(Unit) { start.requestFocus() }
-    QuickCaloriesForm(name, nutrients, unit, Modifier.focusRequester(start), onDelete, onSave = onSave)
+    QuickCaloriesForm(name, nutrients, unit, Modifier.focusRequester(start), action, onDelete, onSave = onSave)
 }
 
 @Composable
-fun QuickCaloriesForm(name: String, nutrients: Nutrients?, unit: EnergyUnit, energyField: Modifier = Modifier, onDelete: (() -> Unit)? = null, justEnergy: Boolean = false, onSave: (String, Nutrients) -> Unit) {
+fun QuickCaloriesForm(name: String, nutrients: Nutrients?, unit: EnergyUnit, energyField: Modifier = Modifier, action: String = "Add calories", onDelete: (() -> Unit)? = null, justEnergy: Boolean = false, onSave: (String, Nutrients) -> Unit) {
     fun shown(value: Double?) = value?.takeIf { it > 0 }?.let(Amounts::format).orEmpty()
     var title by rememberSaveable { mutableStateOf(name.takeIf { it != QuickCalories.DEFAULT_NAME }.orEmpty()) }
     var energy by rememberSaveable { mutableStateOf(shown(nutrients?.let { Math.round(unit.value(it.kcal)).toDouble() })) }
@@ -64,7 +65,7 @@ fun QuickCaloriesForm(name: String, nutrients: Nutrients?, unit: EnergyUnit, ene
             NumberField(fat, { fat = it }, "Fat", Modifier.weight(1f), "g", imeAction = ImeAction.Done)
         }
         fun grams(text: String) = Amounts.parse(text) ?: 0.0
-        PrimaryButton(if (nutrients == null) "Add calories" else "Save calories", { kcal?.let { onSave(title.trim(), Nutrients(it, grams(protein), grams(carbs), grams(fat))) } }, Modifier.fillMaxWidth(), enabled = kcal != null)
+        PrimaryButton(action, { kcal?.let { onSave(title.trim(), Nutrients(it, grams(protein), grams(carbs), grams(fat))) } }, Modifier.fillMaxWidth(), enabled = kcal != null)
         if (onDelete != null) TextAction("Remove from diary", onDelete, Modifier.fillMaxWidth(), colour = MaterialTheme.colorScheme.error)
     }
 }

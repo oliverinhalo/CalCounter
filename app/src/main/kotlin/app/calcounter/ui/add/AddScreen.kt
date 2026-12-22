@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -56,8 +57,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.MealOffer
@@ -76,6 +77,7 @@ import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
@@ -97,8 +99,8 @@ import app.calcounter.ui.components.tags
 import app.calcounter.ui.diary.OfferRow
 import app.calcounter.ui.diary.QuickCaloriesSheet
 import app.calcounter.ui.energy
-import app.calcounter.ui.components.Choice
 import app.calcounter.ui.food.FoodRow
+import app.calcounter.ui.food.StartingAmount
 import app.calcounter.ui.label
 import app.calcounter.ui.shortName
 import app.calcounter.ui.theme.Figures
@@ -109,7 +111,7 @@ import kotlinx.coroutines.launch
 
 data class AddNavigation(
     val back: () -> Unit,
-    val portion: (Target, String) -> Unit,
+    val portion: (Target, String, StartingAmount?) -> Unit,
     val scan: (Target) -> Unit,
     val photo: (Target) -> Unit,
     val newFood: (Target, String) -> Unit,
@@ -135,7 +137,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
             query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
-            open = { food -> viewModel.open(food, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
+            open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = ReadActions(viewModel::correct, viewModel::remove, viewModel::choose, viewModel::measures, viewModel::find),
         ),
@@ -151,7 +153,7 @@ data class AddActions(
     val online: () -> Unit = {},
     val logAgain: (DiaryEntryEntity) -> Unit = {},
     val log: (Portion) -> Unit = {},
-    val open: (Food) -> Unit = {},
+    val open: (Food, Portion?) -> Unit = { _, _ -> },
     val logMeal: () -> Unit = {},
     val searchWhole: () -> Unit = {},
     val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
@@ -185,14 +187,14 @@ fun AddContent(
             if (search.isBlank) {
                 item(key = "shortcuts") { Shortcuts(target, navigation) { calories = QuickStart() } }
                 if (offer != null) usualMeal(offer, meals.find { it.id == offer.mealId }?.name.orEmpty(), actions.take)
-                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey) }
+                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
                 item(key = "shelves") {
                     Choice(Shelf.entries.map { it.label }, shelf.ordinal, Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) { shelf = Shelf.entries[it] }
                 }
                 if (shelves.ready) shelf(shelf, shelves, actions, open, target)
             } else {
-                results(search, actions) { navigation.newFood(target, search.query) }
+                results(search, actions) { navigation.newFood(target, search.food) }
             }
         }
     }
@@ -326,7 +328,8 @@ private fun Shortcut(text: String, @DrawableRes icon: Int, onClick: () -> Unit, 
         Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
     ) {
         if (!minimal) AppIcon(icon, null, tint = colours.primary)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = colours.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val style = MaterialTheme.typography.labelMedium
+        Text(text, style = style, color = colours.onSurface, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize))
     }
 }
 
@@ -354,13 +357,13 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
         Shelf.Favourites -> if (state.favourites.isEmpty()) {
             item { EmptyState("No favourites yet", "Tap the star on any food to keep it here.") }
         } else {
-            itemsIndexed(state.favourites, key = { _, food -> food.key }) { index, food -> CardPiece(index, state.favourites.size) { FoodRow(food, { actions.open(food) }) } }
+            itemsIndexed(state.favourites, key = { _, food -> food.key }) { index, food -> CardPiece(index, state.favourites.size) { FoodRow(food, { actions.open(food, null) }) } }
         }
         Shelf.Mine -> {
             // A meal can't contain itself, so saved meals are left out while one is being put together.
             val mine = state.mine.filter { target.isDiary || !it.key.startsWith(SavedMealRepository.PREFIX) }
             if (mine.isEmpty()) item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
-            itemsIndexed(mine, key = { _, food -> food.key }) { index, food -> CardPiece(index, mine.size) { FoodRow(food, { actions.open(food) }) } }
+            itemsIndexed(mine, key = { _, food -> food.key }) { index, food -> CardPiece(index, mine.size) { FoodRow(food, { actions.open(food, null) }) } }
         }
     }
 }
@@ -379,12 +382,12 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
         }
     }
     itemsIndexed(search.results, key = { _, hit -> hit.food.key }, contentType = { _, _ -> "food" }) { index, hit ->
-        CardPiece(index, search.results.size) { FoodRow(hit.food, { actions.open(hit.food) }, portion = hit.portion, onLog = actions.log) }
+        CardPiece(index, search.results.size) { FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, portion = hit.portion, onLog = actions.log) }
     }
     if (search.online.isNotEmpty()) {
         item(key = "online-title") { SectionTitle("Online", Modifier.padding(top = 8.dp)) }
         itemsIndexed(search.online, key = { _, food -> "online-${food.key}" }, contentType = { _, _ -> "food" }) { index, food ->
-            CardPiece(index, search.online.size) { FoodRow(food, { actions.open(food) }) }
+            CardPiece(index, search.online.size) { FoodRow(food, { actions.open(food, null) }) }
         }
     }
     item(key = "more") {
@@ -392,7 +395,7 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
             Card {
                 OnlineRow(search, actions.online)
                 RowLine()
-                ActionRow("Create “${search.query.trim()}”", onNewFood, body = "Type in the values from its label", icon = R.drawable.ic_edit)
+                ActionRow("Create “${search.food}”", onNewFood, body = "Type in the values from its label", icon = R.drawable.ic_edit)
             }
         }
     }

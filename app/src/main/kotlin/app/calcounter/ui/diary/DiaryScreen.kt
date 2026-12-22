@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -170,7 +171,8 @@ fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavi
     val list = rememberLazyListState()
     val minimal = LocalLook.current.isMinimal
     // Once the big figure has scrolled away, the bar takes over telling it.
-    val tellsInBar by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > BIG_FIGURE_PX } }
+    val figureEnds = with(LocalDensity.current) { (if (minimal) 64.dp else 130.dp).roundToPx() }
+    val tellsInBar by remember(figureEnds) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > figureEnds } }
     var changing by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     val open = { entry: DiaryEntryEntity -> if (entry.isQuick) changing = entry else navigation.edit(entry) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -190,14 +192,12 @@ fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavi
         }
     }
     changing?.let { entry ->
-        QuickCaloriesSheet({ changing = null }, entry.name, entry.nutrients.toDomain(), onDelete = { changing = null; actions.delete(entry) }) { name, nutrients ->
+        QuickCaloriesSheet({ changing = null }, entry.name, entry.nutrients.toDomain(), "Save calories", onDelete = { changing = null; actions.delete(entry) }) { name, nutrients ->
             changing = null
             actions.changeCalories(entry, name, nutrients)
         }
     }
 }
-
-private const val BIG_FIGURE_PX = 420
 
 @Composable
 private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boolean) {
@@ -442,7 +442,7 @@ fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Uni
         FoodLine(title, pictureOf(title), foods.lowercaseFirst(), kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
         return
     }
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         PlateStack(offer.entries.map { it.name })
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

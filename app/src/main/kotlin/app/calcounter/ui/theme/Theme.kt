@@ -185,6 +185,12 @@ private val Corners = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** CalCounter's own colours, for places outside the theme such as the widget. */
+internal fun appColours(view: ViewStyle, dark: Boolean): Pair<ColorScheme, Look> = (if (dark) Dark else Light).dressed(view, dark, wallpaper = false)
+
+private fun ColorScheme.dressed(view: ViewStyle, dark: Boolean, wallpaper: Boolean): Pair<ColorScheme, Look> =
+    if (view == ViewStyle.Minimal) flat(dark).let { it to Look.minimal(it, dark) } else this to Look.full(this, dark, wallpaper)
+
 @Composable
 fun CalCounterTheme(
     mode: ThemeMode = ThemeMode.System,
@@ -199,14 +205,12 @@ fun CalCounterTheme(
         ThemeMode.Dark -> true
     }
     val context = LocalContext.current
-    val colours = when {
-        wallpaperColours && dark -> dynamicDarkColorScheme(context)
+    val (colours, look) = when {
+        wallpaperColours && dark -> dynamicDarkColorScheme(context).dressed(view, dark = true, wallpaper = true)
         // Android's own light scheme puts the page and the cards in nearly the same colour.
-        wallpaperColours -> dynamicLightColorScheme(context).let { it.copy(background = it.surfaceContainer, surface = it.surfaceContainerLowest) }
-        dark -> Dark
-        else -> Light
-    }.let { if (view == ViewStyle.Minimal) it.flat(dark) else it }
-    val look = if (view == ViewStyle.Minimal) Look.minimal(colours, dark) else Look.full(colours, dark, wallpaperColours)
+        wallpaperColours -> dynamicLightColorScheme(context).let { it.copy(background = it.surfaceContainer, surface = it.surfaceContainerLowest) }.dressed(view, dark = false, wallpaper = true)
+        else -> appColours(view, dark)
+    }
     SystemIcons(look)
     CompositionLocalProvider(
         LocalMacroColours provides if (dark) DarkMacros else LightMacros,

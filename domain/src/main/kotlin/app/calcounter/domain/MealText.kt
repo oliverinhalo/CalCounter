@@ -16,8 +16,9 @@ data class SaidAmount(val number: Double? = null, val unit: String? = null, val 
  *
  * @property name the words to search for.
  * @property kcal set for "lunch out 650 kcal", where the energy is all that's known.
+ * @property times how often exactly the same was already said, which tells two coffees on one list apart.
  */
-data class SaidFood(val name: String, val amount: SaidAmount = SaidAmount(), val kcal: Double? = null)
+data class SaidFood(val name: String, val amount: SaidAmount = SaidAmount(), val kcal: Double? = null, val times: Int = 0)
 
 /**
  * Something mentioned in a list of foods.
@@ -104,6 +105,7 @@ object MealText {
     private val thousands = Regex("(?<=\\d),(?=\\d{3}\\b)")
     private val decimalComma = Regex("(?<=\\d),(?=\\d)")
     private val multiplied = Regex("^($NUMBER) ?x ?($NUMBER) ?([a-z]+) (.+)$")
+    private val spaces = Regex("\\s+")
     private val listMarks = Regex("^\\s*(?:[-•*–]|\\d+[.)])\\s+")
     private val hardBreaks = Regex("[,;\\n]|\\s\\+\\s|\\s(?:then|plus|as well as|followed by)\\s")
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
@@ -176,7 +178,7 @@ object MealText {
 
     /** Null when no food is named. */
     internal fun food(phrase: String): SaidFood? {
-        val text = phrase.replace(Regex("\\s+"), " ").trim()
+        val text = phrase.replace(spaces, " ").trim()
         if (text.none { it.isLetter() } || text in joiningWords) return null
         eggOmelette.matchEntire(text)?.let { match ->
             val (eggs, name, rest) = match.destructured
@@ -192,14 +194,18 @@ object MealText {
         return SaidFood(text)
     }
 
+    private val aroundKcal = Regex("^\\s*(of|for)\\s+|\\s+(of|for)\\s*$|[():=-]")
     private val kcalPattern = Regex("($NUMBER) ?(${energy.joinToString("|")})\\b")
 
     private fun kcalIn(text: String): SaidFood? {
         val match = kcalPattern.find(text) ?: return null
         val kcal = number(match.groupValues[1]) ?: return null
-        val name = text.removeRange(match.range).replace(Regex("^\\s*(of|for)\\s+|\\s+(of|for)\\s*$|[():=-]"), " ").replace(Regex("\\s+"), " ").trim()
+        val name = text.removeRange(match.range).replace(aroundKcal, " ").replace(spaces, " ").trim()
         return SaidFood(name, kcal = kcal)
     }
+
+    private val stuckTogether = Regex("^($NUMBER)([a-z]+)\\b")
+    private val timesSign = Regex("^($NUMBER) ?x ")
 
     /** Reads an amount at the start. @return the amount, and what follows it. */
     private fun leading(text: String): Pair<SaidAmount, String> {
@@ -209,7 +215,7 @@ object MealText {
             val (times, each, unit, rest) = match.destructured
             measured[unit]?.let { return SaidAmount(grams = (number(times) ?: 1.0) * (number(each) ?: 1.0) * it) to withoutOf(withoutContainer(rest)) }
         }
-        var words = text.replace(Regex("^($NUMBER)([a-z]+)\\b"), "$1 $2").replace(Regex("^($NUMBER) ?x "), "$1 ").split(' ')
+        var words = text.replace(stuckTogether, "$1 $2").replace(timesSign, "$1 ").split(' ')
         val (number, used) = numberAt(words)
         words = words.drop(used)
         if (words.isEmpty()) return nothing
@@ -248,11 +254,15 @@ object MealText {
         return if (number == null && size == null) nothing else SaidAmount(number, size = size) to words.joinToString(" ")
     }
 
+    private val brackets = Regex("[()]")
+    private val dashBeforeAmount = Regex("\\s[-–:=]\\s?(?=\\S+$|\\S+ \\S+$)")
+    private val amountAtEnd = Regex("^(.*?[a-z%].*?) (x ?)?($NUMBER(?:/\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔]|a|an|one|two|three|four|five|six|half)( ?[a-z]+)?( [a-z]+)?$")
+
     /** Reads an amount at the end: "chicken breast 200g", "toast (2 slices)", "eggs x2". */
     private fun trailing(text: String): Pair<SaidAmount, String> {
         val nothing = SaidAmount() to text
-        val tidy = text.replace(Regex("[()]"), " ").replace(Regex("\\s[-–:=]\\s?(?=\\S+$|\\S+ \\S+$)"), " ").replace(Regex("\\s+"), " ").trim()
-        val match = Regex("^(.*?[a-z%].*?) (x ?)?($NUMBER(?:/\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔]|a|an|one|two|three|four|five|six|half)( ?[a-z]+)?( [a-z]+)?$").matchEntire(tidy) ?: return nothing
+        val tidy = text.replace(brackets, " ").replace(dashBeforeAmount, " ").replace(spaces, " ").trim()
+        val match = amountAtEnd.matchEntire(tidy) ?: return nothing
         val (food, times, digits, first, second) = match.destructured
         val number = numberWords[digits] ?: Amounts.parse(digits) ?: return nothing
         val words = listOf(first, second).map { it.trim() }.filter { it.isNotEmpty() }
@@ -270,6 +280,8 @@ object MealText {
         }
     }
 
+    private val fractions = Regex("[½¼¾⅓⅔]|[1-9]/[2-9]")
+
     /** @return the number the words start with, and how many of them it took. */
     private fun numberAt(words: List<String>): Pair<Double?, Int> {
         val first = words.first()
@@ -284,7 +296,7 @@ object MealText {
         var used = start + 1
         var total: Double = value
         val fraction = words.getOrNull(used)
-        if (word !in setOf("a", "an") && fraction != null && Regex("[½¼¾⅓⅔]|[1-9]/[2-9]").matches(fraction)) {
+        if (word !in setOf("a", "an") && fraction != null && fractions.matches(fraction)) {
             total += Amounts.parse(fraction) ?: 0.0
             used++
         } else if (words.drop(used).take(3) == listOf("and", "a", "half")) {
@@ -307,7 +319,7 @@ object MealText {
 
     private fun number(word: String): Double? = when {
         word.isEmpty() || word.last() == '%' -> null
-        '/' in word -> word.takeIf { Regex("[1-9]/[2-9]").matches(it) }?.let(Amounts::parse)
+        '/' in word -> word.takeIf { fractions.matches(it) }?.let(Amounts::parse)
         word.first().isDigit() || word.first() in "½¼¾⅓⅔" -> Amounts.parse(word)
         else -> null
     }

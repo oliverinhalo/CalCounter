@@ -85,7 +85,12 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch { TargetWriter(app).add(suggested, Target(date.value.toEpochDay(), mealId)) }
     }
 
+    /** The offer taken last, so that a double tap doesn't log the meal twice. After an undo it is offered anew. */
+    private var taken: MealOffer? = null
+
     fun take(offer: MealOffer) {
+        if (offer === taken) return
+        taken = offer
         viewModelScope.launch { TargetWriter(app).addAll(offer.entries, Target(date.value.toEpochDay(), offer.mealId)) }
     }
 

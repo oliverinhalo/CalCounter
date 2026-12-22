@@ -1,7 +1,6 @@
 package app.calcounter.ui.meals
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +50,7 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SectionTitle
+import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
@@ -152,16 +152,10 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
             if (meal.items.isNotEmpty()) item(key = "yield") {
                 FormCard {
                     Text("Once it's made", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NumberField(
-                            servings, { text -> servings = text; Amounts.parse(text)?.let(actions.setServings) }, "Servings", Modifier.weight(1f),
-                            isError = Amounts.parse(servings) == null,
-                        )
-                        NumberField(
-                            cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.parse(text)) }, "Cooked weight", Modifier.weight(1f),
-                            suffix = "g", imeAction = ImeAction.Done,
-                        )
-                    }
+                    SideBySide(
+                        { NumberField(servings, { text -> servings = text; Amounts.parse(text)?.let(actions.setServings) }, "Servings", it, isError = Amounts.parse(servings) == null) },
+                        { NumberField(cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.parse(text)) }, "Cooked weight", it, suffix = "g", imeAction = ImeAction.Done) },
+                    )
                     Text(
                         if (meal.entity.cookedGrams == null) "Ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. Weigh the finished dish, without the pan, and you can log portions straight from the pot."
                         else "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in.",

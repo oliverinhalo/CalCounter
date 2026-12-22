@@ -26,7 +26,9 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.SaidFood
 import app.calcounter.domain.StateKind
 import java.time.LocalDate
 import kotlin.test.Test
@@ -224,6 +226,102 @@ class AppFlowTest {
             await("diary") { compose.onAllNodes(hasText("Add food")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(chicken.cooking, diary().first().cooking)
             assertEquals(chicken.nutrients.kcal, diary().first().nutrients.kcal, 1e-6)
+        }
+    }
+
+    @Test
+    fun `a whole meal is logged from one line and taken back together`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("180g grilled chicken breast, 200ml milk, flurble, dessert 300 kcal")
+            see("\u201cflurble\u201d wasn't found")
+            tap(hasText("Add 3 foods", substring = true))
+            await("diary change") { diary().size == 3 }
+            assertEquals(listOf("Chicken breast, skinless" to 180.0, "Milk, semi-skimmed" to 200.0), diary().take(2).map { it.name to it.grams })
+            assertEquals("Grilled", diary().first().stateLabel)
+            assertEquals("Dessert" to 300.0, diary().last().let { it.name to it.nutrients.kcal })
+            tap("Undo")
+            await("diary change") { diary().isEmpty() }
+        }
+    }
+
+    @Test
+    fun `the plus logs the amount that was typed`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("85g banana")
+            tap(hasContentDescription("Add Banana, 85 g", substring = true))
+            await("diary change") { diary().isNotEmpty() }
+            assertEquals("Banana" to 85.0, diary().single().let { it.name to it.grams })
+        }
+    }
+
+    @Test
+    fun `opening a result keeps the amount and state that were typed`() {
+        skipSetup()
+        launch().use {
+            find("165g grilled chicken breast", "Chicken breast, skinless")
+            see(hasSetTextAction() and hasText("165"))
+            tap(addButton())
+            await("diary change") { diary().isNotEmpty() }
+            assertEquals("Grilled" to 165.0, diary().single().let { it.stateLabel to it.grams })
+        }
+    }
+
+    @Test
+    fun `calories can be logged without a food and changed later`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            tap("Calories")
+            see(hasText("Energy") and hasSetTextAction())
+            compose.onNode(hasText("Energy") and hasSetTextAction()).performTextInput("640")
+            tap("Add calories")
+            await("diary change") { diary().isNotEmpty() }
+            assertEquals(640.0, diary().single().nutrients.kcal)
+            tap(hasContentDescription("Back"))
+            tap("Quick calories")
+            see(hasText("Energy") and hasSetTextAction())
+            compose.onNode(hasText("Energy") and hasSetTextAction()).performTextReplacement("700")
+            tap("Save calories")
+            await("diary change") { diary().single().nutrients.kcal == 700.0 }
+        }
+    }
+
+    @Test
+    fun `yesterday's meal is one tap away`() {
+        skipSetup()
+        runBlocking {
+            val meal = app.diary.meals().first()
+            val yesterday = LocalDate.now().minusDays(1)
+            app.diary.addAll(listOf("cofid:banana", "cofid:almonds").mapNotNull { app.foods.get(it) }.map { app.mealReader.portion(it, SaidFood(it.name), null).toEntry(yesterday, meal.id) })
+        }
+        launch().use {
+            tap(hasContentDescription("Add breakfast from yesterday", substring = true))
+            await("diary change") { diary().size == 2 }
+            see("Banana")
+        }
+    }
+
+    @Test
+    fun `the minimal view is switched on from the diary and logs just the same`() {
+        skipSetup()
+        launch().use {
+            tap(hasContentDescription("More"))
+            tap("Minimal view")
+            await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Minimal }
+            find("banana", "Banana")
+            tap(addButton())
+            await("diary change") { diary().size == 1 }
+            tap(hasContentDescription("Back"))
+            see("Banana")
+            tap(hasContentDescription("More"))
+            tap("Full view")
+            await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Full }
         }
     }
 

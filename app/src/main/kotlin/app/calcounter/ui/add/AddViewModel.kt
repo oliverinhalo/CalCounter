@@ -20,6 +20,7 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.food.StartingAmount
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -69,6 +70,8 @@ data class SearchState(
     val query: String = "",
     /** The query the results belong to; differs from [query] for the few milliseconds a search takes. */
     val answered: String = "",
+    /** The words that name the food: "chicken breast" in "180g chicken breast". */
+    val food: String = query.trim(),
     val results: List<Hit> = emptyList(),
     /** Set when the query names more than one food, or calories by themselves. */
     val meal: ReadMeal? = null,
@@ -136,6 +139,9 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         .distinctUntilChanged().mapLatest { target -> target?.let { app.diary.offer(it.mealId, it.day) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The offer taken last, so that a double tap doesn't log the meal twice. After an undo it is offered anew. */
+    private var taken: MealOffer? = null
+
     init {
         viewModelScope.launch {
             val meal = writer.meal(initial)
@@ -161,7 +167,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     fun onQuery(query: String) {
         searching?.cancel()
         searchingOnline?.cancel()
-        search = search.copy(query = query, online = emptyList(), onlineStatus = OnlineStatus.Idle)
+        search = search.copy(query = query, food = query.trim(), online = emptyList(), onlineStatus = OnlineStatus.Idle)
         if (search.isBlank) {
             corrections.clear()
             removed.clear()
@@ -182,7 +188,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         val hits = found.foods.mapIndexed { index, food ->
             Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, found.states[food.key]) else null)
         }
-        return SearchState(query, query, hits, corrected = found.correctedQuery)
+        return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, hits, corrected = found.correctedQuery)
     }
 
     /** For "fish and chips from the shop" and the like, which can also be the name of one product. */
@@ -219,7 +225,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     }
 
     fun searchOnline() {
-        val query = search.query
+        val query = search.food
         if (search.onlineStatus == OnlineStatus.Searching) return
         searchingOnline = viewModelScope.launch {
             search = search.copy(onlineStatus = OnlineStatus.Searching)
@@ -241,11 +247,15 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
 
     /** Logs a search result as it is shown, and clears the field for the next food. */
     fun log(portion: Portion) {
+        // A second tap can arrive before the row is gone.
+        if (search.isBlank) return
         viewModelScope.launch { writer.add(portion, _target.value) }
         onQuery("")
     }
 
     fun take(offer: MealOffer) {
+        if (offer === taken) return
+        taken = offer
         viewModelScope.launch { writer.addAll(offer.entries, _target.value) }
     }
 
@@ -255,10 +265,10 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     }
 
     /** Online results have to be stored before the portion screen can open them by key. */
-    fun open(food: Food, then: (Target, String) -> Unit) {
+    fun open(food: Food, portion: Portion?, then: (Target, String, StartingAmount?) -> Unit) {
         viewModelScope.launch {
             app.foods.keep(food)
-            then(_target.first(), food.key)
+            then(_target.first(), food.key, portion?.let(StartingAmount::of))
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,11 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -90,15 +93,15 @@ fun AppField(
     val style = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface)
     val decorator = TextFieldDecorator { inner ->
         val shape = MaterialTheme.shapes.medium
-        Row(
+        Column(
             Modifier.fillMaxWidth().clip(shape).background(colours.surfaceContainerHigh).border(2.dp, edge, shape).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+            Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         ) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) colours.error else if (focused) colours.primary else colours.onSurfaceVariant, maxLines = 1)
-                inner()
+            Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) colours.error else if (focused) colours.primary else colours.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f).alignByBaseline()) { inner() }
+                if (suffix != null) Text(suffix, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
             }
-            if (suffix != null) Text(suffix, style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
         }
     }
     Column(modifier, Arrangement.spacedBy(4.dp)) {
@@ -117,6 +120,16 @@ fun AppField(
         if (supporting != null) {
             Text(supporting, Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.bodySmall, color = if (isError) colours.error else colours.onSurfaceVariant)
         }
+    }
+}
+
+/** Fields next to each other, or below each other when large text leaves too little room for their labels. */
+@Composable
+fun SideBySide(vararg fields: @Composable (Modifier) -> Unit) {
+    if (LocalDensity.current.fontScale > 1.3f) {
+        fields.forEach { it(Modifier.fillMaxWidth()) }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { fields.forEach { it(Modifier.weight(1f)) } }
     }
 }
 

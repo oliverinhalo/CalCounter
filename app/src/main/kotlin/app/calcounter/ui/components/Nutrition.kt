@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,10 +80,12 @@ private fun MacroGoal(label: String, grams: Double, goal: Int, colour: Color, tr
 @Composable
 private fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
     val said = "Protein ${Amounts.wholeNumber(total.protein)} of ${goals.protein} grams, carbs ${Amounts.wholeNumber(total.carbs)} of ${goals.carbs}, fat ${Amounts.wholeNumber(total.fat)} of ${goals.fat}"
-    Text(
-        "Protein ${Amounts.wholeNumber(total.protein)}/${goals.protein}   Carbs ${Amounts.wholeNumber(total.carbs)}/${goals.carbs}   Fat ${Amounts.wholeNumber(total.fat)}/${goals.fat} g",
-        modifier.clearAndSetSemantics { contentDescription = said }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    FlowRow(modifier.clearAndSetSemantics { contentDescription = said }, Arrangement.spacedBy(12.dp)) {
+        listOf(
+            "Protein ${Amounts.wholeNumber(total.protein)}/${goals.protein}", "Carbs ${Amounts.wholeNumber(total.carbs)}/${goals.carbs}",
+            "Fat ${Amounts.wholeNumber(total.fat)}/${goals.fat} g",
+        ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
 }
 
 /** Protein, carbs and fat of one portion. */

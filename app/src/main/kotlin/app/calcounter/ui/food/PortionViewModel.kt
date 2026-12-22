@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 /**
  * What the portion screen knows about cooking the food.
@@ -91,13 +92,29 @@ data class PortionState(
     }
 }
 
+/**
+ * What the portion screen starts with, when that isn't simply the same as last time: the amount typed in the search, or that
+ * of the row that was tapped.
+ *
+ * @property grams the weight, for when the food no longer has that measure.
+ */
+@Serializable
+data class StartingAmount(val state: String?, val measure: String, val quantity: Double, val grams: Double) {
+    companion object {
+        fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.grams)
+        fun of(entry: DiaryEntryEntity) = StartingAmount(entry.stateLabel, entry.measureId, entry.quantity, entry.grams)
+    }
+}
+
 sealed interface PortionScreenState {
     data object Loading : PortionScreenState
     data object Missing : PortionScreenState
     data class Ready(val value: PortionState) : PortionScreenState
 }
 
-class PortionViewModel(private val app: AppContainer, private val key: String, target: Target, private val entryId: Long) : ViewModel() {
+class PortionViewModel(
+    private val app: AppContainer, private val key: String, target: Target, private val entryId: Long, private val startingAmount: StartingAmount? = null,
+) : ViewModel() {
     private val writer = TargetWriter(app)
 
     /** Set once saving or deleting starts, so a second tap can't log the food twice. */
@@ -126,21 +143,21 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
                 val pantry = async { app.foods.getAll(CookingGuide.fats + CookingGuide.SALT + CookingGuide.PEPPER + CookingGuide.sauces) }
                 CookingChoices(type, plan = previous?.cooking?.toPlan(), past = app.diary.cookedBefore(type), pantry = pantry.await())
             }
-            state = PortionScreenState.Ready(start(food, previous, resolved).copy(editing = entry, meals = app.diary.meals(), cooking = cooking))
+            state = PortionScreenState.Ready(start(food, entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of), resolved).copy(editing = entry, meals = app.diary.meals(), cooking = cooking))
             app.foods.observeCalibrations(key).collect { calibrations -> edit { it.with(calibrations = calibrations) } }
         }
     }
 
-    private suspend fun start(food: Food, previous: DiaryEntryEntity?, target: Target): PortionState {
-        if (previous == null) {
+    private suspend fun start(food: Food, amount: StartingAmount?, target: Target): PortionState {
+        if (amount == null) {
             val initial = Portion.initial(food, app.settings.current().preferredState)
             return PortionState(food, initial.state, MeasureCatalog.forFood(food, initial.state), initial.measure, Amounts.format(initial.quantity), target)
         }
-        val state = food.state(previous.stateLabel)
+        val state = food.state(amount.state)
         val measures = MeasureCatalog.forFood(food, state)
-        val remembered = measures.find { it.id == previous.measureId }
+        val remembered = measures.find { it.id == amount.measure }
         // If the measure no longer exists, the weight still does.
-        return PortionState(food, state, measures, remembered ?: measures.first(), Amounts.format(if (remembered != null) previous.quantity else previous.grams), target)
+        return PortionState(food, state, measures, remembered ?: measures.first(), if (remembered != null) Amounts.format(amount.quantity) else Amounts.grams(amount.grams), target)
     }
 
     private fun edit(change: (PortionState) -> PortionState) {

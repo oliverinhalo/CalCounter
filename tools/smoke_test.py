@@ -77,7 +77,7 @@ def see(text: str, seconds: int = 30) -> ET.Element:
 
 
 def tap(text: str, seconds: int = 30) -> None:
-    left, top, right, bottom = map(int, re.findall(r"\d+", see(text, seconds).get("bounds")))
+    left, top, right, bottom = edges(see(text, seconds))
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(0.4)
 
@@ -98,6 +98,23 @@ def scroll_to(text: str) -> None:
         shell("input swipe 540 1700 540 900 300")
         time.sleep(0.5)
     see(text, 1)
+
+
+def edges(node: ET.Element) -> tuple[int, ...]:
+    """Left, top, right and bottom."""
+    return tuple(map(int, re.findall(r"\d+", node.get("bounds"))))
+
+
+def tap_in_diary(text: str) -> None:
+    """Scrolls until the row is clear of the bar along the bottom."""
+    see(text)
+    for _ in range(8):
+        row, bar = find(text), find("Add food")
+        if row is not None and bar is not None and edges(row)[3] < edges(bar)[1] - 40:
+            break
+        shell("input swipe 540 1400 540 1000 300")
+        time.sleep(0.5)
+    tap(text)
 
 
 def type_text(text: str) -> None:
@@ -212,11 +229,44 @@ def cooked_with(diary: str) -> list[str]:
     return [addition["role"] for addition in json.loads(cooking)["additions"]]
 
 
+def say_a_meal(diary: str) -> None:
+    step("Type a whole meal in one line")
+    tap("Add food")
+    tap("Food, brand or meal")
+    type_text("2 eggs, toast and butter")
+    see("Add 3 foods")
+    shot("7-meal")
+    tap("Add 3 foods")
+    meal = "SELECT name FROM diary_entry ORDER BY id LIMIT -1 OFFSET 3"
+    eventually("the diary has all three", lambda: [name for name, in rows(diary, meal)] == ["Egg", "White bread, sliced", "Butter"])
+    tap("Undo")
+    eventually("they are gone again", lambda: rows(diary, meal) == [])
+
+    step("Log plain calories")
+    tap("Calories")
+    type_text("640")
+    tap("Add calories")
+    eventually("the diary has the calories", lambda: rows(diary, "SELECT kcal FROM diary_entry WHERE foodKey LIKE 'quick:%'") == [(640.0,)])
+    tap("Undo")
+    eventually("they are gone again", lambda: rows(diary, meal) == [])
+    back_to("Add food")
+
+
+def minimal_view() -> None:
+    step("Switch to the minimal view and back")
+    tap("More")
+    tap("Minimal view")
+    time.sleep(1)
+    shot("8-minimal")
+    tap("More")
+    tap("Full view")
+
+
 def scan(diary: str) -> None:
     step("Scan a barcode with the camera")
     tap("Scan a barcode or label")
     see(BEANS, 90)
-    shot("7-scanned")
+    shot("9-scanned")
     tap("Add,")
     eventually("the diary has the beans", lambda: len(rows(diary, "SELECT id FROM diary_entry")) == 4)
 
@@ -229,16 +279,17 @@ def share_with_health(diary: str) -> None:
     records = "SELECT energy, protein FROM nutrition_record_table"
 
     tap("Settings")
+    scroll_to("Share meal totals")
     tap("Share meal totals")
     eventually("Health Connect has the meals", lambda: len(rows(health[0], records)) >= 1)
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
-    shot("8-settings")
+    shot("10-settings")
     print(f"  stored: {rows(health[0], records)}")
 
     step("Take the food out again")
     tap("Diary")
     for name in ("Chicken breast, skinless", "White rice, basmati", "Salmon fillet", BEANS):
-        tap(name)
+        tap_in_diary(name)
         tap("Remove from diary")
         see("Removed")
     eventually("the diary is empty", lambda: rows(diary, "SELECT count(*) FROM diary_entry") == [(0,)])
@@ -251,16 +302,16 @@ def look_around() -> None:
     for tab in ("Meals", "Trends", "Diary"):
         tap(tab)
         time.sleep(1)
-        shot(f"9-{tab.lower()}")
+        shot(f"11-{tab.lower()}")
     shell("cmd uimode night yes")
     time.sleep(3)
     see("Add food")
-    shot("10-dark")
+    shot("12-dark")
     shell("cmd uimode night no")
     shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "
           f"{shlex.quote('https://www.ocado.com/products/heinz-baked-beans-415g-1234')} -n {APP}/.MainActivity")
     see("From Ocado")
-    shot("11-link")
+    shot("13-link")
 
 
 def main() -> None:
@@ -278,6 +329,8 @@ def main() -> None:
         log_chicken(diary)
         take_a_suggestion(diary)
         cook_salmon(diary)
+        say_a_meal(diary)
+        minimal_view()
         scan(diary)
         share_with_health(diary)
         look_around()

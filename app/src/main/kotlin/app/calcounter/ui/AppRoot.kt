@@ -78,6 +78,7 @@ import app.calcounter.ui.food.FoodEditorViewModel
 import app.calcounter.ui.food.PortionNavigation
 import app.calcounter.ui.food.PortionScreen
 import app.calcounter.ui.food.PortionViewModel
+import app.calcounter.ui.food.StartingAmount
 import app.calcounter.ui.link.LinkScreen
 import app.calcounter.ui.link.LinkViewModel
 import app.calcounter.ui.meals.LibraryNavigation
@@ -124,7 +125,7 @@ sealed interface LaunchRequest {
 
 // Targets are flattened into the routes that need one, because routes only take simple values.
 @Serializable internal data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
-@Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
+@Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long, val amount: String?)
 @Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
 @Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
@@ -151,8 +152,8 @@ private fun NavController.open(route: Any) = navigate(route) { launchSingleTop =
 private fun NavController.add(target: Target, search: Boolean = false, query: String = "") =
     open(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
 
-private fun NavController.portion(key: String, target: Target, entryId: Long = 0) =
-    open(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId))
+private fun NavController.portion(key: String, target: Target, entryId: Long = 0, amount: StartingAmount? = null) =
+    open(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId, amount?.let(Json::encodeToString)))
 
 private fun NavController.scan(mode: ScanMode, target: Target, draft: FoodDraft = FoodDraft()) =
     open(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
@@ -322,7 +323,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             AddScreen(
                 model, focusSearch = route.search,
                 AddNavigation(
-                    back = back, portion = { target, key -> nav.portion(key, target) }, scan = { nav.scan(ScanMode.Barcode, it) },
+                    back = back, portion = { target, key, amount -> nav.portion(key, target, amount = amount) }, scan = { nav.scan(ScanMode.Barcode, it) },
                     photo = { nav.scan(ScanMode.Photo, it) }, newFood = { target, name -> nav.editor(target, FoodDraft(name = name.trim().replaceFirstChar(Char::uppercase))) },
                 ),
             )
@@ -331,7 +332,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val route = entry.toRoute<PortionRoute>()
             val target = Target(route.date, route.mealId, route.savedMealId)
             PortionScreen(
-                viewModel { PortionViewModel(app, route.key, target, route.entryId) },
+                viewModel { PortionViewModel(app, route.key, target, route.entryId, route.amount?.let(Json::decodeFromString)) },
                 PortionNavigation(
                     back = back,
                     saved = {

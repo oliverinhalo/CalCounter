@@ -63,6 +63,7 @@ class MealReaderTest {
         "3 fish fingers, chips and beans" to "3 fish finger of fish fingers; 150 g oven chips; 1 half tin of baked beans",
         "cornflakes with milk" to "1 medium bowl of cornflakes; 125 g milk, semi-skimmed",
         "greek yogurt with berries and granola" to "150 g greek yogurt; 80 g strawberries; 45 g granola",
+        "2 eggs, toast and butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
         "gin and tonic" to "1 single of spirits, 40%; 150 g tonic water",
         "tea with 2 sugars" to "1 mug of tea with semi-skimmed milk; 2 cube of white sugar",
     )

@@ -50,7 +50,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     suspend fun read(text: String): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
         for (mention in MealText.read(CommonNames.expand(text))) {
-            for (said in split(mention)) items += resolve(said, items.lastOrNull())
+            for (said in split(mention)) items += resolve(said.copy(times = items.count { it.said.copy(times = 0) == said }), items.lastOrNull())
         }
         return items
     }

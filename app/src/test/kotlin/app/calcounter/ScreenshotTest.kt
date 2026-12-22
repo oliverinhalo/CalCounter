@@ -184,7 +184,7 @@ class ScreenshotTest {
         Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), EnergyUnit.Kcal) { _, _ -> } }
     }
 
-    private val addNavigation = AddNavigation({}, { _, _ -> }, {}, {}, { _, _ -> })
+    private val addNavigation = AddNavigation({}, { _, _, _ -> }, {}, {}, { _, _ -> })
 
     @Test
     fun add() = shoot("add") {
@@ -262,7 +262,7 @@ class ScreenshotTest {
     fun search() {
         val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
     }
 

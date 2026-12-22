@@ -34,13 +34,14 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
-import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.SideBySide
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -182,12 +183,4 @@ private fun Energy(draft: FoodDraft, onChange: (FoodDraft) -> Unit) {
         draft.kcal, { onChange(draft.copy(kcal = it)) }, "Energy", Modifier.fillMaxWidth(), "kcal",
         supporting = kcal?.let { "${Amounts.wholeNumber(it * Nutrients.KJ_PER_KCAL)} kJ" } ?: "Use the kcal figure, not kJ",
     )
-}
-
-@Composable
-private fun SideBySide(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        first(Modifier.weight(1f))
-        second(Modifier.weight(1f))
-    }
 }

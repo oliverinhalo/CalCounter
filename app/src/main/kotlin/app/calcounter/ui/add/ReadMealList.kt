@@ -141,7 +141,7 @@ fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () 
         Unit
     }
     when {
-        item is ReadItem.Calories -> QuickCaloriesForm(item.name, Nutrients(item.kcal, 0.0, 0.0, 0.0), LocalEnergyUnit.current, justEnergy = true) { name, nutrients ->
+        item is ReadItem.Calories -> QuickCaloriesForm(item.name, Nutrients(item.kcal, 0.0, 0.0, 0.0), LocalEnergyUnit.current, action = "Save calories", justEnergy = true) { name, nutrients ->
             actions.correct(item, item.copy(name = name.ifEmpty { item.name }, kcal = nutrients.kcal))
             onDone()
         }

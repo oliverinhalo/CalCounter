@@ -114,5 +114,4 @@ object SaidMeasure {
     }
 
     private const val CEREAL_MILK = 125.0
-
 }
