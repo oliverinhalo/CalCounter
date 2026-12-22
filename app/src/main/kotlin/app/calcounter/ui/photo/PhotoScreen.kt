@@ -49,7 +49,7 @@ import app.calcounter.AppContainer
 import app.calcounter.data.Portion
 import app.calcounter.data.photo.EstimateException
 import app.calcounter.data.photo.PhotoRequest
-import app.calcounter.data.photo.loadPhoto
+import app.calcounter.data.photo.loadPhotoOrNull
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
@@ -88,10 +88,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A food seen in the photo, with the weight the user has settled on. */
 data class Guess(
     val item: PhotoItem,
-    /** The matching food from the database, whose nutrition is more reliable than a model's memory. */
+    /** From the database, whose nutrition is more reliable than a model's memory. */
     val match: Pair<Food, FoodState>?,
     val grams: Double = item.grams,
     val included: Boolean = true,
@@ -112,7 +111,6 @@ data class PhotoState(
     val photo: Bitmap? = null,
     val progress: String? = null,
     val problem: String? = null,
-    /** Null until the first estimate has come back. */
     val guesses: List<Guess>? = null,
 )
 
@@ -120,7 +118,7 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
     private val _state = MutableStateFlow(PhotoState())
     val state: StateFlow<PhotoState> = _state
 
-    /** What the photo doesn't show. Compose state, because a flow would reach the text field a frame late. */
+    /** Compose state, because a flow would reach the text field a frame late. */
     var note by mutableStateOf("")
     private var running: Job? = null
     private var saved = false
@@ -149,7 +147,6 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
         }
     }
 
-    /** Uses a staple food's measured values when the name matches and the energy is in the same region. */
     private suspend fun match(item: PhotoItem): Pair<Food, FoodState>? {
         val food = app.foods.search(item.searchTerm).foods.firstOrNull { it.key.startsWith("cofid:") } ?: return null
         val wanted = if (item.cooked) StateKind.Cooked else StateKind.Uncooked
@@ -246,7 +243,7 @@ private fun Problem(state: PhotoState, onEstimate: () -> Unit, onSettings: () ->
     }
 }
 
-/** Asks for what a camera can't see, which improves an estimate more than a better picture. */
+/** What a camera can't see improves an estimate more than a better picture. */
 @Composable
 private fun Hint(note: String, onNote: (String) -> Unit, onEstimate: () -> Unit) = FormCard {
     AppField(note, onNote, "Anything the photo doesn't show?", Modifier.fillMaxWidth(), supporting = "For example: fried in a tablespoon of oil, skimmed milk")
@@ -310,5 +307,5 @@ private fun snap(grams: Float): Double = if (grams < 20) grams.roundToInt().coer
 @Composable
 fun rememberPhotoLoader(): suspend (Uri) -> Bitmap? {
     val resolver = LocalContext.current.contentResolver
-    return remember(resolver) { { uri -> resolver.loadPhoto(uri) } }
+    return remember(resolver) { { uri -> resolver.loadPhotoOrNull(uri) } }
 }

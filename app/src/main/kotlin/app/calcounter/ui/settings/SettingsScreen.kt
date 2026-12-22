@@ -104,7 +104,6 @@ data class SettingsState(
     val health: HealthState,
     val hasClaudeKey: Boolean,
     val update: AppUpdate? = null,
-    /** Whether the phone would show a reminder. */
     val canRemind: Boolean = false,
 ) {
     val reminded: List<MealSlotEntity> get() = if (canRemind) meals.filter { it.id in settings.remindAbout } else emptyList()
@@ -130,8 +129,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch { health.value = app.health.state() }
     }
 
-    /** Switches reminders on for the main meals once the phone has been asked. */
-    fun onNotificationAnswer() {
+    fun remindAboutMainMealsIfAllowed() {
         canRemind.value = app.reminders.areAllowed
         if (!canRemind.value) {
             app.messages.show("Notifications are off for CalCounter", "Open settings") {
@@ -144,13 +142,13 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val meals = app.diary.meals()
             val main = meals.filter { it.kind != MealKind.Snack }.ifEmpty { meals }.map { it.id }.toSet()
-            app.settings.update { it.remindingAbout(it.remindAbout.ifEmpty { main }) }
+            app.settings.update { it.remindingFromNowOn(it.remindAbout.ifEmpty { main }) }
         }
     }
 
-    fun addTile(tile: QuickTile) = tile.offer(app.context) { app.messages.show("It's in Quick Settings already") }
+    fun addTile(tile: QuickTile) = tile.askToAdd(app.context) { app.messages.show("It's in Quick Settings already") }
 
-    /** Switches [link] on once Health Connect has been asked, and offers the last month so the other side isn't empty before today. */
+    /** Offers the last month too, so that the other side isn't empty before today. */
     fun onHealthAnswer(link: HealthLink) {
         viewModelScope.launch {
             val state = app.health.state()
@@ -160,8 +158,8 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
                 return@launch
             }
             app.settings.update { it.with(link, on = true) }
-            app.healthSync.syncRecent(link)
-            if (link != HealthLink.Meals) app.healthReader.read(now = true)
+            app.healthSync.writeLastMonth(link)
+            if (link != HealthLink.Meals) app.healthReader.read(evenIfJustRead = true)
             app.messages.show(if (link == HealthLink.Exercise) "Reading the last 30 days" else "Syncing the last 30 days")
         }
     }
@@ -171,7 +169,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     }
 
     fun deleteMeal(slot: MealSlotEntity) {
-        viewModelScope.launch { app.diary.deleteMeal(slot) }
+        viewModelScope.launch { app.diary.deleteMealMovingItsEntries(slot) }
     }
 
     fun saveClaudeKey(key: String) {
@@ -186,11 +184,11 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun export(uri: Uri) = file("Backup saved") { app.backup.exportTo(uri) }
 
-    fun exportCsv(uri: Uri) = file("Spreadsheet saved") { app.backup.exportCsv(uri) }
+    fun exportCsv(uri: Uri) = file("Spreadsheet saved") { app.backup.exportSpreadsheet(uri) }
 
     fun restore(uri: Uri) = file("Backup restored") {
-        app.backup.importFrom(uri)
-        HealthLink.entries.forEach { app.healthSync.syncRecent(it) }
+        app.backup.replaceEverythingFrom(uri)
+        HealthLink.entries.forEach { app.healthSync.writeLastMonth(it) }
         TodayWidget.refresh(app.context)
     }
 
@@ -215,7 +213,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     fun checkForUpdate() {
         viewModelScope.launch {
             try {
-                update.value = app.updates.check()
+                update.value = app.updates.newerVersion()
                 if (update.value == null) app.messages.show("You have the latest version")
             } catch (_: IOException) {
                 app.messages.show("Couldn't check for updates. Are you online?")
@@ -250,7 +248,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: (
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermissions() }
     var asked by rememberSaveable { mutableStateOf(HealthLink.Meals) }
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { viewModel.onHealthAnswer(asked) }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.onNotificationAnswer() }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.remindAboutMainMealsIfAllowed() }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(viewModel::export) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(viewModel::exportCsv) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(viewModel::restore) }
@@ -269,7 +267,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onGoals: () -> Unit, onVoice: (
                     }
                 },
                 remind = { on ->
-                    if (on) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.change { it.remindingAbout(emptySet()) }
+                    if (on) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.change { it.remindingFromNowOn(emptySet()) }
                 },
                 addTile = viewModel::addTile, goals = onGoals, voice = onVoice, saveMeal = viewModel::saveMeal, deleteMeal = viewModel::deleteMeal,
                 saveClaudeKey = viewModel::saveClaudeKey, removeClaudeKey = viewModel::removeClaudeKey,
@@ -468,7 +466,7 @@ private fun ColumnScope.Reminders(state: SettingsState, actions: SettingsActions
     if (chosen.isEmpty()) return
     FlowRow(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         state.meals.forEach { meal ->
-            ToggleChip(meal.name, meal.id in chosen) { on -> actions.change { it.remindingAbout(if (on) chosen + meal.id else chosen - meal.id) } }
+            ToggleChip(meal.name, meal.id in chosen) { on -> actions.change { it.remindingFromNowOn(if (on) chosen + meal.id else chosen - meal.id) } }
         }
     }
 }
@@ -566,7 +564,7 @@ private fun kindAt(minute: Int): MealKind = when (minute) {
 
 @Composable
 private fun KeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    // Not saveable on purpose: a key must not end up in the system's saved state.
+    // Not saveable, because a key must not end up in the system's saved state.
     var key by remember { mutableStateOf("") }
     AppDialog("Your Claude API key", "Save key", { onSave(key) }, onDismiss, enabled = key.trim().startsWith("sk-ant-")) {
         Text("Create one at platform.claude.com. It's encrypted on this phone and only ever sent to Anthropic.")
@@ -574,7 +572,6 @@ private fun KeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     }
 }
 
-/** ". 2,500 kcal on Saturday and Sunday" */
 @Composable
 private fun Settings.otherDaysText(): String =
     if (otherDays.isEmpty()) "" else ". ${energy(otherDaysKcal.toDouble())} on ${otherDays.sorted().map { it.getDisplayName(TextStyle.FULL, Locale.UK) }.inWords()}"

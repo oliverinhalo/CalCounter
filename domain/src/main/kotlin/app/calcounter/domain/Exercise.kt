@@ -1,10 +1,6 @@
 package app.calcounter.domain
 
-/**
- * Kinds of exercise, each with its energy as a multiple of resting (MET), from the 2024 Adult Compendium of Physical Activities.
- *
- * @property isCommon offered first when logging by hand.
- */
+/** The [met] values, energy as a multiple of resting, are from the 2024 Adult Compendium of Physical Activities. */
 enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = false) {
     Walking("Walking", 3.8, true),
     BriskWalking("Brisk walking", 4.8, true),
@@ -49,34 +45,33 @@ enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = 
     Other("Workout", 5.0),
     ;
 
-    /** What it burns on top of resting, because a daily goal already covers resting around the clock. */
+    /** Leaves out resting, which a daily goal already covers around the clock. */
     fun extraKcal(minutes: Double, kg: Double): Double = (met - 1) * restingKcal(minutes, kg)
 
     companion object {
-        /** Used until a weight has been logged. */
-        const val TYPICAL_KG = 75.0
+        const val KG_WHEN_UNKNOWN = 75.0
 
-        /** One MET is, by definition, one kilocalorie an hour for each kilogram. */
-        fun restingKcal(minutes: Double, kg: Double): Double = kg * minutes / 60
+        private const val RESTING_KCAL_PER_KG_AND_HOUR = 1.0
+
+        fun restingKcal(minutes: Double, kg: Double): Double = RESTING_KCAL_PER_KG_AND_HOUR * kg * minutes / 60
     }
 }
 
-/** A workout another app recorded. Apps give the energy with resting included, without it, or not at all. */
+/** Other apps give the energy with resting included ([totalKcal]), without it ([activeKcal]), or not at all. */
 data class RecordedWorkout(
     val id: String, val source: String, val kind: Exercise, val startedAt: Long, val endedAt: Long, val activeKcal: Double? = null, val totalKcal: Double? = null,
 ) {
     val minutes: Double get() = (endedAt - startedAt) / 60_000.0
 
-    /** On top of resting. Without a measured energy the kind of exercise decides. */
     fun extraKcal(kg: Double): Double {
         val resting = Exercise.restingKcal(minutes, kg)
-        // Health Connect fills in a total for people at rest when an app gave none.
-        val total = totalKcal?.takeIf { it > resting * 1.3 }
-        return activeKcal?.takeIf { it > 0 } ?: total?.minus(resting) ?: kind.extraKcal(minutes, kg)
+        val isFilledInByHealthConnect = totalKcal != null && totalKcal <= resting * 1.3
+        val measuredTotal = totalKcal.takeUnless { isFilledInByHealthConnect }
+        return activeKcal?.takeIf { it > 0 } ?: measuredTotal?.minus(resting) ?: kind.extraKcal(minutes, kg)
     }
 
     companion object {
-        /** Leaves out the copy when two apps recorded the same workout, keeping the one that knows its energy, or else the longer. */
+        /** Two apps may record the same workout. This keeps the one that knows its energy, or else the longer. */
         fun withoutRepeats(workouts: List<RecordedWorkout>): List<RecordedWorkout> {
             val best = compareByDescending<RecordedWorkout> { it.activeKcal != null || it.totalKcal != null }.thenByDescending { it.endedAt - it.startedAt }.thenBy { it.id }
             return workouts.sortedWith(best).fold(emptyList<RecordedWorkout>()) { kept, next -> if (kept.any { it.isSameAs(next) }) kept else kept + next }.sortedBy { it.startedAt }

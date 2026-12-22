@@ -71,7 +71,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
-/** Energy left today, with voice, scan, search and the usual meal one tap away. */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(listOf(OneRow, Bar, Low, Middle, Tall).flatMap { listOf(it, it.wide()) }.toSet())
 
@@ -79,22 +78,21 @@ class TodayWidget : GlanceAppWidget() {
         val app = (context.applicationContext as CalCounterApp).container
         val today = LocalDate.now()
         val days = combine(app.diary.observeDay(today), app.body.observeDay(today), app.diary.observeMeals()) { entries, body, meals ->
-            val meal = DiaryRepository.mealFor(meals, LocalTime.now())?.takeIf { meal -> entries.none { it.mealId == meal.id } }
-            Day(entries.map { it.nutrients.toDomain() }.total(), body.exerciseKcal, meal, meal?.let { app.diary.offer(it.id, today) })
+            val emptyMeal = DiaryRepository.nearestMeal(meals, LocalTime.now())?.takeIf { meal -> entries.none { it.mealId == meal.id } }
+            Day(entries.map { it.nutrients.toDomain() }.total(), body.exerciseKcal, emptyMeal, emptyMeal?.let { app.diary.usualMealOrYesterdays(it.id, today) })
         }
         val firstDay = days.first()
         val firstSettings = app.settings.current()
         provideContent {
-            // Collected here because an open widget session recomposes on update instead of starting over.
+            // Collected here, because an open widget session recomposes on an update instead of starting over.
             val day by days.collectAsState(firstDay)
             val settings by app.settings.settings.collectAsState(firstSettings)
-            val last by app.oneTapMeals.last.collectAsState()
+            val last by app.oneTapMeals.undoable.collectAsState()
             GlanceTheme { Content(day, today, settings, last) }
         }
     }
 
-    /** @property offer what can be logged for [meal], the one around now, as long as it's empty. */
-    internal class Day(val total: Nutrients, val exerciseKcal: Double, val meal: MealSlotEntity? = null, val offer: MealOffer? = null)
+    internal class Day(val total: Nutrients, val exerciseKcal: Double, val emptyMealNow: MealSlotEntity? = null, val offer: MealOffer? = null)
 
     @Composable
     internal fun Content(day: Day, today: LocalDate, settings: Settings, last: LoggedMeal?) {
@@ -113,7 +111,7 @@ class TodayWidget : GlanceAppWidget() {
                     Text(unit.number(abs(left)), style = TextStyle(if (left < 0) colours.over else colours.ink, 34.sp, FontWeight.Bold))
                     Text("${unit.label} ${if (left < 0) "over" else "left"}", style = TextStyle(colours.muted, 14.sp))
                 }
-                if (width >= WIDE) {
+                if (width >= ROOM_FOR_MICROPHONE) {
                     Shortcut(R.drawable.ic_mic, "Say it", actionStartActivity(Intent(LocalContext.current, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), colours)
                     Spacer(GlanceModifier.width(8.dp))
                 }
@@ -139,16 +137,15 @@ class TodayWidget : GlanceAppWidget() {
             if (oneTap) {
                 Spacer(GlanceModifier.height(10.dp))
                 if (last != null) {
-                    val undo = tap(ReminderReceiver.ACTION_UNDO, last.meal, last.day).putExtra(ReminderReceiver.EXTRA_IDS, last.ids.toLongArray())
+                    val undo = tap(ReminderReceiver.ACTION_UNDO, last.meal, last.day).putExtra(ReminderReceiver.EXTRA_IDS, last.entryIds.toLongArray())
                     MealRow("Added ${offerTitle(last.offer, last.meal.name, today).lowercaseFirst()}", "Undo", R.drawable.ic_undo, undo, colours)
-                } else if (day.offer != null && day.meal != null) {
-                    MealRow(offerTitle(day.offer, day.meal.name, today), unit.text(day.offer.kcal), R.drawable.ic_add, tap(ReminderReceiver.ACTION_LOG, day.meal, today), colours)
+                } else if (day.offer != null && day.emptyMealNow != null) {
+                    MealRow(offerTitle(day.offer, day.emptyMealNow.name, today), unit.text(day.offer.kcal), R.drawable.ic_add, tap(ReminderReceiver.ACTION_LOG_FROM_WIDGET, day.emptyMealNow, today), colours)
                 }
             }
         }
     }
 
-    /** A whole meal, logged or taken back with one tap. */
     @Composable
     private fun MealRow(title: String, detail: String, icon: Int, tap: Intent, colours: Colours) = Row(
         GlanceModifier.fillMaxWidth().height(44.dp).cornerRadius(14.dp).background(colours.track).clickable(actionSendBroadcast(tap)).padding(start = 14.dp, end = 12.dp),
@@ -163,7 +160,6 @@ class TodayWidget : GlanceAppWidget() {
     private fun tap(action: String, meal: MealSlotEntity, day: LocalDate): Intent = Intent(LocalContext.current, ReminderReceiver::class.java).setAction(action)
         .putExtra(MainActivity.EXTRA_MEAL, meal.id).putExtra(MainActivity.EXTRA_DAY, day.toEpochDay())
 
-    /** The enamel panel of the diary, or the plain page of the minimal view. Follows the phone between light and dark. */
     private class Colours(
         val panel: ColorProvider, val ink: ColorProvider, val muted: ColorProvider, val track: ColorProvider, val fill: ColorProvider, val over: ColorProvider,
         val button: ColorProvider, val onButton: ColorProvider,
@@ -201,17 +197,16 @@ class TodayWidget : GlanceAppWidget() {
     )
 
     companion object {
-        // What fits: the energy alone, with a bar, with the protein, with a meal instead of the protein, or with both.
+        // What fits: the energy alone, a bar too, the protein too, a meal instead of the protein, or all of them.
         internal val OneRow = DpSize(160.dp, 90.dp)
         internal val Bar = DpSize(160.dp, 116.dp)
         internal val Low = DpSize(160.dp, 142.dp)
         internal val Middle = DpSize(160.dp, 170.dp)
         internal val Tall = DpSize(160.dp, 196.dp)
 
-        /** From here on there is room for a microphone beside a four-figure number. */
-        private val WIDE = 290.dp
+        private val ROOM_FOR_MICROPHONE = 290.dp
 
-        private fun DpSize.wide() = copy(width = WIDE)
+        private fun DpSize.wide() = copy(width = ROOM_FOR_MICROPHONE)
 
         suspend fun refresh(context: Context) = TodayWidget().updateAll(context)
     }

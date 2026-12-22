@@ -2,9 +2,8 @@ package app.calcounter.domain
 
 import kotlinx.serialization.json.JsonObject
 
-/** Text shared from a shop's app or a browser. */
 data class SharedLink(val url: String, val shop: String, val guessedName: String?) {
-    /** The page without tracking extras. Some shops name the product in the query, so the rest of it counts. */
+    /** Leaves out only the tracking, because some shops name the product in the query. */
     val identity: String
         get() {
             val page = url.substringBefore('#')
@@ -28,7 +27,7 @@ data class SharedLink(val url: String, val shop: String, val guessedName: String
             val host = url.substringAfter("://").substringBefore('/').lowercase()
             val shop = shops.entries.firstOrNull { host.contains(it.key) }?.value ?: host.removePrefix("www.")
             val message = shared.replace(url, " ")
-            val name = listOfNotNull(subject, message, nameFromUrl(url)).map(::cleanName).firstOrNull { it.length >= 4 }
+            val name = listOfNotNull(subject, message, nameFromUrl(url)).map(::productName).firstOrNull { it.length >= 4 }
             return SharedLink(url, shop, name)
         }
 
@@ -39,8 +38,7 @@ data class SharedLink(val url: String, val shop: String, val guessedName: String
             return slug.split('-').filterNot { part -> part.length > 5 && part.all(Char::isDigit) }.joinToString(" ")
         }
 
-        /** Turns "Check out Heinz Beanz 415g | Ocado" into "Heinz Beanz". */
-        fun cleanName(raw: String): String = raw
+        fun productName(raw: String): String = raw
             .replace(Regex("(?i)(check (this|it)? ?out|i found|have a look at|look at|this product|:)"), " ")
             .substringBefore('|').substringBefore(" - Ocado").substringBefore(" at Ocado")
             .replace(quantity, " ")
@@ -64,27 +62,26 @@ object ProductPageParser {
         val product = nodes.firstOrNull { it.isType("Product") }
         val nutrition = nodes.firstOrNull { it.isType("NutritionInformation") }
         val title = product?.string("name") ?: page.title
-        val fromText = LabelParser.parseText(nutritionSection(page.text))
+        val fromText = LabelParser.parseText(fromNutritionTableOn(page.text))
         return LinkedProduct(
-            name = title?.let(SharedLink::cleanName)?.takeIf { it.isNotBlank() },
+            name = title?.let(SharedLink::productName)?.takeIf { it.isNotBlank() },
             brand = (product?.get("brand") as? JsonObject)?.string("name") ?: product?.string("brand"),
             barcode = listOf("gtin13", "gtin", "gtin8", "gtin14", "gtin12").firstNotNullOfOrNull { product?.string(it) }
                 ?.filter(Char::isDigit)?.takeIf { it.length in 8..14 },
             packGrams = title?.let(::packGrams),
-            // The visible table always states its basis; structured data often gives values per serving instead.
-            reading = if (fromText.per100 != null || nutrition == null) fromText else fromText.orStructured(nutrition),
+            reading = if (fromText.per100 != null || nutrition == null) fromText else fromText.completedWith(nutrition),
         )
     }
 
-    /** Starting at the table avoids picking up numbers from reviews and adverts above it. */
-    private fun nutritionSection(text: String): String {
+    private fun fromNutritionTableOn(text: String): String {
         val markers = listOf("Typical Values", "Nutrition information", "Nutritional information", "Nutritional data", "Nutrition")
         val start = markers.firstNotNullOfOrNull { marker -> text.indexOf(marker, ignoreCase = true).takeIf { it >= 0 } } ?: 0
         return text.substring(start).take(4000)
     }
 
-    private fun LabelReading.orStructured(node: JsonObject): LabelReading {
-        if (node.string("servingSize")?.replace(" ", "")?.startsWith("100") != true) return this
+    private fun LabelReading.completedWith(node: JsonObject): LabelReading {
+        val isPer100 = node.string("servingSize")?.replace(" ", "")?.startsWith("100") == true
+        if (!isPer100) return this
         fun value(key: String) = node.string(key)?.let { Regex("\\d+(\\.\\d+)?").find(it)?.value?.toDoubleOrNull() }
         return copy(
             kcal = kcal ?: value("calories"),

@@ -1,11 +1,8 @@
 package app.calcounter.domain
 
-/**
- * Nutrient amounts in grams, plus energy in kilocalories.
- *
- * The four headline values are always known. The rest are nullable because "not stated" and "zero" are different
- * facts, and the app must never present the first as the second.
- */
+import kotlin.math.abs
+
+/** In grams. Null means that the value isn't stated, which the app must never show as zero. */
 data class Nutrients(
     val kcal: Double,
     val protein: Double,
@@ -27,7 +24,7 @@ data class Nutrients(
         salt = salt?.times(factor),
     )
 
-    /** Optional nutrients are summed over the foods that state them, so a total is a lower bound when some don't. */
+    /** Sums what is stated, so the total of a nutrient that some foods don't state is a lower bound. */
     operator fun plus(other: Nutrients) = Nutrients(
         kcal = kcal + other.kcal,
         protein = protein + other.protein,
@@ -39,22 +36,22 @@ data class Nutrients(
         salt = sumKnown(salt, other.salt),
     )
 
-    /** Nutrients in [grams] of a food for which this object holds the values per 100 g. */
+    /** For an object that holds the values of 100 g. */
     fun forGrams(grams: Double): Nutrients = this * (grams / 100.0)
 
-    /** Energy implied by the macronutrients, using the factors printed food labels are required to use. */
+    /** Uses the factors that food labels are required to use. */
     val energyFromMacros: Double
         get() = 4 * protein + 4 * carbs + 9 * fat + 2 * (fibre ?: 0.0)
 
-    /** True when stated energy and macronutrients agree closely enough to rule out a misread digit. */
-    fun isConsistent(): Boolean {
+    fun energyMatchesMacros(): Boolean {
         val expected = energyFromMacros
-        return kotlin.math.abs(expected - kcal) <= maxOf(15.0, 0.12 * maxOf(expected, kcal))
+        return abs(expected - kcal) <= maxOf(15.0, 0.12 * maxOf(expected, kcal))
     }
 
     companion object {
         val Zero = Nutrients(0.0, 0.0, 0.0, 0.0)
         const val KJ_PER_KCAL = 4.184
+        const val SALT_PER_SODIUM = 2.5
 
         private fun sumKnown(a: Double?, b: Double?): Double? = when {
             a == null -> b

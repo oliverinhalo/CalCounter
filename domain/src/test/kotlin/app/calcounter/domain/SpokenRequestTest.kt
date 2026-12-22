@@ -15,14 +15,14 @@ class SpokenRequestTest {
         fun LocalDate?.ago() = this?.let { " ${today.toEpochDay() - it.toEpochDay()} ago" }.orEmpty()
         return when (val request = SpokenRequest.of(SpokenMeal.read(text, today, meals), meals, unit)) {
             null -> "food"
-            SpokenRequest.Undo -> "undo"
-            SpokenRequest.Nothing -> "nothing"
+            SpokenRequest.UndoLast -> "undo"
+            SpokenRequest.SaidByMistake -> "nothing"
             is SpokenRequest.HowMuch -> "how much${request.day.ago()}"
             is SpokenRequest.WhatIsIn -> "in ${request.foods}"
             is SpokenRequest.Water -> "water ${request.ml}${request.day.ago()}"
             is SpokenRequest.Weight -> "weight ${(request.kg * 10).roundToInt() / 10.0}${request.day.ago()}"
             is SpokenRequest.Workout -> "${request.kind} ${request.minutes ?: "?"}${request.kcal?.let { " ${it.roundToInt()} kcal" }.orEmpty()}${request.day.ago()}"
-            is SpokenRequest.Repeat -> "repeat ${request.meal}${request.from?.let { " from${it.ago()}" }.orEmpty()}${request.day?.let { " to${it.ago()}" }.orEmpty()}"
+            is SpokenRequest.Repeat -> "repeat ${request.meal}${request.copyOf?.let { " from${it.ago()}" }.orEmpty()}${request.day?.let { " to${it.ago()}" }.orEmpty()}"
         }
     }
 

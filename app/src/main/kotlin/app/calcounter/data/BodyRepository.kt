@@ -14,25 +14,22 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** What the diary knows about a day besides food. */
-data class BodyDay(val waterMl: Int = 0, val exercise: List<ExerciseEntity> = emptyList(), /** Of that day, or else the latest before it. */ val weight: WeighInEntity? = null) {
+data class BodyDay(val waterMl: Int = 0, val exercise: List<ExerciseEntity> = emptyList(), val latestWeight: WeighInEntity? = null) {
     val exerciseKcal: Double get() = exercise.sumOf { it.kcal }
 }
 
-/** @property exerciseKcal logged on an average day, and part of [need]. */
-data class BodyNeed(val need: EnergyNeed, val exerciseKcal: Double) {
-    /** What a goal has to cover: exercise that is added on the day would otherwise count twice. */
+data class BodyNeed(val need: EnergyNeed, val exerciseKcalADay: Double) {
+    /** Exercise that is added to the goal on the day itself would otherwise count twice. */
     fun forGoal(settings: Settings): EnergyNeed.Measured? =
-        (need as? EnergyNeed.Measured)?.let { if (settings.exerciseCounts) it.copy(kcal = (it.kcal - exerciseKcal).roundToInt()) else it }
+        (need as? EnergyNeed.Measured)?.let { if (settings.exerciseCounts) it.copy(kcal = (it.kcal - exerciseKcalADay).roundToInt()) else it }
 }
 
-/** Weight, water and exercise. Weight and water are also queued for Health Connect. */
 class BodyRepository(database: DiaryDatabase, private val health: HealthSync, private val onChanged: suspend () -> Unit) {
     private val body = database.body()
     private val diary = database.diary()
 
     fun observeDay(date: LocalDate): Flow<BodyDay> = date.toEpochDay().let { day ->
-        combine(body.observeWater(day, day), body.observeExercise(day, day), body.observeWeight(day)) { water, exercise, weight -> BodyDay(water.firstOrNull()?.ml ?: 0, exercise, weight) }
+        combine(body.observeWater(day, day), body.observeExercise(day, day), body.observeLatestWeightUpTo(day)) { water, exercise, weight -> BodyDay(water.firstOrNull()?.ml ?: 0, exercise, weight) }
     }
 
     fun observeWeighIns(from: LocalDate, to: LocalDate): Flow<List<WeighInEntity>> = body.observeWeighIns(from.toEpochDay(), to.toEpochDay())
@@ -43,12 +40,11 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
 
     suspend fun latestWeight(): WeighInEntity? = body.latestWeight()
 
-    /** What the last four weeks of food and weight say about the energy used in a day. */
     fun observeNeed(today: LocalDate): Flow<BodyNeed> {
         val from = today.minusDays(EnergyNeed.WINDOW_DAYS.toLong())
         return combine(observeWeighIns(from, today), diary.observeTotals(from.toEpochDay(), today.toEpochDay()), observeExercise(from, today)) { weighIns, totals, exercise ->
             val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, totals.associate { it.date to it.kcal }, today.toEpochDay())
-            BodyNeed(need, (need as? EnergyNeed.Measured)?.let { over -> exercise.filter { it.date in over.first..over.last }.sumOf { it.kcal } / over.days } ?: 0.0)
+            BodyNeed(need, (need as? EnergyNeed.Measured)?.let { over -> exercise.filter { it.date in over.firstDay..over.lastDay }.sumOf { it.kcal } / over.days } ?: 0.0)
         }
     }
 
@@ -59,23 +55,23 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
         changed(weighIn.date)
     }
 
-    /** Logs a weight that was taken just now, or on an earlier day. @return what puts back whatever was known for that day. */
+    /** @return an undo that puts back what was known for that day. */
     suspend fun logWeight(date: LocalDate, kg: Double): suspend () -> Unit {
         val before = weighIn(date)
-        // Without a time of its own, an earlier day gets the time when most people weigh themselves.
-        val time = if (date == LocalDate.now()) System.currentTimeMillis() else before?.takenAt ?: date.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        saveWeight(WeighInEntity(date.toEpochDay(), kg, time))
+        val takenAt = if (date == LocalDate.now()) System.currentTimeMillis() else before?.takenAt ?: usualWeighingTime(date)
+        saveWeight(WeighInEntity(date.toEpochDay(), kg, takenAt))
         return { if (before != null) saveWeight(before) else deleteWeight(date.toEpochDay()) }
     }
+
+    private fun usualWeighingTime(date: LocalDate): Long = date.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     suspend fun deleteWeight(date: Long) {
         body.deleteWeight(date)
         changed(date)
     }
 
-    /** @param ml less than nothing takes some off again. */
-    suspend fun addWater(date: LocalDate, ml: Int) {
-        body.addWater(date.toEpochDay(), ml)
+    suspend fun changeWater(date: LocalDate, byMl: Int) {
+        body.addWater(date.toEpochDay(), byMl)
         changed(date.toEpochDay())
     }
 
@@ -84,7 +80,6 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
         changed(date.toEpochDay())
     }
 
-    /** @return its id. */
     suspend fun saveExercise(exercise: ExerciseEntity): Long = body.saveExercise(exercise).also { onChanged() }
 
     suspend fun deleteExercise(id: Long) {

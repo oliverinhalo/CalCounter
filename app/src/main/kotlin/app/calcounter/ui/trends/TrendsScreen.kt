@@ -108,9 +108,7 @@ data class TrendsState(
     val average: Nutrients = if (finished.isEmpty()) Nutrients.Zero else finished.fold(Nutrients.Zero) { sum, day ->
         sum + Nutrients(day.kcal, day.protein, day.carbs, day.fat)
     } * (1.0 / finished.size)
-    /** What was aimed for on an average day of those that [average] is taken over. */
     val goals: Goals = if (settings.otherDays.isEmpty() || finished.isEmpty()) settings.goals else settings.goals.withEnergy(finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)).kcal }.average().roundToInt())
-    /** How the week that [today] is in is going. It is within every span. */
     val week: WeekBalance? = today.startOfWeek().let { monday ->
         fun goal(day: LocalDate) = settings.goalKcalOn(day, burned[day.toEpochDay()] ?: 0.0)
         val eaten = days.associate { it.date to it.kcal }
@@ -128,7 +126,7 @@ class TrendsViewModel(app: AppContainer) : ViewModel() {
     val state: StateFlow<TrendsState?> = span.flatMapLatest { span ->
         val today = LocalDate.now()
         val from = today.minusDays(span.days - 1L)
-        val body = combine(app.body.observeWeighIns(from.minusDays(TREND_REACH_DAYS), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
+        val body = combine(app.body.observeWeighIns(from.minusDays(DAYS_BEFORE_THE_SPAN_FOR_A_STEADY_TREND), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
         combine(app.diary.observeTotals(from, today), body, app.settings.settings) { totals, (weighIns, water, exercise, need), settings ->
             TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need)
         }
@@ -141,8 +139,7 @@ class TrendsViewModel(app: AppContainer) : ViewModel() {
     private data class Body(val weighIns: List<WeighInEntity>, val water: List<WaterEntity>, val exercise: List<ExerciseEntity>, val need: BodyNeed)
 
     private companion object {
-        /** So that the trend of the first day shown rests on weigh-ins on both sides of it. */
-        const val TREND_REACH_DAYS = 28L
+        const val DAYS_BEFORE_THE_SPAN_FOR_A_STEADY_TREND = 28L
     }
 }
 
@@ -191,13 +188,12 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
     }
 }
 
-/** Whether one heavy day matters: usually it doesn't, once the rest of the week is counted in. */
 @Composable
 private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = TextCard("This week") {
-    val days = if (week.days == 1) "one day" else "${week.days} days"
-    val perDay = week.perDay
+    val days = if (week.finishedDays == 1) "one day" else "${week.finishedDays} days"
+    val perDay = week.kcalPerDayLeft
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (week.isEven) "On your goal so far" else "${energy(abs(week.under))} ${if (week.under > 0) "under" else "over"} your goal so far", style = MaterialTheme.typography.bodyLarge)
+        Text(if (week.isEven) "On your goal so far" else "${energy(abs(week.kcalUnderGoal))} ${if (week.kcalUnderGoal > 0) "under" else "over"} your goal so far", style = MaterialTheme.typography.bodyLarge)
         Text(
             when {
                 week.isEven -> "Counted over $days."
@@ -210,7 +206,7 @@ private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = TextCard("This wee
     }
 }
 
-/** Water over the days it was kept, and exercise over all days, because a day without any is a real zero. */
+/** Exercise is averaged over all days, because a day without any is a real zero. Water only over the days it was kept. */
 @Composable
 private fun OtherAverages(state: TrendsState) {
     val said = listOfNotNull(
@@ -264,7 +260,6 @@ internal inline fun dayLabels(span: Span, label: (index: Int, text: (LocalDate) 
     }
 }
 
-/** Energy per day against the goal. Touch or drag to read one day. */
 @Composable
 private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
     val unit = LocalEnergyUnit.current
@@ -320,15 +315,14 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
                 val bar = Path().apply { addRoundRect(RoundRect(Rect(Offset(left, y(value)), Size(width, plot - y(value))), topLeft = radius, topRight = radius)) }
                 drawPath(bar, if (selected == null || selected == index) colours.primary else colours.primary.copy(alpha = 0.35f))
             }
-            // One line, with a step where a day has a goal of its own.
-            val aim = Path().apply {
+            val goalLine = Path().apply {
                 moveTo(gutter, y(goals.first()))
                 goals.forEachIndexed { index, goal ->
                     lineTo(gutter + index * slot, y(goal))
                     lineTo(gutter + (index + 1) * slot, y(goal))
                 }
             }
-            drawPath(aim, colours.onSurfaceVariant, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+            drawPath(goalLine, colours.onSurfaceVariant, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
             dayLabels(state.span) { index, label ->
                 val text = measurer.measure(label(LocalDate.ofEpochDay(first + index)), axis)
                 val x = (gutter + index * slot + slot / 2 - text.size.width / 2).coerceIn(0f, size.width - text.size.width)

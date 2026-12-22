@@ -31,7 +31,7 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class MealReaderTest {
     private val context = RuntimeEnvironment.getApplication()
-    private val database = DiaryDatabase.create(context, name = null)
+    private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
     private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), SavedMealRepository(database.savedMeals()))
     private val reader = MealReader(foods, SettingsStore(context))
@@ -146,7 +146,7 @@ class MealReaderTest {
         // Whoever has oat milk every day means that by "milk".
         val oat = foods.search("oat milk").foods.first()
         repeat(3) { database.diary().insert(Portion.initial(oat, StateKind.Uncooked).toEntry(LocalDate.of(2026, 12, 18 + it), 1)) }
-        reader.forget()
+        reader.forgetResults()
         assertEquals(oat.key, assertIs<ReadItem.Found>(read("milk").single()).portion.food.key)
     }
 
@@ -249,7 +249,7 @@ class MealReaderTest {
         runBlocking { repeat(3) { database.diary().insert(eaten) } }
         val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
         assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede", "? flurble"), read.items.map { it.short() })
-        assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isGuess })
-        assertEquals(listOf("salt", "boiling water"), read.leftOut)
+        assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
+        assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
     }
 }

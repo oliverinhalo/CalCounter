@@ -1,6 +1,5 @@
 package app.calcounter.domain
 
-/** Numbers written out, as some speech input leaves them: "two hundred and fifty grams", "seventy eight point four". */
 internal object SpokenNumbers {
     private val ones = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
         .withIndex().associate { (value, word) -> word to value }
@@ -13,9 +12,9 @@ internal object SpokenNumbers {
     private val point = Regex("(\\d+) point ((?:(?:\\d+|$one)(?: |$))+)")
     private val gap = Regex("[ -]")
 
-    /** @param from smaller numbers stay as they are, because a food's name can start with them: "five guys", "three bean salad". */
-    fun toDigits(text: String, from: Int = 0): String {
-        val digits = written.replace(text) { match -> value(match.value).let { if (it < from) match.value else "$it" } }
+    /** Names such as "five guys" and "three bean salad" are why small numbers can be left alone. */
+    fun toDigits(text: String, smallest: Int = 0): String {
+        val digits = written.replace(text) { match -> value(match.value).let { if (it < smallest) match.value else "$it" } }
         return point.replace(digits) { match ->
             val (whole, decimals) = match.destructured
             "$whole." + decimals.trim().split(' ').joinToString("") { "${ones[it] ?: it}" } + if (decimals.endsWith(' ')) " " else ""

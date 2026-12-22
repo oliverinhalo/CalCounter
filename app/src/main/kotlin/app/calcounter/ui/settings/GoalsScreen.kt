@@ -80,32 +80,20 @@ private val Activity.label
 
 private fun Pace.label(unit: WeightUnit): String {
     if (this == Pace.Maintain) return "Stay the same"
-    val change = if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.change(kgPerWeek)
+    val change = if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.changeWithoutSign(kgPerWeek)
     return "${if (kgPerWeek < 0) "Lose" else "Gain"} $change a week"
 }
 
-/** Choosing how the app looks before starting. */
 class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
 
 private val KCAL_RANGE = 800..10_000
 
-/**
- * What is already known when goals are set.
- *
- * @property weightKg the latest weigh-in.
- * @property need what this person was measured to burn, less the exercise that is added to the goal on the day.
- */
+/** @property need what this person was measured to burn, less the exercise that is added to the goal on the day. */
 data class GoalsStart(val settings: Settings, val weightKg: Double? = null, val need: EnergyNeed.Measured? = null)
 
-/** @property weightKg set when a weight was typed that isn't the latest weigh-in. */
-class ChosenGoals(val change: (Settings) -> Settings, val weightKg: Double?)
+class ChosenGoals(val change: (Settings) -> Settings, val newWeightKg: Double?)
 
-/**
- * Sets the daily goals: from the diary when that says enough, from a few body measurements, or typed in.
- *
- * @param firstRun set the first time the app opens, when this is also where its look is chosen.
- * @param workOut opens on working the goal out instead of on the goal as it is.
- */
+/** @param workOut opens on working the goal out instead of on the goal as it is. */
 @Composable
 fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = null, workOut: Boolean = firstRun != null, onSave: (ChosenGoals) -> Unit) {
     val isFirstRun = firstRun != null
@@ -186,8 +174,8 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         Labelled("Sex", "The formula differs for women and men.") { Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] } }
                         SideBySide(
                             { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
-                            { NumberField(height.large, { height.large = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
-                            *(if (height.inFeet) arrayOf<@Composable (Modifier) -> Unit>({ NumberField(height.small, { height.small = it }, "and", it, "in", isError = height.isWrong) }) else emptyArray()),
+                            { NumberField(height.feetOrCm, { height.feetOrCm = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
+                            *(if (height.inFeet) arrayOf<@Composable (Modifier) -> Unit>({ NumberField(height.inches, { height.inches = it }, "and", it, "in", isError = height.isWrong) }) else emptyArray()),
                         )
                     }
                     if (unit == WeightUnit.Stones) {
@@ -264,7 +252,6 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     }
 }
 
-/** The seven days in one row, any of which can be on. */
 @Composable
 private fun WeekDays(chosen: Set<DayOfWeek>, onChange: (DayOfWeek, Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
     val colours = MaterialTheme.colorScheme

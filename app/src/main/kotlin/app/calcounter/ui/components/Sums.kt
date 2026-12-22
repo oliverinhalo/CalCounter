@@ -35,16 +35,14 @@ import app.calcounter.domain.Amounts
 private val signs = listOf("−" to "Minus", "+" to "Plus", "×" to "Times", "÷" to "Divided by")
 private const val SIGNS = "-−+*×÷"
 
-/** Long enough for "1250−380−45". */
-internal const val LONGEST_SUM = 13
+internal const val LONGEST_SUM = "12500−380−450".length
 
 internal fun isPartOfSum(c: Char) = isPartOfNumber(c) || c in SIGNS
 
-/** What a sum comes to, such as "= 36 g" for "512−476". Null for a plain number, and for anything that makes no sense yet. */
-fun sumText(typed: String, unit: String?): String? =
+fun resultOfSumOrNull(typed: String, unit: String?): String? =
     if (Amounts.parse(typed) != null) null else Amounts.sum(typed)?.let { listOfNotNull("=", Amounts.format(it), unit).joinToString(" ") }
 
-/** The signs for a sum, because number keyboards leave most of them out. */
+/** Number keyboards leave most of these out. */
 @Composable
 fun SumKeys(typed: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(8.dp)) {
     val ready = typed.isNotBlank()
@@ -58,13 +56,12 @@ fun SumKeys(typed: String, onChange: (String) -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** A weight or count that may be typed as a sum: a full jar less the empty one, a pot less its pan, or ten biscuits divided by ten. */
 @Composable
 fun SumField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, suffix: String? = null, imeAction: ImeAction = ImeAction.Done) {
     var typing by remember { mutableStateOf(false) }
     Column(modifier) {
         AppField(
-            value, onChange, label, Modifier.onFocusChanged { typing = it.hasFocus }, suffix, sumText(value, suffix),
+            value, onChange, label, Modifier.onFocusChanged { typing = it.hasFocus }, suffix, resultOfSumOrNull(value, suffix),
             typing = rememberTyping(value, onChange, LONGEST_SUM, ::isPartOfSum), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         )
         AnimatedVisibility(typing) { SumKeys(value, onChange, Modifier.fillMaxWidth().padding(top = 8.dp)) }

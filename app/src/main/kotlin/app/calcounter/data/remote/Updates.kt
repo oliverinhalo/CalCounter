@@ -12,7 +12,6 @@ import okhttp3.Request
 
 data class AppUpdate(val version: String, val url: String)
 
-/** Looks for a newer release on the project's GitHub page. */
 class Updates(private val client: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -22,11 +21,11 @@ class Updates(private val client: OkHttpClient) {
     @Serializable
     private data class Asset(val name: String, @SerialName("browser_download_url") val url: String)
 
-    /** @return the newer version, or null when this is the latest. Throws IOException when offline. */
-    suspend fun check(): AppUpdate? = runInterruptible(Dispatchers.IO) {
+    /** @throws IOException when offline. */
+    suspend fun newerVersion(): AppUpdate? = runInterruptible(Dispatchers.IO) {
         client.newCall(Request.Builder().url(LATEST).build()).execute().use { response ->
-            // Nothing has been released yet.
-            if (response.code == 404) return@use null
+            val hasNoReleaseYet = response.code == 404
+            if (hasNoReleaseYet) return@use null
             if (!response.isSuccessful) throw IOException("GitHub replied ${response.code}")
             val release = json.decodeFromString<Release>(response.body.string())
             val version = release.tag.removePrefix("v")

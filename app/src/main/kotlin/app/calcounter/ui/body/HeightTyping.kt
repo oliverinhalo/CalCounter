@@ -11,21 +11,17 @@ import androidx.compose.runtime.setValue
 import app.calcounter.domain.Amounts
 import kotlin.math.roundToInt
 
-/** A height being typed, in centimetres or in feet and inches, whichever goes with the unit for weight. */
 @Stable
-class HeightTyping(val inFeet: Boolean, large: String, small: String) {
-    /** Feet, or all the centimetres. */
-    var large by mutableStateOf(large)
-
-    /** Inches; not used with centimetres. */
-    var small by mutableStateOf(small)
+class HeightTyping(val inFeet: Boolean, feetOrCm: String, inches: String) {
+    var feetOrCm by mutableStateOf(feetOrCm)
+    var inches by mutableStateOf(inches)
 
     val cm: Double? get() {
-        val whole = Amounts.parse(large) ?: return null
-        val rest = if (!inFeet || small.isBlank() || small.trim() == "0") 0.0 else Amounts.parse(small)?.takeIf { it < INCHES_PER_FOOT } ?: return null
-        return (if (inFeet) (whole * INCHES_PER_FOOT + rest) * CM_PER_INCH else whole).takeIf { it in POSSIBLE_CM }
+        val whole = Amounts.parse(feetOrCm) ?: return null
+        val inchesTyped = if (!inFeet || inches.isBlank() || inches.trim() == "0") 0.0 else Amounts.parse(inches)?.takeIf { it < INCHES_PER_FOOT } ?: return null
+        return (if (inFeet) (whole * INCHES_PER_FOOT + inchesTyped) * CM_PER_INCH else whole).takeIf { it in POSSIBLE_CM }
     }
-    val isWrong: Boolean get() = cm == null && large.length >= if (inFeet) 1 else 3
+    val isWrong: Boolean get() = cm == null && feetOrCm.length >= if (inFeet) 1 else 3
 
     companion object {
         private const val INCHES_PER_FOOT = 12
@@ -41,11 +37,10 @@ class HeightTyping(val inFeet: Boolean, large: String, small: String) {
     }
 }
 
-/** Starts anew with [cm] when the unit changes. */
 @Composable
 fun rememberHeightTyping(inFeet: Boolean, cm: Double?): HeightTyping {
     var known by rememberSaveable { mutableStateOf(cm) }
-    val typing = rememberSaveable(inFeet, saver = listSaver({ listOf(it.large, it.small) }, { HeightTyping(inFeet, it[0], it[1]) })) { HeightTyping.of(inFeet, known) }
+    val typing = rememberSaveable(inFeet, saver = listSaver({ listOf(it.feetOrCm, it.inches) }, { HeightTyping(inFeet, it[0], it[1]) })) { HeightTyping.of(inFeet, known) }
     SideEffect { typing.cm?.let { known = it } }
     return typing
 }

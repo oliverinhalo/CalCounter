@@ -12,15 +12,14 @@ import com.google.mlkit.genai.prompt.ImagePart
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
 
-/** Estimates with Gemini Nano on the phone. Free, private and works offline once the model is installed. */
 class OnDeviceEstimator : PhotoEstimator {
     override suspend fun estimate(request: PhotoRequest, progress: (String) -> Unit): List<PhotoItem> {
         val model = Generation.getClient()
         try {
             prepare(model, progress)
             progress("Looking at your plate")
-            val prompt = PhotoPrompt.build(request.plateCm, request.note) + "\n" + PhotoPrompt.JSON_FORMAT
-            val content = generateContentRequest(ImagePart(request.photo.scaledTo(MAX_SIDE)), TextPart(prompt)) {
+            val prompt = PhotoPrompt.build(request.plateCm, request.note) + "\n" + PhotoPrompt.JSON_FORMAT_FOR_MODELS_WITHOUT_SCHEMA
+            val content = generateContentRequest(ImagePart(request.photo.scaledDownTo(MAX_SIDE)), TextPart(prompt)) {
                 temperature = 0.1f
                 topK = 10
                 candidateCount = 1

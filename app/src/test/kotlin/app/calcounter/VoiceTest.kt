@@ -24,8 +24,8 @@ import app.calcounter.voice.Heard
 import app.calcounter.voice.NothingToRepeat
 import app.calcounter.voice.Understood
 import app.calcounter.voice.VoiceActivity
-import app.calcounter.voice.inWords
 import app.calcounter.voice.result
+import app.calcounter.voice.spoken
 import app.calcounter.voice.title
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -56,7 +56,7 @@ class VoiceTest : AppTest() {
     @Test
     fun `an apple is an apple`() {
         val heard = assertNotNull(understand("cal add red apple"))
-        assertTrue(heard.isSure)
+        assertTrue(heard.isSafeUnasked)
         val entry = heard.items.single().toEntry(today, 1, 0)!!
         assertEquals("Apple", entry.name)
         assertEquals(1.0, entry.quantity)
@@ -65,7 +65,7 @@ class VoiceTest : AppTest() {
     @Test
     fun `a steak in a pan with a large plate of chips comes with its oil`() {
         val heard = assertNotNull(understand("cal add 250 gram sirloin steak in frying pan with a large plate of chips"))
-        assertTrue(heard.isSure)
+        assertTrue(heard.isSafeUnasked)
         val (steak, chips) = heard.items.map { it.toEntry(today, 1, 0)!! }
         assertEquals("Sirloin steak, lean", steak.name)
         assertEquals("Raw", steak.stateLabel)
@@ -98,8 +98,8 @@ class VoiceTest : AppTest() {
 
     @Test
     fun `one product among many isn't taken without asking`() {
-        assertFalse(assertNotNull(understand("chicken wrap")).isSure)
-        assertFalse(assertNotNull(understand("an apple and a flurble")).isSure)
+        assertFalse(assertNotNull(understand("chicken wrap")).isSafeUnasked)
+        assertFalse(assertNotNull(understand("an apple and a flurble")).isSafeUnasked)
     }
 
     @Test
@@ -108,7 +108,7 @@ class VoiceTest : AppTest() {
         val heard = understand("two eggs and toast for breakfast")!!
         val logged = app.voiceLog.log(heard.items, heard.meal, heard.day)
         val kcal = logged.kcal.roundToInt()
-        assertEquals("Added egg and white bread to breakfast. $kcal calories added, ${"%,d".format((2000 - logged.kcal).roundToInt())} calories left for today.", logged.inWords(settings))
+        assertEquals("Added egg and white bread to breakfast. $kcal calories added, ${"%,d".format((2000 - logged.kcal).roundToInt())} calories left for today.", logged.spoken(settings))
         assertEquals(logged, app.voiceLog.undoLast())
         assertTrue(diary().isEmpty())
         assertNull(app.voiceLog.undoLast())
@@ -155,16 +155,16 @@ class VoiceTest : AppTest() {
 
     @Test
     fun `a weight far from the last one is asked about`() {
-        assertFalse((ask("I weigh 78.4 kilos") as Asked).isSure)
+        assertFalse((ask("I weigh 78.4 kilos") as Asked).isSafeUnasked)
         runBlocking { app.body.logWeight(today.minusDays(3), 78.9) }
         val near = ask("I weigh 78.4 kilos") as Asked
-        assertTrue(near.isSure)
-        assertFalse((ask("I weigh 87.4 kilos") as Asked).isSure)
+        assertTrue(near.isSafeUnasked)
+        assertFalse((ask("I weigh 87.4 kilos") as Asked).isSafeUnasked)
         val logged = runBlocking { app.voiceLog.make(near.change) }
         assertTrue(logged.result(settings).startsWith("0.5 kg less than on "), logged.result(settings))
-        assertEquals(78.4, body().weight!!.kg)
+        assertEquals(78.4, body().latestWeight!!.kg)
         runBlocking { app.voiceLog.undo(logged) }
-        assertEquals(78.9, body().weight!!.kg)
+        assertEquals(78.9, body().latestWeight!!.kg)
     }
 
     @Test
@@ -172,20 +172,20 @@ class VoiceTest : AppTest() {
         assertEquals("No lunch to repeat", (ask("same lunch as yesterday") as NothingToRepeat).title())
         log("two eggs and toast for lunch", today.minusDays(1))
         val again = ask("same lunch as yesterday") as Asked
-        assertTrue(again.isSure)
+        assertTrue(again.isSafeUnasked)
         val logged = app.voiceLog.make(again.change)
         assertEquals("Added to lunch", logged.title(settings))
         assertEquals(listOf("Egg", "White bread, sliced"), diary().map { it.name })
-        assertFalse((ask("same lunch as yesterday") as Asked).isSure)
+        assertFalse((ask("same lunch as yesterday") as Asked).isSafeUnasked)
         // "Usual" is a habit, and one day is none.
-        assertFalse((ask("my usual lunch for today") as Asked).isSure)
+        assertFalse((ask("my usual lunch for today") as Asked).isSafeUnasked)
     }
 
     @Test
     fun `an undo further down the list is udon`() {
         assertIs<Heard>(ask("udon noodles", "undo"))
-        assertEquals(Understood.Undo, ask("undo"))
-        assertEquals(Understood.Undo, ask("flurble", "undo"))
+        assertEquals(Understood.UndoLast, ask("undo"))
+        assertEquals(Understood.UndoLast, ask("flurble", "undo"))
     }
 
     @Test

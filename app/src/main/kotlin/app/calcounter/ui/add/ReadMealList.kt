@@ -72,7 +72,6 @@ import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.title
 import kotlinx.coroutines.launch
 
-/** Ways to put right what was read from a line of text. */
 data class ReadActions(
     val correct: (ReadItem, ReadItem) -> Unit = { _, _ -> },
     val remove: (ReadItem) -> Unit = {},
@@ -81,16 +80,15 @@ data class ReadActions(
     val find: suspend (String) -> List<Food> = { emptyList() },
 )
 
-/** @param inRecipe whether the foods go into a dish, and so are weighed raw unless said otherwise. */
+/** @param inRecipe foods that go into a dish are weighed raw, unless said otherwise. */
 fun readActions(app: AppContainer, inRecipe: Boolean, correct: (ReadItem, ReadItem) -> Unit, remove: (ReadItem) -> Unit) = ReadActions(
     correct, remove,
     // Foods found online have to be kept, or they couldn't be opened later.
-    choose = { item, food -> app.mealReader.choose(item, food, inRecipe).also { app.foods.keep(food) } },
+    choose = { item, food -> app.mealReader.choose(item, food, inRecipe).also { app.foods.keepOffline(food) } },
     measures = app.mealReader::measures,
     find = { app.mealReader.search(it).foods },
 )
 
-/** Foods that are put right before they are kept together. */
 @Stable
 class MealDraft(app: AppContainer, inRecipe: Boolean = false) {
     var meal by mutableStateOf(ReadMeal(emptyList()))
@@ -107,7 +105,6 @@ class MealDraft(app: AppContainer, inRecipe: Boolean = false) {
     }
 }
 
-/** Every food that was named, with the amount it was taken to be. A tap changes one. */
 @Composable
 fun ReadMealList(meal: ReadMeal, actions: ReadActions, modifier: Modifier = Modifier.fillMaxSize(), above: LazyListScope.() -> Unit = {}, below: LazyListScope.() -> Unit = {}) {
     var changing by remember { mutableStateOf<SaidFood?>(null) }
@@ -132,7 +129,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     when (item) {
         is ReadItem.Found -> {
             val portion = item.portion
-            FoodLine(portion.food.title(), pictureOf(portion.food), if (item.isGuess) "Guessed ${portion.amountText()}" else portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
+            FoodLine(portion.food.title(), pictureOf(portion.food), if (item.isAmountGuessed) "Guessed ${portion.amountText()}" else portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
         }
         is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), "Calories only", kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
@@ -155,7 +152,6 @@ fun LogMealButton(meal: ReadMeal, onLog: () -> Unit) {
     }
 }
 
-/** Changes the amount, the state or the food itself. Everything takes effect at once in the list behind it. */
 @Composable
 fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -181,7 +177,7 @@ fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () 
 private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions, onOther: () -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val portion = item.portion
-    val change = { changed: Portion -> actions.correct(item, item.copy(portion = changed, isGuess = false)) }
+    val change = { changed: Portion -> actions.correct(item, item.copy(portion = changed, isAmountGuessed = false)) }
     val measures by produceState(listOf(portion.measure), portion.food, portion.state) { value = actions.measures(portion.food, portion.state) }
     var amount by remember(portion.food.key) { mutableStateOf(Amounts.format(portion.quantity)) }
     FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOther, clickLabel = "Choose another food")
@@ -222,12 +218,11 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
     }
 }
 
-/** The other foods the words could mean, and a search for when none of them is right. */
 @Composable
 private fun ColumnScope.FoodFinder(item: ReadItem, find: suspend (String) -> List<Food>, onChoose: (Food) -> Unit) {
     var query by remember { mutableStateOf(item.said.name) }
     val likely = when (item) {
-        is ReadItem.Found -> item.others
+        is ReadItem.Found -> item.othersLikeliestFirst
         is ReadItem.Unknown -> item.nearest
         is ReadItem.Calories -> emptyList()
     }

@@ -25,7 +25,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Exports and restores everything the user has entered. */
 class Backup(private val database: DiaryDatabase, private val settings: SettingsStore, private val resolver: ContentResolver) {
     @Serializable
     internal data class Contents(
@@ -59,8 +58,8 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         )
     }
 
-    /** Replaces all current data. @throws IllegalArgumentException when the file isn't a CalCounter backup. */
-    suspend fun importFrom(uri: Uri) {
+    /** @throws IllegalArgumentException when the file isn't a CalCounter backup. */
+    suspend fun replaceEverythingFrom(uri: Uri) {
         val text = withContext(Dispatchers.IO) {
             resolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw IOException("Can't open $uri")
         }
@@ -74,14 +73,13 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         with(contents) {
             database.backup().replaceAll(mealSlots, diary, ownFoods, calibrations, favourites, savedMeals, savedMealItems, suggestions, weighIns, water, exercise)
         }
-        // Permissions don't travel with a backup, so what is shared stays as it is on this phone.
-        settings.update { current ->
-            contents.settings.copy(healthSync = current.healthSync, healthBody = current.healthBody, healthExercise = current.healthExercise, lastHealthRead = 0)
-        }
+        settings.update { current -> contents.settings.withPermissionsOf(current) }
     }
 
-    /** One row per diary entry, for spreadsheets. */
-    suspend fun exportCsv(uri: Uri) {
+    private fun Settings.withPermissionsOf(thisPhone: Settings) =
+        copy(healthSync = thisPhone.healthSync, healthBody = thisPhone.healthBody, healthExercise = thisPhone.healthExercise, lastHealthRead = 0)
+
+    suspend fun exportSpreadsheet(uri: Uri) {
         val meals = database.mealSlots().all().associate { it.id to it.name }
         val rows = database.backup().diary().sortedWith(compareBy({ it.date }, { it.loggedAt }))
         write(uri, csv(rows, meals))
@@ -109,10 +107,10 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
             cooking.method?.label, "Splash of water".takeIf { cooking.splash }, *cooking.additions.map { "${it.name} ${Amounts.format(it.grams)} g" }.toTypedArray(),
         ).joinToString("; ")
 
-        /** Quotes text, and defuses a leading formula character that a spreadsheet would run. */
         private fun quoted(text: String): String {
-            val safe = if (text.firstOrNull() in setOf('=', '+', '-', '@')) "'$text" else text
-            return "\"" + safe.replace("\"", "\"\"") + "\""
+            val wouldRunAsFormula = text.firstOrNull() in setOf('=', '+', '-', '@')
+            val harmless = if (wouldRunAsFormula) "'$text" else text
+            return "\"" + harmless.replace("\"", "\"\"") + "\""
         }
     }
 }

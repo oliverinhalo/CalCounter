@@ -29,6 +29,7 @@ import app.calcounter.data.db.WaterEntity
 import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.domain.Nutrients
 import app.calcounter.domain.total
 import java.time.Instant
 import java.time.LocalDate
@@ -39,12 +40,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Writes each meal's total, and the day's weight and water, to Health Connect, where Samsung Health and Google's health
- * apps read them.
+ * Writes to Health Connect, where Samsung Health and Google's health apps read.
  *
- * Changed days are recorded in the same database as the diary, so nothing is lost if the app is closed or Health
- * Connect is busy: the worker keeps retrying until the day has been written. Everything has a fixed client id, so
- * writing a day again replaces the earlier figures instead of adding duplicates.
+ * Changed days wait in the diary's database until they have been written, so nothing is lost while the app is closed or
+ * Health Connect is busy. Records have fixed ids, so writing a day again replaces what was there.
  */
 class HealthSync(
     private val context: Context,
@@ -54,7 +53,6 @@ class HealthSync(
 ) {
     private val mutex = Mutex()
 
-    /** Notes that something in [link] changed on [dates] and schedules a write a few seconds later, so a burst of edits is written once. */
     suspend fun onDaysChanged(link: HealthLink, dates: Collection<Long>) {
         if (dates.isEmpty() || !settings.current().isOn(link)) return
         val now = System.currentTimeMillis()
@@ -62,15 +60,14 @@ class HealthSync(
         schedule()
     }
 
-    /** Queues the last [days] days, for when sharing is first switched on. */
-    suspend fun syncRecent(link: HealthLink, days: Long = 30) {
-        val from = LocalDate.now().toEpochDay() - days
+    suspend fun writeLastMonth(link: HealthLink) {
+        val from = LocalDate.now().toEpochDay() - DAYS_IN_A_MONTH
         onDaysChanged(link, if (link == HealthLink.Meals) database.diary().loggedDates(from) else database.body().ownDates(from))
     }
 
     fun schedule() {
         val request = OneTimeWorkRequestBuilder<HealthSyncWorker>()
-            .setInitialDelay(3, TimeUnit.SECONDS)
+            .setInitialDelay(SECONDS_FOR_MORE_EDITS, TimeUnit.SECONDS)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
@@ -81,23 +78,22 @@ class HealthSync(
         val current = settings.current()
         val client = connection.client() ?: return true
         val granted = connection.granted()
-        // With no permission at all the rows stay queued. One that is given back later comes with a month of its own to write.
         val shared = HealthLink.entries.filter { it != HealthLink.Exercise && current.isOn(it) && it.isAllowed(granted) }
         if (shared.isEmpty()) return true
         val slots = database.mealSlots().all()
         val today = LocalDate.now().toEpochDay()
         try {
-            // Health Connect refuses records in the future; planned days are written once they arrive.
-            database.health().pending().filter { it.date <= today }.forEach { pending ->
+            val withoutPlannedDays = database.health().pending().filter { it.date <= today }
+            withoutPlannedDays.forEach { pending ->
                 if (HealthLink.Meals in shared) writeMeals(client, pending.date, slots, pending.changedAt)
                 if (HealthLink.Body in shared) writeBody(client, pending.date, granted, pending.changedAt)
-                database.health().clear(pending.date, pending.changedAt)
+                database.health().clearUnlessChangedSince(pending.date, pending.changedAt)
             }
             true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Remote, IO and rate-limit errors are all worth retrying, and none may crash the app.
+            // Remote, IO and rate-limit errors are all worth another try, and none may crash the app.
             false
         }
     }
@@ -112,9 +108,8 @@ class HealthSync(
 
     private suspend fun writeBody(client: HealthConnectClient, date: Long, granted: Set<String>, version: Long) {
         if (HealthPermission.getWritePermission(WeightRecord::class) in granted) {
-            // A weigh-in that came from another app is already there.
-            val weighIn = database.body().weighIn(date)?.takeIf { it.source == null }
-            if (weighIn != null) client.insertRecords(listOf(record(weighIn, version))) else client.deleteRecords(WeightRecord::class, emptyList(), listOf(weightId(date)))
+            val typedIn = database.body().weighIn(date)?.takeIf { it.source == null }
+            if (typedIn != null) client.insertRecords(listOf(record(typedIn, version))) else client.deleteRecords(WeightRecord::class, emptyList(), listOf(weightId(date)))
         }
         if (HealthPermission.getWritePermission(HydrationRecord::class) in granted) {
             val water = database.body().water(date)?.takeIf { it.ml > 0 }
@@ -122,20 +117,21 @@ class HealthSync(
         }
     }
 
-    /** Removes the records of a meal the user has deleted from their set-up. */
-    suspend fun forgetMeal(mealId: Long, dates: List<Long>) {
+    suspend fun deleteRecordsOfMeal(mealId: Long, dates: List<Long>) {
         if (dates.isEmpty() || !HealthLink.Meals.isAllowed(connection.granted())) return
         try {
             connection.client()?.deleteRecords(NutritionRecord::class, emptyList(), dates.map { recordId(it, mealId) })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The meal's food has moved to another meal; a stale record is corrected when that day is next written.
+            // A record that stays behind is corrected when that day is next written.
         }
     }
 
     companion object {
         private const val WORK = "health-sync"
+        private const val DAYS_IN_A_MONTH = 30
+        private const val SECONDS_FOR_MORE_EDITS = 3L
 
         internal fun recordId(date: Long, mealId: Long) = "calcounter-$date-$mealId"
 
@@ -146,13 +142,13 @@ class HealthSync(
         private fun metadata(id: String, version: Long) =
             Metadata.manualEntry(clientRecordId = id, clientRecordVersion = version, device = Device(type = Device.TYPE_PHONE))
 
-        /** Never later than now: Health Connect refuses that, which a clock set back would otherwise cause. */
+        /** Never in the future, which Health Connect refuses. */
         internal fun record(weighIn: WeighInEntity, version: Long, zone: ZoneId = ZoneId.systemDefault(), now: Instant = Instant.now()): WeightRecord {
             val time = minOf(Instant.ofEpochMilli(weighIn.takenAt), now)
             return WeightRecord(time, zone.rules.getOffset(time), weighIn.kg.kilograms, metadata(weightId(weighIn.date), version))
         }
 
-        /** One record for the whole day, because only the day's total is kept. */
+        /** Covers the whole day, because only its total is known. */
         internal fun record(water: WaterEntity, version: Long, zone: ZoneId = ZoneId.systemDefault(), now: Instant = Instant.now()): HydrationRecord {
             val day = LocalDate.ofEpochDay(water.date)
             val start = day.atStartOfDay(zone).toInstant()
@@ -192,8 +188,7 @@ class HealthSync(
                 sugar = sum.sugar?.grams,
                 saturatedFat = sum.saturates?.grams,
                 dietaryFiber = sum.fibre?.grams,
-                // Labels state salt; Health Connect stores sodium.
-                sodium = sum.salt?.div(2.5)?.grams,
+                sodium = sum.salt?.div(Nutrients.SALT_PER_SODIUM)?.grams,
             )
         }
     }

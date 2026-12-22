@@ -60,7 +60,7 @@ class MealTextTest {
 
     @Test
     fun `foods joined by a word are read both ways`() {
-        fun ways(text: String) = MealText.read(text).single().let { mention -> listOf(mention.food()) + (0 until mention.size).map { mention.food(it, it + 1) } }.map { it?.short() }
+        fun ways(text: String) = MealText.read(text).single().let { mention -> listOf(mention.food()) + (0 until mention.partCount).map { mention.food(it, it + 1) } }.map { it?.short() }
         assertEquals(listOf("2 slice|toast and jam", "2 slice|toast", "jam"), ways("2 slices of toast and jam"))
         assertEquals(listOf("150 g|chicken and rice", "chicken", "150 g|rice"), ways("chicken and rice 150g"))
         assertEquals(listOf("chicken breast", "chicken breast"), ways("chicken breast"))

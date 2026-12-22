@@ -42,7 +42,7 @@ import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
 import app.calcounter.data.SavedMeal
-import app.calcounter.data.SavedMealRepository.Companion.toItems
+import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.SuggestedFood
 import app.calcounter.data.Suggestions
 import app.calcounter.data.catalog.FoodCatalog
@@ -159,7 +159,7 @@ import app.calcounter.voice.Change
 import app.calcounter.voice.DaySoFar
 import app.calcounter.voice.Heard
 import app.calcounter.voice.LoggedChange
-import app.calcounter.voice.LoggedWords
+import app.calcounter.voice.LoggedFood
 import app.calcounter.voice.VoiceActions
 import app.calcounter.voice.VoiceCard
 import app.calcounter.voice.VoiceState
@@ -353,7 +353,7 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
+        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.take(9) }
         shoot("search") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
@@ -363,7 +363,7 @@ class ScreenshotTest {
     fun searchKinds() {
         val rows = listOf("apple", "apple pie", "apple juice", "apple crumble").map { hit(food(it), 120.0) }
         val apple = rows.first().food
-        val kinds = runBlocking { catalog.kindsOf(apple, 60) }.filter { it.brand != null }.distinctBy { it.brand }.take(4)
+        val kinds = runBlocking { catalog.kindsBestKnownFirst(apple, 60) }.filter { it.brand != null }.distinctBy { it.brand }.take(4)
         val results = rows.map { row -> if (row.food.name == "Apple pie") row else row.copy(kinds = kinds, openKinds = if (row.food == apple) kinds.map { hit(it, 120.0) } else emptyList()) }
         shoot("search-kinds") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState("apple", "apple", results = results), ShelfState(), null, 0.0, false, addNavigation, AddActions())
@@ -379,7 +379,7 @@ class ScreenshotTest {
         val food = food(query)
         val state = food.states.firstOrNull { it.kind == kind } ?: food.defaultState
         val measures = MeasureCatalog.forFood(food, state)
-        return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots, room = 1153.0)
+        return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots, kcalLeftBefore = 1153.0)
     }
 
     @Test
@@ -398,19 +398,19 @@ class ScreenshotTest {
 
     @Test
     fun library() = shoot("library") {
-        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toItems() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}), {}) {}
+        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toIngredients() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}), {}) {}
     }
 
     @Test
     fun savedMeal() = shoot("saved-meal") {
-        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toItems() }.mapIndexed { i, item -> item.copy(id = i.toLong()) }), SavedMealActions())
+        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toIngredients() }.mapIndexed { i, item -> item.copy(id = i.toLong()) }), SavedMealActions())
     }
 
     @Test
     fun trackers() = shoot("trackers") {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(16.dp)) {
             TrackerCard(today, today, body, Settings(exerciseCounts = true), BodyActions())
-            TrackerCard(today, today, BodyDay(weight = weighIn.copy(date = today.toEpochDay() - 3)), Settings(weightUnit = WeightUnit.Stones), BodyActions())
+            TrackerCard(today, today, BodyDay(latestWeight = weighIn.copy(date = today.toEpochDay() - 3)), Settings(weightUnit = WeightUnit.Stones), BodyActions())
             TrackerCard(today.minusDays(1), today, BodyDay(2000), Settings(trackers = setOf(Tracker.Water)), BodyActions())
         }
     }
@@ -515,7 +515,7 @@ class ScreenshotTest {
 
     @Test
     fun goalsMeasured() = shoot("goals-measured") {
-        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, pace = Pace.LoseSlowly), 78.4, EnergyNeed.Measured(2380, 140, first = 1, last = 27)), null, workOut = true) {}
+        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, pace = Pace.LoseSlowly), 78.4, EnergyNeed.Measured(2380, 140, firstDay = 1, lastDay = 27)), null, workOut = true) {}
     }
 
     @Test
@@ -526,7 +526,7 @@ class ScreenshotTest {
     @Test
     fun firstRun() = shoot("first-run") { GoalsScreen(GoalsStart(Settings()), null, FirstRun(if (LocalLook.current.isMinimal) ViewStyle.Minimal else ViewStyle.Full) {}) {} }
 
-    private val app by lazy { RuntimeEnvironment.getApplication().let { AppContainer(it, DiaryDatabase.create(it, name = null), catalog) } }
+    private val app by lazy { RuntimeEnvironment.getApplication().let { AppContainer(it, DiaryDatabase.create(it, fileOrNullForMemory = null), catalog) } }
 
     /** The card as it stands on its sheet, over another app. */
     private fun shootVoice(name: String, state: VoiceState, settings: Settings = Settings()) = shoot(name) {
@@ -542,7 +542,7 @@ class ScreenshotTest {
     @Test
     fun voiceAdded() {
         val heard = heard("250 gram sirloin steak in frying pan with a large plate of chips")
-        shootVoice("voice-added", VoiceState.Added(LoggedWords(heard.items, heard.items.mapNotNull { it.toEntry(today, 3, 0) }, listOf(1, 2), slots.last(), today, 512.0)))
+        shootVoice("voice-added", VoiceState.Added(LoggedFood(heard.items, heard.items.mapNotNull { it.toEntry(today, 3, 0) }, listOf(1, 2), slots.last(), today, 512.0)))
     }
 
     @Test
@@ -554,7 +554,7 @@ class ScreenshotTest {
     @Test
     fun voiceQuestion() {
         val heard = heard("how many calories are in a banana")
-        shootVoice("voice-question", VoiceState.Checking(MealDraft(app).apply { add(heard.items) }, slots[1], heard.day, heard.said, isQuestion = true))
+        shootVoice("voice-question", VoiceState.Checking(MealDraft(app).apply { add(heard.items) }, slots[1], heard.day, heard.said, onlyAsksWhatIsInIt = true))
     }
 
     @Test
@@ -576,7 +576,7 @@ class ScreenshotTest {
     fun voiceTookBack() = shootVoice("voice-took-back", VoiceState.TookBack(LoggedChange(Change.Water(568, today), BodyDay(), 512.0) {}))
 
     @Test
-    fun voiceNoFood() = shootVoice("voice-nothing", VoiceState.NoFood("what is the weather like"))
+    fun voiceNoFood() = shootVoice("voice-nothing", VoiceState.NotUnderstood("what is the weather like"))
 
     @Test
     fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
@@ -598,8 +598,8 @@ class ScreenshotTest {
     @Test
     fun recipe() {
         val raw = listOf("beef mince, lean" to 500.0, "chopped tomatoes" to 800.0, "onions" to 150.0, "red pepper" to 100.0).map { (name, grams) -> found(name, grams, StateKind.Uncooked) }
-        val items = raw.dropLast(1) + found("kidney beans", 240.0) + raw.last().copy(isGuess = true) + ReadItem.Unknown(SaidFood("chipotle paste"))
-        shoot("recipe") { RecipeContent(RecipeState("Chilli con carne", "4", listOf("salt", "boiling water", "parsley"), 312.0, ready = true), ReadMeal(items), RecipeActions()) }
+        val items = raw.dropLast(1) + found("kidney beans", 240.0) + raw.last().copy(isAmountGuessed = true) + ReadItem.Unknown(SaidFood("chipotle paste"))
+        shoot("recipe") { RecipeContent(RecipeState("Chilli con carne", "4", listOf("salt", "boiling water", "parsley"), 312.0, areIngredientsRead = true), ReadMeal(items), RecipeActions()) }
     }
 
     @Test

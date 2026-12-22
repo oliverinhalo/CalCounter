@@ -8,7 +8,7 @@ import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import java.time.LocalDate
 
-/** Energy logged without a food, for a meal out where the calories are all that's known. */
+/** For a meal out where the calories are all that's known. */
 object QuickCalories {
     private const val PREFIX = "quick:"
     private const val MEASURE = "quick"
@@ -28,7 +28,7 @@ object QuickCalories {
 
 val DiaryEntryEntity.isQuick: Boolean get() = QuickCalories.isQuick(foodKey)
 
-/** The same in another amount, along with everything it was cooked in. Quick calories have no amount, only energy. */
+/** Includes everything it was cooked in. Quick calories have no amount, only energy. */
 fun DiaryEntryEntity.scaled(factor: Double): DiaryEntryEntity {
     fun NutrientColumns.scaled() = (toDomain() * factor).toColumns()
     return copy(

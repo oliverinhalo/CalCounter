@@ -56,18 +56,12 @@ fun pictureOf(food: Food): FoodPicture = remember(food.name, food.category) { Fo
 @Composable
 fun pictureOf(name: String): FoodPicture = remember(name) { FoodPicture.of(name) }
 
-/** The state a weight refers to, such as "Raw" or "Grilled". */
 data class Tag(val label: String, val kind: StateKind)
 
 /**
- * A food in any list: what it is, how much, and its energy.
+ * The minimal view puts it all on one line, but never leaves out which state a weight means.
  *
- * The full view gives it a plate and two lines. The minimal view puts it all on one line, with the state written out next to
- * the weight, because which state a weight means is never left out.
- *
- * @param chosen whether it is ticked, while several foods are being selected.
- * @param note a further line, such as what it was cooked with.
- * @param end buttons after the energy; they bring their own margin.
+ * @param chosen null unless several foods are being selected.
  */
 @Composable
 fun FoodLine(
@@ -110,7 +104,7 @@ fun FoodLine(
     }
 }
 
-/** Both on one line. A long name is cut short before the weight is, but never to less than half of the line. */
+/** A long name is cut short before the weight is, but never to less than half of the line. */
 @Composable
 internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
     {
@@ -131,7 +125,6 @@ internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = L
     }
 }
 
-/** Just the number where the unit is said once at the top. */
 @Composable
 private fun Energy(kcal: Double, showUnit: Boolean) {
     val unit = LocalEnergyUnit.current
@@ -148,7 +141,6 @@ private fun Energy(kcal: Double, showUnit: Boolean) {
     )
 }
 
-/** Logs with one tap, and shows a tick for a moment so it's clear that it worked. */
 @Composable
 fun LogButton(description: String, onLog: () -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -170,5 +162,4 @@ fun LogButton(description: String, onLog: () -> Unit) {
 
 fun DiaryEntryEntity.tags(): List<Tag> = listOfNotNull(stateLabel?.takeIf { stateKind != StateKind.AsEaten }?.let { Tag(it, stateKind) })
 
-/** The state is worth showing beside a portion's weight unless nobody could confuse it. */
 fun Portion.tags(): List<Tag> = listOfNotNull(state.label?.takeIf { state.kind != StateKind.AsEaten }?.let { Tag(it, state.kind) })

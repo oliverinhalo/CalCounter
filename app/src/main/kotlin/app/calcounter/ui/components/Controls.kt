@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import app.calcounter.R
 import app.calcounter.ui.theme.LocalLook
 
-/** Shrinks slightly while pressed. A spring, so letting go early turns it round smoothly. */
+/** A spring, so that letting go early turns it round smoothly. */
 @Composable
 fun Modifier.pressScale(interaction: MutableInteractionSource): Modifier {
     val pressed by interaction.collectIsPressedAsState()
@@ -77,7 +77,6 @@ fun IconAction(@DrawableRes id: Int, description: String, onClick: () -> Unit, m
     ) { AppIcon(id, null, tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f)) }
 }
 
-/** The one thing a screen is for: glazed cobalt with a highlight along its top edge. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null) {
     val interaction = remember { MutableInteractionSource() }
@@ -97,7 +96,6 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     )
 }
 
-/** Next to a [PrimaryButton], give it the height of one with [asTallAsPrimary]. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null) {
     val interaction = remember { MutableInteractionSource() }
@@ -125,7 +123,6 @@ private fun ButtonRow(text: String, icon: Int?, ink: Color, modifier: Modifier) 
     }
 }
 
-/** An action written out, without a surface of its own. */
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colour: Color = MaterialTheme.colorScheme.primary) {
     Box(
@@ -134,7 +131,6 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = colour.copy(alpha = if (enabled) 1f else 0.4f), textAlign = TextAlign.Center) }
 }
 
-/** Two or three options side by side, with a tile that slides to the chosen one. */
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPanel: Boolean = false, onSelect: (Int) -> Unit) {
     val colours = MaterialTheme.colorScheme
@@ -160,12 +156,10 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
     }
 }
 
-/** One of several options, with an optional [detail] such as its weight. */
 @Composable
 fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, detail: String? = null) =
     Chip(text, selected, Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick), detail)
 
-/** An option that can be on together with others. */
 @Composable
 fun ToggleChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Chip(text, on, Modifier.toggleable(on, role = Role.Checkbox, onValueChange = onChange))
 
@@ -185,7 +179,6 @@ private fun Chip(text: String, selected: Boolean, action: Modifier, detail: Stri
     }
 }
 
-/** Only the picture of a tick box; the row around it is what gets tapped. */
 @Composable
 fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
     val colours = MaterialTheme.colorScheme
@@ -195,7 +188,6 @@ fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Only the picture of a switch; the row around it is what gets tapped. */
 @Composable
 fun SwitchMark(on: Boolean) {
     val colours = MaterialTheme.colorScheme
@@ -211,7 +203,6 @@ fun SwitchMark(on: Boolean) {
     )
 }
 
-/** A slider whose value belongs to the caller. */
 @Composable
 fun ValueSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier, steps: Int = 0) {
     val colours = MaterialTheme.colorScheme

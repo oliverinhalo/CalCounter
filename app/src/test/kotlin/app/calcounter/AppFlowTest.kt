@@ -495,7 +495,7 @@ class AppFlowTest : AppTest() {
             }
             see("40 min")
             val day = runBlocking { app.body.observeDay(LocalDate.now()).first() }
-            assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.weight?.kg, day.exercise.size))
+            assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.latestWeight?.kg, day.exercise.size))
             assertEquals(Exercise.Running.extraKcal(40.0, 80.0), day.exerciseKcal, 1.0)
 
             // Counting it is asked for where it is logged.

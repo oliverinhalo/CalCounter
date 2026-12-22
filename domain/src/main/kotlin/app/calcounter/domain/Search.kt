@@ -1,8 +1,9 @@
 package app.calcounter.domain
 
 import java.text.Normalizer
+import kotlin.math.abs
+import kotlin.math.ln
 
-/** Text handling shared by the index query, the ranking and spelling correction. */
 object SearchText {
     private val marks = Regex("\\p{Mn}+")
     private val separators = Regex("[^a-z0-9%]+")
@@ -11,40 +12,31 @@ object SearchText {
         Normalizer.normalize(text.lowercase().replace("'", "").replace("’", ""), Normalizer.Form.NFD)
             .replace(marks, "").replace("&", " and ").split(separators).filter { it.isNotEmpty() }
 
-    /** Words that carry no meaning for matching, so "chicken with rice" isn't limited to names containing "with". */
-    private val filler = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for")
+    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for")
 
     fun queryWords(query: String): List<String> {
         val all = words(query)
-        return all.filterNot { it in filler }.ifEmpty { all }
+        return all.filterNot { it in wordsWithoutMeaning }.ifEmpty { all }
     }
 }
 
-/** The fields ranking needs, independent of where a food is stored. */
 data class SearchCandidate(
     val name: String,
     val brand: String?,
-    /** 0..1: how likely anyone is to mean this food. Everyday staples and the user's own foods are 1. */
-    val prior: Double,
-    /** How many times the user has logged it. */
+    val likelihood: Double,
     val timesUsed: Int = 0,
-    /** Its place among the foods that the search is everyday language for, see [CommonNames]. */
-    val commonPlace: Int? = null,
+    val placeInCommonNames: Int? = null,
 ) {
-    val isEveryday: Boolean get() = prior >= 1.0
+    val isEveryday: Boolean get() = likelihood >= 1.0
 }
 
 object FoodRanker {
     /**
-     * Scores a candidate; higher is better.
-     *
-     * An exact name always beats a partial one, regardless of popularity. That is deliberate: typing a product's full
-     * name and not finding it at the top is the failure this app exists to avoid. A plain word such as "milk" asks for
-     * the food itself, so an everyday staple that covers the whole query counts as exact too; adding a brand rules the
-     * staples out.
+     * An exact name beats a partial one however popular that is: typing a product's full name and not finding it on top is
+     * what this app exists to avoid. An everyday food that covers the whole query, such as "milk", counts as exact too.
      */
     fun score(queryWords: List<String>, candidate: SearchCandidate): Double {
-        if (queryWords.isEmpty()) return candidate.prior
+        if (queryWords.isEmpty()) return candidate.likelihood
         val name = SearchText.words(candidate.name)
         val brand = SearchText.words(candidate.brand.orEmpty())
         val all = name + brand
@@ -76,39 +68,35 @@ object FoodRanker {
             else -> 0.0
         }
         val wantsBrand = if (brand.isNotEmpty() && query.containsAll(brand.map(Synonyms::canonical))) 1.0 else 0.0
-        // The last word before a comma says what a food is: "semi-skimmed milk" is milk, "milk chocolate" isn't.
-        val kind = SearchText.words(candidate.name.substringBefore(',').substringBefore(" with ")).lastOrNull()?.let(Synonyms::canonical)
+        val kind = kindOf(candidate.name.substringBefore(" with "))
         val isKind = if (candidate.isEveryday && kind != null && query.any { kind.startsWith(it) }) 0.9 else 0.0
-        // The share of the food's own name that was asked for: "Banana" beats "Banana wafer" for "banana".
         val significant = name.filterNot { it.length <= 1 }
-        val focus = if (significant.isEmpty()) 0.0 else significant.count { Synonyms.canonical(it) in query }.toDouble() / significant.size
+        val shareOfNameAskedFor = if (significant.isEmpty()) 0.0 else significant.count { Synonyms.canonical(it) in query }.toDouble() / significant.size
         val startsRight = if (name.firstOrNull()?.startsWith(queryWords.first()) == true) 0.4 else 0.0
         val habit = 0.9 * (1 - 1.0 / (1 + candidate.timesUsed))
-        // What everyone means by a plain word comes before foods that merely contain it, in the order of [CommonNames].
-        val names = candidate.commonPlace?.let { COMMON - 0.3 * it } ?: (4 * coverage + exact + isKind + wantsBrand + 1.4 * focus + startsRight)
-        return names + 1.8 * candidate.prior + habit
+        val nameScore = candidate.placeInCommonNames?.let { ABOVE_ANY_NAME_SCORE - 0.3 * it } ?: (4 * coverage + exact + isKind + wantsBrand + 1.4 * shareOfNameAskedFor + startsRight)
+        return nameScore + 1.8 * candidate.likelihood + habit
     }
 
-    /** Whether a food's name has every word in [query]. */
-    fun covers(query: List<String>, name: String): Boolean {
+    fun hasEveryWord(query: List<String>, name: String): Boolean {
         val words = SearchText.words(name).map(Synonyms::canonical)
-        return query.all { word -> Synonyms.canonical(word).let { wanted -> words.any { it == wanted || wanted.length >= TELLING_LENGTH && it.startsWith(wanted) } } }
+        return query.all { word -> Synonyms.canonical(word).let { wanted -> words.any { it == wanted || wanted.length >= SHORTEST_TELLING_BEGINNING && it.startsWith(wanted) } } }
     }
 
-    /** Whether the last word of [query] is what the food is: a "bacon sandwich" is a sandwich, "egg noodles" aren't eggs. */
     fun isThatKind(query: List<String>, name: String): Boolean {
-        val kind = SearchText.words(name.substringBefore(',').substringBefore(" with ").substringBefore(" and ")).lastOrNull() ?: return false
-        return Synonyms.canonical(query.last()) == Synonyms.canonical(kind)
+        val kind = kindOf(name.substringBefore(" with ").substringBefore(" and ")) ?: return false
+        return Synonyms.canonical(query.last()) == kind
     }
+
+    /** "Semi-skimmed milk" is milk, and "milk chocolate, plain" is chocolate. */
+    private fun kindOf(name: String): String? = SearchText.words(name.substringBefore(',')).lastOrNull()?.let(Synonyms::canonical)
 
     private val endInIes = setOf("cookies", "brownies", "smoothies", "toasties", "veggies", "calories", "sarnies")
     private val endInS = setOf("asparagus", "couscous", "hummus", "houmous", "molasses", "swiss", "haggis")
 
-    /** Fewer letters begin too many words to say which one is meant. */
-    const val TELLING_LENGTH = 4
+    const val SHORTEST_TELLING_BEGINNING = 4
 
-    /** Above anything a name alone can score. */
-    private const val COMMON = 13.0
+    private const val ABOVE_ANY_NAME_SCORE = 13.0
 
     private val irregular = mapOf("chillies" to "chilli", "chilies" to "chili", "loaves" to "loaf", "halves" to "half", "leaves" to "leaf")
 
@@ -122,11 +110,10 @@ object FoodRanker {
     }
 }
 
-/** Suggests the closest known word for a misspelt one. */
 class SpellingCorrector(private val vocabulary: List<Pair<String, Int>>) {
     private val uses by lazy { vocabulary.toMap() }
 
-    /** Product databases contain misspellings too. A rare word one slip away from a very common one is probably another. */
+    /** Product databases contain misspellings too, and those are rare words close to a very common one. */
     fun correctRare(word: String): String? {
         val known = uses[word] ?: return null
         if (known > RARE) return null
@@ -146,11 +133,12 @@ class SpellingCorrector(private val vocabulary: List<Pair<String, Int>>) {
         var best: String? = null
         var bestScore = Double.MAX_VALUE
         for ((candidate, uses) in vocabulary) {
-            if (uses < minUses || kotlin.math.abs(candidate.length - word.length) > limit) continue
+            if (uses < minUses || abs(candidate.length - word.length) > limit) continue
             val distance = distance(word, candidate, limit)
             if (distance > limit) continue
-            // First letters are rarely wrong; common words are likelier targets.
-            val score = distance + (if (candidate[0] != word[0]) 0.8 else 0.0) - 0.06 * kotlin.math.ln(uses.toDouble() + 1)
+            val otherFirstLetter = if (candidate[0] != word[0]) 0.8 else 0.0
+            val commonness = 0.06 * ln(uses.toDouble() + 1)
+            val score = distance + otherFirstLetter - commonness
             if (score < bestScore) {
                 bestScore = score
                 best = candidate

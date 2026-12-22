@@ -29,12 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/**
- * Estimates with Claude, using the user's own API key.
- *
- * This is one request, so it goes over the app's existing HTTP client: the official Java SDK would add several
- * megabytes of reflection-based code to an app whose main feature is starting instantly.
- */
+/** Uses the app's HTTP client for its one request, because the official SDK would add several megabytes and slow down the start. */
 class ClaudeEstimator(
     client: OkHttpClient,
     private val apiKey: () -> String?,
@@ -54,8 +49,8 @@ class ClaudeEstimator(
             .build()
         return try {
             readReply(send(call))
-        } catch (_: SchemaMissedException) {
-            // The model broke off because its answer didn't fit the schema; asking again usually works.
+        } catch (_: AnswerBrokeOffException) {
+            // Asking again usually works.
             readReply(send(call))
         }
     }
@@ -71,10 +66,10 @@ class ClaudeEstimator(
         throw EstimateException("Couldn't reach Claude. Check your connection and try again.", e)
     }
 
-    private class SchemaMissedException : EstimateException(UNREADABLE)
+    private class AnswerBrokeOffException : EstimateException(UNREADABLE)
 
     private fun encode(photo: Bitmap): String {
-        val jpeg = ByteArrayOutputStream().also { photo.scaledTo(MAX_SIDE).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        val jpeg = ByteArrayOutputStream().also { photo.scaledDownTo(MAX_SIDE).compress(Bitmap.CompressFormat.JPEG, 88, it) }
         return Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
     }
 
@@ -93,7 +88,7 @@ class ClaudeEstimator(
         internal fun requestBody(model: String, prompt: String, jpegBase64: String): JsonObject = buildJsonObject {
             put("model", model)
             put("max_tokens", 16000)
-            // If the model's safety checks stop a harmless food photo, the API retries it on another model by itself.
+            // Another model answers when safety checks stop a harmless food photo.
             if (model != ClaudeModel.Haiku.id) put("fallbacks", "default")
             putJsonObject("output_config") {
                 put("effort", "medium")
@@ -151,7 +146,7 @@ class ClaudeEstimator(
             val message = Json.parseToJsonElement(reply).jsonObject
             when (message["stop_reason"]?.jsonPrimitive?.contentOrNull) {
                 "end_turn" -> Unit
-                "schema_enforcement_failed" -> throw SchemaMissedException()
+                "schema_enforcement_failed" -> throw AnswerBrokeOffException()
                 "refusal" -> throw EstimateException("Claude declined to look at this photo.")
                 else -> throw EstimateException("Claude's answer was cut short. Try again.")
             }

@@ -39,7 +39,6 @@ private val ViewStyle.description
         ViewStyle.Minimal -> "One plain line for each food, and nothing else."
     }
 
-/** The two ways the app can look, each with a small drawing of the diary in it. */
 @Composable
 fun ViewChoice(chosen: ViewStyle, onChange: (ViewStyle) -> Unit) =
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(10.dp)) {

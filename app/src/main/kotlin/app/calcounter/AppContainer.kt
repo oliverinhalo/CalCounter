@@ -34,13 +34,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
-/** Creates and holds the app's single instances. Built by hand: there are few of them and it keeps start-up fast. */
+/** Built by hand: there are few instances, and it keeps the start fast. */
 class AppContainer(
     val context: Context,
     val database: DiaryDatabase = DiaryDatabase.create(context),
     val catalog: FoodCatalog = FoodCatalog.fromAssets(context, BuildConfig.VERSION_CODE),
 ) {
-    /** For work that has to finish even if the screen that started it closes. */
+    /** For work that has to finish even when the screen that started it closes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val http by lazy {
@@ -61,7 +61,7 @@ class AppContainer(
     val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }
     val diary = DiaryRepository(database, healthSync, onChanged = {
         TodayWidget.refresh(context)
-        reminders.onDiaryChanged()
+        reminders.removeThoseAboutLoggedMeals()
     })
     val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
     val oneTapMeals by lazy { OneTapMeals(this, onExpired = { TodayWidget.refresh(context) }) }
@@ -72,6 +72,6 @@ class AppContainer(
 
     suspend fun photoEstimator(): PhotoEstimator = when (settings.current().photoEngine) {
         PhotoEngine.OnDevice -> OnDeviceEstimator()
-        PhotoEngine.Claude -> ClaudeEstimator(http, secrets::claudeKey) { settings.current().claudeModel.id }
+        PhotoEngine.Claude -> ClaudeEstimator(http, secrets::claudeKeyOrNull) { settings.current().claudeModel.id }
     }
 }

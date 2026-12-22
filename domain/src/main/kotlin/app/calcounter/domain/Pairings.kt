@@ -3,22 +3,13 @@ package app.calcounter.domain
 import kotlin.math.max
 import kotlin.math.pow
 
-/** A food as part of a meal. */
 data class PlateItem(val key: String, val name: String)
 
-/** One meal from the diary. [slot] tells breakfast from dinner. */
-data class PastMeal(val day: Long, val slot: Long, val items: List<PlateItem>)
+data class PastMeal(val day: Long, val mealId: Long, val items: List<PlateItem>)
 
-/** How often a suggestion was on screen when something else was added, and how often it was taken. */
-data class SuggestionRecord(val shown: Int, val taken: Int)
+data class SuggestionRecord(val timesShown: Int, val timesTaken: Int)
 
-/**
- * A food likely to be added next.
- *
- * @property score the estimated chance, from 0 to 1.
- * @property timesTogether meals in the recent diary that had it with something on the plate.
- */
-data class Prediction(val key: String, val score: Double, val timesTogether: Int)
+data class Prediction(val key: String, val chance: Double, val timesTogether: Int)
 
 /**
  * Predicts what goes with the food already in a meal.
@@ -32,81 +23,73 @@ data class Prediction(val key: String, val score: Double, val timesTogether: Int
 object Pairings {
     private const val HALF_LIFE_DAYS = 45.0
 
-    /** The starting guess weighs as much as this many meals. */
-    private const val PRIOR_MEALS = 4.0
-    private const val SIMILAR_WEIGHT = 0.5
-    private const val EARLIER_ITEM_WEIGHT = 0.6
+    private const val MEALS_THE_STARTING_GUESS_IS_WORTH = 4.0
+    private const val WEIGHT_OF_A_SIMILAR_FOOD = 0.5
+    private const val WEIGHT_OF_EARLIER_ITEMS = 0.6
 
-    /** How far simply being a regular part of this meal counts for a food with no known link to the plate. */
-    private const val HABIT_WEIGHT = 0.5
-    private const val MIN_SCORE = 0.12
+    private const val WEIGHT_OF_HABIT_ALONE = 0.5
+    private const val LEAST_CHANCE = 0.12
 
-    /** Pairs seen this often are real, even when the foods are of the same kind, such as two sorts of vegetable. */
-    private const val PROVEN = 0.5
+    private const val ENOUGH_MEALS_FOR_TWO_OF_A_KIND = 0.5
 
-    private const val PATIENCE = 3.0
+    private const val FREE_PASSES = 3.0
     private const val LEAST_TRUST = 0.25
 
-    /**
-     * @param plate what is already there, oldest first, including sauces and fats added while cooking.
-     * @param feedback how earlier suggestions fared after the last food on the plate, by candidate key.
-     */
+    /** @param feedback how earlier suggestions fared after the last food on the plate, by the suggested food's key. */
     fun predict(
-        plate: List<PlateItem>, slot: Long, today: Long, history: List<PastMeal>,
+        plateOldestFirst: List<PlateItem>, mealId: Long, today: Long, history: List<PastMeal>,
         feedback: Map<String, SuggestionRecord> = emptyMap(), limit: Int = 4,
     ): List<Prediction> {
-        if (plate.isEmpty()) return emptyList()
+        val plate = plateOldestFirst.distinctBy { it.key }
+        val lastAdded = plateOldestFirst.lastOrNull() ?: return emptyList()
         val past = history.map { Weighed(it, 0.5.pow(max(0L, today - it.day) / HALF_LIFE_DAYS)) }
         val onPlate = plate.map { it.key }.toSet()
         val groupsOnPlate = plate.mapNotNull { FoodGroup.of(it.name) }.toSet()
 
-        val habit = habits(past, slot)
-        // Newest name wins, so a renamed food is still recognised.
-        val names = history.sortedBy { it.day }.flatMap { it.items }.associate { it.key to it.name }
+        val habit = habits(past, mealId)
+        val newestNames = history.sortedBy { it.day }.flatMap { it.items }.associate { it.key to it.name }
         val sides = groupsOnPlate.flatMap { it.sides.keys }.associate { FoodGroup.key(it) to it.replace('-', ' ') }
-        val candidates = (sides + names).filterKeys { it !in onPlate }
+        val candidates = (sides + newestNames).filterKeys { it !in onPlate }
 
-        val links = plate.distinctBy { it.key }.map { item ->
-            Link(item, past, weight = if (item.key == plate.last().key) 1.0 else EARLIER_ITEM_WEIGHT)
+        val links = plate.map { item ->
+            Link(item, past, weight = if (item.key == lastAdded.key) 1.0 else WEIGHT_OF_EARLIER_ITEMS)
         }
         return candidates.mapNotNull { (key, name) ->
             val group = FoodGroup.of(name)
-            // A second food of a kind already on the plate needs proof that the two are eaten together.
-            if (links.any { it.group != null && it.group == group && it.together(key) < PROVEN }) return@mapNotNull null
-            val trust = feedback[key]?.let { ((it.taken + PATIENCE) / (it.shown + PATIENCE)).coerceIn(LEAST_TRUST, 1.0) } ?: 1.0
-            val miss = links.fold(1.0) { product, link ->
-                val guess = max(link.group?.likelihoodOf(key, group) ?: 0.0, HABIT_WEIGHT * (habit[key] ?: 0.0))
+            val isSecondOfItsKind = links.any { it.group != null && it.group == group && it.together(key) < ENOUGH_MEALS_FOR_TWO_OF_A_KIND }
+            if (isSecondOfItsKind) return@mapNotNull null
+            val trust = feedback[key]?.let { ((it.timesTaken + FREE_PASSES) / (it.timesShown + FREE_PASSES)).coerceIn(LEAST_TRUST, 1.0) } ?: 1.0
+            val chanceOfNone = links.fold(1.0) { product, link ->
+                val guess = max(link.group?.likelihoodOf(key, group) ?: 0.0, WEIGHT_OF_HABIT_ALONE * (habit[key] ?: 0.0))
                 product * (1 - link.weight * link.probability(key, guess * trust))
             }
-            Candidate(Prediction(key, 1 - miss, links.maxOf { it.mealsWith(key) }), group)
+            Candidate(Prediction(key, 1 - chanceOfNone, links.maxOf { it.mealsWith(key) }), group)
         }
-            .filter { it.prediction.score >= MIN_SCORE }
-            .sortedWith(compareByDescending<Candidate> { it.prediction.score }.thenByDescending { it.prediction.timesTogether }.thenBy { it.prediction.key })
-            // One sort of chips is enough; the likeliest is usually the user's own brand.
-            .distinctBy { it.group ?: it.prediction.key }
+            .filter { it.prediction.chance >= LEAST_CHANCE }
+            .sortedWith(compareByDescending<Candidate> { it.prediction.chance }.thenByDescending { it.prediction.timesTogether }.thenBy { it.prediction.key })
+            .likeliestOfEachKind()
             .take(limit)
             .map { it.prediction }
     }
 
     private class Candidate(val prediction: Prediction, val group: FoodGroup?)
 
+    private fun List<Candidate>.likeliestOfEachKind() = distinctBy { it.group ?: it.prediction.key }
+
     private class Weighed(meal: PastMeal, val weight: Double) {
-        val slot = meal.slot
+        val mealId = meal.mealId
         val keys: List<String> = meal.items.map { it.key }.distinct()
         private val groups = keys.map { key -> FoodGroup.of(meal.items.first { it.key == key }.name) }
 
-        /** The foods of one kind. Most meals have none, which costs nothing. */
         fun ofKind(group: FoodGroup): List<String> = if (group in groups) keys.filterIndexed { i, _ -> groups[i] == group } else emptyList()
     }
 
-    /** The share of recent meals of this kind that had each food. */
-    private fun habits(past: List<Weighed>, slot: Long): Map<String, Double> {
-        val sameSlot = past.filter { it.slot == slot }
-        val total = sameSlot.sumOf { it.weight } + PRIOR_MEALS
-        return buildMap { sameSlot.forEach { meal -> meal.keys.forEach { merge(it, meal.weight / total, Double::plus) } } }
+    private fun habits(past: List<Weighed>, mealId: Long): Map<String, Double> {
+        val sameMeal = past.filter { it.mealId == mealId }
+        val total = sameMeal.sumOf { it.weight } + MEALS_THE_STARTING_GUESS_IS_WORTH
+        return buildMap { sameMeal.forEach { meal -> meal.keys.forEach { merge(it, meal.weight / total, Double::plus) } } }
     }
 
-    /** What the diary says about the company one food keeps. */
     private class Link(item: PlateItem, past: List<Weighed>, val weight: Double) {
         val group = FoodGroup.of(item.name)
         private var meals = 0.0
@@ -118,11 +101,11 @@ object Pairings {
                 val same = item.key in meal.keys
                 val similar = if (same || group == null) emptyList() else meal.ofKind(group)
                 if (!same && similar.isEmpty()) return@forEach
-                val share = if (same) meal.weight else meal.weight * SIMILAR_WEIGHT
+                val share = if (same) meal.weight else meal.weight * WEIGHT_OF_A_SIMILAR_FOOD
                 meals += share
                 meal.keys.forEach { key ->
-                    // A food doesn't keep itself company: nuggets standing in for breaded chicken say nothing about nuggets.
-                    if (similar.singleOrNull() == key) return@forEach
+                    val isItsOnlyStandIn = similar.singleOrNull() == key
+                    if (isItsOnlyStandIn) return@forEach
                     with.merge(key, share, Double::plus)
                     if (same) count.merge(key, 1, Int::plus)
                 }
@@ -131,7 +114,7 @@ object Pairings {
 
         fun together(key: String) = with[key] ?: 0.0
         fun mealsWith(key: String) = count[key] ?: 0
-        fun probability(key: String, guess: Double) = (together(key) + PRIOR_MEALS * guess) / (meals + PRIOR_MEALS)
+        fun probability(key: String, guess: Double) = (together(key) + MEALS_THE_STARTING_GUESS_IS_WORTH * guess) / (meals + MEALS_THE_STARTING_GUESS_IS_WORTH)
     }
 }
 
@@ -252,7 +235,8 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     MeatFree("tofu|tempeh|quorn|seitan", sides = mapOf("white-rice-basmati" to .35, "egg-noodles" to .25, "broccoli" to .25, "soy-sauce" to .28, "red-pepper" to .22)),
     HotDrink("tea|coffee|latte|cappuccino|flat white|americano", except = "cakes?|bread|ice cream", sides = mapOf("digestive-biscuits" to .24, "white-sugar" to .16, "banana" to .12)),
     Cheese("cheddar|edam|gouda|red leicester|cheese", except = "cake|sauce|pizza|cream|soft|cottage|macaroni|parmesan", sides = mapOf("white-bread-sliced" to .32, "ham" to .22, "butter" to .2, "apple" to .15, "tomatoes" to .14)),
-    // Without sides of their own: these only stop two of a kind being suggested together.
+
+    // These have no sides, and only keep two of a kind from being suggested together.
     Milk("milk", except = "chocolate|shake|tea|coffee|powder"),
     Butter("butter|spreadable|margarine", except = "peanut|almond|nut|beans?|squash|chicken"),
     Mayonnaise("mayo|mayonnaise|salad cream"),
@@ -266,7 +250,6 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
         buildMap { sides.forEach { (slug, chance) -> of(slug.replace('-', ' '))?.let { merge(it, chance, ::maxOf) } } }
     }
 
-    /** The best guess for a candidate, whether it is the usual staple or another food of the same kind. */
     internal fun likelihoodOf(key: String, group: FoodGroup?): Double = sides[key.removePrefix(PREFIX)] ?: sidesByKind[group] ?: 0.0
 
     companion object {
@@ -276,7 +259,6 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
         fun key(slug: String) = PREFIX + slug
 
         fun of(name: String): FoodGroup? = synchronized(known) {
-            // Not getOrPut, which would work out a food without a group again each time.
             if (name !in known) known[name] = match(name.lowercase())
             known[name]
         }
@@ -286,10 +268,8 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     }
 }
 
-/** What one person usually has, for foods that have no obvious piece to count. */
 object TypicalServings {
-    /** Weight, and the state it is for when the food has one. */
-    data class Serving(val grams: Double, val state: String? = null)
+    data class Serving(val grams: Double, val stateLabel: String? = null)
 
     private val servings = mapOf(
         "oven-chips" to Serving(150.0), "potato-wedges" to Serving(150.0), "white-rice-basmati" to Serving(180.0, "Boiled"),
@@ -312,16 +292,14 @@ object TypicalServings {
         "almonds" to Serving(25.0), "cashew-nuts" to Serving(25.0), "walnuts" to Serving(25.0), "mixed-nuts" to Serving(25.0), "peanuts-roasted-and-salted" to Serving(25.0), "peanuts-plain" to Serving(25.0),
     )
 
-    /** Dishes that nobody eats 100 g of. Most in the food table, and products without a serving size, say nothing about portions. */
-    private val dishes = mapOf(
+    private val gramsOfWholeDishes = mapOf(
         Regex("\\b(curry|casserole|stew|stir[- ]?fry)$", RegexOption.IGNORE_CASE) to 300.0,
         Regex("\\b(wrap|burrito|sandwich|baguette|panini)$", RegexOption.IGNORE_CASE) to 200.0,
     )
 
     val keys: Set<String> get() = servings.keys.map(FoodGroup::key).toSet()
 
-    /** Grams of a normal plate of [food], if it's a dish. */
-    fun plateful(food: Food): Double? = dishes.entries.firstOrNull { (name) -> name.containsMatchIn(food.name.substringBefore(',')) }?.value
+    fun plateful(food: Food): Double? = gramsOfWholeDishes.entries.firstOrNull { (name) -> name.containsMatchIn(food.name.substringBefore(',')) }?.value
 
     fun of(key: String): Serving? = if (key.startsWith("cofid:")) servings[key.removePrefix("cofid:")] else null
 }

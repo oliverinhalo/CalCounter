@@ -1,12 +1,8 @@
 package app.calcounter.domain
 
 /**
- * Works out whether a packaged food is sold uncooked and, if so, adds a cooked state.
- *
- * Packets of pasta, rice and raw meat print values for the food as sold. People often weigh it after cooking, which
- * is the biggest single source of error in calorie tracking. The yields are typical values derived from the water and
- * protein content of the raw and cooked rows in the UK composition tables, and the added state is marked
- * [Provenance.Converted].
+ * Adds a cooked state to food that is sold uncooked, because packets print values for the food as sold and people often
+ * weigh it after cooking. The yields follow from the water and protein in the raw and cooked rows of the UK food tables.
  */
 object CookingRules {
     private class Rule(

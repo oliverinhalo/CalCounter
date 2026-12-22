@@ -46,12 +46,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 class FoodEditorViewModel(private val app: AppContainer, private val saved: SavedStateHandle, initial: FoodDraft, foodKey: String?) : ViewModel() {
-    /** Mirrored into saved state so a half-typed label survives the app being closed in the background. */
+    /** Mirrored into saved state, so that a half-typed label survives the app being closed in the background. */
     var draft: FoodDraft by mutableStateOf(saved.get<String>(DRAFT)?.let { Json.decodeFromString(it) } ?: initial)
         private set
 
-    /** Set once saving or deleting starts, so a second tap does nothing. */
-    private var closing = false
+    /** Makes a second tap do nothing. */
+    private var isClosing = false
 
     init {
         if (foodKey != null && !saved.contains(DRAFT)) viewModelScope.launch {
@@ -66,8 +66,8 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
 
     fun save(then: (String) -> Unit) {
         val food = draft.toFood() ?: return
-        if (closing) return
-        closing = true
+        if (isClosing) return
+        isClosing = true
         viewModelScope.launch {
             app.foods.save(food)
             then(food.key)
@@ -75,8 +75,8 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     }
 
     fun delete(key: String, then: () -> Unit) {
-        if (closing) return
-        closing = true
+        if (isClosing) return
+        isClosing = true
         viewModelScope.launch {
             val food = app.foods.get(key)
             app.foods.deleteOwn(key)
@@ -163,7 +163,7 @@ private fun NutritionFields(draft: FoodDraft, onChange: (FoodDraft) -> Unit) {
 private fun SaveFood(draft: FoodDraft, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
         val started = draft.kcal.isNotEmpty() || draft.name.isNotEmpty()
-        (draft.problem?.takeIf { started } ?: draft.warning)?.let { message ->
+        (draft.firstProblem?.takeIf { started } ?: draft.warning)?.let { message ->
             Row(
                 Modifier.padding(horizontal = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
@@ -172,11 +172,10 @@ private fun SaveFood(draft: FoodDraft, onSave: () -> Unit) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        PrimaryButton("Save food", onSave, Modifier.fillMaxWidth(), enabled = draft.problem == null)
+        PrimaryButton("Save food", onSave, Modifier.fillMaxWidth(), enabled = draft.firstProblem == null)
     }
 }
 
-/** Shows the kJ equivalent under the box, so it can be checked against the pack. */
 @Composable
 private fun Energy(draft: FoodDraft, onChange: (FoodDraft) -> Unit) {
     val kcal = Amounts.parse(draft.kcal)

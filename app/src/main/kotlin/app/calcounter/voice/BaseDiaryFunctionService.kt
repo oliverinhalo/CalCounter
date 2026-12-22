@@ -74,7 +74,7 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
 
     private suspend fun reply(foods: String, isConfirmed: Boolean): FoodLogReply {
         val settings = app.settings.current()
-        suspend fun nothing(message: String) = FoodLogReply(false, message, 0.0, app.whatFits.left(LocalDate.now()))
+        suspend fun nothing(message: String) = FoodLogReply(false, message, 0.0, app.whatFits.kcalLeft(LocalDate.now()))
         return when (val heard = app.voiceLog.understand(listOf(foods))) {
             null -> nothing("CalCounter found no food in “$foods”.")
             is Heard -> logFood(heard, isConfirmed, settings)
@@ -82,29 +82,29 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
                 val change = heard.change
                 when {
                     change is Change.Workout && change.minutes == null -> nothing("Nothing is logged yet. How long was it?")
-                    heard.isSure || isConfirmed -> app.voiceLog.make(change).let { FoodLogReply(true, it.inWords(settings), (it as? LoggedWords)?.kcal ?: 0.0, it.left) }
-                    else -> nothing(listOfNotNull("Nothing is logged yet.", "CalCounter took it to be ${change.what(settings)}.", change.context(settings), "Is that right?").joinToString(" "))
+                    heard.isSafeUnasked || isConfirmed -> app.voiceLog.make(change).let { FoodLogReply(true, it.spoken(settings), (it as? LoggedFood)?.kcal ?: 0.0, it.kcalLeft) }
+                    else -> nothing(listOfNotNull("Nothing is logged yet.", "CalCounter took it to be ${change.asWords(settings)}.", change.worthKnowingFirst(settings), "Is that right?").joinToString(" "))
                 }
             }
-            is DaySoFar -> nothing(heard.inWords(settings))
+            is DaySoFar -> nothing(heard.spoken(settings))
             is NothingToRepeat -> nothing("${heard.title()}. ${heard.reason()}")
-            Understood.Undo -> nothing(undoLast())
-            Understood.Nothing -> nothing("Nothing was changed.")
+            Understood.UndoLast -> nothing(undoLast())
+            Understood.SaidByMistake -> nothing("Nothing was changed.")
         }
     }
 
     private suspend fun logFood(heard: Heard, isConfirmed: Boolean, settings: Settings): FoodLogReply {
         val unknown = heard.items.filterIsInstance<ReadItem.Unknown>().map { "“${it.said.name}”" }
-        if (!heard.isSure && (!isConfirmed || unknown.isNotEmpty())) {
-            val known = heard.items.mapNotNull { it.inWords(settings.energyUnit) }
+        if (!heard.isSafeUnasked && (!isConfirmed || unknown.isNotEmpty())) {
+            val known = heard.items.mapNotNull { it.asLine(settings.energyUnit) }
             val message = listOfNotNull(
                 "Nothing is logged yet.", "CalCounter took it to be ${known.inWords()}.".takeIf { known.isNotEmpty() }, "It didn't find ${unknown.inWords()}.".takeIf { unknown.isNotEmpty() },
                 if (unknown.isEmpty()) "Is that right?" else "Say it another way, or leave it out.",
             )
-            return FoodLogReply(false, message.joinToString(" "), heard.items.sumOf { it.kcal }, app.whatFits.left(heard.day))
+            return FoodLogReply(false, message.joinToString(" "), heard.items.sumOf { it.kcal }, app.whatFits.kcalLeft(heard.day))
         }
         val logged = app.voiceLog.log(heard.items, heard.meal, heard.day)
-        return FoodLogReply(true, logged.inWords(settings), logged.kcal, logged.left)
+        return FoodLogReply(true, logged.spoken(settings), logged.kcal, logged.kcalLeft)
     }
 
     /**
@@ -127,10 +127,10 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun logWeight(kilograms: Double): String {
-        val possible = WeightUnit.POSSIBLE_KG
+        val possible = WeightUnit.KG_OF_A_GROWN_PERSON
         require(kilograms in possible) { "The weight has to be between ${possible.start} and ${possible.endInclusive} kilograms" }
         val today = LocalDate.now()
-        return make(Change.Weight(kilograms, today, app.body.observeDay(today).first().weight))
+        return make(Change.Weight(kilograms, today, app.body.observeDay(today).first().latestWeight))
     }
 
     /**
@@ -144,12 +144,12 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
     suspend fun logExercise(exercise: String, minutes: Int): String {
         require(minutes in 1..MINUTES_PER_DAY) { "The time has to be between 1 and $MINUTES_PER_DAY minutes" }
         val today = LocalDate.now()
-        return make(Change.Workout(SaidWorkout.kind(exercise) ?: Exercise.Other, minutes, saidKcal = null, today, app.body.observeDay(today).first().weight?.kg))
+        return make(Change.Workout(SaidWorkout.kind(exercise) ?: Exercise.Other, minutes, saidKcal = null, today, app.body.observeDay(today).first().latestWeight?.kg))
     }
 
-    private suspend fun make(change: Change): String = withContext(Dispatchers.Default) { app.voiceLog.make(change).inWords(app.settings.current()) }
+    private suspend fun make(change: Change): String = withContext(Dispatchers.Default) { app.voiceLog.make(change).spoken(app.settings.current()) }
 
-    /** Tells the assistant what it got wrong. Not to be called inside withContext, where such an exception can get lost on its way out. */
+    /** Not to be called inside withContext, where the exception can get lost on its way out. */
     private inline fun require(isRight: Boolean, message: () -> String) {
         if (!isRight) throw AppFunctionInvalidArgumentException(message())
     }
@@ -171,7 +171,7 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
     suspend fun getToday(): DaySummary = withContext(Dispatchers.Default) {
         val today = LocalDate.now()
         val day = app.voiceLog.soFar(today)
-        DaySummary(day.left, day.eaten.kcal, day.eaten.protein, app.diary.observeDay(today).first().map { "${it.name}, ${it.amountText()}" })
+        DaySummary(day.kcalLeft, day.eaten.kcal, day.eaten.protein, app.diary.observeDay(today).first().map { "${it.name}, ${it.amountText()}" })
     }
 
     private companion object {

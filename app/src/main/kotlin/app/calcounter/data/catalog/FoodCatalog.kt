@@ -11,7 +11,6 @@ import app.calcounter.domain.FoodState
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Piece
 import app.calcounter.domain.Provenance
-import app.calcounter.domain.SearchText
 import app.calcounter.domain.SpellingCorrector
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.Synonyms
@@ -20,25 +19,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/**
- * A catalogue food together with its search prior.
- *
- * @property kindOf the key of the everyday food that this is just another brand or variety of, if it is.
- */
-data class CatalogHit(val food: Food, val prior: Double, val kindOf: String? = null)
+/** @property stapleKey the everyday food that this is just another brand or variety of, if it is. */
+data class CatalogHit(val food: Food, val likelihood: Double, val stapleKey: String? = null)
 
-/**
- * @property corrected the words that were really searched for, when the ones given look misspelt.
- * @property isPartial true when no food has every word, so these have only some of them.
- */
-data class CatalogSearch(val hits: List<CatalogHit>, val corrected: List<String>?, val isPartial: Boolean = false)
+/** @property corrected the words that were really searched for, when the ones given look misspelt. */
+data class CatalogSearch(val hits: List<CatalogHit>, val corrected: List<String>?, val hasOnlyNearMatches: Boolean = false)
 
-/**
- * The read-only food database shipped with the app: UK staples and products, searchable offline.
- *
- * All access goes through one connection on a single-threaded dispatcher. Queries take a few milliseconds, so
- * queueing is cheaper than managing a pool.
- */
+/** The foods shipped with the app. Queries take a few milliseconds, so one connection and a queue are cheaper than a pool. */
 class FoodCatalog(private val openFile: () -> File) {
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
@@ -50,7 +37,6 @@ class FoodCatalog(private val openFile: () -> File) {
         SpellingCorrector(connection.query("SELECT text, uses FROM word") { it.getText(0) to it.getLong(1).toInt() })
     }
 
-    /** Opens the file and loads the vocabulary so the first search is as fast as the rest. */
     suspend fun warmUp() = withContext(dispatcher) {
         corrector.correct("warmup")
         Unit
@@ -71,8 +57,7 @@ class FoodCatalog(private val openFile: () -> File) {
             val hits = match(corrected, limit)
             if (hits.isNotEmpty()) return@withContext CatalogSearch(hits, corrected)
         }
-        // Nothing holds every word: fall back to foods that hold the most telling ones.
-        CatalogSearch(if (words.size > 1) matchAny(corrected, limit / 4) else emptyList(), null, isPartial = true)
+        CatalogSearch(if (words.size > 1) matchAny(corrected, limit / 4) else emptyList(), null, hasOnlyNearMatches = true)
     }
 
     suspend fun byBarcode(codes: List<String>): Food? = withContext(dispatcher) {
@@ -81,7 +66,6 @@ class FoodCatalog(private val openFile: () -> File) {
         }
     }
 
-    /** @param key as in [Food.key]; keys from other sources return null. */
     suspend fun get(key: String): Food? = withContext(dispatcher) {
         val source = when {
             key.startsWith(STAPLE) -> SOURCE_STAPLE
@@ -92,8 +76,7 @@ class FoodCatalog(private val openFile: () -> File) {
             .firstOrNull()?.food
     }
 
-    /** The brands and varieties of an everyday food, best known first. */
-    suspend fun kindsOf(staple: Food, limit: Int): List<Food> = withContext(dispatcher) {
+    suspend fun kindsBestKnownFirst(staple: Food, limit: Int): List<Food> = withContext(dispatcher) {
         select("kind.staple_id = (SELECT id FROM food WHERE source = $SOURCE_STAPLE AND is_primary = 1 AND code = ?) ORDER BY rank DESC", limit) {
             bindText(1, staple.key.removePrefix(STAPLE))
         }.map { it.food }
@@ -102,7 +85,6 @@ class FoodCatalog(private val openFile: () -> File) {
     private fun match(words: List<String>, limit: Int): List<CatalogHit> =
         ftsSelect(words.joinToString(" AND ", transform = ::anySpelling), words, limit)
 
-    /** "Yoghurt" also finds yogurt. */
     private fun anySpelling(word: String): String {
         val spellings = Synonyms.of(word)
         return if (spellings.size == 1) "\"$word\"*" else spellings.joinToString(" OR ", "(", ")") { "\"$it\"*" }
@@ -111,13 +93,13 @@ class FoodCatalog(private val openFile: () -> File) {
     private fun matchAny(words: List<String>, limit: Int): List<CatalogHit> =
         ftsSelect(words.filter { it.length > 2 }.joinToString(" OR ") { "\"$it\"*" }, words, limit)
 
-    /** Orders by popularity but keeps names about as long as the query, so exact matches always survive the limit. */
+    /** Popular foods come first, but so do names about as long as the query, so that exact matches survive the limit. */
     private fun ftsSelect(match: String, words: List<String>, limit: Int): List<CatalogHit> {
         if (match.isEmpty()) return emptyList()
-        val length = words.sumOf { it.length + 1 }
+        val queryLength = words.sumOf { it.length + 1 }
         return select(
             "id IN (SELECT rowid FROM food_search WHERE food_search MATCH ?) " +
-                "ORDER BY rank - MIN(ABS(length(name) - $length), ABS(length(name) + length(ifnull(brand, '')) - $length)) / 40.0 DESC",
+                "ORDER BY rank - MIN(ABS(length(name) - $queryLength), ABS(length(name) + length(ifnull(brand, '')) - $queryLength)) / 40.0 DESC",
             limit,
         ) { bindText(1, match) }
     }
@@ -133,14 +115,14 @@ class FoodCatalog(private val openFile: () -> File) {
             "SELECT $COLUMNS FROM $FOODS WHERE is_primary = 0 AND group_id IN (${groups.joinToString(",")}) ORDER BY id",
             {}, ::readRow,
         ).groupBy { it.groupId }
-        return rows.map { row -> CatalogHit(row.toFood(variants[row.groupId].orEmpty()), row.prior, row.kindOf) }
+        return rows.map { row -> CatalogHit(row.toFood(variants[row.groupId].orEmpty()), row.likelihood, row.stapleKey) }
     }
 
     private class Row(
         val groupId: Long, val source: Long, val code: String, val name: String, val brand: String?,
         val state: FoodState, val category: String, val isLiquid: Boolean,
-        val servingGrams: Double?, val servingLabel: String?, val packGrams: Double?, val pieces: String?, val prior: Double,
-        val kindOf: String?, val kindsKcal: ClosedFloatingPointRange<Double>?,
+        val servingGrams: Double?, val servingLabel: String?, val packGrams: Double?, val pieces: String?, val likelihood: Double,
+        val stapleKey: String?, val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>?,
     ) {
         fun toFood(variants: List<Row>): Food {
             val isProduct = source == SOURCE_PRODUCT
@@ -153,7 +135,7 @@ class FoodCatalog(private val openFile: () -> File) {
                 },
                 servingGrams = servingGrams, servingLabel = servingLabel, packGrams = packGrams,
             )
-            return CookingRules.withCookedState(if (kindsKcal == null) food else food.asHighKind(kindsKcal))
+            return CookingRules.withCookedState(if (kcalOfLightAndRichKinds == null) food else food.withEnergyOfRichKinds(kcalOfLightAndRichKinds))
         }
     }
 
@@ -179,9 +161,9 @@ class FoodCatalog(private val openFile: () -> File) {
         servingLabel = s.textOrNull(19),
         packGrams = s.doubleOrNull(20),
         pieces = s.textOrNull(21),
-        prior = s.getDouble(22),
-        kindOf = s.textOrNull(23)?.let { STAPLE + it },
-        kindsKcal = s.doubleOrNull(24)?.rangeTo(s.getDouble(25)),
+        likelihood = s.getDouble(22),
+        stapleKey = s.textOrNull(23)?.let { STAPLE + it },
+        kcalOfLightAndRichKinds = s.doubleOrNull(24)?.rangeTo(s.getDouble(25)),
     )
 
     companion object {
@@ -197,7 +179,7 @@ class FoodCatalog(private val openFile: () -> File) {
 
         fun fromAssets(context: Context, versionCode: Int) = FoodCatalog { unpack(context, versionCode) }
 
-        /** SQLite needs a real file, so the asset is copied once per app version. */
+        /** SQLite needs a real file. */
         private fun unpack(context: Context, versionCode: Int): File {
             val folder = File(context.noBackupFilesDir, "catalog").apply { mkdirs() }
             val target = File(folder, "foods-$versionCode.db")

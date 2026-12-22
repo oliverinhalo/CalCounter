@@ -58,7 +58,6 @@ import kotlinx.serialization.json.Json
 
 data class LinkState(
     val link: SharedLink,
-    /** Foods already on the phone with the same name; usually the answer before the page has even loaded. */
     val matches: List<Food> = emptyList(),
     val product: LinkedProduct? = null,
     val gaveUp: Boolean = false,
@@ -92,13 +91,13 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
         _state.update { it.copy(matches = found) }
     }
 
-    /** @return true when nothing more is needed from the page. */
+    /** @return whether nothing more is needed from the page. */
     fun onPage(page: WebPage): Boolean {
         if (_result.value != null) return true
         val product = ProductPageParser.parse(page)
         _state.update { it.copy(product = product) }
         // A recipe's own table is for a serving of the finished dish, which says nothing about 100 g of anything.
-        val recipe = if (product.reading.per100 == null || !page.isOf("Product")) RecipePageParser.parse(page) else null
+        val recipe = if (product.reading.per100 == null || !page.isAbout("Product")) RecipePageParser.parse(page) else null
         if (recipe != null) _result.value = LinkResult.Dish(recipe) else if (product.reading.per100 != null) finish(product) else return false
         return true
     }
@@ -122,7 +121,7 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
             key = key, name = product?.name ?: _state.value.link.guessedName.orEmpty(), brand = product?.brand.orEmpty(),
             barcode = product?.barcode.orEmpty(), packGrams = product?.packGrams?.let(Amounts::format).orEmpty(),
         )
-        return if (product == null) base else base.with(product.reading)
+        return if (product == null) base else base.filledInFrom(product.reading)
     }
 
     fun giveUp() {
@@ -137,7 +136,7 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
 
     fun open(food: Food, then: (String) -> Unit) {
         viewModelScope.launch {
-            app.foods.keep(food)
+            app.foods.keepOffline(food)
             then(food.key)
         }
     }
@@ -206,10 +205,7 @@ fun LinkContent(
 @Serializable
 private data class PageText(val title: String?, val text: String, val jsonLd: List<String>)
 
-/**
- * Reads the page. Table cells are joined with tabs first, because shops hide nutrition tables in closed sections that
- * don't appear in the page's visible text.
- */
+/** Table cells are joined with tabs first, because shops hide nutrition tables in closed sections, which the visible text lacks. */
 private const val READ_PAGE = """
 (function() {
   var rows = [];
@@ -233,7 +229,7 @@ private const val FIRST_LOOK_MS = 400L
 private const val LOOK_EVERY_MS = 700L
 private const val LOOKS_BEFORE_ASKING = 12
 
-/** The shop's page, shown as it is. Shops check visitors, and a real, visible browser lets the user answer. */
+/** Shops check their visitors, and a real, visible browser lets the user answer. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun ProductBrowser(url: String, onPage: (WebPage) -> Boolean, onSlow: () -> Unit, modifier: Modifier) {
@@ -266,7 +262,7 @@ private fun ProductBrowser(url: String, onPage: (WebPage) -> Boolean, onSlow: ()
                         view = web
                     }
 
-                    // Keeps product links inside this view instead of jumping to the shop's own app.
+                    // Otherwise product links would jump to the shop's own app.
                     override fun shouldOverrideUrlLoading(web: WebView, request: WebResourceRequest): Boolean =
                         request.url.scheme != "https" && request.url.scheme != "http"
                 }

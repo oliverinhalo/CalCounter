@@ -1,6 +1,5 @@
 package app.calcounter.domain
 
-/** Different spellings and names for the same thing. */
 object Synonyms {
     private val groups = listOf(
         "yogurt yoghurt yoghourt", "houmous hummus humous humus", "chilli chili chile", "doughnut donut", "mayonnaise mayo", "prawn shrimp", "aubergine eggplant", "courgette zucchini",
@@ -11,21 +10,24 @@ object Synonyms {
     private val canonical = groups.flatMap { group -> group.map { it to group.first() } }.toMap()
     private val others = groups.flatMap { group -> group.map { it to group } }.toMap()
 
-    /** One form for all spellings, in the singular. */
     fun canonical(word: String): String = FoodRanker.singular(word).let { canonical[it] ?: it }
 
-    /** The word as typed, then the other ways to write it. */
     fun of(word: String): List<String> = (listOf(word, FoodRanker.singular(word)) + others[FoodRanker.singular(word)].orEmpty()).distinct()
 }
 
-/**
- * What people mean by a plain word.
- *
- * Someone who types "steak" wants beef, not the tuna steak that matches just as well, and "chips" aren't tortilla chips.
- */
+/** Someone who types "steak" wants beef, not the tuna steak that matches just as well, and "chips" aren't tortilla chips. */
 object CommonNames {
     private val slugs: Map<String, List<String>> = named {
-        // Drinks
+        drinks()
+        breadAndBreakfast()
+        dairy()
+        meatAndFish()
+        vegetablesSidesAndSauces()
+        fruitSweetsAndSnacks()
+        meals()
+    }
+
+    private fun Names.drinks() {
         name("tea, cup of tea, cuppa, brew, builders tea, white tea", "tea-with-semi-skimmed-milk tea-black green-tea")
         name("coffee, white coffee, instant coffee, cup of coffee, coffee with milk", "coffee-with-semi-skimmed-milk coffee-black latte-or-cappuccino")
         name("black coffee, americano, espresso", "coffee-black coffee-with-semi-skimmed-milk")
@@ -46,7 +48,9 @@ object CommonNames {
         name("squash, cordial", "squash-no-added-sugar squash butternut-squash")
         name("smoothie", "smoothie-fruit")
         name("red bull, monster", "energy-drink")
-        // Bread and breakfast
+    }
+
+    private fun Names.breadAndBreakfast() {
         name("bread, slice of bread", "white-bread-sliced wholemeal-bread-sliced seeded-bread brown-bread")
         name("white bread", "white-bread-sliced")
         name("wholemeal bread", "wholemeal-bread-sliced")
@@ -58,7 +62,9 @@ object CommonNames {
         name("porridge, oats, oatmeal", "porridge-oats")
         name("spread, margarine, flora", "reduced-fat-spread butter-spreadable")
         name("jam", "jam")
-        // Dairy
+    }
+
+    private fun Names.dairy() {
         name("cheese", "cheddar-cheese mozzarella feta soft-cheese-full-fat")
         name("cheddar", "cheddar-cheese cheddar-reduced-fat")
         name("cream cheese, philadelphia, soft cheese", "soft-cheese-full-fat soft-cheese-light")
@@ -67,7 +73,9 @@ object CommonNames {
         name("greek yogurt", "greek-yogurt")
         name("butter", "butter butter-spreadable")
         name("ice cream", "vanilla-ice-cream chocolate-ice-cream-luxury")
-        // Meat and fish
+    }
+
+    private fun Names.meatAndFish() {
         name("chicken", "chicken-breast-skinless chicken-thighs-skinless roast-chicken-meat-only breaded-chicken")
         name("chicken breast", "chicken-breast-skinless chicken-breast-with-skin")
         name("chicken thigh", "chicken-thighs-skinless")
@@ -96,7 +104,9 @@ object CommonNames {
         name("tuna", "tuna-in-brine-drained tuna-in-oil-drained tuna-steak")
         name("prawn", "king-prawns prawns-small-cooked")
         name("egg", "egg")
-        // Vegetables, sides and sauces
+    }
+
+    private fun Names.vegetablesSidesAndSauces() {
         name("bean", "baked-beans kidney-beans green-beans")
         name("chip", "oven-chips chips-chip-shop fries-fast-food")
         name("fry, french fry", "fries-fast-food oven-chips")
@@ -125,7 +135,9 @@ object CommonNames {
         name("pasta sauce", "tomato-pasta-sauce")
         name("soup", "tomato-soup-cream-of vegetable-soup chicken-soup-cream-of")
         name("tomato soup", "tomato-soup-cream-of tomato-soup-fresh")
-        // Fruit, sweets and snacks
+    }
+
+    private fun Names.fruitSweetsAndSnacks() {
         name("red apple, green apple, granny smith, granny smith apple, gala apple, pink lady, pink lady apple, braeburn, braeburn apple, eating apple", "apple")
         name("grape, red grape, black grape, purple grape, seedless grape", "grapes-red grapes-green")
         name("green grape, white grape", "grapes-green grapes-red")
@@ -145,7 +157,9 @@ object CommonNames {
         name("brownie", "chocolate-brownie")
         name("doughnut", "doughnut-jam doughnut-ring-iced")
         name("sugar", "white-sugar brown-sugar")
-        // Meals
+    }
+
+    private fun Names.meals() {
         name("pizza", "pizza-cheese-and-tomato pizza-pepperoni-or-meat pizza-vegetable")
         name("stew, beef stew, casserole, beef casserole", "stew-beef-homemade")
         name("irish stew, lamb stew", "stew-irish-homemade")
@@ -168,8 +182,8 @@ object CommonNames {
         name("omelette", "omelette-plain omelette-cheese spanish-omelette")
     }
 
-    /** What the same words mean in a recipe, where a chilli isn't a bowl of it and lamb hasn't been roasted. */
-    private val ingredients: Map<String, List<String>> = named {
+    /** In a recipe a chilli isn't a bowl of it, and lamb hasn't been roasted. */
+    private val slugsInRecipes: Map<String, List<String>> = named {
         name("lamb, diced lamb, lamb shoulder, shoulder of lamb, lamb neck, stewing lamb, lamb leg, leg of lamb", "lamb-stewing-lean-and-fat lamb-shoulder-lean-and-fat lamb-mince")
         name("beef, diced beef, stewing beef, stewing steak, braising beef, braising steak, chuck steak, beef chuck, beef shin", "stewing-beef-lean beef-braising-steak-lean-and-fat")
         name("pork, diced pork", "pork-diced-lean-and-fat pork-fillet pork-loin-steak-lean")
@@ -214,13 +228,11 @@ object CommonNames {
 
     private fun key(words: List<String>): String = words.map(Synonyms::canonical).filterNot { it == "of" || it == "and" }.joinToString(" ")
 
-    /** Keys of the staples meant by exactly these words, likeliest first. */
-    fun of(words: List<String>): List<String> = slugs[key(words)].orEmpty().map { "cofid:$it" }
+    fun likeliestKeys(words: List<String>): List<String> = slugs[key(words)].orEmpty().map { "cofid:$it" }
 
-    /** What these words mean in a list of ingredients, where that differs from [of]. */
-    fun inRecipes(words: List<String>): List<String> = ingredients[key(words)].orEmpty().map { "cofid:$it" }
+    fun likeliestKeysInRecipes(words: List<String>): List<String> = slugsInRecipes[key(words)].orEmpty().map { "cofid:$it" }
 
-    /** Things named after what they're made of. The last word says it's one food, however many others come before. */
+    /** "Chicken and bacon sandwich" ends in one of these, so it is one food. */
     private val dishes = (
         "sandwich toastie wrap baguette panini roll bagel burger pizza pie pasty quiche tart soup salad curry stew casserole risotto lasagne omelette crisp cake pudding crumble " +
             "cheesecake trifle smoothie shake milkshake juice squash sauce dressing dip stuffing bar biscuit cookie muffin loaf gravy sausage kebab sub bap melt bake pancake"
@@ -228,8 +240,7 @@ object CommonNames {
 
     fun isDish(word: String): Boolean = Synonyms.canonical(word) in dishes
 
-    /** Meals whose two halves mean something else when they're together. */
-    private val pairs = listOf(
+    private val pairsThatMeanSomethingElse = listOf(
         Regex("\\bfish (and|&|n|'n'?|with) chips\\b") to "chip shop fish, chip shop chips",
         Regex("\\bpie (and|&|n) mash\\b") to "steak and kidney pie, mash",
         Regex("\\bgin (and|&|n) tonic\\b|\\bg ?(&|and|n) ?t\\b") to "gin, 150ml tonic water",
@@ -238,7 +249,7 @@ object CommonNames {
         Regex("\\bpb ?(&|and) ?j\\b") to "peanut butter, jam",
     )
 
-    fun expand(text: String): String = pairs.fold(text.lowercase()) { all, (short, long) -> all.replace(short, long) }
+    fun expandPairs(text: String): String = pairsThatMeanSomethingElse.fold(text.lowercase()) { all, (short, long) -> all.replace(short, long) }
 
-    val keys: Set<String> get() = (slugs.values + ingredients.values).flatten().map { "cofid:$it" }.toSet()
+    val keys: Set<String> get() = (slugs.values + slugsInRecipes.values).flatten().map { "cofid:$it" }.toSet()
 }

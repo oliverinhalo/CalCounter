@@ -4,7 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** One food seen in a photo, with a weight range rather than a falsely precise number. */
 @Serializable
 data class PhotoItem(
     val name: String,
@@ -20,8 +19,7 @@ data class PhotoItem(
 ) {
     val per100: Nutrients get() = Nutrients(kcalPer100, proteinPer100, carbsPer100, fatPer100)
 
-    /** Puts the range in order and drops values no real food has. */
-    fun sanitised(): PhotoItem? {
+    fun withSensibleValues(): PhotoItem? {
         val values = listOf(gramsLow, grams, gramsHigh).filter { it.isFinite() && it > 0 }.sorted()
         if (values.isEmpty() || name.isBlank()) return null
         if (kcalPer100 !in 0.0..900.0 || listOf(proteinPer100, carbsPer100, fatPer100).any { it !in 0.0..100.0 }) return null
@@ -48,8 +46,7 @@ object PhotoPrompt {
         if (note.isNotBlank()) append("The person eating adds: ${note.trim()}\n")
     }
 
-    /** Appended for models without schema-constrained output. */
-    const val JSON_FORMAT = "Reply with JSON only, no other text, in exactly this form:\n" +
+    const val JSON_FORMAT_FOR_MODELS_WITHOUT_SCHEMA = "Reply with JSON only, no other text, in exactly this form:\n" +
         "{\"items\":[{\"name\":\"\",\"search_term\":\"\",\"cooked\":true,\"grams_low\":0,\"grams\":0,\"grams_high\":0," +
         "\"kcal_per_100g\":0,\"protein_per_100g\":0,\"carbs_per_100g\":0,\"fat_per_100g\":0}]}"
 }
@@ -65,6 +62,6 @@ object PhotoReplyParser {
         val start = reply.indexOf('{')
         val end = reply.lastIndexOf('}')
         require(start in 0 until end) { "No JSON in reply" }
-        return json.decodeFromString<Reply>(reply.substring(start, end + 1)).items.mapNotNull { it.sanitised() }
+        return json.decodeFromString<Reply>(reply.substring(start, end + 1)).items.mapNotNull { it.withSensibleValues() }
     }
 }

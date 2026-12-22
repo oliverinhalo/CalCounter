@@ -108,7 +108,7 @@ import app.calcounter.ui.settings.VoiceHelpScreen
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.TrendsScreen
 import app.calcounter.ui.trends.TrendsViewModel
-import app.calcounter.voice.Place
+import app.calcounter.voice.PlacedFoods
 import app.calcounter.voice.VoiceActivity
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.time.LocalDate
@@ -116,14 +116,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What opened the app, other than its icon. */
 sealed interface LaunchRequest {
     data class Link(val link: SharedLink) : LaunchRequest
     data class Cook(val recipe: Recipe) : LaunchRequest
     data class Photo(val uri: Uri) : LaunchRequest
     data class Search(val query: String) : LaunchRequest
-    /** Words that were spoken, so they may start with a command and name a meal or a day. */
-    data class Said(val words: String) : LaunchRequest
+    data class Spoken(val words: String) : LaunchRequest
     data class Scan(val mode: ScanMode, val target: Target? = null) : LaunchRequest
     data class Meal(val target: Target) : LaunchRequest
 }
@@ -147,10 +145,7 @@ sealed interface LaunchRequest {
 @Serializable internal data class RecipeRoute(val recipe: String)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
-/**
- * @property thenLog opens the portion screen once saved; otherwise the editor just closes.
- * @property entryId the diary entry the food was opened from, so it is changed rather than logged a second time.
- */
+/** @property entryId the diary entry that is changed, instead of logging the food a second time. */
 @Serializable
 internal data class EditorRoute(val key: String?, val draft: String, val thenLog: Boolean, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
 
@@ -163,24 +158,23 @@ private val tabs = listOf(
     Tab(SettingsRoute, "Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
 )
 
-private fun NavController.recipe(recipe: Recipe) = open(RecipeRoute(Json.encodeToString(recipe)))
+private fun NavController.recipe(recipe: Recipe) = openOnce(RecipeRoute(Json.encodeToString(recipe)))
 
-private fun NavController.link(link: SharedLink) = open(LinkRoute(link.url, link.shop, link.guessedName, Target.today().date))
+private fun NavController.link(link: SharedLink) = openOnce(LinkRoute(link.url, link.shop, link.guessedName, Target.today().date))
 
-/** Single top, so a double tap doesn't open the same screen twice. */
-private fun NavController.open(route: Any) = navigate(route) { launchSingleTop = true }
+private fun NavController.openOnce(route: Any) = navigate(route) { launchSingleTop = true }
 
 private fun NavController.add(target: Target, search: Boolean = false, query: String = "") =
-    open(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
+    openOnce(AddRoute(target.date, target.mealId, target.savedMealId, search, query))
 
 private fun NavController.portion(key: String, target: Target, entryId: Long = 0, amount: StartingAmount? = null) =
-    open(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId, amount?.let(Json::encodeToString)))
+    openOnce(PortionRoute(key, target.date, target.mealId, target.savedMealId, entryId, amount?.let(Json::encodeToString)))
 
 private fun NavController.scan(mode: ScanMode, target: Target, draft: FoodDraft = FoodDraft()) =
-    open(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
+    openOnce(ScanRoute(mode, Json.encodeToString(draft), target.date, target.mealId, target.savedMealId))
 
 private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(), key: String? = null, thenLog: Boolean = true, entryId: Long = 0) =
-    open(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId, entryId))
+    openOnce(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId, entryId))
 
 @Composable
 fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Unit) {
@@ -206,33 +200,31 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
             // After Screens, because the navigation graph only exists once that has been composed.
             LaunchedEffect(request) {
                 if (request == null) return@LaunchedEffect
-                val place = (request as? LaunchRequest.Said)?.let { app.voiceLog.place(it.words) }
+                val place = (request as? LaunchRequest.Spoken)?.let { app.voiceLog.place(it.words) }
                 // Last of all, because this ends the effect at its next pause.
                 onRequestTaken()
                 nav.follow(request, place)
             }
-            // Clear of the keyboard and of whatever is along the bottom, so the next food can be added straight away.
-            val clearance = when {
+            val heightOfBottomBar = when {
                 destination?.hasRoute<DiaryRoute>() == true -> 80.dp
                 showTabs || isCamera || destination?.hasRoute<AddRoute>() == true -> 0.dp
                 else -> 74.dp
             }
-            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = clearance)) { Notice(it) }
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = heightOfBottomBar)) { Notice(it) }
         }
         if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))
     }
 }
 
-/** @param place what [LaunchRequest.Said] came to. */
-private fun NavHostController.follow(request: LaunchRequest, place: Place?) {
+private fun NavHostController.follow(request: LaunchRequest, spoken: PlacedFoods?) {
     popBackStack(graph.findStartDestination().id, inclusive = false)
     val today = Target.today()
     when (request) {
         is LaunchRequest.Link -> link(request.link)
         is LaunchRequest.Cook -> recipe(request.recipe)
-        is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
+        is LaunchRequest.Photo -> openOnce(PhotoRoute(request.uri.toString(), today.date, 0))
         is LaunchRequest.Search -> add(today, search = true, query = request.query)
-        is LaunchRequest.Said -> add(place?.let { Target(it.day.toEpochDay(), it.meal.id) } ?: today, search = true, query = place?.foods ?: request.words)
+        is LaunchRequest.Spoken -> add(spoken?.let { Target(it.day.toEpochDay(), it.meal.id) } ?: today, search = true, query = spoken?.foods ?: request.words)
         is LaunchRequest.Scan -> scan(request.mode, request.target ?: today)
         is LaunchRequest.Meal -> add(request.target, search = false)
     }
@@ -310,7 +302,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             LibraryScreen(
                 viewModel { LibraryViewModel(app) },
                 LibraryNavigation(
-                    meal = { nav.open(SavedMealRoute(it)) },
+                    meal = { nav.openOnce(SavedMealRoute(it)) },
                     food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
                     link = { nav.link(it) }, recipe = { nav.recipe(it) },
                 ),
@@ -327,12 +319,12 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         composable<RecipeRoute> { entry ->
             RecipeScreen(
                 viewModel { RecipeViewModel(app, Json.decodeFromString(entry.toRoute<RecipeRoute>().recipe)) }, back,
-                onSaved = { nav.popBackStack(); nav.open(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
+                onSaved = { nav.popBackStack(); nav.openOnce(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
             )
         }
-        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.open(GoalsRoute(workOut = true)) }) }
+        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.openOnce(GoalsRoute(workOut = true)) }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.open(GoalsRoute()) }, onVoice = { nav.open(VoiceHelpRoute) }, onAbout = { nav.open(AboutRoute) })
+            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.openOnce(GoalsRoute()) }, onVoice = { nav.openOnce(VoiceHelpRoute) }, onAbout = { nav.openOnce(AboutRoute) })
         }
         composable<GoalsRoute> { entry ->
             GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
@@ -346,10 +338,9 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         composable<AddRoute> { entry ->
             val route = entry.toRoute<AddRoute>()
             val model = viewModel { AddViewModel(app, Target(route.date, route.mealId, route.savedMealId), route.query) }
-            // The portion screen says when something was logged, so the next search starts clean.
-            val logged by entry.savedStateHandle.getStateFlow(LOGGED, false).collectAsStateWithLifecycle()
-            LaunchedEffect(logged) {
-                if (logged) {
+            val hasJustLogged by entry.savedStateHandle.getStateFlow(LOGGED, false).collectAsStateWithLifecycle()
+            LaunchedEffect(hasJustLogged) {
+                if (hasJustLogged) {
                     entry.savedStateHandle[LOGGED] = false
                     model.onQuery("")
                 }
@@ -403,10 +394,10 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val route = entry.toRoute<ScanRoute>()
             val target = Target(route.date, route.mealId, route.savedMealId)
             val isForLabel = nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() == true
+            val takesSeveralFoods = target.isDiary && !isForLabel
             ScanScreen(
                 viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft), target) },
-                // A photo is logged as several diary entries, which isn't what an ingredient or a label needs.
-                modes = if (target.isDiary && !isForLabel) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
+                modes = if (takesSeveralFoods) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
                 canGather = !isForLabel,
                 ScanNavigation(
                     back = back,
@@ -416,7 +407,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                         val editor = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
                         if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else nav.editor(target, draft)
                     },
-                    photo = { nav.popBackStack(); nav.open(PhotoRoute(it.toString(), target.date, target.mealId)) },
+                    photo = { nav.popBackStack(); nav.openOnce(PhotoRoute(it.toString(), target.date, target.mealId)) },
                     search = { nav.popBackStack(); nav.add(target, search = true) },
                 ),
             )
@@ -426,7 +417,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val load = rememberPhotoLoader()
             PhotoScreen(
                 viewModel { PhotoViewModel(app, route.uri.toUri(), load, Target(route.date, route.mealId)) },
-                onBack = back, onSaved = { nav.popBackStack() }, onSettings = { nav.open(SettingsRoute) },
+                onBack = back, onSaved = { nav.popBackStack() }, onSettings = { nav.openOnce(SettingsRoute) },
             )
         }
         composable<LinkRoute> { entry ->

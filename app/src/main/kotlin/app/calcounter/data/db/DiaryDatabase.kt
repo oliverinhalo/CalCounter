@@ -24,10 +24,8 @@ data class DayTotal(val date: Long, val kcal: Double, val protein: Double, val c
 
 data class FoodUse(val foodKey: String, val times: Int)
 
-/** @property at when the first food of a meal was logged. */
-data class MealLogged(val date: Long, val at: Long)
+data class MealLogged(val date: Long, val firstAt: Long)
 
-/** The part of an entry that says what was eaten together. */
 data class EatenItem(val date: Long, val mealId: Long, val foodKey: String, val name: String, val cooking: CookingRecord?)
 
 @Dao
@@ -44,10 +42,7 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE foodKey = :foodKey ORDER BY loggedAt DESC LIMIT 1")
     suspend fun lastUse(foodKey: String): DiaryEntryEntity?
 
-    /**
-     * The latest entry for each food and state, ordered by how often and how recently it was eaten, with foods usually
-     * eaten in this meal first. SQLite takes the other columns from the row that holds MAX(loggedAt).
-     */
+    /** Foods eaten often, lately and in this meal come first. SQLite takes the other columns from the row that holds MAX(loggedAt). */
     @Query(
         """
         SELECT *, MAX(loggedAt) AS latest FROM diary_entry
@@ -80,7 +75,7 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
     suspend fun pastMeals(mealId: Long, from: Long, before: Long): List<DiaryEntryEntity>
 
-    @Query("SELECT date, MIN(loggedAt) AS at FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before GROUP BY date")
+    @Query("SELECT date, MIN(loggedAt) AS firstAt FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before GROUP BY date")
     suspend fun mealLogged(mealId: Long, from: Long, before: Long): List<MealLogged>
 
     @Query("SELECT * FROM diary_entry WHERE date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
@@ -226,9 +221,8 @@ interface HealthDao {
     @Upsert
     suspend fun mark(dates: List<HealthPendingEntity>)
 
-    /** Leaves the row in place if the day changed again while it was being written. */
     @Query("DELETE FROM health_pending WHERE date = :date AND changedAt = :changedAt")
-    suspend fun clear(date: Long, changedAt: Long)
+    suspend fun clearUnlessChangedSince(date: Long, changedAt: Long)
 }
 
 @Dao
@@ -251,15 +245,13 @@ interface SuggestionDao {
     }
 }
 
-/** Weight, water and exercise. */
 @Dao
 interface BodyDao {
     @Query("SELECT * FROM weigh_in WHERE date BETWEEN :from AND :to ORDER BY date")
     fun observeWeighIns(from: Long, to: Long): Flow<List<WeighInEntity>>
 
-    /** The weight on [date], or else the latest one before it. */
     @Query("SELECT * FROM weigh_in WHERE date <= :date ORDER BY date DESC LIMIT 1")
-    fun observeWeight(date: Long): Flow<WeighInEntity?>
+    fun observeLatestWeightUpTo(date: Long): Flow<WeighInEntity?>
 
     @Query("SELECT * FROM weigh_in ORDER BY date DESC LIMIT 1")
     suspend fun latestWeight(): WeighInEntity?
@@ -267,7 +259,6 @@ interface BodyDao {
     @Query("SELECT * FROM weigh_in WHERE date = :date")
     suspend fun weighIn(date: Long): WeighInEntity?
 
-    /** Days with something typed in here that other apps don't know of. */
     @Query("SELECT date FROM weigh_in WHERE source IS NULL AND date >= :from UNION SELECT date FROM water WHERE date >= :from")
     suspend fun ownDates(from: Long): List<Long>
 
@@ -292,7 +283,7 @@ interface BodyDao {
     @Upsert
     suspend fun saveWater(row: WaterEntity)
 
-    /** In one step, so that two quick taps add two glasses. */
+    /** A transaction, so that two quick taps add two glasses. */
     @Transaction
     suspend fun addWater(date: Long, ml: Int) = saveWater(WaterEntity(date, ((water(date)?.ml ?: 0) + ml).coerceAtLeast(0)))
 
@@ -314,23 +305,22 @@ interface BodyDao {
     @Query("DELETE FROM exercise WHERE date >= :from AND source IS NOT NULL")
     suspend fun forgetReadExercise(from: Long)
 
-    /** Takes over what other apps recorded since [from]. What was typed in here is left alone. */
+    /** Leaves alone what was typed in here. */
     @Transaction
-    suspend fun replaceRead(from: Long, weights: List<WeighInEntity>?, exercise: List<ExerciseEntity>?) {
+    suspend fun replaceWhatOtherAppsRecorded(from: Long, weights: List<WeighInEntity>?, exercise: List<ExerciseEntity>?) {
         if (weights != null) {
             forgetReadWeights(from)
             val own = ownWeighInDates().toSet()
             saveWeights(weights.filter { it.date !in own })
         }
-        // Left as it is when nothing changed, so that its rows keep their ids.
-        if (exercise != null && exercise != readExercise(from).map { it.copy(id = 0) }) {
+        val hasNewExercise = exercise != null && exercise != readExercise(from).map { it.copy(id = 0) }
+        if (hasNewExercise) {
             forgetReadExercise(from)
             insertExercise(exercise)
         }
     }
 }
 
-/** Whole-table access for backup and restore. */
 @Dao
 interface BackupDao {
     @Query("SELECT * FROM meal_slot") suspend fun mealSlots(): List<MealSlotEntity>
@@ -418,12 +408,11 @@ abstract class DiaryDatabase : RoomDatabase() {
     abstract fun backup(): BackupDao
 
     companion object {
-        /** @param name null keeps the database in memory, for tests. */
-        fun create(context: Context, name: String? = "diary.db", driver: SQLiteDriver = BundledSQLiteDriver()): DiaryDatabase {
-            val builder = if (name == null) {
+        fun create(context: Context, fileOrNullForMemory: String? = "diary.db", driver: SQLiteDriver = BundledSQLiteDriver()): DiaryDatabase {
+            val builder = if (fileOrNullForMemory == null) {
                 Room.inMemoryDatabaseBuilder(context, DiaryDatabase::class.java)
             } else {
-                Room.databaseBuilder(context, DiaryDatabase::class.java, name)
+                Room.databaseBuilder(context, DiaryDatabase::class.java, fileOrNullForMemory)
             }
             return builder.setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)

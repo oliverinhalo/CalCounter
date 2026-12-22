@@ -57,7 +57,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 @Keep
 enum class ScanMode(val label: String) { Barcode("Barcode"), Label("Label"), Photo("Photo") }
 
-/** Owns the camera while the scan screen is open. */
 class CameraController(private val labels: LabelReader) {
     var request by mutableStateOf<SurfaceRequest?>(null)
         private set
@@ -66,7 +65,7 @@ class CameraController(private val labels: LabelReader) {
     var torchOn by mutableStateOf(false)
         private set
 
-    /** Which reading is wanted from the preview. Read on the analysis thread for every frame. */
+    /** Read on the analysis thread for every frame. */
     @Volatile var mode: ScanMode = ScanMode.Barcode
 
     private var camera: Camera? = null
@@ -79,7 +78,6 @@ class CameraController(private val labels: LabelReader) {
     private val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
         .setResolutionSelector(resolution(2400, 1800)).build()
 
-    /** Runs the camera until cancelled. */
     suspend fun run(context: Context, owner: LifecycleOwner, onBarcode: (String) -> Unit, onLabel: (LabelReading) -> Unit) {
         val executor = Executors.newSingleThreadExecutor()
         val screen = currentCoroutineContext()

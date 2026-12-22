@@ -75,21 +75,21 @@ class PairingsTest {
         val result = Pairings.predict(listOf(chicken, wrap), dinner, today, emptyList())
         val alone = Pairings.predict(listOf(chicken), dinner, today, emptyList())
         assertEquals("cofid:lettuce", result.first().key)
-        assertTrue(result.first { it.key == "cofid:lettuce" }.score > alone.firstOrNull { it.key == "cofid:lettuce" }!!.score)
+        assertTrue(result.first { it.key == "cofid:lettuce" }.chance > alone.firstOrNull { it.key == "cofid:lettuce" }!!.chance)
     }
 
     @Test
     fun `suggestions that keep being passed over sink`() {
-        val ignored = mapOf("cofid:oven-chips" to SuggestionRecord(shown = 9, taken = 0))
+        val ignored = mapOf("cofid:oven-chips" to SuggestionRecord(timesShown = 9, timesTaken = 0))
         assertEquals("cofid:tortilla-wrap", predict(listOf(chicken), feedback = ignored).first())
-        val liked = mapOf("cofid:oven-chips" to SuggestionRecord(shown = 9, taken = 8))
+        val liked = mapOf("cofid:oven-chips" to SuggestionRecord(timesShown = 9, timesTaken = 8))
         assertEquals("cofid:oven-chips", predict(listOf(chicken), feedback = liked).first())
     }
 
     @Test
     fun `a pair that is really eaten stays, even when it is always added later`() {
         val history = meals(8, chicken, chips, wrap)
-        val addedLater = mapOf("cofid:tortilla-wrap" to SuggestionRecord(shown = 8, taken = 0))
+        val addedLater = mapOf("cofid:tortilla-wrap" to SuggestionRecord(timesShown = 8, timesTaken = 0))
         assertEquals(setOf("cofid:oven-chips", "cofid:tortilla-wrap"), predict(listOf(chicken), history, addedLater).take(2).toSet())
     }
 

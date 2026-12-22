@@ -38,7 +38,6 @@ import app.calcounter.ui.value
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** @param weightKg the latest known weight, which decides how much energy a kind of exercise takes. */
 @Composable
 fun ExerciseSheet(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, counts: Boolean, actions: BodyActions, onDismiss: () -> Unit) = BottomSheet(onDismiss) {
     if (exercise?.source != null) {
@@ -61,7 +60,7 @@ fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, 
     // A second tap before the sheet is gone must not log it twice.
     var saved by remember { mutableStateOf(false) }
     val time = Amounts.parse(minutes)?.takeIf { it in 1.0..MOST_MINUTES }
-    val estimate = time?.let { kind.extraKcal(it, weightKg ?: Exercise.TYPICAL_KG) }
+    val estimate = time?.let { kind.extraKcal(it, weightKg ?: Exercise.KG_WHEN_UNKNOWN) }
     val energy = typedEnergy ?: estimate?.let(unit::typed).orEmpty()
     val kcal = Amounts.parse(energy)?.let { it / unit.value(1.0) }?.takeIf { it <= MOST_KCAL }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
@@ -96,7 +95,6 @@ fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, 
 
 private fun EnergyUnit.typed(kcal: Double) = "${value(kcal).roundToInt()}"
 
-/** What a watch or another app recorded can only be looked at here. */
 @Composable
 fun RecordedExercise(exercise: ExerciseEntity, counts: Boolean, onCounts: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     Text(exercise.kind.label, Modifier.padding(horizontal = Gutter).padding(top = 6.dp), style = MaterialTheme.typography.titleLarge)

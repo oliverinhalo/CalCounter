@@ -12,7 +12,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import app.calcounter.voice.VoiceActivity
 
-/** A button in Quick Settings that opens a part of the app, wherever somebody is. */
 abstract class AppTile : TileService() {
     protected abstract fun screen(): Intent
 
@@ -35,13 +34,12 @@ class VoiceTile : AppTile() {
     override fun screen() = Intent(this, VoiceActivity::class.java)
 }
 
-/** The tiles, with the name and icon that the manifest gives them. */
+/** Names and icons have to be those in the manifest. */
 enum class QuickTile(private val service: Class<out AppTile>, @StringRes private val label: Int, @DrawableRes private val icon: Int) {
     Scan(ScanTile::class.java, R.string.tile_scan, R.drawable.ic_barcode_scanner),
     Voice(VoiceTile::class.java, R.string.voice_name, R.drawable.ic_mic);
 
-    /** Has the system ask whether to add the tile. @param onAlreadyThere is called when there is nothing left to ask. */
-    fun offer(context: Context, onAlreadyThere: () -> Unit) {
+    fun askToAdd(context: Context, onAlreadyThere: () -> Unit) {
         context.getSystemService(StatusBarManager::class.java).requestAddTileService(
             ComponentName(context, service), context.getString(label), Icon.createWithResource(context, icon), context.mainExecutor,
         ) { result -> if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) onAlreadyThere() }

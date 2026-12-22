@@ -76,14 +76,14 @@ import app.calcounter.ui.components.SumKeys
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
-import app.calcounter.ui.components.sumText
+import app.calcounter.ui.components.resultOfSumOrNull
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
-import app.calcounter.ui.labelInside
+import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.per100Text
-import app.calcounter.ui.source
+import app.calcounter.ui.sourceText
 import app.calcounter.ui.text
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
@@ -94,8 +94,8 @@ data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val ed
 
 data class PortionActions(
     val setState: (FoodState) -> Unit = {},
-    val useEquivalent: () -> Unit = {},
-    val useAsGrams: () -> Unit = {},
+    val convertToOtherState: () -> Unit = {},
+    val countInGrams: () -> Unit = {},
     val setAmount: (String) -> Unit = {},
     val setMeasure: (Measure) -> Unit = {},
     val setMeal: (MealSlotEntity) -> Unit = {},
@@ -115,7 +115,7 @@ fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
         is PortionScreenState.Ready -> PortionContent(
             current.value, favourite, navigation,
             PortionActions(
-                viewModel::setState, viewModel::useEquivalent, viewModel::useAsGrams, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
+                viewModel::setState, viewModel::convertToOtherState, viewModel::countInGrams, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
                 viewModel::setFavourite, viewModel::calibrate, { viewModel.save(navigation.saved) }, { viewModel.delete(navigation.saved) },
                 CookingActions(viewModel::setMethod, viewModel::setSplash, viewModel::setFat, viewModel::removeFat, viewModel::setAddition, viewModel::findSauces),
             ),
@@ -154,7 +154,7 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
     val food = state.food
     val look = LocalLook.current
     TitleBar("", navigation.back) {
-        if (state.editing != null) IconAction(R.drawable.ic_delete, "Remove from diary", actions.delete)
+        if (state.entryToChange != null) IconAction(R.drawable.ic_delete, "Remove from diary", actions.delete)
         if (!food.key.startsWith(SavedMealRepository.PREFIX)) IconAction(R.drawable.ic_edit, "Edit this food", { navigation.editFood(food) })
         IconAction(
             if (favourite) R.drawable.ic_star_fill else R.drawable.ic_star,
@@ -170,7 +170,6 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
     }
 }
 
-/** How the food was when it was weighed. Uncooked states come first; one of them is always selected. */
 @Composable
 private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: (FoodState) -> Unit) {
     val colours = MaterialTheme.colorScheme
@@ -205,7 +204,6 @@ private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: 
     }
 }
 
-/** The amount in figures, with the ruler to change it underneath. */
 @Composable
 private fun Amount(state: PortionState, actions: PortionActions) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -221,17 +219,17 @@ private fun Amount(state: PortionState, actions: PortionActions) {
                 style = MaterialTheme.typography.titleLarge, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
-        val sum = sumText(state.amount, unit.takeIf { weight })
+        val sum = resultOfSumOrNull(state.amount, unit.takeIf { weight })
         val weighs = if (weight || grams == null) null else "${if (state.measure.precision == MeasurePrecision.Exact) "" else "≈ "}${Amounts.grams(grams)} $unit"
         if (sum != null || weighs != null) Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
         AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
         val typedGrams = state.probablyGrams
         val equivalent = state.equivalent
         if (typedGrams != null) {
-            AmountLink("Meant the weight?", "Use ${Amounts.grams(typedGrams)} $unit", actions.useAsGrams)
+            AmountCorrection("Meant the weight?", "Use ${Amounts.grams(typedGrams)} $unit", actions.countInGrams)
         } else if (equivalent != null) {
             val (other, otherGrams) = equivalent
-            AmountLink("Same as about", "${Amounts.grams(otherGrams)} $unit ${other.label.orEmpty().lowercaseFirst()}", actions.useEquivalent)
+            AmountCorrection("Same as about", "${Amounts.grams(otherGrams)} $unit ${other.label.orEmpty().lowercaseFirst()}", actions.convertToOtherState)
         }
         if (!LocalLook.current.isMinimal) RulerDial(
             value = state.quantity ?: 0.0, step = if (weight) 5.0 else 0.25, max = if (weight) 2000.0 else 20.0,
@@ -241,9 +239,8 @@ private fun Amount(state: PortionState, actions: PortionActions) {
     }
 }
 
-/** A one-tap correction to the amount. */
 @Composable
-private fun AmountLink(question: String, answer: String, onUse: () -> Unit) {
+private fun AmountCorrection(question: String, answer: String, onUse: () -> Unit) {
     Row(
         Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Use this weight instead", role = Role.Button, onClick = onUse)
             .heightIn(min = 44.dp).padding(horizontal = 12.dp),
@@ -309,7 +306,7 @@ private fun Nutrition(state: PortionState) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val sure = state.state.provenance == Provenance.Measured || state.state.provenance == Provenance.Label
             AppIcon(if (sure) R.drawable.ic_check else R.drawable.ic_info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.food.source(state.state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.food.sourceText(state.state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -324,9 +321,9 @@ private fun SaveBar(state: PortionState, actions: PortionActions) {
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin).padding(top = 8.dp, bottom = 10.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
     ) {
-        val leaves = state.leaves
+        val leaves = state.kcalLeftAfter
         if (leaves != null) {
-            val day = state.target.day.labelInside()
+            val day = state.target.day.labelInSentence()
             Text(
                 if (leaves > -0.5) "Leaves ${energy(leaves.coerceAtLeast(0.0))} for $day" else "${energy(-leaves)} over the goal for $day",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -349,7 +346,7 @@ private fun SaveBar(state: PortionState, actions: PortionActions) {
                     Menu(menu, { menu = false }) { state.meals.forEach { option -> MenuItem(option.name, { menu = false; actions.setMeal(option) }) } }
                 }
             }
-            val verb = if (state.editing != null) "Save" else "Add"
+            val verb = if (state.entryToChange != null) "Save" else "Add"
             PrimaryButton(if (kcal == null) verb else "$verb, $kcal", actions.save, Modifier.weight(1f), enabled = portion != null)
         }
     }

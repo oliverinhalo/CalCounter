@@ -26,24 +26,19 @@ import app.calcounter.ui.theme.CalCounterTheme
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
-/**
- * "Cal Add": listens as soon as it opens, does what it hears in the diary and closes again.
- *
- * It has an icon of its own because opening an app by its name is something every assistant and the side button can do.
- */
+/** "Cal Add" has an icon of its own, because every assistant and the side button can open an app by its name. */
 class VoiceActivity : ComponentActivity() {
     private val app by lazy { (application as CalCounterApp).container }
 
-    /** What to start with: words from another app, or none to listen. Null once it's under way. */
-    private var start by mutableStateOf<Start?>(null)
+    private var startToHandle by mutableStateOf<Start?>(null)
 
-    private class Start(val words: String?, val day: LocalDate)
+    private class Start(val wordsFromAnotherApp: String?, val day: LocalDate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
-        if (savedInstanceState == null) start = read(intent)
+        if (savedInstanceState == null) startToHandle = read(intent)
         setContent {
             val settings by app.settings.settings.collectAsState(null)
             val loaded = settings ?: return@setContent
@@ -52,30 +47,29 @@ class VoiceActivity : ComponentActivity() {
         }
     }
 
-    /** Asked for again while it's still open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        start = read(intent)
+        startToHandle = read(intent)
     }
 
-    private fun read(intent: Intent) = Start(intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.take(MainActivity.LONGEST_SEARCH), intent.dayOr(LocalDate.now()))
+    private fun read(intent: Intent) = Start(intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.take(MainActivity.LONGEST_MEAL_IN_WORDS), intent.dayOr(LocalDate.now()))
 
     private fun Intent.dayOr(today: LocalDate) = LocalDate.ofEpochDay(getLongExtra(MainActivity.EXTRA_DAY, today.toEpochDay()))
 
     @Composable
     private fun Voice(settings: Settings) {
         val model = viewModel { VoiceViewModel(app) }
-        val speechInput = rememberListening { said -> if (said.isNotEmpty()) model.hear(said, isUser = true) else if (model.state == VoiceState.Listening) finish() }
+        val speechInput = rememberSpeechInputOrNull { said -> if (said.isNotEmpty()) model.hear(said, isFromAnotherApp = false) else if (model.state == VoiceState.Listening) finish() }
         val listen = {
             model.listen()
             if (speechInput != null) speechInput() else openApp(MainActivity.ACTION_ADD)
         }
-        LaunchedEffect(start) {
-            val asked = start ?: return@LaunchedEffect
-            start = null
-            model.day = asked.day
-            if (asked.words != null) model.hear(listOf(asked.words), isUser = false) else listen()
+        LaunchedEffect(startToHandle) {
+            val start = startToHandle ?: return@LaunchedEffect
+            startToHandle = null
+            model.dayUnlessSaid = start.day
+            if (start.wordsFromAnotherApp != null) model.hear(listOf(start.wordsFromAnotherApp), isFromAnotherApp = true) else listen()
         }
         val reply = remember { SpokenReply(this) }
         DisposableEffect(reply) { onDispose(reply::close) }
@@ -83,16 +77,16 @@ class VoiceActivity : ComponentActivity() {
         val accessibility = LocalAccessibilityManager.current
         LaunchedEffect(state) {
             if (state == VoiceState.Over) finish()
-            val words = state.reply(settings) ?: return@LaunchedEffect
-            if (model.isNews(state) && settings.voiceReply) reply.say(words)
-            if (!state.isDone) return@LaunchedEffect
-            delay(accessibility?.calculateRecommendedTimeoutMillis(SHOWN_MS, containsText = true, containsControls = true) ?: SHOWN_MS)
+            val words = state.spokenOrNull(settings) ?: return@LaunchedEffect
+            if (model.isStillToBeSaid(state) && settings.voiceReply) reply.say(words)
+            if (!state.canCloseByItself) return@LaunchedEffect
+            delay(accessibility?.calculateRecommendedTimeoutMillis(MS_TO_READ_AND_REACH_UNDO, containsText = true, containsControls = true) ?: MS_TO_READ_AND_REACH_UNDO)
             finish()
         }
         if (state != VoiceState.Listening && state != VoiceState.Over) {
             val meals by model.meals.collectAsStateWithLifecycle()
             BottomSheet(::finish) {
-                VoiceCard(state, meals, settings, VoiceActions(listen, model::setMeal, model::add, model::change, model::undo, model::redo, open = { openApp(Intent.ACTION_MAIN) }, type = { openApp(MainActivity.ACTION_ADD, it) }))
+                VoiceCard(state, meals, settings, VoiceActions(listen, model::setMeal, model::add, model::takeOutToChange, model::undo, model::redo, openDiary = { openApp(Intent.ACTION_MAIN) }, typeInstead = { openApp(MainActivity.ACTION_ADD, it) }))
             }
         }
     }
@@ -103,7 +97,6 @@ class VoiceActivity : ComponentActivity() {
     }
 
     private companion object {
-        /** Long enough to see that the weight is right, and to reach Undo. */
-        const val SHOWN_MS = 6_000L
+        const val MS_TO_READ_AND_REACH_UNDO = 6_000L
     }
 }

@@ -29,7 +29,7 @@ import org.robolectric.RuntimeEnvironment
 /** Runs searches people actually type against the database that ships in the app. */
 @RunWith(RobolectricTestRunner::class)
 class CatalogTest {
-    private val database = DiaryDatabase.create(RuntimeEnvironment.getApplication(), name = null)
+    private val database = DiaryDatabase.create(RuntimeEnvironment.getApplication(), fileOrNullForMemory = null)
     private val foods = FoodRepository(
         database, FoodCatalog { File("src/main/assets/foods.db") }, OpenFoodFacts(OkHttpClient()), SavedMealRepository(database.savedMeals()),
     )
@@ -88,14 +88,14 @@ class CatalogTest {
         val apples = foods.search("apple")
         val apple = apples.foods.first()
         assertEquals("cofid:apple", apple.key)
-        val kinds = apples.kinds.getValue(apple.key)
+        val kinds = apples.kindsByStaple.getValue(apple.key)
         assertTrue(kinds.size > 20, "only ${kinds.size} kinds")
         assertTrue(kinds.none { kind -> apples.foods.any { it.key == kind.key } }, "a kind has a row of its own as well")
         assertTrue(foods.kindsOf(apple, kinds).containsAll(kinds.take(20)))
 
         val eggs = foods.search("free range eggs")
         assertEquals("cofid:egg", eggs.foods.first().key)
-        assertTrue(eggs.kinds.getValue("cofid:egg").all { "range" in "${it.brand} ${it.name}".lowercase() })
+        assertTrue(eggs.kindsByStaple.getValue("cofid:egg").all { "range" in "${it.brand} ${it.name}".lowercase() })
     }
 
     @Test
@@ -108,7 +108,7 @@ class CatalogTest {
 
     @Test
     fun `a product that was eaten before keeps its own row`() = runBlocking {
-        val kind = foods.search("apple").kinds.getValue("cofid:apple").first()
+        val kind = foods.search("apple").kindsByStaple.getValue("cofid:apple").first()
         database.diary().insert(Portion.initial(kind, kind.defaultState).toEntry(LocalDate.of(2026, 12, 21), 1))
         assertTrue(foods.search("apple").foods.any { it.key == kind.key })
     }
@@ -116,12 +116,12 @@ class CatalogTest {
     @Test
     fun `a food whose kinds differ counts towards the higher end of them`() = runBlocking {
         val apple = foods.get("cofid:apple")!!
-        val kinds = assertNotNull(apple.kindsKcal)
+        val kinds = assertNotNull(apple.kcalOfLightAndRichKinds)
         assertEquals(kinds.endInclusive, apple.defaultState.per100.kcal, 1e-6)
         assertTrue(kinds.start < 50 && kinds.endInclusive in 54.0..60.0, kinds.toString())
         val chicken = foods.get("cofid:chicken-breast-skinless")!!
-        assertEquals(chicken.kindsKcal!!.endInclusive, chicken.defaultState.per100.kcal, 1e-6)
-        assertEquals(null, foods.get("cofid:olive-oil")!!.kindsKcal)
+        assertEquals(chicken.kcalOfLightAndRichKinds!!.endInclusive, chicken.defaultState.per100.kcal, 1e-6)
+        assertEquals(null, foods.get("cofid:olive-oil")!!.kcalOfLightAndRichKinds)
     }
 
     @Test
@@ -151,17 +151,17 @@ class CatalogTest {
     @Test
     fun `the meal suggested is the nearest in time`() = runBlocking {
         val meals = database.mealSlots().all()
-        assertEquals("Breakfast", DiaryRepository.mealFor(meals, LocalTime.of(7, 30))?.name)
-        assertEquals("Dinner", DiaryRepository.mealFor(meals, LocalTime.of(19, 15))?.name)
+        assertEquals("Breakfast", DiaryRepository.nearestMeal(meals, LocalTime.of(7, 30))?.name)
+        assertEquals("Dinner", DiaryRepository.nearestMeal(meals, LocalTime.of(19, 15))?.name)
     }
 
     @Test
     fun `everything the cooking guide and the suggestions refer to exists`() = runBlocking {
         val pairs = FoodGroup.entries.flatMap { it.sides.keys }.map(FoodGroup::key)
-        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.fat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + TypicalServings.keys).toSet().filter { foods.get(it) == null }
+        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.usualFat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + TypicalServings.keys).toSet().filter { foods.get(it) == null }
         assertEquals(emptyList(), missing)
         TypicalServings.keys.forEach { key ->
-            val state = TypicalServings.of(key)!!.state ?: return@forEach
+            val state = TypicalServings.of(key)!!.stateLabel ?: return@forEach
             assertTrue(foods.get(key)!!.states.any { it.label == state }, "$key has no state $state")
         }
     }

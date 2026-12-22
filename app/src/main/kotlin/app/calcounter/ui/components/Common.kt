@@ -49,10 +49,9 @@ import androidx.compose.ui.unit.dp
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.theme.LocalLook
 
-/** Side margin of everything inside a card or a page. */
 val Gutter = 18.dp
 
-/** Where text on the page starts, so that it lines up with the text inside cards. */
+/** Lines text on the page up with the text inside cards. */
 val PageGutter = CardMargin + 10.dp
 
 /** @param description null when nearby text already says the same. */
@@ -60,7 +59,6 @@ val PageGutter = CardMargin + 10.dp
 fun AppIcon(@DrawableRes id: Int, description: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) =
     Icon(painterResource(id), description, modifier, tint)
 
-/** Names the cards below it. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
     val start = if (LocalLook.current.isMinimal) Gutter else PageGutter
@@ -70,14 +68,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
     }
 }
 
-/** A hairline between rows, lined up with their text. */
 @Composable
 fun RowLine(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(horizontal = Gutter).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)))
 
-/**
- * Says which state a weight refers to. Uncooked is an outline and cooked is filled, so the two can be told apart
- * without reading or relying on colour.
- */
+/** Uncooked is an outline and cooked is filled, so the two can be told apart without reading or relying on colour. */
 @Composable
 fun StateTag(label: String, kind: StateKind, modifier: Modifier = Modifier) {
     val colours = MaterialTheme.colorScheme
@@ -124,7 +118,6 @@ fun ActionRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** A control under the question it answers, with a line to explain it where the question alone isn't clear. */
 @Composable
 fun Labelled(label: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -142,7 +135,6 @@ private fun RowScope.Words(title: String, body: String?) {
     }
 }
 
-/** An icon on a tinted tile. Left out of the minimal view, where the words are enough. */
 @Composable
 fun Badge(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
     if (LocalLook.current.isMinimal) return
@@ -151,11 +143,9 @@ fun Badge(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A coloured dot that ties a label to its bar. */
 @Composable
 fun Dot(colour: Color, modifier: Modifier = Modifier) = Box(modifier.size(8.dp).background(colour, CircleShape))
 
-/** A number whose digits roll to their new value, each in its own place. */
 @Composable
 fun RollingFigure(text: String, style: TextStyle, modifier: Modifier = Modifier, colour: Color = LocalContentColor.current) {
     Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }) {

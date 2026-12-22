@@ -48,7 +48,6 @@ import app.calcounter.ui.label
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
 
-/** The foods that are ticked, and what to do with them. */
 class Selection(val entries: List<DiaryEntryEntity>, private val onChange: (List<Long>?) -> Unit) {
     val kcal: Double get() = entries.sumOf { it.nutrients.kcal }
 
@@ -59,7 +58,6 @@ class Selection(val entries: List<DiaryEntryEntity>, private val onChange: (List
     fun end() = onChange(null)
 }
 
-/** Takes the place of the date while foods are being selected. */
 @Composable
 internal fun SelectionBar(selection: Selection) {
     val look = LocalLook.current
@@ -72,7 +70,6 @@ internal fun SelectionBar(selection: Selection) {
     }
 }
 
-/** A meal's name, with a way to take all of it at once. */
 @Composable
 internal fun SelectionHeader(meal: DiaryMeal, selection: Selection) {
     val minimal = LocalLook.current.isMinimal
@@ -136,7 +133,6 @@ private fun RowScope.BarAction(@DrawableRes icon: Int, label: String, enabled: B
 
 private val shares = listOf("A quarter" to 0.25, "A third" to 1 / 3.0, "Half" to 0.5, "Two thirds" to 2 / 3.0, "Three quarters" to 0.75, "One and a half times" to 1.5, "Double" to 2.0)
 
-/** Asks how much of the foods it was after all. */
 @Composable
 fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
     // The sheet takes a moment to close, and a second tap then would halve the half.
@@ -154,7 +150,6 @@ fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
     }
 }
 
-/** Asks for a day and a meal. */
 @Composable
 fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, onPlace: (Place) -> Unit) {
     var day by rememberSaveable { mutableStateOf(state.date) }
