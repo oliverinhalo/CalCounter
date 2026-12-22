@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class GoalsViewModel(private val app: AppContainer) : ViewModel() {
+class GoalsViewModel(private val app: AppContainer) : ViewModel(app.screenScope()) {
     private val _start = MutableStateFlow<GoalsStart?>(null)
 
     /** Read once: a form shouldn't change under somebody's fingers. */

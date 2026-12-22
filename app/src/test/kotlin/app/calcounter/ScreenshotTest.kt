@@ -89,6 +89,7 @@ import app.calcounter.domain.StateKind
 import app.calcounter.domain.TextBox
 import app.calcounter.domain.WeightUnit
 import app.calcounter.domain.total
+import app.calcounter.problems.Problem
 import app.calcounter.remind.LoggedMeal
 import app.calcounter.ui.TabBar
 import app.calcounter.ui.Target
@@ -148,9 +149,11 @@ import app.calcounter.ui.scan.BasketReview
 import app.calcounter.ui.scan.ScanMode
 import app.calcounter.ui.scan.ScanState
 import app.calcounter.ui.settings.AboutScreen
+import app.calcounter.ui.settings.AfterAProblem
 import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsStart
+import app.calcounter.ui.settings.ProblemsContent
 import app.calcounter.ui.settings.SettingsActions
 import app.calcounter.ui.settings.SettingsContent
 import app.calcounter.ui.settings.SettingsState
@@ -619,6 +622,36 @@ class ScreenshotTest {
 
     @Test
     fun about() = shoot("about") { AboutScreen {} }
+
+    private val problem = Problem(
+        1, Problem.Kind.Closed,
+        """
+        CalCounter closed by itself, Tue 22 Dec 2026 23:04:12
+        CalCounter 1.10.0, Android 16, samsung SM-S948B
+
+        What came before:
+        23:04:02 Diary
+        23:04:06 Add
+        23:04:12 Search: w
+
+        java.lang.IllegalArgumentException: Cannot round NaN value.
+        	at kotlin.math.MathKt.roundToLong(MathJVM.kt:742)
+        	at app.calcounter.domain.Amounts.wholeNumber(Amounts.kt:73)
+        	at app.calcounter.ui.food.FoodRowKt.FoodRow(FoodRow.kt:34)
+        """.trimIndent(),
+    )
+
+    @Test
+    fun afterAProblem() = shoot("after-a-problem") { AfterAProblem(problem, AppUpdate("1.10.1", "", "", "", 41_600_000, null), {}, {}) }
+
+    @Test
+    fun problemReports() = shoot("problems") { ProblemsContent(listOf(problem, problem.copy(at = 2))) {} }
+
+    @Test
+    fun noProblems() = shoot("problems-none") { ProblemsContent(emptyList()) {} }
+
+    @Test
+    fun voiceFailed() = shootVoice("voice-failed", VoiceState.Failed)
 
     private val snackNames = "crisps, chocolate, sausage roll"
 

@@ -84,6 +84,10 @@ fun ColumnScope.VoiceCard(state: VoiceState, meals: List<MealSlotEntity>, settin
         "No food in that", "Say it as you would to somebody: “a red apple”, “a pint of water”, or “how much have I got left?”", state.said,
         { SecondaryButton("Type it", { actions.typeInstead(state.said) }, it.asTallAsPrimary()) }, { SayItAgain(actions, it) },
     )
+    VoiceState.Failed -> Message(
+        "That didn't work", "Look in your diary before you say it again, in case it was added after all.", null,
+        { SecondaryButton("Open diary", actions.openDiary, it.asTallAsPrimary()) }, { SayItAgain(actions, it) },
+    )
 }
 
 @Composable

@@ -80,7 +80,7 @@ typealias PhotoLoader = suspend (uri: Uri, maxSide: Int) -> Bitmap?
 class PhotoViewModel(
     private val app: AppContainer, uri: Uri, load: PhotoLoader, words: String, private val target: Target,
     private val finder: PhotoFoods = app.photoFoods, textOn: suspend (Bitmap) -> List<TextBox> = app.labelReader::textOn,
-) : ViewModel() {
+) : ViewModel(app.screenScope()) {
     private val _state = MutableStateFlow(PhotoState())
     val state: StateFlow<PhotoState> = _state
 

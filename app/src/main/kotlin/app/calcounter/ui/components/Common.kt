@@ -51,6 +51,9 @@ import app.calcounter.ui.theme.LocalLook
 
 val Gutter = 18.dp
 
+@Composable
+fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
 /** Lines text on the page up with the text inside cards. */
 val PageGutter = CardMargin + 10.dp
 

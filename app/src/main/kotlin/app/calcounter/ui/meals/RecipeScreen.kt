@@ -61,7 +61,7 @@ data class RecipeState(
     val count: Double? get() = Amounts.parse(servings)?.takeIf { it > 0 }
 }
 
-class RecipeViewModel(private val app: AppContainer, recipe: Recipe) : ViewModel() {
+class RecipeViewModel(private val app: AppContainer, recipe: Recipe) : ViewModel(app.screenScope()) {
     val draft = MealDraft(app, inRecipe = true)
     var state by mutableStateOf(RecipeState(recipe.name, Amounts.format(recipe.servings), pageKcal = recipe.statedKcalPerServing))
         private set

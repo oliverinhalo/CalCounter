@@ -18,6 +18,7 @@ import app.calcounter.data.settings.Settings
 import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlin.test.assertEquals
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,11 +41,15 @@ abstract class AppTest {
         if (!WorkManager.isInitialized()) WorkManager.initialize(app.context, Configuration.Builder().build())
     }
 
+    protected open val problemsAreExpected = false
+
     /** Every test in a run shares one settings file, so an app that is left running would act on the next test's settings. */
     @AfterTest
     fun endApp() {
         app.scope.cancel()
         runBlocking { app.settings.update { Settings() } }
+        Thread.setDefaultUncaughtExceptionHandler(null)
+        if (!problemsAreExpected) assertEquals(emptyList(), runBlocking { app.problems.all() })
     }
 
     protected fun skipSetup() = runBlocking { app.settings.update { it.copy(setupDone = true, checkUpdates = false, openedVersion = BuildConfig.VERSION_NAME) } }

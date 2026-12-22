@@ -10,6 +10,7 @@ import app.calcounter.data.ReadItem
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.ui.add.MealDraft
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -38,10 +39,12 @@ sealed interface VoiceState {
 
     data class NotUnderstood(val said: String) : VoiceState
 
+    data object Failed : VoiceState
+
     val canCloseByItself: Boolean get() = this is Added || this is TookBack || this is SoFar
 }
 
-class VoiceViewModel(private val app: AppContainer) : ViewModel() {
+class VoiceViewModel(private val app: AppContainer) : ViewModel(app.screenScope()) {
     var state by mutableStateOf<VoiceState>(VoiceState.Listening)
         private set
 
@@ -107,7 +110,7 @@ class VoiceViewModel(private val app: AppContainer) : ViewModel() {
     /** Set to working at once, so that a second tap finds nothing to do. */
     private fun work(next: suspend () -> VoiceState) {
         state = VoiceState.Working
-        viewModelScope.launch { state = next() }
+        viewModelScope.launch { state = next() }.invokeOnCompletion { error -> if (error != null && error !is CancellationException) state = VoiceState.Failed }
     }
 
     private fun check(items: List<ReadItem>, meal: MealSlotEntity, day: LocalDate, said: String?, onlyAsksWhatIsInIt: Boolean = false) =

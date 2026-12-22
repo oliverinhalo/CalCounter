@@ -73,6 +73,8 @@ Needs JDK 21 and the Android SDK.
 
 Raise both numbers in `version.properties`, add a section to `CHANGELOG.md` and merge it to `main`. The [workflow](.github/workflows/build.yml) runs the tests, uses the app on an emulator, updates the last release to this one without losing anything, and publishes a signed APK. The signing key is explained in [`tools/signing_key.sh`](tools/signing_key.sh).
 
+After a crash the app offers a problem report to share. [`tools/read_report.sh`](tools/read_report.sh) turns one into exact source lines, with the mapping that comes with each release.
+
 ## Data
 
 - Contains public sector information from [McCance and Widdowson's Composition of Foods Integrated Dataset 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), licensed under the Open Government Licence v3.0.

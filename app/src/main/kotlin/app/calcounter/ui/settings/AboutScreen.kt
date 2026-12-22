@@ -26,6 +26,8 @@ private val sections = listOf(
         "What it reads stays on this phone. Switching one off stops it from then on.",
     "Suggestions and usual meals" to
         "Foods that go together, usual meals, how you cook and when to remind you are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
+    "When something goes wrong" to
+        "What happened is written down on this phone, with the screens you had open and what you last searched for. You find it under Problem reports in Settings. Nobody gets it unless you share it.",
     "When it goes online" to
         "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
         "Update checks ask GitHub for the latest version, and updates are downloaded from there. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. An assistant that Android trusts with it, such as Gemini, can add to your diary and ask what you had today. If you choose Claude for photo estimates, the photo, the words on its packs and the foods you named are sent to Anthropic using your key.",
