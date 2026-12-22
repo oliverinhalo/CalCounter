@@ -13,6 +13,7 @@ Weight, water and exercise, and a daily goal measured from your own diary.
 - **From Samsung Health and your watch.** Workouts and weigh-ins come in through Health Connect, each counted once even when two apps recorded it. Your weight and water can be shared the other way.
 - Goals can be worked out in feet and stones, remember your age and height, and no longer suggest more protein than is sensible for a high body weight.
 - Hide any of the three in Settings. If you turn on only one kind of sharing with Health Connect, the others no longer hold it up.
+- **Fixed:** the app could close by itself just after it had read a barcode or a label.
 
 ## 1.2.0
 

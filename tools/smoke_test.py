@@ -306,6 +306,11 @@ def keep_track_of_the_body(diary: str) -> None:
 
 def scan(diary: str) -> None:
     step("Scan a barcode with the camera")
+    # Several times, because each one closes the camera while the next picture is still being read.
+    for _ in range(4):
+        tap("Scan a barcode or label")
+        see(BEANS, 90)
+        back_to("Scan a barcode or label")
     tap("Scan a barcode or label")
     see(BEANS, 90)
     shot("9-scanned")

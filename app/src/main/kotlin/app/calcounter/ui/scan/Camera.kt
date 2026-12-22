@@ -49,7 +49,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -81,12 +82,16 @@ class CameraController(private val labels: LabelReader) {
     /** Runs the camera until cancelled. */
     suspend fun run(context: Context, owner: LifecycleOwner, onBarcode: (String) -> Unit, onLabel: (LabelReading) -> Unit) {
         val executor = Executors.newSingleThreadExecutor()
-        val scope = CoroutineScope(Dispatchers.Default)
+        val screen = currentCoroutineContext()
         // 1080p is enough to read the small print of a nutrition table; older frames are dropped, never queued.
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setResolutionSelector(resolution(1920, 1080)).build()
         analysis.setAnalyzer(executor) { frame ->
-            scope.launch { frame.use { analyse(it, onBarcode, onLabel) } }
+            // Outlives the screen on purpose. ML Kit reads the frame's own memory, which is freed once the frame is closed:
+            // closing it early, when the screen goes away in the middle of a reading, crashes the app.
+            CoroutineScope(Dispatchers.Default).launch {
+                frame.use { analyse(it, { code -> if (screen.isActive) onBarcode(code) }, { label -> if (screen.isActive) onLabel(label) }) }
+            }
         }
         val provider = ProcessCameraProvider.awaitInstance(context)
         try {
@@ -98,7 +103,6 @@ class CameraController(private val labels: LabelReader) {
         } finally {
             provider.unbindAll()
             analysis.clearAnalyzer()
-            scope.cancel()
             executor.shutdown()
             camera = null
             torchOn = false

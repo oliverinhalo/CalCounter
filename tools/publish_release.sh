@@ -23,4 +23,8 @@ certificate=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate
     echo "<sub>For Android 14 or later on 64-bit Arm. SHA-256 $(sha256sum "$apk" | cut -d' ' -f1). Signing certificate $certificate.</sub>"
 } > "$out/notes.md"
 
-gh release create "v$version" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CalCounter $version" --notes-file "$out/notes.md" --latest
+# An older version that finishes after a newer one must not take its place as the latest.
+current=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> /dev/null) || current=v0
+newest=$(printf '%s\n' "$current" "v$version" | sort -V | tail -1)
+
+gh release create "v$version" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CalCounter $version" --notes-file "$out/notes.md" --latest="$([[ $newest == "v$version" ]] && echo true || echo false)"
