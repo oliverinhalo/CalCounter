@@ -21,17 +21,34 @@ sealed interface VoiceState {
 
     data object Working : VoiceState
 
+    /** There is nothing left to show. */
+    data object Over : VoiceState
+
     /**
      * Nothing is in the diary until it's added.
      *
      * @property said what was heard; null for foods that were added before and are being changed.
+     * @property isQuestion whether it was only asked what's in them.
      */
-    data class Checking(val draft: MealDraft, val meal: MealSlotEntity, val day: LocalDate, val said: String?) : VoiceState
+    data class Checking(val draft: MealDraft, val meal: MealSlotEntity, val day: LocalDate, val said: String?, val isQuestion: Boolean = false) : VoiceState
 
-    data class Added(val logged: LoggedWords) : VoiceState
+    /** The same for a [change] other than food. Exercise may still lack its minutes. */
+    data class Asking(val change: Change, val said: String) : VoiceState
 
-    /** There was no food in what was [said]. */
+    data class Added(val logged: Logged) : VoiceState
+
+    /** @property logged null when there was nothing to take back. */
+    data class TookBack(val logged: Logged?) : VoiceState
+
+    data class SoFar(val day: DaySoFar) : VoiceState
+
+    data class NoRepeat(val nothing: NothingToRepeat) : VoiceState
+
+    /** There was nothing for a diary in what was [said]. */
     data class NoFood(val said: String) : VoiceState
+
+    /** Whether it answers all that was asked, so that it can close by itself. */
+    val isDone: Boolean get() = this is Added || this is TookBack || this is SoFar
 }
 
 /** Takes one spoken sentence to the diary, and stops on the way only when it isn't clear. */
@@ -41,55 +58,73 @@ class VoiceViewModel(private val app: AppContainer) : ViewModel() {
 
     val meals: StateFlow<List<MealSlotEntity>> = app.diary.observeMeals().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private var answered: LoggedWords? = null
+    /** The day that things go to when none is said. */
+    var day: LocalDate = LocalDate.now()
+
+    private var answered: VoiceState? = null
 
     fun listen() {
         state = VoiceState.Listening
     }
 
-    /** Whether [logged] is still to be said out loud. True once, so that turning the phone doesn't say it again. */
-    fun isNews(logged: LoggedWords): Boolean = (answered !== logged).also { answered = logged }
+    /** Whether [state] is still to be said out loud. True once, so that turning the phone doesn't say it again. */
+    fun isNews(state: VoiceState): Boolean = (answered !== state).also { answered = state }
 
-    /** @param canLog false for words that came from another app, which are always shown first. */
-    fun hear(said: List<String>, canLog: Boolean) {
-        state = VoiceState.Working
-        viewModelScope.launch {
-            val heard = app.voiceLog.understand(said)
-            state = when {
-                heard == null -> VoiceState.NoFood(said.firstOrNull().orEmpty())
-                canLog && heard.isSure -> VoiceState.Added(app.voiceLog.log(heard.items, heard.meal, heard.day))
-                else -> check(heard.items, heard.meal, heard.day, heard.said)
-            }
-        }
+    /** @param isUser false for words that came from another app, which change nothing by themselves and aren't answered out loud. */
+    fun hear(said: List<String>, isUser: Boolean) = work {
+        val first = said.firstOrNull().orEmpty()
+        when (val heard = app.voiceLog.understand(said, day)) {
+            null -> VoiceState.NoFood(first)
+            is Heard -> if (isUser && heard.isSure) VoiceState.Added(app.voiceLog.log(heard.items, heard.meal, heard.day)) else check(heard.items, heard.meal, heard.day, heard.said, heard.isQuestion)
+            is Asked -> if (isUser && heard.isSure) VoiceState.Added(app.voiceLog.make(heard.change)) else VoiceState.Asking(heard.change, heard.said)
+            is DaySoFar -> VoiceState.SoFar(heard)
+            is NothingToRepeat -> VoiceState.NoRepeat(heard)
+            Understood.Undo -> if (isUser) VoiceState.TookBack(app.voiceLog.undoLast()) else VoiceState.NoFood(first)
+            Understood.Nothing -> VoiceState.Over
+        }.also { if (!isUser) answered = it }
     }
 
     fun setMeal(meal: MealSlotEntity) {
         state = (state as? VoiceState.Checking ?: return).copy(meal = meal)
     }
 
-    fun add() {
-        // Working as soon as it is tapped, so a second tap finds nothing to add.
-        val checked = state as? VoiceState.Checking ?: return
-        val items = checked.draft.meal.known
-        if (items.isEmpty()) return
-        state = VoiceState.Working
-        viewModelScope.launch { state = VoiceState.Added(app.voiceLog.log(items, checked.meal, checked.day)) }
-    }
-
-    /** @param then what to do once it's out of the diary again. */
-    fun undo(then: () -> Unit) = takeBack { then() }
-
-    /** Takes it out of the diary to put something right. */
-    fun change() = takeBack { state = check(it.items, it.meal, it.day, said = null) }
-
-    private fun takeBack(then: (LoggedWords) -> Unit) {
-        val added = state as? VoiceState.Added ?: return
-        state = VoiceState.Working
-        viewModelScope.launch {
-            app.voiceLog.undo(added.logged)
-            then(added.logged)
+    /** @param minutes how long the exercise was, when that was still missing. */
+    fun add(minutes: Int? = null) {
+        when (val shown = state) {
+            is VoiceState.Checking -> shown.draft.meal.known.takeIf { it.isNotEmpty() }?.let { items -> work { VoiceState.Added(app.voiceLog.log(items, shown.meal, shown.day)) } }
+            is VoiceState.Asking -> {
+                val change = shown.change.let { if (it is Change.Workout && minutes != null) it.copy(minutes = minutes) else it }
+                if (change !is Change.Workout || change.minutes != null) work { VoiceState.Added(app.voiceLog.make(change)) }
+            }
+            else -> Unit
         }
     }
 
-    private fun check(items: List<ReadItem>, meal: MealSlotEntity, day: LocalDate, said: String?) = VoiceState.Checking(MealDraft(app).apply { add(items) }, meal, day, said)
+    fun undo() = takeBack { VoiceState.Over }
+
+    /** Takes foods out of the diary to put something right. */
+    fun change() = takeBack { logged -> if (logged is LoggedWords) check(logged.items, logged.meal, logged.day, said = null) else VoiceState.Over }
+
+    /** Puts back what was taken out by mistake. */
+    fun redo() {
+        val logged = (state as? VoiceState.TookBack)?.logged ?: return
+        work { VoiceState.Added(app.voiceLog.redo(logged)) }
+    }
+
+    private fun takeBack(then: (Logged) -> VoiceState) {
+        val logged = (state as? VoiceState.Added)?.logged ?: return
+        work {
+            app.voiceLog.undo(logged)
+            then(logged)
+        }
+    }
+
+    /** Working as soon as something is tapped, so a second tap finds nothing to do. */
+    private fun work(next: suspend () -> VoiceState) {
+        state = VoiceState.Working
+        viewModelScope.launch { state = next() }
+    }
+
+    private fun check(items: List<ReadItem>, meal: MealSlotEntity, day: LocalDate, said: String?, isQuestion: Boolean = false) =
+        VoiceState.Checking(MealDraft(app).apply { add(items) }, meal, day, said, isQuestion)
 }

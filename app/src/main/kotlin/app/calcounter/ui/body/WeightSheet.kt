@@ -49,7 +49,7 @@ class WeightTyping(val unit: WeightUnit, stones: String, rest: String) {
         val typed = if (rest.isBlank() || rest.trim() == "0") 0.0 else Amounts.parse(rest) ?: return null
         val whole = if (unit != WeightUnit.Stones) 0 else if (stones.isBlank()) 0 else stones.trim().toIntOrNull() ?: return null
         if (unit == WeightUnit.Stones && typed >= WeightUnit.POUNDS_PER_STONE) return null
-        return unit.toKg(whole * WeightUnit.POUNDS_PER_STONE + typed).takeIf { it in POSSIBLE_KG }
+        return unit.toKg(whole * WeightUnit.POUNDS_PER_STONE + typed).takeIf { it in WeightUnit.POSSIBLE_KG }
     }
     val isWrong: Boolean get() = kg == null && (if (unit == WeightUnit.Stones) stones.length >= 2 else rest.length >= 3)
 
@@ -64,8 +64,6 @@ class WeightTyping(val unit: WeightUnit, stones: String, rest: String) {
     }
 
     companion object {
-        val POSSIBLE_KG = 30.0..300.0
-
         fun of(unit: WeightUnit, kg: Double?) = WeightTyping(unit, "", "").apply { if (kg != null) set(kg) }
     }
 }
@@ -112,7 +110,7 @@ fun WeightForm(title: String, start: Double?, unit: WeightUnit, onUnit: (WeightU
         }
         if (!LocalLook.current.isMinimal) {
             RulerDial(
-                value = unit.value(kg ?: start ?: USUAL_KG), step = if (unit == WeightUnit.Kilograms) 0.1 else 0.2, max = unit.value(WeightTyping.POSSIBLE_KG.endInclusive),
+                value = unit.value(kg ?: start ?: USUAL_KG), step = if (unit == WeightUnit.Kilograms) 0.1 else 0.2, max = unit.value(WeightUnit.POSSIBLE_KG.endInclusive),
                 description = "Weight", valueText = kg?.let(unit::text).orEmpty(), onChange = { typing.set(unit.toKg(it)) },
             )
         }

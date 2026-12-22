@@ -47,7 +47,7 @@ object MealText {
 
     private val numberWords = mapOf(
         "a" to 1.0, "an" to 1.0, "one" to 1.0, "two" to 2.0, "three" to 3.0, "four" to 4.0, "five" to 5.0, "six" to 6.0, "seven" to 7.0,
-        "eight" to 8.0, "nine" to 9.0, "ten" to 10.0, "eleven" to 11.0, "twelve" to 12.0, "dozen" to 12.0, "couple" to 2.0, "few" to 3.0,
+        "eight" to 8.0, "nine" to 9.0, "ten" to 10.0, "eleven" to 11.0, "twelve" to 12.0, "dozen" to 12.0, "couple" to 2.0, "few" to 3.0, "another" to 1.0,
         "half" to 0.5, "quarter" to 0.25, "third" to 1.0 / 3,
     )
 
@@ -118,9 +118,13 @@ object MealText {
     private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
     private val introductions = Regex("^(?:i (?:just )?(?:had|ate|drank)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
-    /** One way of writing for apostrophes, fractions, "times" and thousands. */
+    /** "A pound and a half of mince", but not "a burger and a half portion of chips". */
+    private val halfBehind = Regex("\\b(?:an?|one|1) ([a-z]+) and a half of\\b")
+
+    /** One way of writing for apostrophes, fractions, "times", thousands and halves. */
     internal fun tidy(text: String): String =
         text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
+            .replace(halfBehind) { match -> match.groupValues[1].let { if (it in measured || it in units) "one and a half $it of" else match.value } }
 
     fun read(text: String): List<Mention> =
         CookingWords.joined(tidy(text)).split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
@@ -301,7 +305,7 @@ object MealText {
         val first = words.first()
         val second = words.getOrNull(1)
         // "½ a tin", "1 1/2 cups", "one and a half pints", "half a dozen", "a couple of", "three quarters of"
-        val start = if (first == "a" && second in setOf("couple", "few", "half", "quarter", "third", "dozen")) 1 else 0
+        val start = if (first == "a" && second in setOf("couple", "few", "half", "quarter", "third", "dozen") || first == "another" && second != null && (second in numberWords || number(second) != null)) 1 else 0
         val word = words[start]
         if (word == "half" && words.drop(start + 1).take(2) == listOf("a", "dozen")) return 6.0 to start + 3
         if (word in setOf("three", "3") && words.getOrNull(start + 1) in setOf("quarter", "quarters")) return 0.75 to skipOf(words, start + 2)

@@ -48,7 +48,7 @@ import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.BuildConfig
 import app.calcounter.R
-import app.calcounter.ScanTile
+import app.calcounter.QuickTile
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.health.HealthLink
@@ -147,7 +147,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
         }
     }
 
-    fun addTile() = ScanTile.offer(app.context) { app.messages.show("It's in Quick Settings already") }
+    fun addTile(tile: QuickTile) = tile.offer(app.context) { app.messages.show("It's in Quick Settings already") }
 
     /** Switches [link] on once Health Connect has been asked, and offers the last month so the other side isn't empty before today. */
     fun onHealthAnswer(link: HealthLink) {
@@ -229,7 +229,7 @@ data class SettingsActions(
     val change: ((Settings) -> Settings) -> Unit = {},
     val health: (HealthLink, Boolean) -> Unit = { _, _ -> },
     val remind: (Boolean) -> Unit = {},
-    val addTile: () -> Unit = {},
+    val addTile: (QuickTile) -> Unit = {},
     val goals: () -> Unit = {},
     val voice: () -> Unit = {},
     val saveMeal: (MealSlotEntity) -> Unit = {},
@@ -318,9 +318,11 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions) {
             }
             section("Adding food") { Adding(settings, actions) }
             section("Voice") {
-                ActionRow("Add food by voice", actions.voice, icon = R.drawable.ic_mic, body = "“A red apple”, with Google, Bixby or the side button.")
+                ActionRow("Your diary by voice", actions.voice, icon = R.drawable.ic_mic, body = "What you can say, and how to start it with Google, Bixby or the side button.")
                 RowLine()
-                SwitchRow("Say what was added", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Unless the phone is on silent or vibrate.")
+                ActionRow("Add Cal Add to Quick Settings", { actions.addTile(QuickTile.Voice) }, icon = R.drawable.ic_dashboard_customize, body = "Speak from any screen by swiping down.")
+                RowLine()
+                SwitchRow("Answer out loud", settings.voiceReply, { on -> actions.change { it.copy(voiceReply = on) } }, icon = R.drawable.ic_volume_up, body = "Unless the phone is on silent or vibrate.")
             }
             section("Photo estimates") { Photos(state, actions) { enteringKey = true } }
             section("Your data") {
@@ -471,7 +473,7 @@ private fun ColumnScope.Adding(settings: Settings, actions: SettingsActions) {
         body = "After each food, shows what you're likely to have with it. Learns from your diary, on this phone.",
     )
     RowLine()
-    ActionRow("Add the scanner to Quick Settings", actions.addTile, icon = R.drawable.ic_dashboard_customize, body = "Scan from any screen by swiping down.")
+    ActionRow("Add the scanner to Quick Settings", { actions.addTile(QuickTile.Scan) }, icon = R.drawable.ic_dashboard_customize, body = "Scan from any screen by swiping down.")
 }
 
 @Composable

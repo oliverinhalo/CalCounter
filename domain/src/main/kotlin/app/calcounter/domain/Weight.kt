@@ -37,6 +37,9 @@ enum class WeightUnit(val label: String) {
         const val POUNDS_PER_KG = 2.2046226218
         const val POUNDS_PER_STONE = 14
 
+        /** What a grown person can weigh. */
+        val POSSIBLE_KG = 30.0..300.0
+
         /** Rounded together, so that 13.96 lb becomes the next stone and not "14.0 lb". */
         fun stones(kg: Double): Pair<Int, Double> {
             val tenths = (kg * POUNDS_PER_KG * 10).roundToInt()

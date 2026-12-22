@@ -13,6 +13,8 @@ import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.db.DiaryEntryEntity
 import java.time.LocalDate
+import kotlin.test.AfterTest
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -28,6 +30,10 @@ abstract class AppTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     protected val app get() = (ApplicationProvider.getApplicationContext<Application>() as CalCounterApp).container
+
+    /** Every test in a run shares one settings file, so an app that is left running would act on the next test's settings. */
+    @AfterTest
+    fun endApp() = app.scope.cancel()
 
     protected fun skipSetup() = runBlocking { app.settings.update { it.copy(setupDone = true, checkUpdates = false) } }
 

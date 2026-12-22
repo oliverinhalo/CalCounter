@@ -5,7 +5,6 @@ import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.db.WeighInEntity
 import app.calcounter.domain.WeightUnit
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -30,12 +29,8 @@ class BodyLog(private val app: AppContainer, private val scope: CoroutineScope) 
 
     fun saveWeight(date: LocalDate, kg: Double) {
         scope.launch {
-            val before = body.weighIn(date)
-            val now = System.currentTimeMillis()
-            // Without a time of its own, an earlier day gets the time when most people weigh themselves.
-            val time = if (date == LocalDate.now()) now else before?.takenAt ?: date.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            body.saveWeight(WeighInEntity(date.toEpochDay(), kg, time))
-            app.messages.show("Logged ${app.settings.current().weightUnit.text(kg)}", "Undo") { if (before != null) body.saveWeight(before) else body.deleteWeight(date.toEpochDay()) }
+            val undo = body.logWeight(date, kg)
+            app.messages.show("Logged ${app.settings.current().weightUnit.text(kg)}", "Undo", undo)
         }
     }
 

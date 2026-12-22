@@ -132,6 +132,17 @@
         </receiver>
 
         <service
+            android:name=".VoiceTile"
+            android:exported="true"
+            android:icon="@drawable/ic_mic"
+            android:label="@string/voice_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".ScanTile"
             android:exported="true"
             android:icon="@drawable/ic_barcode_scanner"

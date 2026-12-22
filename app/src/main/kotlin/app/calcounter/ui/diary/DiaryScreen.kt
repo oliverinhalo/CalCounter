@@ -143,6 +143,7 @@ data class DiaryNavigation(
     val scan: (LocalDate) -> Unit,
     val photo: (LocalDate) -> Unit,
     val edit: (DiaryEntryEntity) -> Unit,
+    val speak: (LocalDate) -> Unit = {},
 )
 
 @Composable
@@ -209,7 +210,7 @@ fun DiaryContent(
             }
             if (selection != null) SelectionActions(selection, state, actions, Modifier.align(Alignment.BottomCenter))
             else AddBar(
-                Modifier.align(Alignment.BottomCenter), onSearch = { navigation.add(state.date, null, true) },
+                Modifier.align(Alignment.BottomCenter), onSearch = { navigation.add(state.date, null, true) }, onSpeak = { navigation.speak(state.date) },
                 onScan = { navigation.scan(state.date) }, onPhoto = { navigation.photo(state.date) },
             )
         }
@@ -530,7 +531,7 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
 
 /** Search, scan and photo, always within reach of a thumb. */
 @Composable
-private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) = FloatingBar(modifier) {
+private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onSpeak: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) = FloatingBar(modifier) {
     val colours = MaterialTheme.colorScheme
     Row(
         Modifier.weight(1f).clickable(role = Role.Button, onClick = onSearch).height(60.dp).padding(start = 18.dp),
@@ -540,6 +541,7 @@ private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit,
         Text("Add food", style = MaterialTheme.typography.bodyLarge, color = colours.onSurfaceVariant)
     }
     CompositionLocalProvider(LocalContentColor provides colours.primary) {
+        IconAction(R.drawable.ic_mic, "Say it", onSpeak)
         IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
         IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto, Modifier.padding(end = 6.dp))
     }

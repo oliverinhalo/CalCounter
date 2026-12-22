@@ -44,7 +44,7 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
             Phrase("(?:for )?tomorrow(?:'s)?") { it.plusDays(1) },
             Phrase("(?:from )?this morning", BREAKFAST),
             Phrase("(?:for )?(?:this evening|tonight)(?:'s)?", DINNER),
-            Phrase("(?:earlier )?(?:this afternoon|today(?:'s)?)|earlier|just now|right now"),
+            Phrase("(?:(?:for|earlier) )?(?:this afternoon|today(?:'s)?)|earlier|just now|right now"),
         ) + DayOfWeek.entries.map { weekday ->
             val name = weekday.name.lowercase()
             Phrase("(?:for |from )?(?:on |last )$name(?:'s)?|(?:for|to|from) $name(?:'s)?") { it.with(TemporalAdjusters.previousOrSame(weekday)) }
@@ -55,7 +55,7 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
 
         /** @param meals names that the user's own meals go by. */
         fun read(text: String, today: LocalDate, meals: List<String> = emptyList()): SpokenMeal {
-            var rest = MealText.tidy(text).replace(spaces, " ").trim().replace(ending, "").replace(command, "")
+            var rest = SpokenNumbers.toDigits(MealText.tidy(text), from = 13).replace(spaces, " ").trim().replace(ending, "").replace(command, "")
             var day: LocalDate? = null
             var meal: String? = null
             for (phrase in days) {
@@ -75,9 +75,15 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
             return SpokenMeal(rest.replace(" ,", ",").replace(stray, ""), meal, day)
         }
 
+        private fun names(own: List<String>) =
+            own.map { it.lowercase() to it } + listOf(BREAKFAST to BREAKFAST, "brekkie" to BREAKFAST, "brunch" to BREAKFAST, LUNCH to LUNCH, DINNER to DINNER, SNACK to SNACK)
+
+        /** The meal that goes by [name], as [read] would give it. */
+        internal fun mealCalled(name: String, own: List<String>): String? =
+            if (name in setOf("tea", "supper")) DINNER else names(own).firstOrNull { (word) -> word == name || word == "${name}s" || "${word}s" == name }?.second
+
         private fun namedMeals(own: List<String>): List<Phrase> {
-            val names = own.map { it.lowercase() to it } + listOf(BREAKFAST to BREAKFAST, "brekkie" to BREAKFAST, "brunch" to BREAKFAST, LUNCH to LUNCH, DINNER to DINNER, SNACK to SNACK)
-            return names.sortedByDescending { it.first.length }.flatMap { (word, meal) ->
+            return names(own).sortedByDescending { it.first.length }.flatMap { (word, meal) ->
                 val name = Regex.escape(word) + if (word == SNACK) "s?" else ""
                 listOf(
                     Phrase("(?:for|to|at|as|into) (?:my |a |the |an )?$name(?: ?time)?", meal),
