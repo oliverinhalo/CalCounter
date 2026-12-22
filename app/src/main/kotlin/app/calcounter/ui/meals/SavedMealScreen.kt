@@ -2,48 +2,56 @@ package app.calcounter.ui.meals
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.SavedMealItemEntity
+import app.calcounter.data.isQuick
 import app.calcounter.domain.Amounts
-import app.calcounter.ui.components.AppBar
+import app.calcounter.ui.components.AppField
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.EmptyState
-import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.MacroLine
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PrimaryButton
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SectionTitle
+import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.theme.Figures
@@ -131,27 +139,19 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
     var servings by rememberSaveable { mutableStateOf(Amounts.format(meal.entity.servings)) }
     var cooked by rememberSaveable { mutableStateOf(meal.entity.cookedGrams?.let(Amounts::format).orEmpty()) }
     LaunchedEffect(name) { if (name.trim() != meal.entity.name) actions.setName(name) }
-    Column(Modifier.fillMaxSize().imePadding()) {
-        AppBar("Saved meal", actions.back) { IconAction(R.drawable.ic_delete, "Delete this meal", actions.delete) }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
-            item(key = "name") {
-                OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = Gutter), label = { Text("Name") }, singleLine = true,
-                    shape = MaterialTheme.shapes.small, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                )
-            }
-            item(key = "title") { SectionTitle("Ingredients", Modifier.padding(top = 10.dp)) }
+    Screen(
+        "Saved meal", actions.back, Modifier.imePadding(), actions = { IconAction(R.drawable.ic_delete, "Delete this meal", actions.delete) },
+        bottom = { if (meal.items.isNotEmpty()) PrimaryButton("Log this meal", actions.log, Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 10.dp)) },
+    ) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)) {
+            item(key = "name") { FormCard { AppField(name, { name = it }, "Name", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)) } }
+            item(key = "title") { SectionTitle("Ingredients", Modifier.padding(top = 8.dp)) }
             if (meal.items.isEmpty()) item(key = "empty") { EmptyState("What goes in it?", "Add each ingredient with the weight you use. Raw and cooked weights both work.") }
-            itemsIndexed(meal.items, key = { _, item -> item.id }) { index, item ->
-                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.outlineVariant)
-                Item(item) { actions.remove(item) }
-            }
-            item(key = "add") {
-                SecondaryButton("Add ingredient", actions.addItem, Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 10.dp), icon = R.drawable.ic_add)
-            }
+            itemsIndexed(meal.items, key = { _, item -> item.id }) { index, item -> CardPiece(index, meal.items.size, Modifier.animateItem()) { Item(item) { actions.remove(item) } } }
+            item(key = "add") { SecondaryButton("Add ingredient", actions.addItem, Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 12.dp), icon = R.drawable.ic_add) }
             if (meal.items.isNotEmpty()) item(key = "yield") {
-                Column(Modifier.padding(horizontal = Gutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Once it's made", style = MaterialTheme.typography.titleMedium)
+                FormCard {
+                    Text("Once it's made", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumberField(
                             servings, { text -> servings = text; Amounts.parse(text)?.let(actions.setServings) }, "Servings", Modifier.weight(1f),
@@ -168,7 +168,7 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row {
-                        Text(LocalEnergyUnit.current.number(meal.perServing.kcal), Modifier.alignByBaseline(), style = Figures.Large)
+                        RollingFigure(LocalEnergyUnit.current.number(meal.perServing.kcal), Figures.Large, Modifier.alignByBaseline())
                         Text(
                             "${LocalEnergyUnit.current.label} a serving", Modifier.alignByBaseline().padding(start = 8.dp),
                             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -178,21 +178,14 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
                 }
             }
         }
-        if (meal.items.isNotEmpty()) PrimaryButton("Log this meal", actions.log, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp))
     }
 }
 
 @Composable
 private fun Item(item: SavedMealItemEntity, onRemove: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                listOfNotNull("${Amounts.grams(item.grams)} g", item.stateLabel?.lowercaseFirst()).joinToString(" "),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(LocalEnergyUnit.current.number(item.nutrients.kcal), style = Figures.Small)
-        IconAction(R.drawable.ic_close, "Remove ${item.name}", onRemove)
-    }
+    val quick = QuickCalories.isQuick(item.foodKey)
+    FoodLine(
+        item.name, pictureOf(item.name), listOfNotNull(if (quick) "Calories only" else "${Amounts.grams(item.grams)} g", item.stateLabel?.lowercaseFirst()).joinToString(" "),
+        kcal = item.nutrients.kcal, onClick = {}, clickLabel = null,
+    ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { IconAction(R.drawable.ic_close, "Remove ${item.name}", onRemove) } }
 }

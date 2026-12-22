@@ -1,10 +1,20 @@
 package app.calcounter.ui.add
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,37 +23,35 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -52,28 +60,52 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.MealOffer
+import app.calcounter.data.Portion
+import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.isQuick
 import app.calcounter.domain.Food
+import app.calcounter.domain.Nutrients
 import app.calcounter.ui.Target
 import app.calcounter.ui.amountText
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
-import app.calcounter.ui.components.SecondaryButton
+import app.calcounter.ui.components.LogButton
+import app.calcounter.ui.components.Menu
+import app.calcounter.ui.components.MenuItem
+import app.calcounter.ui.components.PageGutter
+import app.calcounter.ui.components.PanelScreen
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SectionTitle
-import app.calcounter.ui.components.StateTag
+import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.pictureOf
+import app.calcounter.ui.components.pressScale
+import app.calcounter.ui.components.rememberTyping
+import app.calcounter.ui.components.softShadow
+import app.calcounter.ui.components.tags
+import app.calcounter.ui.diary.OfferRow
+import app.calcounter.ui.diary.QuickCaloriesSheet
 import app.calcounter.ui.energy
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.label
 import app.calcounter.ui.shortName
-import app.calcounter.ui.stateTag
 import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class AddNavigation(
     val back: () -> Unit,
@@ -91,9 +123,10 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val offer by viewModel.offer.collectAsStateWithLifecycle()
     // Offline results come first; the network is only used by itself when they're nearly empty.
     LaunchedEffect(search.answered) {
-        if (search.answered.length < 3 || search.answered != search.query || search.results.size >= 3) return@LaunchedEffect
+        if (search.answered.length < 3 || search.answered != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
         // Open Food Facts allows ten searches a minute, so wait until the typing stops.
         delay(ONLINE_PAUSE_MS)
         viewModel.searchOnline()
@@ -101,9 +134,12 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     AddContent(
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
-            query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain,
-            lastUse = viewModel::lastUse, open = { food -> viewModel.open(food, navigation.portion) },
+            query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
+            open = { food -> viewModel.open(food, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
+            logCalories = viewModel::logCalories, take = viewModel::take,
+            items = ReadActions(viewModel::correct, viewModel::remove, viewModel::choose, viewModel::measures, viewModel::find),
         ),
+        offer,
     )
 }
 
@@ -114,62 +150,88 @@ data class AddActions(
     val setMeal: (MealSlotEntity) -> Unit = {},
     val online: () -> Unit = {},
     val logAgain: (DiaryEntryEntity) -> Unit = {},
-    val lastUse: (Food) -> DiaryEntryEntity? = { null },
+    val log: (Portion) -> Unit = {},
     val open: (Food) -> Unit = {},
+    val logMeal: () -> Unit = {},
+    val searchWhole: () -> Unit = {},
+    val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
+    val take: (MealOffer) -> Unit = {},
+    val items: ReadActions = ReadActions(),
 )
 
 @Composable
 fun AddContent(
     target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, suggestions: Suggestions?, mealKcal: Double,
-    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions,
+    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null,
 ) {
     var shelf by rememberSaveable { mutableStateOf(Shelf.Usual) }
+    var calories by remember { mutableStateOf<QuickStart?>(null) }
     val list = rememberLazyListState()
     LaunchedEffect(search.answered) { list.scrollToItem(0) }
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Header(target, meals, mealKcal, navigation.back, actions.setMeal)
-        SearchField(search.query, actions.query, focusSearch)
-        LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+    val meal = search.meal
+    PanelScreen(
+        panel = {
+            Header(target, meals, mealKcal, navigation.back, actions.setMeal)
+            SearchField(search.query, actions.query, focusSearch)
+        },
+        Modifier.imePadding(),
+        bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
+    ) {
+        if (meal != null) {
+            ReadMealList(meal, actions.items, actions.searchWhole)
+            return@PanelScreen
+        }
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             if (search.isBlank) {
-                item { Shortcuts(target, navigation) }
-                if (suggestions != null) goesWith(suggestions, actions, navigation, target)
-                item { ShelfChips(shelf) { shelf = it } }
-                if (shelves.ready) shelf(shelf, shelves, actions, navigation, target)
+                item(key = "shortcuts") { Shortcuts(target, navigation) { calories = QuickStart() } }
+                if (offer != null) usualMeal(offer, meals.find { it.id == offer.mealId }?.name.orEmpty(), actions.take)
+                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey) }
+                if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
+                item(key = "shelves") {
+                    Choice(Shelf.entries.map { it.label }, shelf.ordinal, Modifier.padding(horizontal = CardMargin, vertical = 12.dp)) { shelf = Shelf.entries[it] }
+                }
+                if (shelves.ready) shelf(shelf, shelves, actions, open, target)
             } else {
                 results(search, actions) { navigation.newFood(target, search.query) }
             }
         }
     }
+    calories?.let { start ->
+        QuickCaloriesSheet({ calories = null }, start.name, start.nutrients) { name, nutrients ->
+            calories = null
+            actions.logCalories(name, nutrients)
+        }
+    }
 }
 
+/** What the quick calories sheet starts with. */
+private data class QuickStart(val name: String = "", val nutrients: Nutrients? = null)
+
 @Composable
-private fun Header(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit) {
+private fun ColumnScope.Header(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit) {
+    val look = LocalLook.current
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(R.drawable.ic_arrow_back, "Back", onBack)
-        if (target.isDiary) {
-            Box(Modifier.weight(1f)) {
-                Row(
-                    Modifier.clickable(onClickLabel = "Change meal", role = Role.Button) { menu = true }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(meals.find { it.id == target.mealId }?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
-                    AppIcon(R.drawable.ic_expand_more, null)
-                    if (target.day != LocalDate.now()) {
-                        Text(target.day.label(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                DropdownMenu(menu, { menu = false }) {
-                    meals.forEach { meal -> DropdownMenuItem({ Text(meal.name) }, { menu = false; onMeal(meal) }) }
-                }
+        if (!target.isDiary) {
+            Text("Add ingredients", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+            TextAction("Done", onBack, colour = look.onPanel)
+            return@Row
+        }
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Change meal", role = Role.Button) { menu = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(meals.find { it.id == target.mealId }?.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                AppIcon(R.drawable.ic_expand_more, null)
+                if (target.day != LocalDate.now()) Text(target.day.label(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
             }
-            if (mealKcal > 0) {
-                Text(energy(mealKcal), style = Figures.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onBack) { Text("Done") }
-            }
-        } else {
-            Text("Add ingredients", Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge)
-            TextButton(onBack) { Text("Done") }
+            Menu(menu, { menu = false }) { meals.forEach { meal -> MenuItem(meal.name, { menu = false; onMeal(meal) }) } }
+        }
+        if (mealKcal > 0) {
+            RollingFigure(energy(mealKcal), Figures.Tiny)
+            TextAction("Done", onBack, colour = look.onPanel)
         }
     }
 }
@@ -185,136 +247,167 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: Boolean
             requester.requestFocus()
         }
     }
-    OutlinedTextField(
-        query, onQuery,
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).focusRequester(requester),
-        placeholder = { Text("Food, brand or meal") },
-        leadingIcon = { AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingIcon = { if (query.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() }) },
-        singleLine = true, shape = MaterialTheme.shapes.large,
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedContainerColor = Color.Transparent,
-        ),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-    )
-}
-
-@Composable
-private fun Shortcuts(target: Target, navigation: AddNavigation) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SecondaryButton("Scan", { navigation.scan(target) }, icon = R.drawable.ic_barcode_scanner)
-        if (target.isDiary) SecondaryButton("Photo", { navigation.photo(target) }, icon = R.drawable.ic_photo_camera)
-        SecondaryButton("New food", { navigation.newFood(target, "") }, icon = R.drawable.ic_edit)
-    }
-}
-
-@Composable
-private fun ShelfChips(selected: Shelf, onSelect: (Shelf) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Shelf.entries.forEach { shelf ->
-            FilterChip(shelf == selected, { onSelect(shelf) }, { Text(shelf.label) }, shape = MaterialTheme.shapes.small)
+    val colours = MaterialTheme.colorScheme
+    val typing = rememberTyping(query, onQuery)
+    val listen = rememberListening { heard -> onQuery(if (query.isBlank()) heard else "${query.trim().trimEnd(',')}, $heard") }
+    val minimal = LocalLook.current.isMinimal
+    CompositionLocalProvider(LocalContentColor provides colours.onSurface) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(18.dp)).background(if (minimal) colours.surfaceContainerHigh else colours.surface)
+                .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            AppIcon(R.drawable.ic_search, null, tint = colours.primary)
+            BasicTextField(
+                typing.box, Modifier.weight(1f).focusRequester(requester), inputTransformation = typing.filter, textStyle = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search), onKeyboardAction = { keyboard?.hide() },
+                lineLimits = TextFieldLineLimits.MultiLine(1, 4), cursorBrush = SolidColor(colours.primary),
+                decorator = { inner ->
+                    Box(Modifier.padding(vertical = 14.dp)) {
+                        if (query.isEmpty()) Text("Food, brand or meal", style = MaterialTheme.typography.bodyLarge, color = colours.onSurfaceVariant)
+                        inner()
+                    }
+                },
+            )
+            CompositionLocalProvider(LocalContentColor provides colours.onSurfaceVariant) {
+                if (query.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() })
+                else if (listen != null) IconAction(R.drawable.ic_mic, "Say what you ate", listen)
+            }
         }
     }
 }
 
-/** The likeliest next foods, one tap away. */
-private fun LazyListScope.goesWith(suggestions: Suggestions, actions: AddActions, navigation: AddNavigation, target: Target) {
-    item(key = "goes-with") {
-        SectionTitle("Goes with ${suggestions.after.name.shortName()}")
+/** Opens the phone's own speech input. Null when it has none. */
+@Composable
+private fun rememberListening(onHeard: (String) -> Unit): (() -> Unit)? {
+    val context = LocalContext.current
+    val heard by rememberUpdatedState(onHeard)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard(it) }
     }
-    items(suggestions.foods, key = { "with-${it.entry.foodKey}" }) { food ->
-        UsualRow(food.entry, { navigation.portion(target, food.entry.foodKey) }, { actions.logAgain(food.entry) }, Modifier.animateItem())
+    val request = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you ate, such as “two eggs and toast with butter”")
     }
-    item(key = "goes-with-end") { HorizontalDivider(Modifier.padding(horizontal = Gutter, vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+    val works = remember { context.packageManager.resolveActivity(request, 0) != null }
+    if (!works) return null
+    return {
+        try {
+            launcher.launch(request)
+        } catch (_: ActivityNotFoundException) {
+            // Removed since the check above; typing still works.
+        }
+    }
 }
 
-private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddActions, navigation: AddNavigation, target: Target) {
+@Composable
+private fun Shortcuts(target: Target, navigation: AddNavigation, onCalories: () -> Unit) {
+    val shortcuts = listOfNotNull(
+        Triple("Scan", R.drawable.ic_barcode_scanner) { navigation.scan(target) },
+        Triple("Photo", R.drawable.ic_photo_camera) { navigation.photo(target) }.takeIf { target.isDiary },
+        Triple("Calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
+        Triple("New food", R.drawable.ic_edit) { navigation.newFood(target, "") },
+    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin), Arrangement.spacedBy(8.dp)) {
+        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun Shortcut(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier) {
+    val colours = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    val minimal = LocalLook.current.isMinimal
+    val surface = if (minimal) Modifier.border(1.dp, colours.outlineVariant, shape) else Modifier.background(colours.surface)
+    Column(
+        modifier.pressScale(interaction).softShadow(shape, if (minimal) 0f else 1f).clip(shape).then(surface)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = if (minimal) 12.dp else 11.dp),
+        Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+    ) {
+        if (!minimal) AppIcon(icon, null, tint = colours.primary)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = colours.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun LazyListScope.usualMeal(offer: MealOffer, meal: String, onTake: (MealOffer) -> Unit) = item(key = "usual-meal") {
+    Column(Modifier.padding(top = 12.dp)) { Card { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } } }
+}
+
+/** The likeliest next foods, one tap away. */
+private fun LazyListScope.goesWith(suggestions: Suggestions, onOpen: (DiaryEntryEntity) -> Unit, onAdd: (DiaryEntryEntity) -> Unit) {
+    item(key = "goes-with") { SectionTitle("Goes with ${suggestions.after.name.shortName()}", Modifier.padding(top = 4.dp)) }
+    itemsIndexed(suggestions.foods, key = { _, food -> "with-${food.entry.foodKey}" }) { index, food ->
+        CardPiece(index, suggestions.foods.size, Modifier.animateItem()) { UsualRow(food.entry, { onOpen(food.entry) }, { onAdd(food.entry) }) }
+    }
+}
+
+private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit, target: Target) {
     when (shelf) {
         Shelf.Usual -> if (state.usual.isEmpty()) {
             item { EmptyState("Nothing here yet", "Foods you log appear here with the same amount, ready to add again in one tap.") }
         } else {
-            items(state.usual, key = { it.id }) { entry -> UsualRow(entry, { navigation.portion(target, entry.foodKey) }, { actions.logAgain(entry) }) }
+            itemsIndexed(state.usual, key = { _, entry -> entry.usualKey }) { index, entry ->
+                CardPiece(index, state.usual.size) { UsualRow(entry, { onOpen(entry) }, { actions.logAgain(entry) }) }
+            }
         }
         Shelf.Favourites -> if (state.favourites.isEmpty()) {
             item { EmptyState("No favourites yet", "Tap the star on any food to keep it here.") }
         } else {
-            items(state.favourites, key = { it.key }) { food -> FoodRow(food, { actions.open(food) }) }
+            itemsIndexed(state.favourites, key = { _, food -> food.key }) { index, food -> CardPiece(index, state.favourites.size) { FoodRow(food, { actions.open(food) }) } }
         }
-        Shelf.Mine -> if (state.mine.isEmpty()) {
-            item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
-        } else {
+        Shelf.Mine -> {
             // A meal can't contain itself, so saved meals are left out while one is being put together.
-            items(state.mine.filter { target.isDiary || !it.key.startsWith("meal:") }, key = { it.key }) { food -> FoodRow(food, { actions.open(food) }) }
+            val mine = state.mine.filter { target.isDiary || !it.key.startsWith(SavedMealRepository.PREFIX) }
+            if (mine.isEmpty()) item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
+            itemsIndexed(mine, key = { _, food -> food.key }) { index, food -> CardPiece(index, mine.size) { FoodRow(food, { actions.open(food) }) } }
         }
     }
 }
 
 /** A food logged before: tapping the row changes the amount, the plus logs the same again. */
 @Composable
-private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().clickable(onClickLabel = "Change amount", role = Role.Button, onClick = onOpen).heightIn(min = 60.dp)
-            .padding(start = Gutter, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(entry.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(
-                    "${entry.amountText()}, ${energy(entry.nutrients.kcal)}", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                entry.stateTag()?.let { StateTag(it, entry.stateKind) }
-            }
-        }
-        LogAgain(entry, onAdd)
+private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit) =
+    FoodLine(entry.name, pictureOf(entry.name), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, onClick = onOpen, clickLabel = "Change amount") {
+        LogButton("Add ${entry.name}, ${entry.amountText()}", onAdd)
     }
-}
-
-@Composable
-private fun LogAgain(entry: DiaryEntryEntity, onAdd: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    IconAction(R.drawable.ic_add, "Add ${entry.name}, ${entry.amountText()}", {
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        onAdd()
-    })
-}
 
 private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
     if (search.corrected != null) {
         item(key = "corrected") {
-            Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = Gutter, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    items(search.results, key = { it.key }, contentType = { "food" }) { food ->
-        FoodRow(food, { actions.open(food) }) {
-            actions.lastUse(food)?.let { LogAgain(it) { actions.logAgain(it) } }
-        }
+    itemsIndexed(search.results, key = { _, hit -> hit.food.key }, contentType = { _, _ -> "food" }) { index, hit ->
+        CardPiece(index, search.results.size) { FoodRow(hit.food, { actions.open(hit.food) }, portion = hit.portion, onLog = actions.log) }
     }
     if (search.online.isNotEmpty()) {
-        item(key = "online-title") { Text("Online", Modifier.padding(horizontal = Gutter, vertical = 10.dp), style = MaterialTheme.typography.titleSmall) }
-        items(search.online, key = { "online-${it.key}" }, contentType = { "food" }) { food -> FoodRow(food, { actions.open(food) }) }
+        item(key = "online-title") { SectionTitle("Online", Modifier.padding(top = 8.dp)) }
+        itemsIndexed(search.online, key = { _, food -> "online-${food.key}" }, contentType = { _, _ -> "food" }) { index, food ->
+            CardPiece(index, search.online.size) { FoodRow(food, { actions.open(food) }) }
+        }
     }
     item(key = "more") {
-        when (search.onlineStatus) {
-            OnlineStatus.Idle -> ActionRow("Search online too", actions.online, icon = R.drawable.ic_search)
-            OnlineStatus.Searching -> Row(Modifier.padding(horizontal = Gutter, vertical = 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                Text("Searching online")
-            }
-            OnlineStatus.Failed -> ActionRow("Online search didn't work", actions.online, body = "Check your connection, then tap to try again.", icon = R.drawable.ic_cloud_off)
-            OnlineStatus.Done -> if (search.online.isEmpty()) {
-                Text("Nothing more found online.", Modifier.padding(horizontal = Gutter, vertical = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(top = 12.dp)) {
+            Card {
+                OnlineRow(search, actions.online)
+                RowLine()
+                ActionRow("Create “${search.query.trim()}”", onNewFood, body = "Type in the values from its label", icon = R.drawable.ic_edit)
             }
         }
     }
-    item(key = "new") { ActionRow("Create “${search.query.trim()}”", onNewFood, body = "Type in the values from its label", icon = R.drawable.ic_edit) }
+}
+
+@Composable
+private fun OnlineRow(search: SearchState, onSearch: () -> Unit) = when (search.onlineStatus) {
+    OnlineStatus.Idle -> ActionRow("Search online too", onSearch, icon = R.drawable.ic_search)
+    OnlineStatus.Failed -> ActionRow("Online search didn't work", onSearch, body = "Check your connection, then tap to try again.", icon = R.drawable.ic_cloud_off)
+    OnlineStatus.Searching -> Row(Modifier.heightIn(min = 60.dp).padding(horizontal = Gutter), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+        Text("Searching online", style = MaterialTheme.typography.bodyLarge)
+    }
+    OnlineStatus.Done -> Text(
+        if (search.online.isEmpty()) "Nothing more found online." else "That's everything found online.",
+        Modifier.padding(horizontal = Gutter, vertical = 18.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

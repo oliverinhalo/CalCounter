@@ -18,6 +18,7 @@ import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.TypicalServings
+import app.calcounter.domain.UsualMeals
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.abs
@@ -56,6 +57,11 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
     }
 }
 
+/** A whole meal that can be logged with one tap because it has been eaten before. */
+data class MealOffer(val mealId: Long, val isUsual: Boolean, val date: LocalDate, val entries: List<DiaryEntryEntity>) {
+    val kcal: Double = entries.sumOf { it.nutrients.kcal }
+}
+
 /** The diary. Every change is also queued for Health Connect. */
 class DiaryRepository(private val database: DiaryDatabase, private val health: HealthSync, private val onChanged: suspend () -> Unit) {
     private val diary = database.diary()
@@ -78,9 +84,10 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     /** Undoes a deletion. A new id keeps the list from treating it as the row that was just swiped away. */
     suspend fun restore(entry: DiaryEntryEntity): Long = add(entry.copy(id = 0))
 
-    suspend fun addAll(entries: List<DiaryEntryEntity>) {
-        diary.insertAll(entries)
-        changed(*entries.map { it.date }.toLongArray())
+    /** @return the ids, for [deleteAll]. */
+    suspend fun addAll(entries: List<DiaryEntryEntity>): List<Long> {
+        if (entries.isEmpty()) return emptyList()
+        return diary.insertAll(entries).also { changed(*entries.map { it.date }.toLongArray()) }
     }
 
     /** Logs the same thing again with one tap. */
@@ -98,13 +105,26 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
         changed(entry.date)
     }
 
-    /** Copies a whole day, or one meal of it. @return how many entries were copied. */
-    suspend fun copy(from: LocalDate, to: LocalDate, mealId: Long? = null): Int {
+    /** Takes back what [addAll] added to [date]. */
+    suspend fun deleteAll(ids: List<Long>, date: LocalDate) {
+        diary.deleteAll(ids)
+        changed(date.toEpochDay())
+    }
+
+    /** What to offer for a meal with nothing in it yet: what is usually eaten then, else the same as the day before. */
+    suspend fun offer(mealId: Long, date: LocalDate): MealOffer? {
+        val meals = diary.pastMeals(mealId, date.toEpochDay() - REMEMBERED_MEALS_DAYS, date.toEpochDay()).groupBy { it.date }.values.toList()
+        val usual = UsualMeals.typical(meals.map { meal -> meal.map { it.foodKey }.toSet() })?.let { meals[it] }
+        val chosen = usual ?: meals.firstOrNull()?.takeIf { it.first().date == date.toEpochDay() - 1 } ?: return null
+        return MealOffer(mealId, usual != null, LocalDate.ofEpochDay(chosen.first().date), chosen)
+    }
+
+    /** Copies a whole day, or one meal of it. @return the ids of the copies. */
+    suspend fun copy(from: LocalDate, to: LocalDate, mealId: Long? = null): List<Long> {
         val now = System.currentTimeMillis()
         val copies = diary.day(from.toEpochDay()).filter { mealId == null || it.mealId == mealId }
             .mapIndexed { index, entry -> entry.copy(id = 0, date = to.toEpochDay(), loggedAt = now + index) }
-        if (copies.isNotEmpty()) addAll(copies)
-        return copies.size
+        return addAll(copies)
     }
 
     fun observeMeals(): Flow<List<MealSlotEntity>> = database.mealSlots().observe()
@@ -130,6 +150,7 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
 
     companion object {
         private const val REMEMBERED_COOKING = 200
+        private const val REMEMBERED_MEALS_DAYS = 60
 
         /** The meal whose usual time is nearest, which is almost always the one being logged. */
         fun mealFor(meals: List<MealSlotEntity>, time: LocalTime): MealSlotEntity? =

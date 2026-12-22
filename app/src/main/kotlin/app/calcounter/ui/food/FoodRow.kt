@@ -1,56 +1,47 @@
 package app.calcounter.ui.food
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import app.calcounter.data.Portion
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.domain.Food
 import app.calcounter.domain.StateKind
-import app.calcounter.ui.components.Gutter
-import app.calcounter.ui.components.StateTag
+import app.calcounter.ui.amountText
+import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.LogButton
+import app.calcounter.ui.components.Tag
+import app.calcounter.ui.components.pictureOf
+import app.calcounter.ui.components.tags
 import app.calcounter.ui.energy
 import app.calcounter.ui.per100Text
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
 
-/** One food in a list. States are shown as tags so it's clear before tapping that raw and cooked are both covered. */
+/**
+ * One food from a search or a list.
+ *
+ * @param portion the amount to show and to log with the plus. Without one, the row shows the values per 100 g and tags for
+ * the states it can be weighed in, so it's clear before tapping that raw and cooked are both covered.
+ */
 @Composable
-fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 60.dp)
-            .padding(start = Gutter, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(food.title(), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                val text = if (food.key.startsWith(SavedMealRepository.PREFIX)) {
-                    val serving = food.pieces.first()
-                    "Saved meal, ${energy(food.defaultState.per100.forGrams(serving.grams).kcal)} a serving"
-                } else {
-                    food.per100Text()
-                }
-                Text(
-                    text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (food.hasCookingChoice) {
-                    StateTag(food.states.first { it.kind == StateKind.Uncooked }.label.orEmpty(), StateKind.Uncooked)
-                    StateTag("Cooked", StateKind.Cooked)
-                }
-            }
+fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, portion: Portion? = null, onLog: ((Portion) -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null) {
+    if (portion != null) {
+        FoodLine(food.title(), pictureOf(food), portion.amountText(), modifier, portion.tags(), portion.nutrients.kcal, onClick = onClick, clickLabel = "Change amount") {
+            if (onLog != null) LogButton("Add ${food.name}, ${portion.amountText()}") { onLog(portion) }
+            end?.invoke(this)
         }
-        trailing()
+        return
     }
+    val detail = if (food.key.startsWith(SavedMealRepository.PREFIX)) {
+        "Saved meal, ${energy(food.defaultState.per100.forGrams(food.pieces.first().grams).kcal)} a serving"
+    } else {
+        food.per100Text()
+    }
+    val tags = if (food.hasCookingChoice && !LocalLook.current.isMinimal) {
+        listOf(Tag(food.states.first { it.kind == StateKind.Uncooked }.label.orEmpty(), StateKind.Uncooked), Tag("Cooked", StateKind.Cooked))
+    } else {
+        emptyList()
+    }
+    FoodLine(food.title(), pictureOf(food), detail, modifier, tags, onClick = onClick, end = end)
 }

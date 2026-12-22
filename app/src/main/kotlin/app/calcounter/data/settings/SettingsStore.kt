@@ -22,6 +22,9 @@ import kotlinx.serialization.Serializable
 
 enum class ThemeMode { System, Light, Dark }
 
+/** The whole kitchen, or just names and numbers. */
+enum class ViewStyle(val label: String) { Full("Full"), Minimal("Minimal") }
+
 enum class EnergyUnit(val label: String) { Kcal("kcal"), Kj("kJ") }
 
 /** Extra nutrients that can be shown under the day's macros. */
@@ -45,6 +48,7 @@ data class Settings(
     val goalFat: Int = Goals.Default.fat,
     val energyUnit: EnergyUnit = EnergyUnit.Kcal,
     val theme: ThemeMode = ThemeMode.System,
+    val view: ViewStyle = ViewStyle.Full,
     val wallpaperColours: Boolean = false,
     val showRemaining: Boolean = true,
     val extraNutrients: Set<ExtraNutrient> = setOf(ExtraNutrient.Fibre),
@@ -91,6 +95,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             goalFat = p[FAT] ?: d.goalFat,
             energyUnit = enumOf(p[ENERGY], d.energyUnit),
             theme = enumOf(p[THEME], d.theme),
+            view = enumOf(p[VIEW], d.view),
             wallpaperColours = p[WALLPAPER] ?: d.wallpaperColours,
             showRemaining = p[REMAINING] ?: d.showRemaining,
             extraNutrients = p[EXTRAS]?.mapNotNull { name -> ExtraNutrient.entries.find { it.name == name } }?.toSet() ?: d.extraNutrients,
@@ -113,6 +118,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[FAT] = s.goalFat
         p[ENERGY] = s.energyUnit.name
         p[THEME] = s.theme.name
+        p[VIEW] = s.view.name
         p[WALLPAPER] = s.wallpaperColours
         p[REMAINING] = s.showRemaining
         p[EXTRAS] = s.extraNutrients.map { it.name }.toSet()
@@ -137,6 +143,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val FAT = intPreferencesKey("goal_fat")
         val ENERGY = stringPreferencesKey("energy_unit")
         val THEME = stringPreferencesKey("theme")
+        val VIEW = stringPreferencesKey("view")
         val WALLPAPER = booleanPreferencesKey("wallpaper_colours")
         val REMAINING = booleanPreferencesKey("show_remaining")
         val EXTRAS = stringSetPreferencesKey("extra_nutrients")

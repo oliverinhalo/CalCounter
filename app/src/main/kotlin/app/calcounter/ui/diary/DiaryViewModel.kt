@@ -3,15 +3,20 @@ package app.calcounter.ui.diary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.data.MealOffer
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.settings.Settings
+import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.total
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
 import app.calcounter.ui.label
+import app.calcounter.ui.lowercaseFirst
+import app.calcounter.ui.startOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -29,7 +35,8 @@ data class DiaryMeal(val slot: MealSlotEntity, val entries: List<DiaryEntryEntit
     val total: Nutrients = entries.map { it.nutrients.toDomain() }.total()
 }
 
-data class DiaryState(val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings) {
+/** @property week energy of each logged day in the week being shown. */
+data class DiaryState(val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, Double> = emptyMap()) {
     val total: Nutrients = meals.map { it.total }.total()
     val isEmpty: Boolean get() = meals.all { it.entries.isEmpty() }
 }
@@ -41,13 +48,28 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
     private val date = MutableStateFlow(today.value)
 
     val state: StateFlow<DiaryState?> = combine(
-        date.flatMapLatest { day -> combine(diary.observeDay(day), diary.observeMeals()) { entries, meals -> Triple(day, entries, meals) } },
+        date.flatMapLatest { day -> combine(diary.observeDay(day), diary.observeMeals(), week(day), ::Day) },
         app.settings.settings,
         today,
-    ) { (day, entries, meals), settings, now ->
-        val byMeal = entries.groupBy { it.mealId }
-        DiaryState(day, now, meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings)
+    ) { day, settings, now ->
+        val byMeal = day.entries.groupBy { it.mealId }
+        DiaryState(day.date, now, day.meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings, day.week)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private data class Day(val entries: List<DiaryEntryEntity>, val meals: List<MealSlotEntity>, val totals: Pair<LocalDate, Map<LocalDate, Double>>) {
+        val date get() = totals.first
+        val week get() = totals.second
+    }
+
+    private fun week(day: LocalDate) = day.startOfWeek().let { monday ->
+        diary.observeTotals(monday, monday.plusDays(6)).map { days -> day to days.associate { LocalDate.ofEpochDay(it.date) to it.kcal } }
+    }
+
+    /** A usual meal, or yesterday's, for every meal that is still empty, by meal. */
+    val offers: StateFlow<Map<Long, MealOffer>> = state.filterNotNull()
+        .map { state -> state.date to state.meals.filter { it.entries.isEmpty() }.map { it.slot.id } }.distinctUntilChanged()
+        .mapLatest { (day, meals) -> meals.mapNotNull { diary.offer(it, day) }.associateBy { it.mealId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** What goes with the food just added, for as long as the meal is likely to be going on. */
     val suggestions: StateFlow<Suggestions?> = state.map { it?.takeIf { state -> state.date == state.today }?.mealInProgress() }.distinctUntilChanged()
@@ -61,6 +83,21 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
 
     fun add(suggested: DiaryEntryEntity, mealId: Long) {
         viewModelScope.launch { TargetWriter(app).add(suggested, Target(date.value.toEpochDay(), mealId)) }
+    }
+
+    fun take(offer: MealOffer) {
+        viewModelScope.launch { TargetWriter(app).addAll(offer.entries, Target(date.value.toEpochDay(), offer.mealId)) }
+    }
+
+    fun changeCalories(entry: DiaryEntryEntity, name: String, nutrients: Nutrients) {
+        viewModelScope.launch {
+            val changed = QuickCalories.entry(name, nutrients, LocalDate.ofEpochDay(entry.date), entry.mealId, entry.loggedAt)
+            diary.update(changed.copy(id = entry.id))
+        }
+    }
+
+    fun setView(view: ViewStyle) {
+        viewModelScope.launch { app.settings.update { it.copy(view = view) } }
     }
 
     /** Moves on to the new day when the app is reopened after midnight, unless another day was being looked at. */
@@ -98,8 +135,10 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
     fun copyFrom(day: LocalDate, mealId: Long?) {
         val to = date.value
         viewModelScope.launch {
-            val count = diary.copy(day, to, mealId)
-            app.messages.show(if (count == 0) "Nothing was logged there on ${day.label()}" else "Copied $count ${if (count == 1) "food" else "foods"} from ${day.label()}")
+            val copies = diary.copy(day, to, mealId)
+            val from = day.label().lowercaseFirst()
+            if (copies.isEmpty()) app.messages.show("Nothing was logged there $from")
+            else app.messages.show("Copied ${copies.size} ${if (copies.size == 1) "food" else "foods"} from $from", "Undo") { diary.deleteAll(copies, to) }
         }
     }
 

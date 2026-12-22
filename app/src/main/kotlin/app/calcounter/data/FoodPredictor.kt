@@ -31,14 +31,16 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
 
     /** @param entries what is already in the meal, oldest first. */
     suspend fun suggest(date: LocalDate, mealId: Long, entries: List<DiaryEntryEntity>): Suggestions? = withContext(Dispatchers.Default) {
-        val last = entries.lastOrNull()
+        // Calories without a food say nothing about what goes with what.
+        val eaten = entries.filter { !it.isQuick }
+        val last = eaten.lastOrNull()
         val preferences = settings.current()
         if (last == null || !preferences.suggestFoods) return@withContext null.also { showing = null }
         val history = database.diary().eatenSince(date.toEpochDay() - REMEMBERED_DAYS).groupBy { it.date to it.mealId }
             .filterKeys { it != date.toEpochDay() to mealId }
-            .map { (meal, items) -> PastMeal(meal.first, meal.second, items.flatMap { items(it.foodKey, it.name, it.cooking, setOf(AdditionRole.Sauce)) }) }
+            .map { (meal, items) -> PastMeal(meal.first, meal.second, items.filter { !QuickCalories.isQuick(it.foodKey) }.flatMap { items(it.foodKey, it.name, it.cooking, setOf(AdditionRole.Sauce)) }) }
         val feedback = database.suggestions().after(last.foodKey).associate { it.candidate to SuggestionRecord(it.shown, it.taken) }
-        val plate = entries.flatMap { items(it.foodKey, it.name, it.cooking, AdditionRole.entries.toSet()) }
+        val plate = eaten.flatMap { items(it.foodKey, it.name, it.cooking, AdditionRole.entries.toSet()) }
         val likely = Pairings.predict(plate, mealId, date.toEpochDay(), history, feedback, CONSIDERED)
         val found = likely.mapNotNull { prediction ->
             // Foods deleted since, and those only ever seen on a photo, can't be added again.
@@ -49,11 +51,12 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
         Suggestions(date, mealId, last, found).takeIf { found.isNotEmpty() }.also { showing = it }
     }
 
-    /** Call before a food is logged, to learn whether it was one of the suggestions. */
-    suspend fun learn(date: LocalDate, mealId: Long, foodKey: String) {
+    /** Call before foods are logged, to learn whether one of the suggestions was among them. */
+    suspend fun learn(date: LocalDate, mealId: Long, foodKeys: List<String>) {
         val shown = showing?.takeIf { it.date == date && it.mealId == mealId } ?: return
         showing = null
-        database.suggestions().record(shown.after.foodKey, shown.foods.map { it.entry.foodKey }, foodKey)
+        val offered = shown.foods.map { it.entry.foodKey }
+        database.suggestions().record(shown.after.foodKey, offered, foodKeys.firstOrNull { it in offered } ?: foodKeys.first())
     }
 
     private companion object {

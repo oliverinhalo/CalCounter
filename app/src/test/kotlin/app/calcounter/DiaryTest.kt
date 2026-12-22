@@ -117,7 +117,7 @@ class DiaryTest {
     fun `copying a day leaves the original alone`() = runBlocking {
         diary.add(portion(100.0).toEntry(today, 1))
         diary.add(portion(200.0).toEntry(today, 2))
-        assertEquals(1, diary.copy(today, today.plusDays(1), mealId = 2))
+        assertEquals(1, diary.copy(today, today.plusDays(1), mealId = 2).size)
         assertEquals(2, diary.observeDay(today).first().size)
         assertEquals(200.0, diary.observeDay(today.plusDays(1)).first().single().grams)
     }
@@ -201,9 +201,9 @@ class DiaryTest {
         assertEquals(150.0, first.foods.first().entry.grams)
         assertEquals("Medium wrap", first.foods[1].entry.measureLabel)
 
-        predictor.learn(today, 3, slaw.key)
+        predictor.learn(today, 3, listOf(slaw.key))
         assertEquals(4, database.suggestions().after(breaded.key).count { it.shown == 1 })
-        predictor.learn(today, 3, slaw.key)
+        predictor.learn(today, 3, listOf(slaw.key))
         assertEquals(4, database.suggestions().after(breaded.key).sumOf { it.shown }, "nothing was on screen the second time")
 
         for (back in 1L..5L) {

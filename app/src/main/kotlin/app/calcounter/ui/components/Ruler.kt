@@ -36,40 +36,42 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.calcounter.ui.theme.LocalLook
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * The day drawn as a ruler: filled from the left, one block per meal, with the goal marked on the scale. Past the goal
- * the scale stretches and the overshoot is drawn in the error colour, so going over is never hidden.
+ * The day drawn as a ruler on the panel: filled from the left, one block per meal, with the goal marked on the scale. Past
+ * the goal the scale stretches and the overshoot changes colour, so going over is never hidden.
  *
  * @param parts energy of each meal, in the same unit as [goal].
  */
 @Composable
 fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: Modifier = Modifier) {
     val eaten = parts.sum()
-    val scale by animateFloatAsState(maxOf(goal, eaten * 1.04, 1.0).toFloat(), spring(stiffness = 300f), label = "scale")
-    val fill by animateFloatAsState(eaten.toFloat(), spring(stiffness = 300f), label = "fill")
-    val colours = MaterialTheme.colorScheme
-    Canvas(modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = description }) {
-        val bar = 16.dp.toPx()
-        val corner = CornerRadius(4.dp.toPx())
+    val look = LocalLook.current
+    val scale by animateFloatAsState(maxOf(goal, eaten * 1.04, 1.0).toFloat(), spring(stiffness = 220f), label = "scale")
+    val fill by animateFloatAsState(eaten.toFloat(), spring(stiffness = 220f), label = "fill")
+    Canvas(modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = description }) {
+        val bar = 18.dp.toPx()
+        val corner = CornerRadius(6.dp.toPx())
         val gap = 2.dp.toPx()
         fun x(value: Float) = value / scale * size.width
 
-        drawRoundRect(colours.surfaceContainerHigh, size = Size(size.width, bar), cornerRadius = corner)
+        drawRoundRect(look.panelTrack, size = Size(size.width, bar), cornerRadius = corner)
         var start = 0f
         val shown = if (eaten > 0) fill / eaten.toFloat() else 0f
         parts.filter { it > 0 }.forEach { part ->
             val end = start + part.toFloat() * shown
             val left = x(start)
             val right = (x(end) - gap).coerceAtLeast(left + 1f)
-            drawRoundRect(colours.primary, Offset(left, 0f), Size(right - left, bar), corner)
+            drawRoundRect(look.panelFill, Offset(left, 0f), Size(right - left, bar), corner)
             val over = x(goal.toFloat())
             if (right > over) {
                 val from = maxOf(left, over)
-                drawRoundRect(colours.error, Offset(from, 0f), Size(right - from, bar), corner)
+                drawRoundRect(look.panelOver, Offset(from, 0f), Size(right - from, bar), corner)
             }
             start = end
         }
@@ -78,12 +80,12 @@ fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: M
         var tick = 0
         while (tick * major / 5 <= scale) {
             val at = x(tick * major / 5).coerceIn(0.5f, size.width - 0.5f)
-            val length = if (tick % 5 == 0) 11.dp.toPx() else 6.dp.toPx()
-            drawLine(if (tick % 5 == 0) colours.outline else colours.outlineVariant, Offset(at, bar + 5.dp.toPx()), Offset(at, bar + 5.dp.toPx() + length), 1.dp.toPx())
+            val length = if (tick % 5 == 0) 10.dp.toPx() else 5.dp.toPx()
+            drawLine(look.onPanelMuted.copy(alpha = if (tick % 5 == 0) 0.9f else 0.5f), Offset(at, bar + 6.dp.toPx()), Offset(at, bar + 6.dp.toPx() + length), 1.dp.toPx())
             tick++
         }
         val mark = x(goal.toFloat()).coerceAtMost(size.width - 1.dp.toPx())
-        drawLine(colours.onSurface, Offset(mark, -3.dp.toPx()), Offset(mark, size.height), 2.dp.toPx(), StrokeCap.Round)
+        drawLine(look.onPanel, Offset(mark, -3.dp.toPx()), Offset(mark, size.height), 2.dp.toPx(), StrokeCap.Round)
     }
 }
 

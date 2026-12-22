@@ -1,23 +1,34 @@
 package app.calcounter.ui
 
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -27,13 +38,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -50,6 +68,7 @@ import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.AddScreen
 import app.calcounter.ui.add.AddViewModel
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Notice
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryScreen
 import app.calcounter.ui.diary.DiaryViewModel
@@ -77,8 +96,10 @@ import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.TrendsScreen
 import app.calcounter.ui.trends.TrendsViewModel
+import com.google.mlkit.vision.barcode.common.Barcode
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -156,20 +177,9 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val destination = nav.currentBackStackEntryAsState().value?.destination
     val showTabs = tabs.any { destination?.hasRoute(it.route::class) == true }
     val isCamera = destination?.hasRoute<ScanRoute>() == true
-    val hasBottomButton = !showTabs && !isCamera && destination?.hasRoute<AddRoute>() != true
-    Scaffold(
-        snackbarHost = {
-            // Clear of the keyboard and of the button along the bottom, so the next food can be added straight away.
-            SnackbarHost(
-                snackbars,
-                Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
-                    .padding(bottom = if (hasBottomButton) 74.dp else 0.dp),
-            )
-        },
-        bottomBar = { if (showTabs) TabBar(nav) },
-        contentWindowInsets = if (isCamera) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+    val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.weight(1f).consumeWindowInsets(bottomInset)) {
             Screens(app, nav)
             // After Screens, because the navigation graph only exists once that has been composed.
             LaunchedEffect(request) {
@@ -177,7 +187,15 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
                 onRequestTaken()
                 nav.follow(request)
             }
+            // Clear of the keyboard and of whatever is along the bottom, so the next food can be added straight away.
+            val clearance = when {
+                destination?.hasRoute<DiaryRoute>() == true -> 80.dp
+                showTabs || isCamera || destination?.hasRoute<AddRoute>() == true -> 0.dp
+                else -> 74.dp
+            }
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = clearance)) { Notice(it) }
         }
+        if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))
     }
 }
 
@@ -192,25 +210,41 @@ private fun NavHostController.follow(request: LaunchRequest) {
     }
 }
 
+private fun NavHostController.switchTo(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
 @Composable
-private fun TabBar(nav: NavHostController) {
-    val destination = nav.currentBackStackEntryAsState().value?.destination
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-        tabs.forEach { tab ->
-            val selected = destination?.hasRoute(tab.route::class) == true
-            NavigationBarItem(
-                selected = selected, label = { Text(tab.label) }, icon = { AppIcon(if (selected) tab.selectedIcon else tab.icon, null) },
-                onClick = {
-                    nav.navigate(tab.route) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-            )
+fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val minimal = LocalLook.current.isMinimal
+    val at by animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.8f, stiffness = 420f), label = "tab")
+    Row(
+        Modifier.fillMaxWidth().background(if (minimal) colours.background else colours.surface).navigationBarsPadding().height(if (minimal) 52.dp else 66.dp)
+            .drawBehind {
+                if (minimal) return@drawBehind
+                val slot = size.width / tabs.size
+                val pill = Size(60.dp.toPx(), 32.dp.toPx())
+                drawRoundRect(colours.primaryContainer, Offset((at + 0.5f) * slot - pill.width / 2, 8.dp.toPx()), pill, CornerRadius(pill.height / 2))
+            }.selectableGroup(),
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val isSelected = index == selected
+            val ink by animateColorAsState(if (!isSelected) colours.onSurfaceVariant else if (minimal) colours.onSurface else colours.onPrimaryContainer, label = "ink")
+            Column(
+                Modifier.weight(1f).fillMaxHeight().selectable(isSelected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) }.padding(top = if (minimal) 0.dp else 12.dp),
+                if (minimal) Arrangement.Center else Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+            ) {
+                if (!minimal) AppIcon(if (isSelected) tab.selectedIcon else tab.icon, null, tint = ink)
+                Text(tab.label, style = if (minimal && isSelected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = ink)
+            }
         }
     }
 }
+
+private fun isTab(entry: NavBackStackEntry) = tabs.any { entry.destination.hasRoute(it.route::class) }
 
 @Composable
 private fun Screens(app: AppContainer, nav: NavHostController) {
@@ -220,7 +254,10 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
     }
     NavHost(
         nav, DiaryRoute, Modifier.fillMaxSize(),
-        enterTransition = { fadeIn(tween(140)) }, exitTransition = { fadeOut(tween(90)) },
+        enterTransition = { if (isTab(targetState)) fadeIn(tween(160)) else slideInHorizontally(tween(240)) { it / 10 } + fadeIn(tween(180)) },
+        exitTransition = { fadeOut(tween(90)) },
+        popEnterTransition = { fadeIn(tween(160)) },
+        popExitTransition = { if (isTab(initialState)) fadeOut(tween(90)) else slideOutHorizontally(tween(200)) { it / 10 } + fadeOut(tween(140)) },
     ) {
         composable<DiaryRoute> { entry ->
             val model = viewModel { DiaryViewModel(app) }
@@ -243,7 +280,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             LibraryScreen(
                 viewModel { LibraryViewModel(app) },
                 LibraryNavigation(
-                    meal = { nav.open(SavedMealRoute(it)) }, log = { nav.portion(it, Target.today()) },
+                    meal = { nav.open(SavedMealRoute(it)) },
                     food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
                 ),
             )
@@ -263,7 +300,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         composable<GoalsRoute> {
             val settings = app.settings.settings.collectAsStateWithLifecycle(null).value
             if (settings != null) {
-                GoalsScreen(settings.goals, isFirstRun = false, onBack = back) { goals ->
+                GoalsScreen(settings.goals, back) { goals ->
                     app.scope.launch { app.settings.update { it.withGoals(goals) } }
                     back()
                 }

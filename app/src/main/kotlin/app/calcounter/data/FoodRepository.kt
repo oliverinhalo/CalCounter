@@ -136,6 +136,8 @@ class FoodRepository(
     fun observeCalibrations(key: String): Flow<Map<String, Double>> =
         database.foods().observeCalibrations(key).map { rows -> rows.associate { it.measureId to it.grams } }
 
+    suspend fun calibrations(key: String): Map<String, Double> = database.foods().calibrations(key).associate { it.measureId to it.grams }
+
     suspend fun calibrate(foodKey: String, measureId: String, grams: Double?) {
         if (grams == null) database.foods().deleteCalibration(foodKey, measureId)
         else database.foods().upsert(CalibrationEntity(foodKey, measureId, grams))

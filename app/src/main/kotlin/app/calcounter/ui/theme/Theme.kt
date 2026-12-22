@@ -1,7 +1,11 @@
 package app.calcounter.ui.theme
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -11,10 +15,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -24,11 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import app.calcounter.R
 import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
+import app.calcounter.data.settings.ViewStyle
 
-// White enamelware with a cobalt rim; dark mode is the same kitchen at midnight.
+// Speckled enamelware: a cobalt panel on top, white plates on a pale worktop. Dark mode is the same kitchen at midnight.
 private val Light = lightColorScheme(
     primary = Color(0xFF1C3FAA), onPrimary = Color.White,
     primaryContainer = Color(0xFFDFE6FB), onPrimaryContainer = Color(0xFF0E2672),
@@ -36,12 +46,13 @@ private val Light = lightColorScheme(
     secondaryContainer = Color(0xFFDFE6FB), onSecondaryContainer = Color(0xFF0E2672),
     tertiary = Color(0xFFA8324C), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFBE3E7), onTertiaryContainer = Color(0xFF5C1022),
-    background = Color.White, onBackground = Color(0xFF10172B),
+    background = Color(0xFFEDF1FA), onBackground = Color(0xFF10172B),
     surface = Color.White, onSurface = Color(0xFF10172B), onSurfaceVariant = Color(0xFF505A75),
     surfaceTint = Color(0xFF1C3FAA),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF6F8FC), surfaceContainer = Color(0xFFF1F4FA),
-    surfaceContainerHigh = Color(0xFFE9EDF7), surfaceContainerHighest = Color(0xFFE1E7F4),
-    outline = Color(0xFF727C99), outlineVariant = Color(0xFFD5DBE9),
+    surfaceContainerHigh = Color(0xFFE6EBF6), surfaceContainerHighest = Color(0xFFDCE3F2),
+    outline = Color(0xFF727C99), outlineVariant = Color(0xFFDCE2EE),
+    inverseSurface = Color(0xFF182242), inverseOnSurface = Color.White, inversePrimary = Color(0xFFB6C6FF),
     error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFFBE4E2), onErrorContainer = Color(0xFF6B120D),
 )
 
@@ -52,22 +63,69 @@ private val Dark = darkColorScheme(
     secondaryContainer = Color(0xFF26397A), onSecondaryContainer = Color(0xFFDDE5FF),
     tertiary = Color(0xFFF2A0B0), onTertiary = Color(0xFF4D0D1D),
     tertiaryContainer = Color(0xFF5E2030), onTertiaryContainer = Color(0xFFFBDDE3),
-    background = Color(0xFF0C1222), onBackground = Color(0xFFE9EDF8),
-    surface = Color(0xFF0C1222), onSurface = Color(0xFFE9EDF8), onSurfaceVariant = Color(0xFFA9B3CC),
+    background = Color(0xFF0A0F1D), onBackground = Color(0xFFE9EDF8),
+    surface = Color(0xFF151E35), onSurface = Color(0xFFE9EDF8), onSurfaceVariant = Color(0xFFA9B3CC),
     surfaceTint = Color(0xFF9DB4FF),
-    surfaceContainerLowest = Color(0xFF080D1A), surfaceContainerLow = Color(0xFF131B30), surfaceContainer = Color(0xFF172038),
-    surfaceContainerHigh = Color(0xFF202B47), surfaceContainerHighest = Color(0xFF2A3655),
-    outline = Color(0xFF7F8BAA), outlineVariant = Color(0xFF2C3753),
+    surfaceContainerLowest = Color(0xFF080D1A), surfaceContainerLow = Color(0xFF19233D), surfaceContainer = Color(0xFF1D2845),
+    surfaceContainerHigh = Color(0xFF24304F), surfaceContainerHighest = Color(0xFF2E3B5E),
+    outline = Color(0xFF7F8BAA), outlineVariant = Color(0xFF2A3554),
+    inverseSurface = Color(0xFFE9EDF8), inverseOnSurface = Color(0xFF10172B), inversePrimary = Color(0xFF1C3FAA),
     error = Color(0xFFFFB4AB), onError = Color(0xFF5F1410), errorContainer = Color(0xFF5B1B17), onErrorContainer = Color(0xFFFFDAD5),
 )
 
-/** Macro colours, checked for colour-blind separation in both themes. They are always shown next to a label. */
+/** Macro colours, checked for colour-blind separation on each surface. They are always shown next to a label. */
 @Immutable
 data class MacroColours(val protein: Color, val carbs: Color, val fat: Color)
 
 private val LightMacros = MacroColours(protein = Color(0xFFC2415B), carbs = Color(0xFFC98500), fat = Color(0xFF1F8A70))
 private val DarkMacros = MacroColours(protein = Color(0xFFD9566F), carbs = Color(0xFFC98500), fat = Color(0xFF2A9A80))
+private val PanelMacros = MacroColours(protein = Color(0xFFFF9DB0), carbs = Color(0xFFFFC861), fat = Color(0xFF7FE0C0))
 
+/**
+ * What the two views differ in. Screens are written once: in the minimal view the panel takes the colour of the page,
+ * cards lose their surface, and [app.calcounter.ui.components] leaves out drawings and extras.
+ */
+@Immutable
+data class Look(
+    val isMinimal: Boolean,
+    val isDark: Boolean,
+    /** The enamel panel behind each screen's title. */
+    val panel: Color,
+    val onPanel: Color,
+    val onPanelMuted: Color,
+    /** The unfilled part of a bar on the panel. */
+    val panelTrack: Color,
+    /** The filled part, and what goes past the goal. */
+    val panelFill: Color,
+    val panelOver: Color,
+    val panelMacros: MacroColours,
+) {
+    /** The system's clock and battery sit on the panel. */
+    val hasLightStatusIcons: Boolean get() = panel.luminance() < 0.4f
+
+    companion object {
+        internal fun full(colours: ColorScheme, dark: Boolean, wallpaper: Boolean) = Look(
+            isMinimal = false, isDark = dark,
+            panel = when { wallpaper && dark -> colours.primaryContainer; wallpaper -> colours.primary; dark -> Color(0xFF18338F); else -> Color(0xFF1C3FAA) },
+            onPanel = if (wallpaper && dark) colours.onPrimaryContainer else if (wallpaper) colours.onPrimary else Color.White,
+            onPanelMuted = if (wallpaper && dark) colours.onPrimaryContainer.copy(alpha = 0.8f) else if (wallpaper) colours.onPrimary.copy(alpha = 0.82f) else Color(0xFFCBD6FB),
+            panelTrack = Color.Black.copy(alpha = 0.26f), panelFill = Color.White, panelOver = Color(0xFFFF9B8F), panelMacros = PanelMacros,
+        )
+
+        internal fun minimal(colours: ColorScheme, dark: Boolean) = Look(
+            isMinimal = true, isDark = dark, panel = colours.background, onPanel = colours.onSurface, onPanelMuted = colours.onSurfaceVariant,
+            panelTrack = colours.surfaceContainerHigh, panelFill = colours.primary, panelOver = colours.error, panelMacros = if (dark) DarkMacros else LightMacros,
+        )
+    }
+}
+
+/** One plain page: no worktop, no cards. True black at night, so the screen's pixels are off. */
+private fun ColorScheme.flat(dark: Boolean): ColorScheme {
+    val page = if (dark) Color.Black else Color.White
+    return copy(background = page, surface = page, surfaceContainerLowest = page)
+}
+
+val LocalLook = staticCompositionLocalOf { Look.full(Light, dark = false, wallpaper = false) }
 val LocalMacroColours = staticCompositionLocalOf { LightMacros }
 val LocalEnergyUnit = staticCompositionLocalOf { EnergyUnit.Kcal }
 
@@ -90,6 +148,7 @@ object Figures {
         letterSpacing = (-0.02).em, fontFeatureSettings = "tnum",
     )
 
+    val Hero = figure(76)
     val Display = figure(64)
     val Large = figure(44)
     val Medium = figure(26)
@@ -131,6 +190,7 @@ fun CalCounterTheme(
     mode: ThemeMode = ThemeMode.System,
     wallpaperColours: Boolean = false,
     energyUnit: EnergyUnit = EnergyUnit.Kcal,
+    view: ViewStyle = ViewStyle.Full,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -141,14 +201,38 @@ fun CalCounterTheme(
     val context = LocalContext.current
     val colours = when {
         wallpaperColours && dark -> dynamicDarkColorScheme(context)
-        wallpaperColours -> dynamicLightColorScheme(context)
+        // Android's own light scheme puts the page and the cards in nearly the same colour.
+        wallpaperColours -> dynamicLightColorScheme(context).let { it.copy(background = it.surfaceContainer, surface = it.surfaceContainerLowest) }
         dark -> Dark
         else -> Light
-    }
+    }.let { if (view == ViewStyle.Minimal) it.flat(dark) else it }
+    val look = if (view == ViewStyle.Minimal) Look.minimal(colours, dark) else Look.full(colours, dark, wallpaperColours)
+    SystemIcons(look)
     CompositionLocalProvider(
         LocalMacroColours provides if (dark) DarkMacros else LightMacros,
         LocalEnergyUnit provides energyUnit,
+        LocalLook provides look,
     ) {
-        MaterialTheme(colorScheme = colours, typography = Type, shapes = Corners, content = content)
+        MaterialTheme(colorScheme = colours, typography = Type, shapes = Corners) {
+            CompositionLocalProvider(LocalContentColor provides colours.onBackground, content = content)
+        }
+    }
+}
+
+/** Keeps the clock and the navigation handle readable on what this theme draws behind them. */
+@Composable
+private fun SystemIcons(look: Look) {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    DisposableEffect(window, look.hasLightStatusIcons, look.isDark) {
+        val icons = WindowCompat.getInsetsController(window, view)
+        val lightStatus = icons.isAppearanceLightStatusBars
+        val lightNavigation = icons.isAppearanceLightNavigationBars
+        icons.isAppearanceLightStatusBars = !look.hasLightStatusIcons
+        icons.isAppearanceLightNavigationBars = !look.isDark
+        onDispose {
+            icons.isAppearanceLightStatusBars = lightStatus
+            icons.isAppearanceLightNavigationBars = lightNavigation
+        }
     }
 }

@@ -115,7 +115,7 @@ class PortionViewModel(private val app: AppContainer, private val key: String, t
             val entry = if (entryId != 0L) app.diary.entry(entryId) else null
             val previous = entry ?: app.foods.lastUse(key)
             // Photo estimates and deleted foods live on only in the diary.
-            val food = app.foods.get(key) ?: previous?.toFood()
+            val food = app.foods.get(key) ?: previous?.takeIf { it.grams > 0 }?.toFood()
             if (food == null) {
                 state = PortionScreenState.Missing
                 return@launch

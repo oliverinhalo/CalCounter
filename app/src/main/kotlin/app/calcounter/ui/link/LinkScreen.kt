@@ -38,8 +38,10 @@ import app.calcounter.domain.LinkedProduct
 import app.calcounter.domain.ProductPage
 import app.calcounter.domain.ProductPageParser
 import app.calcounter.domain.SharedLink
-import app.calcounter.ui.components.AppBar
-import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.PageGutter
+import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.food.FoodRow
@@ -164,35 +166,34 @@ fun LinkScreen(viewModel: LinkViewModel, onBack: () -> Unit, onFood: (String) ->
 fun LinkContent(
     state: LinkState, onBack: () -> Unit, onMatch: (Food) -> Unit, onByHand: () -> Unit, onSearch: (String) -> Unit, browser: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        AppBar("From ${state.link.shop}", onBack)
-        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Screen("From ${state.link.shop}", onBack) {
+        Column(Modifier.padding(top = 14.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
             if (state.gaveUp) {
-                Text("No nutrition table found on this page yet", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleMedium)
+                Text("No nutrition table found on this page yet", Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "If the shop is asking you something, answer it below. Opening the nutrition section on the page also helps.",
-                    Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Row(Modifier.padding(horizontal = Gutter, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = PageGutter, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
                     Text("Reading the nutrition table", style = MaterialTheme.typography.titleMedium)
                 }
             }
             if (state.matches.isNotEmpty()) {
-                Text("Already on your phone", Modifier.padding(start = Gutter, top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.matches.forEach { food -> FoodRow(food, { onMatch(food) }) }
+                Text("Already on your phone", Modifier.padding(start = PageGutter, top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card { state.matches.forEach { food -> FoodRow(food, { onMatch(food) }) } }
             }
             if (state.gaveUp) {
-                Row(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.padding(horizontal = CardMargin), Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Type it in", onByHand, Modifier.weight(1f))
                     SecondaryButton("Search", { onSearch(state.product?.name ?: state.link.guessedName.orEmpty()) }, Modifier.weight(1f))
                 }
             }
         }
+        val shape = MaterialTheme.shapes.large
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 14.dp).clip(MaterialTheme.shapes.medium)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = CardMargin).padding(bottom = 12.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         ) { browser() }
     }
 }

@@ -73,6 +73,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE cooking IS NOT NULL ORDER BY loggedAt DESC LIMIT :limit")
     suspend fun lastCooked(limit: Int): List<DiaryEntryEntity>
 
+    @Query("SELECT * FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
+    suspend fun pastMeals(mealId: Long, from: Long, before: Long): List<DiaryEntryEntity>
+
     @Query("SELECT DISTINCT date FROM diary_entry WHERE date >= :from")
     suspend fun loggedDates(from: Long): List<Long>
 
@@ -80,13 +83,16 @@ interface DiaryDao {
     suspend fun insert(entry: DiaryEntryEntity): Long
 
     @Insert
-    suspend fun insertAll(entries: List<DiaryEntryEntity>)
+    suspend fun insertAll(entries: List<DiaryEntryEntity>): List<Long>
 
     @Update
     suspend fun update(entry: DiaryEntryEntity)
 
     @Query("DELETE FROM diary_entry WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM diary_entry WHERE id IN (:ids)")
+    suspend fun deleteAll(ids: List<Long>)
 
     @Query("UPDATE diary_entry SET mealId = :to WHERE mealId = :from")
     suspend fun moveMeal(from: Long, to: Long)
@@ -129,6 +135,9 @@ interface FoodDao {
 
     @Query("DELETE FROM own_food WHERE `key` = :key")
     suspend fun deleteOwn(key: String)
+
+    @Query("SELECT * FROM calibration WHERE foodKey = :foodKey")
+    suspend fun calibrations(foodKey: String): List<CalibrationEntity>
 
     @Query("SELECT * FROM calibration WHERE foodKey = :foodKey")
     fun observeCalibrations(foodKey: String): Flow<List<CalibrationEntity>>

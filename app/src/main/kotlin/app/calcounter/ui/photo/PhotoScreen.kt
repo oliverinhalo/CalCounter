@@ -6,22 +6,22 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -44,7 +45,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
-import app.calcounter.R
 import app.calcounter.data.Portion
 import app.calcounter.data.photo.EstimateException
 import app.calcounter.data.photo.PhotoRequest
@@ -60,18 +60,28 @@ import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
-import app.calcounter.ui.components.AppBar
+import app.calcounter.ui.components.AppField
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.CheckMark
 import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.FoodPlate
+import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.PrimaryButton
+import app.calcounter.ui.components.RowLine
+import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.StateTag
 import app.calcounter.ui.components.ValueSlider
+import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.energy
 import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.theme.LocalLook
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -157,10 +167,7 @@ class PhotoViewModel(private val app: AppContainer, uri: Uri, load: suspend (Uri
         if (saved) return
         saved = true
         app.scope.launch {
-            val meal = TargetWriter(app).meal(target) ?: return@launch
-            val now = System.currentTimeMillis()
-            app.diary.addAll(chosen.mapIndexed { index, guess -> guess.toPortion().toEntry(target.day, meal.id, now + index) })
-            app.messages.show("Added ${chosen.size} ${if (chosen.size == 1) "food" else "foods"} to ${meal.name}")
+            TargetWriter(app).addAll(chosen.map { it.toPortion().toEntry(target.day, target.mealId) }, target)
         }
         then()
     }
@@ -177,78 +184,86 @@ fun PhotoContent(
     state: PhotoState, note: String, onBack: () -> Unit, onNote: (String) -> Unit, onEstimate: () -> Unit, onChange: (Int, Guess) -> Unit,
     onSave: () -> Unit, onSettings: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().imePadding()) {
-        AppBar("Photo estimate", onBack)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
-            state.photo?.let { photo ->
-                item {
-                    val picture = remember(photo) { photo.asImageBitmap() }
-                    Image(
-                        picture, "Your meal", contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(max = 260.dp).clip(MaterialTheme.shapes.large)
-                            .border(1.dp, Color.Black.copy(alpha = 0.1f), MaterialTheme.shapes.large),
-                    )
-                }
-            }
-            if (state.progress != null) {
-                item {
-                    Row(Modifier.padding(horizontal = Gutter, vertical = 20.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                        Text(state.progress, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            } else {
-                if (state.problem != null) item { Problem(state, onEstimate, onSettings) }
-                state.guesses?.let { guesses ->
-                    if (guesses.isEmpty()) item { EmptyState("No food found", "Try a photo from an angle, in good light, with the whole plate in view.") }
-                    itemsIndexed(guesses) { index, guess ->
-                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.outlineVariant)
-                        GuessRow(guess) { onChange(index, it) }
-                    }
-                }
-                if (state.photo != null) item { Hint(note, onNote, onEstimate) }
-            }
-        }
-        val chosen = state.guesses.orEmpty().filter { it.included }
-        if (state.progress == null && chosen.isNotEmpty()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            PrimaryButton(
+    val chosen = state.guesses.orEmpty().filter { it.included }
+    Screen(
+        "Photo estimate", onBack, Modifier.imePadding(),
+        bottom = {
+            if (state.progress == null && chosen.isNotEmpty()) PrimaryButton(
                 "Add ${chosen.size} ${if (chosen.size == 1) "food" else "foods"}, ${energy(chosen.sumOf { it.nutrients.kcal })}", onSave,
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 10.dp),
             )
+        },
+    ) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.photo?.let { photo -> item { Picture(photo) } }
+            if (state.progress != null) item { Working(state.progress) } else estimate(state, note, onNote, onEstimate, onChange, onSettings)
         }
     }
 }
 
-@Composable
-private fun Problem(state: PhotoState, onEstimate: () -> Unit, onSettings: () -> Unit) {
-    Column(Modifier.padding(horizontal = Gutter, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(state.problem.orEmpty(), style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (state.photo != null) SecondaryButton("Try again", onEstimate)
-            SecondaryButton("Photo settings", onSettings)
+private fun LazyListScope.estimate(
+    state: PhotoState, note: String, onNote: (String) -> Unit, onEstimate: () -> Unit, onChange: (Int, Guess) -> Unit, onSettings: () -> Unit,
+) {
+    if (state.problem != null) item { Problem(state, onEstimate, onSettings) }
+    val guesses = state.guesses
+    if (guesses != null && guesses.isEmpty()) item { EmptyState("No food found", "Try a photo from an angle, in good light, with the whole plate in view.") }
+    if (!guesses.isNullOrEmpty()) item {
+        Card {
+            guesses.forEachIndexed { index, guess ->
+                if (index > 0) RowLine()
+                GuessRow(guess) { onChange(index, it) }
+            }
         }
+    }
+    if (state.photo != null) item { Hint(note, onNote, onEstimate) }
+}
+
+@Composable
+private fun Picture(photo: Bitmap) {
+    val picture = remember(photo) { photo.asImageBitmap() }
+    val shape = MaterialTheme.shapes.large
+    Image(
+        picture, "Your meal", contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CardMargin).heightIn(max = 280.dp).clip(shape).border(1.dp, Color.Black.copy(alpha = 0.1f), shape),
+    )
+}
+
+@Composable
+private fun Working(step: String) = Card {
+    Row(Modifier.padding(Gutter), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+        Text(step, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun Problem(state: PhotoState, onEstimate: () -> Unit, onSettings: () -> Unit) = FormCard {
+    Text(state.problem.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.photo != null) SecondaryButton("Try again", onEstimate, Modifier.weight(1f))
+        SecondaryButton("Photo settings", onSettings, Modifier.weight(1f))
     }
 }
 
 /** Asks for what a camera can't see, which improves an estimate more than a better picture. */
 @Composable
-private fun Hint(note: String, onNote: (String) -> Unit, onEstimate: () -> Unit) {
-    Column(Modifier.padding(horizontal = Gutter, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
-            note, onNote, Modifier.fillMaxWidth(), label = { Text("Anything the photo doesn't show?") },
-            supportingText = { Text("For example: fried in a tablespoon of oil, skimmed milk") }, shape = MaterialTheme.shapes.small,
-        )
-        if (note.isNotBlank()) SecondaryButton("Estimate again", onEstimate)
-    }
+private fun Hint(note: String, onNote: (String) -> Unit, onEstimate: () -> Unit) = FormCard {
+    AppField(note, onNote, "Anything the photo doesn't show?", Modifier.fillMaxWidth(), supporting = "For example: fried in a tablespoon of oil, skimmed milk")
+    if (note.isNotBlank()) SecondaryButton("Estimate again", onEstimate, Modifier.fillMaxWidth())
 }
 
 @Composable
 private fun GuessRow(guess: Guess, onChange: (Guess) -> Unit) {
     val item = guess.item
-    Column(Modifier.padding(start = 8.dp, end = Gutter, top = 10.dp, bottom = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(guess.included, { onChange(guess.copy(included = it)) }, Modifier.semantics { contentDescription = "Include ${item.name}" })
+    Column(Modifier.padding(start = 12.dp, end = Gutter, top = 10.dp, bottom = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(guess.included, role = Role.Checkbox) { onChange(guess.copy(included = it)) }.graphicsLayer { alpha = if (guess.included) 1f else 0.5f },
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            if (LocalLook.current.isMinimal) CheckMark(guess.included) else Box {
+                FoodPlate(pictureOf(item.name))
+                CheckMark(guess.included, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.name, style = MaterialTheme.typography.bodyLarge)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -268,14 +283,14 @@ private fun GuessRow(guess: Guess, onChange: (Guess) -> Unit) {
             val top = (item.gramsHigh * 1.6).coerceAtLeast(20.0).toFloat()
             ValueSlider(
                 guess.grams.toFloat(), { onChange(guess.copy(grams = snap(it))) }, 1f..top,
-                modifier = Modifier.padding(start = 12.dp).semantics {
+                modifier = Modifier.padding(top = 4.dp).semantics {
                     contentDescription = "Weight of ${item.name}"
                     stateDescription = "${guess.grams.roundToInt()} grams"
                 },
             )
             guess.match?.let { (food, state) ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onChange(guess.copy(useMatch = !guess.useMatch)) }.heightIn(min = 44.dp).padding(start = 12.dp),
+                    Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onChange(guess.copy(useMatch = !guess.useMatch)) }.heightIn(min = 44.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val name = listOfNotNull(food.name, state.label?.lowercase()).joinToString(", ")

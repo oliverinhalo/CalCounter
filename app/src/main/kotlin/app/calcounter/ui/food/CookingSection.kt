@@ -1,11 +1,11 @@
 package app.calcounter.ui.food
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,14 +47,21 @@ import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
+import app.calcounter.ui.components.AppDialog
+import app.calcounter.ui.components.AppField
+import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.Menu
+import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.NumberField
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.SwitchMark
+import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.energy
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.theme.Figures
-import app.calcounter.ui.title
 
 data class CookingActions(
     val setMethod: (CookingMethod) -> Unit = {},
@@ -82,9 +86,9 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Group {
             Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), verticalAlignment = Alignment.CenterVertically) {
-                Text("How did you cook it?", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                Text("How did you cook it?", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 if (cooking.nutrients.kcal >= 0.5) {
-                    Text("+ ${energy(cooking.nutrients.kcal)}", style = Figures.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RollingFigure("+ ${energy(cooking.nutrients.kcal)}", Figures.Tiny, colour = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Methods(state, choices, method, actions.setMethod)
@@ -116,7 +120,7 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
     }
     if (pickingSauce) {
         val known = CookingGuide.sauces.mapNotNull { choices.pantry[it] }
-        SauceDialog(known, actions.findSauces, onDismiss = { pickingSauce = false }) { food ->
+        SauceSheet(known, actions.findSauces, onDismiss = { pickingSauce = false }) { food ->
             pickingSauce = false
             actions.set(food.asAddition(AdditionRole.Sauce, CookingGuide.sauceGrams(food)))
         }
@@ -130,11 +134,10 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) = Column(vertical
 private fun Tip(text: String) =
     Text(text, Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
     Modifier.fillMaxWidth().padding(horizontal = Gutter),
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, content = content,
 )
 
 @Composable
@@ -145,10 +148,7 @@ private fun Question(text: String, options: @Composable FlowRowScope.() -> Unit)
 
 /** Sits among the chips and opens the rest of them. */
 @Composable
-private fun MoreLink(text: String, onClick: () -> Unit) = Box(
-    Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 8.dp),
-    Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+private fun MoreLink(text: String, onClick: () -> Unit) = TextAction(text, onClick)
 
 @Composable
 private fun Methods(state: PortionState, choices: CookingChoices, selected: CookingMethod?, onSelect: (CookingMethod) -> Unit) {
@@ -182,9 +182,7 @@ private fun Fats(choices: CookingChoices, cooking: Cooking, method: CookingMetho
         ChoiceChip("Nothing", chosen == null, actions.removeFat)
         if (others.isNotEmpty()) Box {
             MoreLink("Other") { menu = true }
-            DropdownMenu(menu, { menu = false }) {
-                others.forEach { fat -> DropdownMenuItem({ Text(fat.name) }, { menu = false; actions.setFat(fat) }) }
-            }
+            Menu(menu, { menu = false }) { others.forEach { fat -> MenuItem(fat.name, { menu = false; actions.setFat(fat) }) } }
         }
     }
 }
@@ -218,7 +216,7 @@ private fun AdditionRow(addition: Addition, onChange: (Addition) -> Unit, onType
         IconAction(R.drawable.ic_remove, "Less ${addition.name.lowercaseFirst()}", { onChange(addition.copy(grams = (addition.grams - step).coerceAtLeast(0.0))) }, enabled = addition.grams > 0)
         Text(
             amount,
-            Modifier.widthIn(min = 56.dp).clickable(onClickLabel = "Type the amount", role = Role.Button, onClick = onType).padding(vertical = 12.dp),
+            Modifier.widthIn(min = 60.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClickLabel = "Type the amount", role = Role.Button, onClick = onType).padding(horizontal = 6.dp, vertical = 9.dp),
             style = Figures.Tiny, textAlign = TextAlign.Center,
         )
         IconAction(R.drawable.ic_add, "More ${addition.name.lowercaseFirst()}", { onChange(addition.copy(grams = addition.grams + step)) })
@@ -233,7 +231,7 @@ private fun SplashSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Splash of water, lid on", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(on, onCheckedChange = null)
+            SwitchMark(on)
         }
         if (on) Tip(CookingGuide.SPLASH)
     }
@@ -269,48 +267,24 @@ private val AdditionRole.byEye: List<Pair<String, Double>>
         AdditionRole.Sauce -> listOf("Teaspoon" to 5.0, "Tablespoon" to 15.0, "2 tablespoons" to 30.0)
     }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AmountDialog(addition: Addition, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     var text by rememberSaveable { mutableStateOf(if (addition.grams > 0) Amounts.format(addition.grams) else "") }
     val grams = Amounts.parse(text)?.takeIf { it <= 500 }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(addition.name, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                NumberField(text, { text = it }, "For your portion", suffix = "g", imeAction = ImeAction.Done)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    addition.role.byEye.forEach { (label, amount) -> ChoiceChip(label, false, { onSave(amount) }, "${Amounts.format(amount)} g") }
-                }
-            }
-        },
-        confirmButton = { TextButton({ grams?.let(onSave) }, enabled = grams != null) { Text("Save amount") } },
-        dismissButton = { TextButton({ onSave(0.0) }) { Text("Leave it out") } },
-    )
+    AppDialog(addition.name, "Save amount", { grams?.let(onSave) }, onDismiss, enabled = grams != null, dismiss = "Leave it out", onDismissAction = { onSave(0.0) }) {
+        NumberField(text, { text = it }, "For your portion", Modifier.fillMaxWidth(), "g", imeAction = ImeAction.Done)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            addition.role.byEye.forEach { (label, amount) -> ChoiceChip(label, false, { onSave(amount) }, "${Amounts.format(amount)} g") }
+        }
+    }
 }
 
 /** The usual sauces, or anything in the food search. */
 @Composable
-private fun SauceDialog(known: List<Food>, find: suspend (String) -> List<Food>, onDismiss: () -> Unit, onPick: (Food) -> Unit) {
+private fun SauceSheet(known: List<Food>, find: suspend (String) -> List<Food>, onDismiss: () -> Unit, onPick: (Food) -> Unit) = BottomSheet(onDismiss) {
     var query by rememberSaveable { mutableStateOf("") }
     val found by produceState(known, query, known) { value = if (query.isBlank()) known else find(query) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add a sauce", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true, shape = MaterialTheme.shapes.small)
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(found, key = { it.key }) { food ->
-                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(food) }.heightIn(min = 52.dp).padding(vertical = 6.dp), Arrangement.Center) {
-                            Text(food.title(), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${energy(food.defaultState.per100.kcal)} per 100 g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
+    Text("Add a sauce", Modifier.padding(horizontal = Gutter, vertical = 6.dp), style = MaterialTheme.typography.titleLarge)
+    AppField(query, { query = it }, "Search", Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp), keyboard = KeyboardOptions(imeAction = ImeAction.Search))
+    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 460.dp)) { items(found, key = { it.key }) { food -> FoodRow(food, { onPick(food) }) } }
 }

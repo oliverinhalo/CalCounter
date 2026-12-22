@@ -4,10 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.theme.CalCounterTheme
 
@@ -16,6 +13,9 @@ class PrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { CalCounterTheme { Surface { Box(Modifier.safeDrawingPadding()) { AboutScreen(::finish) } } } }
+        val settings = (application as CalCounterApp).container.settings.settings
+        setContent {
+            settings.collectAsState(null).value?.let { CalCounterTheme(it.theme, it.wallpaperColours, it.energyUnit, it.view) { AboutScreen(::finish) } }
+        }
     }
 }

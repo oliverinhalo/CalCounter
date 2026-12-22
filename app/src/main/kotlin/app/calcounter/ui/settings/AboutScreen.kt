@@ -2,7 +2,6 @@ package app.calcounter.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,9 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.calcounter.ui.components.AppBar
-import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.FormCard
+import app.calcounter.ui.components.Screen
 
 private val sections = listOf(
     "What stays on your phone" to
@@ -21,6 +22,8 @@ private val sections = listOf(
     "Health Connect" to
         "If you turn on sharing, CalCounter writes the energy and nutrients of each meal to Health Connect, so that Samsung Health and " +
         "other apps you choose can read them. It doesn't read any of your health data. Turning sharing off stops new writes.",
+    "Suggestions and usual meals" to
+        "Foods that go together, usual meals and how you cook are learned from your own diary. That happens on this phone and nothing is sent anywhere.",
     "When it goes online" to
         "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
         "Update checks ask GitHub for the latest version. If you choose Claude for photo estimates, the photo and your note are sent to Anthropic using your key.",
@@ -37,15 +40,12 @@ private val sections = listOf(
 )
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        AppBar("Privacy and data sources", onBack)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Gutter).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            sections.forEach { (title, body) ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+fun AboutScreen(onBack: () -> Unit) = Screen("Privacy and data sources", onBack) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
+        sections.forEach { (title, body) ->
+            FormCard {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

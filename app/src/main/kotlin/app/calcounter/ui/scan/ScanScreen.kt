@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageCaptureException
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -65,11 +74,13 @@ import app.calcounter.domain.LabelReading
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.PrimaryButton
+import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
-import app.calcounter.ui.food.Choice
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.Figures
+import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -212,8 +223,7 @@ fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: Scan
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            IconAction(R.drawable.ic_arrow_back, "Back", navigation.back)
+        Screen("Scan", navigation.back) {
             EmptyState("CalCounter needs the camera to scan", "Pictures stay on your phone unless you choose Claude for photo estimates.") {
                 PrimaryButton(if (asked) "Open settings" else "Allow camera", {
                     if (asked) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
@@ -253,7 +263,7 @@ private fun Overlay(state: ScanState, modes: List<ScanMode>, viewModel: ScanView
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
-            Choice(modes.map { it.label }, modes.indexOf(state.mode)) { viewModel.setMode(modes[it]) }
+            Choice(modes.map { it.label }, modes.indexOf(state.mode), onPanel = true) { viewModel.setMode(modes[it]) }
         }
     }
 }
@@ -261,7 +271,24 @@ private fun Overlay(state: ScanState, modes: List<ScanMode>, viewModel: ScanView
 private val Shade = Color.Black.copy(alpha = 0.72f)
 
 @Composable
-private fun Frame(modifier: Modifier) = Box(modifier.border(2.5.dp, Color.White, MaterialTheme.shapes.large))
+private fun Frame(modifier: Modifier) = Canvas(modifier) {
+    val line = 4.dp.toPx()
+    val arm = 34.dp.toPx()
+    val corner = 22.dp.toPx()
+    // Four corners rather than a box, so the code stays the clearest thing in the picture.
+    for (x in listOf(0f, 1f)) for (y in listOf(0f, 1f)) {
+        val path = Path().apply {
+            moveTo(0f, arm + corner)
+            lineTo(0f, corner)
+            quadraticTo(0f, 0f, corner, 0f)
+            lineTo(arm + corner, 0f)
+        }
+        withTransform({
+            translate(x * size.width, y * size.height)
+            scale(if (x == 0f) 1f else -1f, if (y == 0f) 1f else -1f, Offset.Zero)
+        }) { drawPath(path, Color.White, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    }
+}
 
 @Composable
 private fun BarcodePanel(state: ScanState, viewModel: ScanViewModel, navigation: ScanNavigation) {

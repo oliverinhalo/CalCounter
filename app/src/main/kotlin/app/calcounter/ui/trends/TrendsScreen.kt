@@ -8,18 +8,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,25 +33,34 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.R
 import app.calcounter.data.db.DayTotal
 import app.calcounter.data.settings.Settings
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
+import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.MacroGoals
-import app.calcounter.ui.components.SectionTitle
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.majorStep
-import app.calcounter.ui.food.Choice
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.label
 import app.calcounter.ui.number
 import app.calcounter.ui.text
@@ -104,59 +112,69 @@ fun TrendsScreen(viewModel: TrendsViewModel, onDay: (LocalDate) -> Unit) {
 }
 
 @Composable
-fun TrendsContent(state: TrendsState, onSpan: (Span) -> Unit, onDay: (LocalDate) -> Unit) {
-    val unit = LocalEnergyUnit.current
-    Column(Modifier.fillMaxSize()) {
-        Text("Trends", Modifier.padding(horizontal = Gutter, vertical = 14.dp), style = MaterialTheme.typography.titleLarge)
-        Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = Gutter)) { onSpan(Span.entries[it]) }
-        if (state.days.isEmpty()) {
-            EmptyState("Nothing logged in this time", "Your daily energy and averages appear here once you've logged some food.")
-            return@Column
+fun TrendsContent(state: TrendsState, onSpan: (Span) -> Unit, onDay: (LocalDate) -> Unit) = Screen(
+    "Trends", header = { Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = CardMargin).padding(bottom = 12.dp), onPanel = true) { onSpan(Span.entries[it]) } },
+) {
+    if (state.days.isEmpty()) {
+        EmptyState("Nothing logged in this time", "Your daily energy and averages appear here once you've logged some food.")
+        return@Screen
+    }
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card {
+                Average(state)
+                EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 16.dp))
+            }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 18.dp)) {
-            item {
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row {
-                        Text(unit.number(state.average.kcal), Modifier.alignByBaseline(), style = Figures.Large)
-                        Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(
-                        "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} within 10% of your goal.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        item {
+            FormCard {
+                Text("Average macros", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                MacroGoals(state.average, state.settings.goals)
             }
-            item { EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 20.dp)) }
-            item {
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Average macros", style = MaterialTheme.typography.titleMedium)
-                    MacroGoals(state.average, state.settings.goals)
-                }
-            }
-            item { SectionTitle("Days", Modifier.padding(top = 16.dp)) }
-            items(state.days.asReversed(), key = { it.date }) { day ->
-                HorizontalDivider(Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.outlineVariant)
-                DayRow(day, state.today, onDay)
+        }
+        item {
+            Card {
+                Text("Days", Modifier.padding(start = Gutter, top = 14.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                state.days.asReversed().forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
 }
 
 @Composable
-private fun DayRow(day: DayTotal, today: LocalDate, onDay: (LocalDate) -> Unit) {
+private fun Average(state: TrendsState) {
+    val unit = LocalEnergyUnit.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(horizontal = Gutter).padding(top = 14.dp), Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.semantics(mergeDescendants = true) {}) {
+            RollingFigure(unit.number(state.average.kcal), Figures.Large, Modifier.alignByBaseline())
+            Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
+        }
+        Text(
+            "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} within 10% of your goal.",
+            style = MaterialTheme.typography.bodyMedium, color = muted,
+        )
+    }
+}
+
+@Composable
+private fun DayRow(day: DayTotal, state: TrendsState, onDay: (LocalDate) -> Unit) {
     val date = LocalDate.ofEpochDay(day.date)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Open this day") { onDay(date) }.heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open this day", role = Role.Button) { onDay(date) }.heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(date.label(today), style = MaterialTheme.typography.bodyLarge)
+            Text(date.label(state.today), style = MaterialTheme.typography.bodyLarge)
             Text(
                 "Protein ${Amounts.wholeNumber(day.protein)} g, carbs ${Amounts.wholeNumber(day.carbs)} g, fat ${Amounts.wholeNumber(day.fat)} g",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, color = muted,
             )
         }
         Text(LocalEnergyUnit.current.number(day.kcal), style = Figures.Small)
+        AppIcon(R.drawable.ic_chevron_right, null, Modifier.padding(start = 4.dp).size(20.dp), tint = muted)
     }
 }
 

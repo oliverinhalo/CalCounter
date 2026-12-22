@@ -7,25 +7,30 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import app.calcounter.data.settings.Settings
-import app.calcounter.data.settings.ThemeMode
 import app.calcounter.domain.SharedLink
 import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
 import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.theme.CalCounterTheme
+import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
@@ -40,29 +45,20 @@ class MainActivity : ComponentActivity() {
         // The splash stays up until the settings are read, so the first frame already has the right theme and goals.
         installSplashScreen().setKeepOnScreenCondition { settings == null }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val clear = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())
+        enableEdgeToEdge(clear, clear)
         if (savedInstanceState == null) request = read(intent)
         setContent {
             val current by app.settings.settings.collectAsState(null)
             settings = current
             val loaded = current ?: return@setContent
-            val dark = when (loaded.theme) {
-                ThemeMode.System -> isSystemInDarkTheme()
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
-            }
-            DisposableEffect(dark) {
-                val clear = android.graphics.Color.TRANSPARENT
-                val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
-                enableEdgeToEdge(style, style)
-                onDispose {}
-            }
-            CalCounterTheme(loaded.theme, loaded.wallpaperColours, loaded.energyUnit) {
+            CalCounterTheme(loaded.theme, loaded.wallpaperColours, loaded.energyUnit, loaded.view) {
                 if (loaded.setupDone) {
                     AppRoot(app, request) { request = null }
                 } else {
-                    Surface {
-                        GoalsScreen(loaded.goals, isFirstRun = true, onBack = null) { goals ->
+                    val firstRun = FirstRun(loaded.view) { view -> app.scope.launch { app.settings.update { it.copy(view = view) } } }
+                    Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+                        GoalsScreen(loaded.goals, onBack = null, firstRun) { goals ->
                             app.scope.launch { app.settings.update { it.withGoals(goals).copy(setupDone = true) } }
                         }
                     }

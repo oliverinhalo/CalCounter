@@ -1,16 +1,17 @@
 package app.calcounter.ui.diary
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,76 +21,113 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.MealOffer
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.isQuick
+import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.ui.amountText
+import app.calcounter.ui.components.AppDialog
+import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.DayRuler
+import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.LogButton
 import app.calcounter.ui.components.MacroGoals
-import app.calcounter.ui.components.SectionTitle
-import app.calcounter.ui.components.StateTag
+import app.calcounter.ui.components.Menu
+import app.calcounter.ui.components.MenuItem
+import app.calcounter.ui.components.PageGutter
+import app.calcounter.ui.components.Panel
+import app.calcounter.ui.components.RollingFigure
+import app.calcounter.ui.components.RowLine
+import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.extra
+import app.calcounter.ui.components.pictureOf
+import app.calcounter.ui.components.pressScale
+import app.calcounter.ui.components.softShadow
+import app.calcounter.ui.components.tags
 import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
+import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.shortName
-import app.calcounter.ui.stateTag
+import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.value
 import java.time.LocalDate
-import kotlin.math.abs
+import java.util.Locale
 
 /** What the diary can ask the rest of the app to do. */
 data class DiaryNavigation(
@@ -103,9 +141,10 @@ data class DiaryNavigation(
 fun DiaryScreen(viewModel: DiaryViewModel, navigation: DiaryNavigation) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val offers by viewModel.offers.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     Box(Modifier.fillMaxSize()) {
-        state?.let { DiaryContent(it, viewModel.actions(), navigation, suggestions) }
+        state?.let { DiaryContent(it, viewModel.actions(), navigation, suggestions, offers) }
     }
 }
 
@@ -118,115 +157,207 @@ data class DiaryActions(
     val saveAsMeal: (String, List<DiaryEntryEntity>) -> Unit = { _, _ -> },
     val toggleRemaining: () -> Unit = {},
     val add: (DiaryEntryEntity, Long) -> Unit = { _, _ -> },
+    val take: (MealOffer) -> Unit = {},
+    val changeCalories: (DiaryEntryEntity, String, Nutrients) -> Unit = { _, _, _ -> },
+    val setView: (ViewStyle) -> Unit = {},
 )
 
-private fun DiaryViewModel.actions() = DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add)
+private fun DiaryViewModel.actions() =
+    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView)
 
 @Composable
-fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null) {
-    Column(Modifier.fillMaxSize()) {
-        DateBar(state, actions)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item(key = "summary") { Summary(state, actions.toggleRemaining) }
-            state.meals.forEach { meal ->
-                item(key = "meal-${meal.slot.id}", contentType = "meal") {
-                    MealHeader(meal, state, actions) { navigation.add(state.date, meal.slot.id, false) }
+fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null, offers: Map<Long, MealOffer> = emptyMap()) {
+    val list = rememberLazyListState()
+    val minimal = LocalLook.current.isMinimal
+    // Once the big figure has scrolled away, the bar takes over telling it.
+    val tellsInBar by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > BIG_FIGURE_PX } }
+    var changing by remember { mutableStateOf<DiaryEntryEntity?>(null) }
+    val open = { entry: DiaryEntryEntity -> if (entry.isQuick) changing = entry else navigation.edit(entry) }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        DateBar(state, actions, tellsInBar)
+        Box(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(if (minimal) 4.dp else 12.dp)) {
+                item(key = "summary") { Summary(state, actions) }
+                items(state.meals, key = { it.slot.id }, contentType = { "meal" }) { meal ->
+                    val next = suggestions?.takeIf { it.date == state.date && it.mealId == meal.slot.id && !minimal }
+                    MealCard(meal, state, actions, open, next, offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal }) { navigation.add(state.date, meal.slot.id, false) }
                 }
-                items(meal.entries, key = { it.id }, contentType = { "entry" }) { entry ->
-                    EntryRow(entry, state, actions, onClick = { navigation.edit(entry) }, modifier = Modifier.animateItem())
+            }
+            AddBar(
+                Modifier.align(Alignment.BottomCenter), onSearch = { navigation.add(state.date, null, true) },
+                onScan = { navigation.scan(state.date) }, onPhoto = { navigation.photo(state.date) },
+            )
+        }
+    }
+    changing?.let { entry ->
+        QuickCaloriesSheet({ changing = null }, entry.name, entry.nutrients.toDomain(), onDelete = { changing = null; actions.delete(entry) }) { name, nutrients ->
+            changing = null
+            actions.changeCalories(entry, name, nutrients)
+        }
+    }
+}
+
+private const val BIG_FIGURE_PX = 420
+
+@Composable
+private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boolean) {
+    val look = LocalLook.current
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    Panel {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(R.drawable.ic_chevron_left, "Previous day", { actions.show(state.date.minusDays(1)) })
+            Text(
+                state.date.label(state.today),
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Choose a date", role = Role.Button) { picking = true }
+                    .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 6.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            IconAction(R.drawable.ic_chevron_right, "Next day", { actions.show(state.date.plusDays(1)) })
+            Box(Modifier.weight(1f), Alignment.CenterEnd) {
+                // Named in full, because the row's own version slides sideways.
+                androidx.compose.animation.AnimatedVisibility(tellsEnergy, enter = fadeIn(), exit = fadeOut()) {
+                    val (figure, caption) = state.headline(LocalEnergyUnit.current)
+                    Text("$figure $caption", style = Figures.Tiny, color = look.onPanel, maxLines = 1)
                 }
-                if (suggestions != null && suggestions.date == state.date && suggestions.mealId == meal.slot.id) {
-                    item(key = "goes-with", contentType = "goes-with") { GoesWith(suggestions, { actions.add(it, meal.slot.id) }, Modifier.animateItem()) }
+            }
+            if (state.date != state.today) TextAction("Today", { actions.show(state.today) }, colour = look.onPanel)
+            Box {
+                IconAction(R.drawable.ic_more_vert, "More", { menu = true })
+                Menu(menu, { menu = false }) {
+                    val before = state.date.minusDays(1)
+                    MenuItem("Copy all of ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, null) }, R.drawable.ic_content_copy)
+                    MenuItem(
+                        if (look.isMinimal) "Full view" else "Minimal view",
+                        { menu = false; actions.setView(if (look.isMinimal) ViewStyle.Full else ViewStyle.Minimal) }, R.drawable.ic_visibility,
+                    )
                 }
             }
         }
-        AddBar(
-            onSearch = { navigation.add(state.date, null, true) },
-            onScan = { navigation.scan(state.date) },
-            onPhoto = { navigation.photo(state.date) },
-        )
     }
+    if (picking) DayPicker(state.date, { picking = false }) { picking = false; actions.show(it) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateBar(state: DiaryState, actions: DiaryActions) {
-    var picking by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(R.drawable.ic_chevron_left, "Previous day", { actions.show(state.date.minusDays(1)) })
-        Text(
-            state.date.label(state.today),
-            Modifier.clickable(onClickLabel = "Choose a date", role = Role.Button) { picking = true }
-                .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        IconAction(R.drawable.ic_chevron_right, "Next day", { actions.show(state.date.plusDays(1)) })
-        Box(Modifier.weight(1f))
-        if (state.date != state.today) TextButton({ actions.show(state.today) }) { Text("Today") }
-        Box {
-            IconAction(R.drawable.ic_more_vert, "More", { menu = true })
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Copy all of ${state.date.minusDays(1).label(state.today).replaceFirstChar { it.lowercase() }}") }, {
-                    menu = false
-                    actions.copyFrom(state.date.minusDays(1), null)
-                }, leadingIcon = { AppIcon(R.drawable.ic_content_copy, null) })
-            }
-        }
-    }
-    if (picking) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = state.date.toEpochDay() * DAY_MS)
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton({
-                    picking = false
-                    picker.selectedDateMillis?.let { actions.show(LocalDate.ofEpochDay(it / DAY_MS)) }
-                }) { Text("Show day") }
-            },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } },
-        ) { DatePicker(picker) }
-    }
+private fun DayPicker(date: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * DAY_MS)
+    val colours = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+    DatePickerDialog(
+        onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge, tonalElevation = 0.dp, colors = colours,
+        confirmButton = { TextAction("Show day", { picker.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(it / DAY_MS)) } }) },
+        dismissButton = { TextAction("Cancel", onDismiss, colour = MaterialTheme.colorScheme.onSurfaceVariant) },
+    ) { DatePicker(picker, colors = colours) }
 }
 
 private const val DAY_MS = 86_400_000L
 
-@Composable
-private fun Summary(state: DiaryState, onToggle: () -> Unit) {
-    val unit = LocalEnergyUnit.current
-    val eaten = state.total.kcal
-    val goal = state.settings.goalKcal.toDouble()
-    val left = goal - eaten
-    val remaining = state.settings.showRemaining
-    val figure = unit.number(if (remaining) abs(left) else eaten)
-    val caption = when {
-        !remaining -> "${unit.label} eaten of ${unit.number(goal)}"
-        left < 0 -> "${unit.label} over"
-        else -> "${unit.label} left"
+/** The day's one number and what it means: "1,240" and "kcal left". */
+private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
+    val left = settings.goalKcal - total.kcal
+    return when {
+        !settings.showRemaining -> unit.number(total.kcal) to "${unit.label} eaten"
+        left < 0 -> unit.number(-left) to "${unit.label} over"
+        else -> unit.number(left) to "${unit.label} left"
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable(interactionSource = null, indication = null, onClickLabel = if (remaining) "Show eaten" else "Show left", onClick = onToggle)
-                .semantics(mergeDescendants = true) {},
-        ) {
-            AnimatedContent(figure, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) }, modifier = Modifier.alignByBaseline(), label = "energy") {
-                Text(it, style = Figures.Display, color = if (remaining && left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+}
+
+@Composable
+private fun Summary(state: DiaryState, actions: DiaryActions) {
+    val look = LocalLook.current
+    val unit = LocalEnergyUnit.current
+    val goal = state.settings.goalKcal.toDouble()
+    val (figure, caption) = state.headline(unit)
+    val isOver = state.settings.showRemaining && state.total.kcal > goal
+    Panel(endsInLip = true) {
+        Column(Modifier.padding(horizontal = PageGutter).padding(bottom = if (look.isMinimal) 10.dp else 16.dp), Arrangement.spacedBy(if (look.isMinimal) 6.dp else 16.dp)) {
+            if (!look.isMinimal) WeekStrip(state, actions.show)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable(interactionSource = null, indication = null, onClickLabel = if (state.settings.showRemaining) "Show eaten" else "Show left", onClick = actions.toggleRemaining)
+                    .semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                RollingFigure(figure, Figures.Hero, colour = if (isOver) look.panelOver else look.onPanel)
+                Column(Modifier.padding(start = 10.dp, bottom = 11.dp)) {
+                    Text(caption, style = MaterialTheme.typography.titleMedium)
+                    Text("of ${unit.number(goal)}", style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
+                }
             }
-            Text(caption, Modifier.alignByBaseline().padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!look.isMinimal) {
+                DayRuler(
+                    parts = state.meals.map { unit.value(it.total.kcal) }, goal = unit.value(goal),
+                    description = "${unit.number(state.total.kcal)} of ${unit.number(goal)} ${unit.label} eaten",
+                )
+            }
+            MacroGoals(state.total, state.settings.goals, onPanel = true)
+            if (state.settings.extraNutrients.isNotEmpty() && !state.isEmpty) {
+                Text(
+                    state.settings.extraNutrients.sorted().joinToString("   ") { which ->
+                        "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted,
+                )
+            }
         }
-        DayRuler(
-            parts = state.meals.map { unit.value(it.total.kcal) }, goal = unit.value(goal),
-            description = "${unit.number(eaten)} of ${unit.number(goal)} ${unit.label} eaten",
-        )
-        MacroGoals(state.total, state.settings.goals)
-        if (state.settings.extraNutrients.isNotEmpty() && !state.isEmpty) {
-            Text(
-                state.settings.extraNutrients.sorted().joinToString("   ") { which ->
-                    "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}"
-                },
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    }
+}
+
+/** The week as seven small plates whose rims fill up. A tap goes to that day. */
+@Composable
+private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
+    val look = LocalLook.current
+    val monday = state.date.startOfWeek()
+    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.SpaceBetween) {
+        repeat(7) { index ->
+            val day = monday.plusDays(index.toLong())
+            val chosen = day == state.date
+            val eaten = state.week[day] ?: 0.0
+            val share by animateFloatAsState((eaten / state.settings.goalKcal.coerceAtLeast(1)).toFloat(), spring(stiffness = 220f), label = "day")
+            val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(eaten)}"
+            Column(
+                Modifier.clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally,
+            ) {
+                Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.UK), style = MaterialTheme.typography.labelSmall, color = look.onPanelMuted)
+                Box(
+                    Modifier.size(38.dp).drawBehind {
+                        val line = 3.5.dp.toPx()
+                        val stroke = Stroke(line, cap = StrokeCap.Round)
+                        val inset = Offset(line / 2, line / 2)
+                        val ring = Size(size.width - line, size.height - line)
+                        if (chosen) drawCircle(look.panelFill, size.minDimension / 2 - line * 1.5f)
+                        drawArc(look.panelTrack, 0f, 360f, false, inset, ring, style = stroke)
+                        if (share > 0.01f) drawArc(if (share > 1.1f) look.panelOver else look.panelFill, -90f, 360f * share.coerceAtMost(1f), false, inset, ring, style = stroke)
+                    },
+                    Alignment.Center,
+                ) {
+                    val ink = if (chosen) look.panel else if (day > state.today) look.onPanelMuted else look.onPanel
+                    Text("${day.dayOfMonth}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MealCard(
+    meal: DiaryMeal, state: DiaryState, actions: DiaryActions, onOpen: (DiaryEntryEntity) -> Unit, suggestions: Suggestions?, offer: MealOffer?, onAdd: () -> Unit,
+) {
+    Card {
+        // Inside the card, because animating the size also clips, and that would cut off the shadow.
+        Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
+            MealHeader(meal, state, actions, onAdd)
+            meal.entries.forEachIndexed { index, entry ->
+                key(entry.id) {
+                    if (index > 0 && !LocalLook.current.isMinimal) RowLine(Modifier.padding(start = 52.dp))
+                    EntryRow(entry, state, actions) { onOpen(entry) }
+                }
+            }
+            if (offer != null) OfferRow(offer, meal.slot.name, state.today) { actions.take(offer) }
+            if (suggestions != null) GoesWith(suggestions) { actions.add(it, meal.slot.id) }
+            if (!LocalLook.current.isMinimal && (meal.entries.isNotEmpty() || offer != null)) Box(Modifier.size(6.dp))
         }
     }
 }
@@ -235,35 +366,28 @@ private fun Summary(state: DiaryState, onToggle: () -> Unit) {
 private fun MealHeader(meal: DiaryMeal, state: DiaryState, actions: DiaryActions, onAdd: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
-    val yesterday = state.date.minusDays(1)
-    Column {
-        HorizontalDivider(Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.outlineVariant)
-        SectionTitle(meal.slot.name, Modifier.padding(top = 4.dp)) {
-            if (meal.entries.isNotEmpty()) {
-                Text(energy(meal.total.kcal), style = Figures.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val minimal = LocalLook.current.isMinimal
+    Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = if (minimal) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(meal.slot.name, Modifier.semantics { heading() }, style = if (minimal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, color = if (minimal) muted else MaterialTheme.colorScheme.onSurface)
+        Box(Modifier.weight(1f), Alignment.CenterEnd) {
+            if (meal.entries.isNotEmpty()) Text(energy(meal.total.kcal), Modifier.padding(end = 4.dp), style = Figures.Tiny, color = muted)
+        }
+        CompositionLocalProvider(LocalContentColor provides muted) {
             Box {
-                IconAction(R.drawable.ic_more_vert, "${meal.slot.name} options", { menu = true })
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Copy from ${yesterday.label(state.today).replaceFirstChar { it.lowercase() }}") }, {
-                        menu = false
-                        actions.copyFrom(yesterday, meal.slot.id)
-                    }, leadingIcon = { AppIcon(R.drawable.ic_content_copy, null) })
-                    if (meal.entries.isNotEmpty()) {
-                        DropdownMenuItem({ Text("Save as a meal") }, {
-                            menu = false
-                            naming = true
-                        }, leadingIcon = { AppIcon(R.drawable.ic_bookmark_add, null) })
-                    }
+                IconAction(R.drawable.ic_more_vert, "${meal.slot.name} options", { menu = true }, Modifier.size(40.dp, 48.dp))
+                Menu(menu, { menu = false }) {
+                    val before = state.date.minusDays(1)
+                    MenuItem("Copy from ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, meal.slot.id) }, R.drawable.ic_content_copy)
+                    if (meal.entries.isNotEmpty()) MenuItem("Save as a meal", { menu = false; naming = true }, R.drawable.ic_bookmark_add)
                 }
             }
-            IconAction(R.drawable.ic_add, "Add to ${meal.slot.name}", onAdd)
         }
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { IconAction(R.drawable.ic_add, "Add to ${meal.slot.name}", onAdd) }
     }
     if (naming) {
         NameDialog(
-            title = "Save as a meal", initial = "", confirm = "Save",
-            onDismiss = { naming = false },
+            title = "Save as a meal", initial = "", confirm = "Save", onDismiss = { naming = false },
             onConfirm = { naming = false; actions.saveAsMeal(it, meal.entries) },
         )
     }
@@ -272,23 +396,15 @@ private fun MealHeader(meal: DiaryMeal, state: DiaryState, actions: DiaryActions
 @Composable
 fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
-        confirmButton = { TextButton({ onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
+    AppDialog(title, confirm, { onConfirm(name.trim()) }, onDismiss, enabled = name.isNotBlank()) { AppField(name, { name = it }, "Name", Modifier.fillMaxWidth()) }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryActions, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryActions, onOpen: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
-    val swipe = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
-        swipe, modifier = modifier, enableDismissFromStartToEnd = false,
+        rememberSwipeToDismissBoxState(), enableDismissFromStartToEnd = false,
         onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) actions.delete(entry) },
         backgroundContent = {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = Gutter), Alignment.CenterEnd) {
@@ -297,65 +413,86 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
         },
     ) {
         Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .combinedClickable(
-                        onClickLabel = "Edit", onLongClickLabel = "More options", onClick = onClick,
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menu = true
-                        },
-                    )
-                    .semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) }
-                    .padding(horizontal = Gutter, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(entry.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(entry.amountText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        entry.stateTag()?.let { StateTag(it, entry.stateKind) }
-                        if (entry.provenance == Provenance.Estimated) {
-                            Text("estimate", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    entry.cookingText()?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Text(LocalEnergyUnit.current.number(entry.nutrients.kcal), Modifier.padding(start = 12.dp), style = Figures.Small, textAlign = TextAlign.End)
-            }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Log again today") }, { menu = false; actions.repeatToday(entry) }, leadingIcon = { AppIcon(R.drawable.ic_history, null) })
-                state.meals.filter { it.slot.id != entry.mealId }.forEach { other ->
-                    DropdownMenuItem({ Text("Move to ${other.slot.name}") }, { menu = false; actions.move(entry, other.slot) })
-                }
-                DropdownMenuItem({ Text("Delete") }, { menu = false; actions.delete(entry) }, leadingIcon = { AppIcon(R.drawable.ic_delete, null) })
+            FoodLine(
+                entry.name, pictureOf(entry.name), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
+                Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
+                tags = entry.tags(), kcal = entry.nutrients.kcal, showUnit = false, note = entry.cookingText(), onClick = onOpen, clickLabel = "Edit",
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menu = true
+                },
+            )
+            Menu(menu, { menu = false }) {
+                MenuItem("Log again today", { menu = false; actions.repeatToday(entry) }, R.drawable.ic_history)
+                state.meals.filter { it.slot.id != entry.mealId }.forEach { other -> MenuItem("Move to ${other.slot.name}", { menu = false; actions.move(entry, other.slot) }) }
+                MenuItem("Delete", { menu = false; actions.delete(entry) }, R.drawable.ic_delete)
             }
         }
     }
 }
 
+/** A whole meal eaten before, logged with one tap. */
+@Composable
+fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val title = offerTitle(offer, meal, today)
+    val foods = offer.entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
+    val add = @Composable { LogButton("Add ${title.lowercaseFirst()}, ${energy(offer.kcal)}", onTake) }
+    if (LocalLook.current.isMinimal) {
+        FoodLine(title, pictureOf(title), foods.lowercaseFirst(), kcal = offer.kcal, onClick = onTake, clickLabel = "Add") { add() }
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        PlateStack(offer.entries.map { it.name })
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(foods, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(LocalEnergyUnit.current.number(offer.kcal), Modifier.padding(start = 10.dp), style = Figures.Small, color = muted)
+        add()
+    }
+}
+
+/** "Usual breakfast", or "Breakfast from yesterday". */
+fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
+    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.label(today).lowercaseFirst()}"
+
+/** Up to three plates, overlapping. */
+@Composable
+fun PlateStack(names: List<String>, modifier: Modifier = Modifier) {
+    val shown = names.take(3)
+    Box(modifier.size(46.dp + 16.dp * (shown.size - 1).coerceAtLeast(0), 46.dp)) {
+        shown.forEachIndexed { index, name -> FoodPlate(pictureOf(name), Modifier.offset(x = 16.dp * index).zIndex((shown.size - index).toFloat())) }
+    }
+}
+
 /** The likeliest next foods. A tap adds one, with the usual message to undo it. */
 @Composable
-private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit, modifier: Modifier = Modifier) {
+private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Column(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
         Text(
             "Goes with ${suggestions.after.name.shortName()}", Modifier.padding(horizontal = Gutter),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
             suggestions.foods.forEach { (entry) ->
-                AssistChip(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onAdd(entry)
-                    },
-                    label = { Text("${entry.name}, ${Amounts.grams(entry.grams)} ${if (entry.isLiquid) "ml" else "g"}") },
-                    modifier = Modifier.semantics { contentDescription = "Add ${entry.name}, ${entry.amountText()}" },
-                    leadingIcon = { AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp)) }, shape = MaterialTheme.shapes.small,
-                )
+                val interaction = remember { MutableInteractionSource() }
+                Row(
+                    Modifier.pressScale(interaction).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(interaction, LocalIndication.current, role = Role.Button) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onAdd(entry)
+                        }
+                        .semantics { contentDescription = "Add ${entry.name}, ${entry.amountText()}" }.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                ) {
+                    FoodPlate(pictureOf(entry.name), size = 38.dp)
+                    Column {
+                        Text(entry.name.substringBefore(','), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text("${Amounts.grams(entry.grams)} ${if (entry.isLiquid) "ml" else "g"}, ${energy(entry.nutrients.kcal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
@@ -363,22 +500,29 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
 
 /** Search, scan and photo, always within reach of a thumb. */
 @Composable
-private fun AddBar(onSearch: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 4.dp, bottom = 8.dp),
-        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-    ) {
-        Row(Modifier.height(58.dp).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(24.dp)
+    val surface = if (look.isDark && !look.isMinimal) colours.surfaceContainerHigh else colours.surface
+    val fade = Brush.verticalGradient(0f to colours.background.copy(alpha = 0f), 0.55f to colours.background)
+    Box(modifier.fillMaxWidth().background(fade).padding(horizontal = 12.dp).padding(top = 18.dp, bottom = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().softShadow(shape, if (look.isMinimal) 0f else 2f).clip(shape).background(surface)
+                .border(if (look.isMinimal) 1.dp else 2.dp, if (look.isMinimal) colours.outlineVariant else colours.primary, shape).padding(end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
-                Modifier.weight(1f).clickable(role = Role.Button, onClick = onSearch).height(58.dp).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.weight(1f).clickable(role = Role.Button, onClick = onSearch).height(60.dp).padding(start = 18.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Add food", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppIcon(R.drawable.ic_search, null, tint = colours.primary)
+                Text("Add food", style = MaterialTheme.typography.bodyLarge, color = colours.onSurfaceVariant)
             }
-            IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
-            IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto)
+            CompositionLocalProvider(LocalContentColor provides colours.primary) {
+                IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
+                IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto)
+            }
         }
     }
 }

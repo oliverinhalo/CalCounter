@@ -9,6 +9,7 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.MealText
+import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Mention
 import app.calcounter.domain.Nutrients
@@ -18,7 +19,6 @@ import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
 import java.time.LocalDate
 import java.util.Locale
-import kotlinx.coroutines.flow.first
 
 /** One thing from a typed or spoken meal. */
 sealed interface ReadItem {
@@ -54,6 +54,9 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         }
         return items
     }
+
+    /** The measures to choose from for [food], with the user's own weights. */
+    suspend fun measures(food: Food, state: FoodState): List<Measure> = MeasureCatalog.forFood(food, state, foods.calibrations(food.key))
 
     /** Forgets old results; call when a meal has been logged, because habits decide what comes first. */
     fun forget() = synchronized(searched) { searched.clear() }
@@ -111,7 +114,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val amount = said.amount
         val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
             ?: usual?.state ?: Portion.initial(food, settings.current().preferredState).state
-        val measures = MeasureCatalog.forFood(food, state, foods.observeCalibrations(food.key).first())
+        val measures = MeasureCatalog.forFood(food, state, foods.calibrations(food.key))
         SaidMeasure.find(food, state, amount, said.name, measures, last?.measureId)?.let { return it.of(food, state) }
         if (amount.isEmpty && before != null) {
             SaidMeasure.alongside(food, state, measures, before.portion.food, Counted(before.portion.measure, before.portion.quantity))?.let { return it.of(food, state) }
@@ -122,7 +125,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
 
     private fun Counted.of(food: Food, state: FoodState) = Portion(food, state, measure, quantity)
 
-    private suspend fun search(name: String): SearchResults =
+    /** Finds foods as [FoodRepository.search] does, at once for words that were just looked up. */
+    suspend fun search(name: String): SearchResults =
         synchronized(searched) { searched[name] } ?: foods.search(name).also { synchronized(searched) { searched[name] = it } }
 
     private companion object {

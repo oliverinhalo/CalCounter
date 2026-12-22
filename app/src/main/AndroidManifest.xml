@@ -8,6 +8,13 @@
 
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
+    <!-- To know whether the phone can listen, before offering a microphone button. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".CalCounterApp"
         android:allowBackup="true"

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import app.calcounter.data.MealOffer
+import app.calcounter.data.Portion
+import app.calcounter.data.ReadItem
 import app.calcounter.data.SavedMeal
+import app.calcounter.data.SavedMealRepository.Companion.toItems
 import app.calcounter.data.SuggestedFood
 import app.calcounter.data.Suggestions
-import app.calcounter.data.SavedMealRepository.Companion.toItems
-import app.calcounter.data.Portion
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.DiaryEntryEntity
@@ -27,9 +28,10 @@ import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.health.HealthStatus
+import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
-import app.calcounter.domain.SearchText
+import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
@@ -37,14 +39,21 @@ import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
+import app.calcounter.domain.Goals
 import app.calcounter.domain.MeasureCatalog
+import app.calcounter.domain.Nutrients
 import app.calcounter.domain.PhotoItem
+import app.calcounter.domain.SaidFood
+import app.calcounter.domain.SearchText
 import app.calcounter.domain.SharedLink
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.TabBar
 import app.calcounter.ui.Target
 import app.calcounter.ui.add.AddActions
 import app.calcounter.ui.add.AddContent
 import app.calcounter.ui.add.AddNavigation
+import app.calcounter.ui.add.Hit
+import app.calcounter.ui.add.ReadMeal
 import app.calcounter.ui.add.SearchState
 import app.calcounter.ui.add.ShelfState
 import app.calcounter.ui.diary.DiaryActions
@@ -52,6 +61,7 @@ import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
@@ -71,11 +81,14 @@ import app.calcounter.ui.meals.SavedMealContent
 import app.calcounter.ui.photo.Guess
 import app.calcounter.ui.photo.PhotoContent
 import app.calcounter.ui.photo.PhotoState
+import app.calcounter.ui.settings.AboutScreen
+import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.SettingsActions
 import app.calcounter.ui.settings.SettingsContent
 import app.calcounter.ui.settings.SettingsState
 import app.calcounter.ui.theme.CalCounterTheme
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.Span
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
@@ -122,38 +135,78 @@ class ScreenshotTest {
         )
     }
 
+    /** Each screen in both views and both themes. */
     private fun shoot(name: String, content: @Composable () -> Unit) {
-        compose.mainClock.autoAdvance = true
-        var dark by mutableStateOf(false)
-        compose.setContent {
-            CalCounterTheme(if (dark) ThemeMode.Dark else ThemeMode.Light) { Surface(Modifier.fillMaxSize()) { content() } }
+        var theme by mutableStateOf(ThemeMode.Light)
+        var view by mutableStateOf(ViewStyle.Full)
+        compose.setContent { CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
+        for (style in ViewStyle.entries) for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
+            view = style
+            theme = mode
+            val suffix = listOfNotNull("minimal".takeIf { style == ViewStyle.Minimal }, mode.name.lowercase()).joinToString("-")
+            compose.onRoot().captureRoboImage("build/screens/$name-$suffix.png")
         }
-        compose.onRoot().captureRoboImage("build/screens/$name-light.png")
-        dark = true
-        compose.onRoot().captureRoboImage("build/screens/$name-dark.png")
     }
+
+    private val week by lazy { (0L..6L).associate { today.minusDays(it) to listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()] } }
 
     @Test
     fun diary() = shoot("diary") {
-        DiaryContent(
-            DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 2150, goalProtein = 140)),
-            DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
-        )
+        Column {
+            Box(Modifier.weight(1f)) {
+                DiaryContent(
+                    DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 2150, goalProtein = 140), week),
+                    DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
+                )
+            }
+            TabBar(0) {}
+        }
     }
 
     @Test
     fun diaryOver() = shoot("diary-over") {
         DiaryContent(
-            DiaryState(today.minusDays(1), today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 900)),
+            DiaryState(today.minusDays(1), today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 900), week),
             DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
         )
+    }
+
+    @Test
+    fun diaryEmpty() = shoot("diary-empty") {
+        DiaryContent(
+            DiaryState(today, today, slots.map { DiaryMeal(it, emptyList()) }, Settings(goalKcal = 2150), week), DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
+            offers = mapOf(1L to MealOffer(1, true, today.minusDays(1), entries.take(3)), 2L to MealOffer(2, false, today.minusDays(1), entries.subList(3, 6))),
+        )
+    }
+
+    @Test
+    fun quickCalories() = shoot("quick-calories") {
+        Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), EnergyUnit.Kcal) { _, _ -> } }
     }
 
     private val addNavigation = AddNavigation({}, { _, _ -> }, {}, {}, { _, _ -> })
 
     @Test
     fun add() = shoot("add") {
-        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), null, 540.0, false, addNavigation, AddActions())
+        AddContent(
+            Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, listOf(food("banana")), ready = true), null, 0.0, false, addNavigation, AddActions(),
+            MealOffer(2, true, today.minusDays(1), entries.subList(3, 6)),
+        )
+    }
+
+    /** A whole meal in one line, with a word nobody knows and calories that were just stated. */
+    @Test
+    fun addMeal() {
+        val items = listOf(entries[3], entries[4]).map { entry -> found(entry.name, entry.grams) } + ReadItem.Calories(SaidFood("dessert", kcal = 300.0), "Dessert", 300.0) + ReadItem.Unknown(SaidFood("flurble"), emptyList())
+        val text = "180g chicken, 210g rice, dessert 300 kcal, flurble"
+        shoot("add-meal") {
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState(text, text, meal = ReadMeal(items)), ShelfState(ready = true), null, 0.0, false, addNavigation, AddActions())
+        }
+    }
+
+    private fun found(name: String, grams: Double): ReadItem.Found {
+        val food = food(name.lowercase())
+        return ReadItem.Found(SaidFood(name.lowercase()), Portion(food, food.states.firstOrNull { it.kind == StateKind.Cooked } ?: food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams), emptyList())
     }
 
     private fun suggestions(meal: Long, after: DiaryEntryEntity) = Suggestions(
@@ -209,9 +262,11 @@ class ScreenshotTest {
     fun search() {
         val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.prior }.map { it.food }.take(9) }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("chicken breast", "chicken breast", hits), ShelfState(), null, 0.0, false, addNavigation, AddActions(lastUse = { if (it == hits.first()) entries[3] else null }))
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
     }
+
+    private fun hit(food: Food, grams: Double) = Hit(food, Portion(food, food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams))
 
     private fun portion(query: String, kind: StateKind?, measure: String, amount: String): PortionState {
         val food = food(query)
@@ -233,7 +288,7 @@ class ScreenshotTest {
 
     @Test
     fun library() = shoot("library") {
-        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toItems() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}, {})) {}
+        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toItems() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}), {}) {}
     }
 
     @Test
@@ -251,7 +306,13 @@ class ScreenshotTest {
     fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true), slots, HealthStatus.Ready, false), SettingsActions()) }
 
     @Test
-    fun goals() = shoot("goals") { GoalsScreen(app.calcounter.domain.Goals.Default, true, null) {} }
+    fun goals() = shoot("goals") { GoalsScreen(Goals.Default, null) {} }
+
+    @Test
+    fun firstRun() = shoot("first-run") { GoalsScreen(Goals.Default, null, FirstRun(if (LocalLook.current.isMinimal) ViewStyle.Minimal else ViewStyle.Full) {}) {} }
+
+    @Test
+    fun about() = shoot("about") { AboutScreen {} }
 
     @Test
     fun photo() = shoot("photo") {

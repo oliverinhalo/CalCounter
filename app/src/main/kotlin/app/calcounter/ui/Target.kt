@@ -37,16 +37,23 @@ class TargetWriter(private val app: AppContainer) {
     suspend fun add(portion: Portion, target: Target) = add(portion.toEntry(target.day, meal(target)?.id ?: 0), target)
 
     /** Adds a copy of [entry]; its own date and meal are replaced by the target's. */
-    suspend fun add(entry: DiaryEntryEntity, target: Target) {
+    suspend fun add(entry: DiaryEntryEntity, target: Target) = addAll(listOf(entry), target)
+
+    /** Adds copies of [entries] together, with one message that takes them all back. */
+    suspend fun addAll(entries: List<DiaryEntryEntity>, target: Target) {
+        if (entries.isEmpty()) return
+        val what = entries.singleOrNull()?.name ?: "${entries.size} foods"
         if (!target.isDiary) {
-            app.savedMeals.addItems(target.savedMealId, entry.toItems())
-            app.messages.show("Added ${entry.name}")
+            app.savedMeals.addItems(target.savedMealId, entries.flatMap { it.toItems() })
+            app.messages.show("Added $what")
             return
         }
         val meal = meal(target) ?: return
-        app.predictor.learn(target.day, meal.id, entry.foodKey)
-        val id = app.diary.repeat(entry, target.day, meal.id)
+        app.predictor.learn(target.day, meal.id, entries.map { it.foodKey })
+        val now = System.currentTimeMillis()
+        val ids = app.diary.addAll(entries.mapIndexed { index, entry -> entry.copy(id = 0, date = target.date, mealId = meal.id, loggedAt = now + index) })
+        app.mealReader.forget()
         val day = if (target.day == LocalDate.now()) "" else ", ${target.day.label()}"
-        app.messages.show("Added ${entry.name} to ${meal.name}$day", "Undo") { app.diary.entry(id)?.let { app.diary.delete(it) } }
+        app.messages.show("Added $what to ${meal.name}$day", "Undo") { app.diary.deleteAll(ids, target.day) }
     }
 }

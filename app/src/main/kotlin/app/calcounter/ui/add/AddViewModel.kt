@@ -6,46 +6,81 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.data.MealOffer
+import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
+import app.calcounter.data.ReadItem
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Food
-import app.calcounter.domain.SearchText
+import app.calcounter.domain.FoodState
+import app.calcounter.domain.Measure
+import app.calcounter.domain.Nutrients
+import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.add
 
-enum class Shelf(val label: String) { Usual("Usual"), Favourites("Favourites"), Mine("My meals and foods") }
+enum class Shelf(val label: String) { Usual("Usual"), Favourites("Favourites"), Mine("My own") }
 
 enum class OnlineStatus { Idle, Searching, Failed, Done }
+
+/** @property portion what the plus logs: the amount that was typed, else the same as last time, else a normal helping. */
+data class Hit(val food: Food, val portion: Portion? = null)
+
+/** A line such as "2 eggs, toast with butter" read as a list of foods, with the changes made to it since. */
+data class ReadMeal(val items: List<ReadItem>) {
+    /** What can be logged. Words that weren't recognised are never guessed at. */
+    val known: List<ReadItem> get() = items.filter { it !is ReadItem.Unknown }
+    val kcal: Double get() = known.sumOf { it.kcal }
+}
+
+val ReadItem.kcal: Double
+    get() = when (this) {
+        is ReadItem.Found -> portion.nutrients.kcal
+        is ReadItem.Calories -> kcal
+        is ReadItem.Unknown -> 0.0
+    }
 
 data class SearchState(
     val query: String = "",
     /** The query the results belong to; differs from [query] for the few milliseconds a search takes. */
     val answered: String = "",
-    val results: List<Food> = emptyList(),
+    val results: List<Hit> = emptyList(),
+    /** Set when the query names more than one food, or calories by themselves. */
+    val meal: ReadMeal? = null,
     val corrected: String? = null,
     val online: List<Food> = emptyList(),
     val onlineStatus: OnlineStatus = OnlineStatus.Idle,
 ) {
-    val isBlank: Boolean get() = SearchText.queryWords(query).isEmpty()
+    val isBlank: Boolean get() = query.isBlank()
 }
+
+/** Tells the rows of the usual foods apart. The entry's id would change each time it's logged again. */
+val DiaryEntryEntity.usualKey: String get() = "$foodKey|$stateLabel"
 
 data class ShelfState(
     val usual: List<DiaryEntryEntity> = emptyList(),
@@ -73,9 +108,6 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
 
     private val resolved = MutableStateFlow<Long?>(null)
 
-    /** The latest entry for every food in the list, for one-tap logging. */
-    private val lastUses = MutableStateFlow<Map<String, DiaryEntryEntity>>(emptyMap())
-
     /** What is already in the meal being added to. */
     private val inMeal = _target.flatMapLatest { target ->
         if (target.isDiary) app.diary.observeDay(target.day).map { rows -> target to rows.filter { it.mealId == target.mealId } } else flowOf(target to emptyList())
@@ -90,7 +122,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
 
     val shelves: StateFlow<ShelfState> = resolved.filterNotNull().flatMapLatest { mealId ->
         combine(
-            app.diary.observeUsual(mealId),
+            app.diary.observeUsual(mealId).inSteadyOrder(),
             app.foods.observeFavouriteKeys(),
             app.savedMeals.observe(),
             app.foods.observeOwn(),
@@ -98,6 +130,11 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             ShelfState(usual, favourites.mapNotNull { app.foods.get(it) }, saved.mapNotNull { it.toFood() } + own, ready = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfState())
+
+    /** The usual meal, while there is nothing in this one yet. */
+    val offer: StateFlow<MealOffer?> = inMeal.map { (target, entries) -> target.takeIf { it.isDiary && it.mealId != 0L && entries.isEmpty() } }
+        .distinctUntilChanged().mapLatest { target -> target?.let { app.diary.offer(it.mealId, it.day) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch {
@@ -113,20 +150,72 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         resolved.value = meal.id
     }
 
+    /** Corrections to what was read, by the words they belong to. They outlast more typing. */
+    private val corrections = mutableMapOf<SaidFood, ReadItem>()
+    private val removed = mutableSetOf<SaidFood>()
+
+    /** The text that was asked to be searched for as it stands, instead of being read as several foods. */
+    private var whole: String? = null
+
     /** Runs on every keystroke. A search takes milliseconds, so waiting for a pause would only make it feel slower. */
     fun onQuery(query: String) {
         searching?.cancel()
         searchingOnline?.cancel()
         search = search.copy(query = query, online = emptyList(), onlineStatus = OnlineStatus.Idle)
         if (search.isBlank) {
+            corrections.clear()
+            removed.clear()
+            whole = null
             search = SearchState(query)
             return
         }
-        searching = viewModelScope.launch {
-            val found = app.foods.search(query)
-            lastUses.value = found.foods.mapNotNull { food -> app.foods.lastUse(food.key)?.let { food.key to it } }.toMap()
-            search = search.copy(answered = query, results = found.foods, corrected = found.correctedQuery)
+        searching = viewModelScope.launch { search = answer(query) }
+    }
+
+    private suspend fun answer(query: String): SearchState {
+        val read = if (query == whole) emptyList() else app.mealReader.read(query)
+        if (read.size > 1 || read.singleOrNull() is ReadItem.Calories) {
+            return SearchState(query, query, meal = ReadMeal(read.filter { it.said !in removed }.map { corrections[it.said] ?: it }))
         }
+        val said = read.singleOrNull()?.said ?: SaidFood(query)
+        val found = app.mealReader.search(said.name)
+        val hits = found.foods.mapIndexed { index, food ->
+            Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, found.states[food.key]) else null)
+        }
+        return SearchState(query, query, hits, corrected = found.correctedQuery)
+    }
+
+    /** For "fish and chips from the shop" and the like, which can also be the name of one product. */
+    fun searchWhole() {
+        whole = search.query
+        onQuery(search.query)
+    }
+
+    fun correct(item: ReadItem, correction: ReadItem) {
+        corrections[item.said] = correction
+        search = search.copy(meal = search.meal?.let { meal -> ReadMeal(meal.items.map { if (it.said == item.said) correction else it }) })
+    }
+
+    fun remove(item: ReadItem) {
+        removed += item.said
+        val left = search.meal?.items.orEmpty().filter { it.said != item.said }
+        if (left.isEmpty()) onQuery("") else search = search.copy(meal = ReadMeal(left))
+    }
+
+    /** Takes [food] for what was said, with the amount that was said. */
+    suspend fun choose(item: ReadItem, food: Food): ReadItem = app.mealReader.choose(item, food).also { app.foods.keep(food) }
+
+    suspend fun measures(food: Food, state: FoodState): List<Measure> = app.mealReader.measures(food, state)
+
+    suspend fun find(query: String): List<Food> = app.mealReader.search(query).foods
+
+    fun logMeal() {
+        val target = _target.value
+        val now = System.currentTimeMillis()
+        val entries = search.meal?.known.orEmpty().mapNotNull { it.toEntry(target.day, target.mealId, now) }
+        if (entries.isEmpty()) return
+        viewModelScope.launch { writer.addAll(entries, target) }
+        onQuery("")
     }
 
     fun searchOnline() {
@@ -135,7 +224,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         searchingOnline = viewModelScope.launch {
             search = search.copy(onlineStatus = OnlineStatus.Searching)
             try {
-                val known = search.results.map { it.key }.toSet()
+                val known = search.results.map { it.food.key }.toSet()
                 val found = app.foods.searchOnline(query).filter { it.key !in known }
                 search = search.copy(online = found, onlineStatus = OnlineStatus.Done)
             } catch (_: IOException) {
@@ -146,10 +235,23 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         }
     }
 
-    fun lastUse(food: Food): DiaryEntryEntity? = lastUses.value[food.key]
-
     fun logAgain(entry: DiaryEntryEntity) {
         viewModelScope.launch { writer.add(entry, _target.value) }
+    }
+
+    /** Logs a search result as it is shown, and clears the field for the next food. */
+    fun log(portion: Portion) {
+        viewModelScope.launch { writer.add(portion, _target.value) }
+        onQuery("")
+    }
+
+    fun take(offer: MealOffer) {
+        viewModelScope.launch { writer.addAll(offer.entries, _target.value) }
+    }
+
+    fun logCalories(name: String, nutrients: Nutrients) {
+        val target = _target.value
+        viewModelScope.launch { writer.add(QuickCalories.entry(name, nutrients, target.day, target.mealId), target) }
     }
 
     /** Online results have to be stored before the portion screen can open them by key. */
@@ -158,5 +260,17 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             app.foods.keep(food)
             then(_target.first(), food.key)
         }
+    }
+
+    private companion object {
+        /** How many results get an amount. The rest are rarely looked at. */
+        const val COUNTED = 24
+
+        /** Keeps foods where they are while the list is on screen, so that nothing moves under a finger about to tap. */
+        fun Flow<List<DiaryEntryEntity>>.inSteadyOrder(): Flow<List<DiaryEntryEntity>> =
+            runningFold(emptyList<DiaryEntryEntity>()) { shown, latest ->
+                val places = shown.withIndex().associate { (index, entry) -> entry.usualKey to index }
+                latest.sortedBy { places[it.usualKey] ?: Int.MAX_VALUE }
+            }.drop(1)
     }
 }

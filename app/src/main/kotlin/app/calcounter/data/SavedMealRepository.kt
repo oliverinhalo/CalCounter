@@ -21,13 +21,13 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
     val ingredientGrams: Double get() = items.sumOf { it.grams }
 
     /** The weight portions are measured against: the cooked pot if it was weighed, otherwise the ingredients. */
-    val finishedGrams: Double get() = entity.cookedGrams ?: ingredientGrams
+    val finishedGrams: Double get() = entity.cookedGrams ?: ingredientGrams.takeIf { it > 0 } ?: (NOTIONAL_SERVING * entity.servings)
     val perServing: Nutrients get() = total * (1 / entity.servings)
     val key: String get() = SavedMealRepository.PREFIX + entity.id
 
     /** Lets a saved meal be portioned and logged exactly like any other food. */
     fun toFood(): Food? {
-        if (items.isEmpty() || finishedGrams <= 0) return null
+        if (items.isEmpty()) return null
         return Food(
             key = key,
             name = entity.name.ifBlank { "Unnamed meal" },
@@ -46,6 +46,9 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
 
     companion object {
         const val SERVING = "Serving"
+
+        /** Stands in for a weight when a meal is made up of calories alone. */
+        private const val NOTIONAL_SERVING = 100.0
     }
 }
 

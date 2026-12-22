@@ -1,16 +1,17 @@
 package app.calcounter.ui.settings
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Activity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.BodyProfile
@@ -29,11 +32,15 @@ import app.calcounter.domain.GoalCalculator
 import app.calcounter.domain.Goals
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
-import app.calcounter.ui.components.AppBar
-import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.ChoiceChip
+import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.NumberField
+import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PrimaryButton
-import app.calcounter.ui.food.Choice
+import app.calcounter.ui.components.Screen
+import app.calcounter.ui.components.Choice
+import app.calcounter.ui.theme.LocalLook
 
 private val Activity.label
     get() = when (this) {
@@ -54,11 +61,19 @@ private val Pace.label
         Pace.Gain -> "Gain 0.5 kg a week"
     }
 
+/** Choosing between the full and the minimal view before starting. */
+class FirstRun(val view: ViewStyle, val onView: (ViewStyle) -> Unit)
+
 private val KCAL_RANGE = 800..10_000
 
-/** Sets the daily goals, worked out from a few body measurements or typed in. */
+/**
+ * Sets the daily goals, worked out from a few body measurements or typed in.
+ *
+ * @param firstRun set the first time the app opens, when this is also where its look is chosen.
+ */
 @Composable
-fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSave: (Goals) -> Unit) {
+fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = null, onSave: (Goals) -> Unit) {
+    val isFirstRun = firstRun != null
     var tab by rememberSaveable { mutableIntStateOf(if (isFirstRun) 0 else 1) }
     var sex by rememberSaveable { mutableStateOf(Sex.Female) }
     var age by rememberSaveable { mutableStateOf("") }
@@ -86,44 +101,50 @@ fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSa
     val typed = listOf(kcal, protein, carbs, fat).map { Amounts.parse(it)?.toInt() }
     val goals = if (typed.all { it != null } && typed[0]!! in KCAL_RANGE) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        AppBar(if (isFirstRun) "Welcome to CalCounter" else "Daily goals", onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (isFirstRun) {
-                Text(
-                    "Start with a daily goal. You can change it whenever you like.",
-                    Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val ready = goals != null && (tab == 1 || suggestion != null)
+    Screen(
+        if (isFirstRun) "Welcome to CalCounter" else "Daily goals", onBack, Modifier.imePadding(),
+        header = if (isFirstRun) ({ Text("Start with a daily goal. You can change it whenever you like.", Modifier.padding(horizontal = PageGutter).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyLarge, color = LocalLook.current.onPanelMuted) }) else null,
+        bottom = {
+            Box(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp)) {
+                PrimaryButton(if (isFirstRun) "Start tracking" else "Save goals", { goals?.let(onSave) }, Modifier.fillMaxWidth(), enabled = ready)
             }
-            Choice(listOf("Work it out", "Type it in"), tab, Modifier.padding(horizontal = Gutter)) { tab = it }
-            if (tab == 0) {
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        },
+    ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+            FormCard {
+                Choice(listOf("Work it out", "Type it in"), tab) { tab = it }
+                if (tab == 0) {
                     Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberField(age, { age = it }, "Age", Modifier.weight(1f), isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null)
                         NumberField(height, { height = it }, "Height", Modifier.weight(1f), "cm", isError = height.length >= 3 && cm == null)
                         NumberField(weight, { weight = it }, "Weight", Modifier.weight(1f), "kg", isError = weight.length >= 3 && kg == null)
                     }
                 }
-                Options("How active are you?", Activity.entries.map { it.label }, activity.ordinal) { activity = Activity.entries[it] }
-                Options("What do you want to do?", Pace.entries.map { it.label }, pace.ordinal) { pace = Pace.entries[it] }
-                Text(
-                    if (suggestion == null) "Your measurements are only used for this sum and aren't stored."
-                    else "This is an estimate from the Mifflin-St Jeor equation. Adjust it if your weight doesn't move as you expect after a few weeks.",
-                    Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            }
+            if (tab == 0) {
+                FormCard {
+                    Options("How active are you?", Activity.entries.map { it.label }, activity.ordinal) { activity = Activity.entries[it] }
+                    Options("What do you want to do?", Pace.entries.map { it.label }, pace.ordinal) { pace = Pace.entries[it] }
+                    Text(
+                        if (suggestion == null) "Your measurements are only used for this sum and aren't stored."
+                        else "This is an estimate from the Mifflin-St Jeor equation. Adjust it if your weight doesn't move as you expect after a few weeks.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (tab == 1 || suggestion != null) {
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FormCard {
                     val kcalWrong = typed[0]?.let { it in KCAL_RANGE } != true
                     NumberField(
                         kcal, { kcal = it }, "Energy a day", Modifier.fillMaxWidth(), "kcal",
                         isError = kcalWrong, supporting = if (kcalWrong) "Between 800 and 10,000, without a comma" else null,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberField(protein, { protein = it }, "Protein", Modifier.weight(1f), "g")
                         NumberField(carbs, { carbs = it }, "Carbs", Modifier.weight(1f), "g")
-                        NumberField(fat, { fat = it }, "Fat", Modifier.weight(1f), "g")
+                        NumberField(fat, { fat = it }, "Fat", Modifier.weight(1f), "g", imeAction = ImeAction.Done)
                     }
                     if (goals != null) {
                         Text(
@@ -133,20 +154,32 @@ fun GoalsScreen(current: Goals, isFirstRun: Boolean, onBack: (() -> Unit)?, onSa
                     }
                 }
             }
-        }
-        val ready = goals != null && (tab == 1 || suggestion != null)
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            PrimaryButton(if (isFirstRun) "Start tracking" else "Save goals", { goals?.let(onSave) }, Modifier.fillMaxWidth(), enabled = ready)
+            if (firstRun != null) {
+                FormCard {
+                    Text("How should it look?", style = MaterialTheme.typography.titleMedium)
+                    ViewChoice(firstRun.view, firstRun.onView)
+                }
+            }
         }
     }
 }
 
+/** The full or the minimal view, with a line that says what that means. */
+@Composable
+fun ViewChoice(view: ViewStyle, onChange: (ViewStyle) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Choice(ViewStyle.entries.map { it.label }, view.ordinal) { onChange(ViewStyle.entries[it]) }
+    Text(
+        if (view == ViewStyle.Minimal) "Just the numbers, with one line for each food. No pictures and no cards." else "Pictures of your food, the week at a glance, and suggestions in the diary.",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun Options(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter), Arrangement.spacedBy(8.dp)) {
-            options.forEachIndexed { index, option -> FilterChip(index == selected, { onSelect(index) }, { Text(option) }, shape = MaterialTheme.shapes.small) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { index, option -> ChoiceChip(option, index == selected, { onSelect(index) }) }
         }
     }
 }

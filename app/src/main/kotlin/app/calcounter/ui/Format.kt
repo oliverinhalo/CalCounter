@@ -2,7 +2,9 @@ package app.calcounter.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import app.calcounter.data.Portion
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.isQuick
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
@@ -14,8 +16,10 @@ import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.theme.LocalEnergyUnit
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.abs
 
@@ -48,7 +52,12 @@ fun amountText(quantity: Double, measureId: String, measureLabel: String, grams:
     return "$count (${Amounts.grams(grams)} $unit)"
 }
 
-fun DiaryEntryEntity.amountText() = amountText(quantity, measureId, measureLabel, grams, isLiquid)
+fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel, grams, isLiquid)
+
+fun Portion.amountText() = amountText(quantity, measure.id, measure.label, grams, food.isLiquid)
+
+/** The state worth showing beside a portion's weight; null when nobody could confuse it. */
+fun Portion.stateTag(): String? = state.label?.takeIf { state.kind != StateKind.AsEaten }
 
 /** "Stainless steel pan, olive oil 6 g, butter 15 g". Salt and pepper go without saying. */
 fun DiaryEntryEntity.cookingText(): String? {
@@ -87,3 +96,5 @@ fun Food.title(): String {
 fun String.shortName() = substringBefore(',').lowercaseFirst()
 
 fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }
+
+fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

@@ -101,10 +101,15 @@ object FoodRanker {
         return Synonyms.canonical(query.last()) == Synonyms.canonical(kind)
     }
 
+    private val endInIes = setOf("cookies", "brownies", "smoothies", "toasties", "veggies", "calories", "sarnies")
+    private val endInS = setOf("asparagus", "couscous", "hummus", "houmous", "molasses", "swiss", "haggis")
+
     /** Above anything a name alone can score. */
     private const val COMMON = 13.0
 
     internal fun singular(word: String): String = when {
+        word in endInS -> word
+        word in endInIes -> word.dropLast(1)
         word.length > 4 && word.endsWith("ies") -> word.dropLast(3) + "y"
         word.length > 4 && word.endsWith("oes") -> word.dropLast(2)
         word.length > 3 && word.endsWith("s") && !word.endsWith("ss") -> word.dropLast(1)
