@@ -93,10 +93,11 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     ButtonRow(
         text, icon, if (enabled) colours.onPrimary else colours.onSurfaceVariant.copy(alpha = 0.7f),
         modifier.pressScale(interaction).then(lift).clip(shape).background(fill).then(glaze)
-            .clickable(interaction, LocalIndication.current, enabled, role = Role.Button, onClick = onClick).heightIn(min = 56.dp),
+            .clickable(interaction, LocalIndication.current, enabled, role = Role.Button, onClick = onClick).heightIn(min = PrimaryHeight),
     )
 }
 
+/** Next to a [PrimaryButton], give it the height of one with [asTallAsPrimary]. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null) {
     val interaction = remember { MutableInteractionSource() }
@@ -109,6 +110,10 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             .clickable(interaction, LocalIndication.current, enabled, role = Role.Button, onClick = onClick).heightIn(min = 50.dp),
     )
 }
+
+fun Modifier.asTallAsPrimary() = heightIn(min = PrimaryHeight)
+
+private val PrimaryHeight = 56.dp
 
 @Composable
 private fun ButtonRow(text: String, icon: Int?, ink: Color, modifier: Modifier) {

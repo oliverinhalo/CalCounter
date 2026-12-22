@@ -87,7 +87,7 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     /** @return the ids, for [deleteAll]. */
     suspend fun addAll(entries: List<DiaryEntryEntity>): List<Long> {
         if (entries.isEmpty()) return emptyList()
-        return diary.insertAll(entries).also { changed(*entries.map { it.date }.toLongArray()) }
+        return diary.insertAll(entries).also { changed(*entries.map { it.date }.distinct().toLongArray()) }
     }
 
     /** Logs the same thing again with one tap. */
@@ -100,12 +100,19 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
         changed(*listOfNotNull(before?.date, entry.date).toLongArray())
     }
 
+    /** Changes several entries together, such as moving them to another day. */
+    suspend fun updateAll(entries: List<DiaryEntryEntity>) {
+        val before = entries.mapNotNull { diary.entry(it.id)?.date }
+        diary.updateAll(entries)
+        changed(*(before + entries.map { it.date }).distinct().toLongArray())
+    }
+
     suspend fun delete(entry: DiaryEntryEntity) {
         diary.delete(entry.id)
         changed(entry.date)
     }
 
-    /** Takes back what [addAll] added to [date]. */
+    /** Deletes entries of [date], such as what [addAll] added to it. */
     suspend fun deleteAll(ids: List<Long>, date: LocalDate) {
         diary.deleteAll(ids)
         changed(date.toEpochDay())

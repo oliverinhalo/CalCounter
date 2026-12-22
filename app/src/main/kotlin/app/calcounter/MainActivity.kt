@@ -23,6 +23,7 @@ import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import app.calcounter.data.settings.Settings
+import app.calcounter.domain.RecipeTextParser
 import app.calcounter.domain.SharedLink
 import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
@@ -88,7 +89,12 @@ class MainActivity : ComponentActivity() {
         }
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return null
         val link = SharedLink.parse(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))
-        return if (link != null) LaunchRequest.Link(link) else LaunchRequest.Search(text.take(80))
+        val recipe = if (RecipeTextParser.isRecipe(text)) RecipeTextParser.parse(text) else null
+        return when {
+            recipe != null -> LaunchRequest.Cook(recipe)
+            link != null -> LaunchRequest.Link(link)
+            else -> LaunchRequest.Search(text.take(LONGEST_SEARCH))
+        }
     }
 
     private suspend fun checkForUpdate() {
@@ -114,5 +120,8 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SCAN = "app.calcounter.SCAN"
         const val ACTION_ADD = "app.calcounter.ADD"
         const val ACTION_PHOTO = "app.calcounter.PHOTO"
+
+        /** Long enough for a shared line that lists a whole meal. */
+        private const val LONGEST_SEARCH = 300
     }
 }

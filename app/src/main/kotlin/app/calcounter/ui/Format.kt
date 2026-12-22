@@ -98,3 +98,6 @@ fun String.shortName() = substringBefore(',').lowercaseFirst()
 fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }
 
 fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+/** "1 food", "3 foods". */
+fun foods(count: Int): String = if (count == 1) "1 food" else "$count foods"

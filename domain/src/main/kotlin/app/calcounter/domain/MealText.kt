@@ -113,11 +113,13 @@ object MealText {
     private val joiningWords = setOf("and", "with", "on", "of", "then", "plus", "a", "an", "the", "some")
     private val introductions = Regex("^(?:i (?:just )?(?:had|ate|drank)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
-    fun read(text: String): List<Mention> {
-        val tidy = text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
-        return tidy.split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
+    /** One way of writing for apostrophes, fractions, "times" and thousands. */
+    internal fun tidy(text: String): String =
+        text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
+
+    fun read(text: String): List<Mention> =
+        tidy(text).split(hardBreaks).map { it.replace(listMarks, "").trim(' ', '.', '!', '?', '-', '–', ':') }
             .flatMap(::splitAtAmounts).flatMap { splitRun(withoutIntroduction(it)) }.mapNotNull(::mention)
-    }
 
     /**
      * Splits foods that follow each other without anything between, as speech comes: "two eggs two slices of toast".

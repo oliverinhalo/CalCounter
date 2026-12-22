@@ -8,6 +8,8 @@ import app.calcounter.domain.Counted
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
+import app.calcounter.domain.Ingredient
+import app.calcounter.domain.IngredientText
 import app.calcounter.domain.MealText
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
@@ -24,8 +26,11 @@ import java.util.Locale
 sealed interface ReadItem {
     val said: SaidFood
 
-    /** @property others what else the words could mean, likeliest first. */
-    data class Found(override val said: SaidFood, val portion: Portion, val others: List<Food>) : ReadItem
+    /**
+     * @property others what else the words could mean, likeliest first.
+     * @property isGuess whether the amount that was said fits none of the food's measures, as in "2 swedes" of unknown size.
+     */
+    data class Found(override val said: SaidFood, val portion: Portion, val others: List<Food>, val isGuess: Boolean = false) : ReadItem
 
     /** "Lunch out 650 kcal". */
     data class Calories(override val said: SaidFood, val name: String, val kcal: Double) : ReadItem
@@ -40,6 +45,13 @@ sealed interface ReadItem {
     }
 }
 
+/**
+ * What a recipe's list of ingredients came to.
+ *
+ * @property leftOut what has no amount or too little energy to count: "salt, to taste", water, herbs.
+ */
+data class ReadIngredients(val items: List<ReadItem>, val leftOut: List<String>)
+
 /** Turns "2 eggs, 2 slices of toast with butter and a flat white" into foods with weights, ready to log. */
 class MealReader(private val foods: FoodRepository, private val settings: SettingsStore) {
     /** Results by the words searched for, so typing on only looks up what's new. */
@@ -47,12 +59,52 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         override fun removeEldestEntry(eldest: Map.Entry<String, SearchResults>) = size > REMEMBERED
     }
 
-    suspend fun read(text: String): List<ReadItem> {
+    /** @param inRecipe whether the foods go into a dish, and so are raw unless said otherwise. */
+    suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
         for (mention in MealText.read(CommonNames.expand(text))) {
-            for (said in split(mention)) items += resolve(said.copy(times = items.count { it.said.copy(times = 0) == said }), items.lastOrNull())
+            for (words in split(mention)) {
+                val said = words.copy(times = items.count { it.said.copy(times = 0) == words })
+                items += if (inRecipe && said.kcal == null) find(IngredientText.of(said)) else resolve(said, items.lastOrNull())
+            }
         }
         return items
+    }
+
+    /** Reads a recipe's ingredients, one to a line. Their weights are from before cooking unless they say otherwise. */
+    suspend fun readIngredients(lines: List<String>): ReadIngredients {
+        val (counted, open) = lines.mapNotNull(IngredientText::read).partition { it.counts }
+        val items = mutableListOf<ReadItem>()
+        for (line in counted) items += find(line.copy(said = line.said.copy(times = items.count { it.said.copy(times = 0) == line.said })))
+        return ReadIngredients(items, open.map { it.said.name })
+    }
+
+    /** Looks a food up as an ingredient: raw, by itself, and as much as was said, whatever is usual otherwise. */
+    private suspend fun find(ingredient: Ingredient): ReadItem {
+        val said = ingredient.said
+        // A dish of one's own is hardly an ingredient of the next one, and a similar spelling is hardly the same food.
+        val results = ingredient.names.map { name ->
+            val words = SearchText.queryWords(name)
+            val meant = CommonNames.inRecipes(words)
+            if (meant.isNotEmpty()) return@map SearchResults((foods.getAll(meant).values + search(name).foods).distinctBy { it.key }, everyday = meant.toSet())
+            val found = search(name)
+            // One word is easily a part of another food's name: "ginger" of ginger nuts.
+            found.copy(foods = found.foods.filter { food -> words.size > 1 || food.key in CommonNames.of(words) || FoodRanker.isThatKind(words, food.name) })
+        }.map { found -> found.copy(foods = found.foods.filter { !it.key.startsWith(SavedMealRepository.PREFIX) }) }.filter { it.correctedQuery == null && it.foods.isNotEmpty() }
+        val complete = results.filter { !it.isPartial }
+        // Plain butter by a shorter name is a better answer than one brand's "unsalted butter".
+        val found = complete.firstOrNull { it.foods.first().key in it.everyday } ?: complete.firstOrNull() ?: return ReadItem.Unknown(said, results.firstOrNull()?.foods.orEmpty().take(OTHERS))
+        val food = found.foods.first()
+        val asked = found.states[food.key] ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind == StateKind.Cooked }
+        return measured(food, said, asked).copy(others = found.foods.drop(1).take(OTHERS))
+    }
+
+    private suspend fun measured(food: Food, said: SaidFood, asked: FoodState?): ReadItem.Found {
+        val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Uncooked && food.hasCookingChoice } ?: food.defaultState
+        val measures = measures(food, state)
+        if (said.amount.isEmpty) return ReadItem.Found(said, Portion.initial(food, state), emptyList())
+        val counted = SaidMeasure.find(food, state, said.amount, said.name, measures)
+        return ReadItem.Found(said, (counted ?: Counted(measures.first(), 100.0)).of(food, state), emptyList(), isGuess = counted == null)
     }
 
     /** The measures to choose from for [food], with the user's own weights. */
@@ -92,29 +144,37 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return ReadItem.Found(said, portion(food, said, found.states[food.key], before as? ReadItem.Found), found.foods.drop(1).take(OTHERS))
     }
 
-    /** The same words, but for one of the other foods they could mean. */
-    suspend fun choose(item: ReadItem, food: Food): ReadItem.Found {
+    /**
+     * The same words, but for one of the other foods they could mean.
+     *
+     * @param inRecipe whether they come from a list of ingredients.
+     */
+    suspend fun choose(item: ReadItem, food: Food, inRecipe: Boolean = false): ReadItem.Found {
         val others = when (item) {
             is ReadItem.Found -> listOf(item.portion.food) + item.others
             is ReadItem.Unknown -> item.nearest
             is ReadItem.Calories -> emptyList()
         }
-        return ReadItem.Found(item.said, portion(food, item.said, search(item.said.name).states[food.key]), others.filter { it.key != food.key })
+        val asked = search(item.said.name).states[food.key]
+        val found = if (inRecipe) measured(food, item.said, asked) else ReadItem.Found(item.said, portion(food, item.said, asked), emptyList())
+        return found.copy(others = others.filter { it.key != food.key })
     }
 
     /**
      * How much of [food] is meant.
      *
      * @param asked the state that was named, such as "grilled".
+     * @param inRecipe whether it goes into a dish. It is raw then, and how much of it is usually eaten doesn't matter.
      * @param before the food mentioned just before, because butter after two slices of toast is butter for two.
      */
-    suspend fun portion(food: Food, said: SaidFood, asked: FoodState?, before: ReadItem.Found? = null): Portion {
+    suspend fun portion(food: Food, said: SaidFood, asked: FoodState?, before: ReadItem.Found? = null, inRecipe: Boolean = false): Portion {
+        if (inRecipe) return measured(food, said, asked).portion
+        val amount = said.amount
         val last = foods.lastUse(food.key)
         val usual = last?.let { food.again(it) }
-        val amount = said.amount
         val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
             ?: usual?.state ?: Portion.initial(food, settings.current().preferredState).state
-        val measures = MeasureCatalog.forFood(food, state, foods.calibrations(food.key))
+        val measures = measures(food, state)
         SaidMeasure.find(food, state, amount, said.name, measures, last?.measureId)?.let { return it.of(food, state) }
         if (amount.isEmpty && before != null) {
             SaidMeasure.alongside(food, state, measures, before.portion.food, Counted(before.portion.measure, before.portion.quantity))?.let { return it.of(food, state) }

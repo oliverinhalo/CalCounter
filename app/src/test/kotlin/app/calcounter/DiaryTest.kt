@@ -123,6 +123,19 @@ class DiaryTest {
     }
 
     @Test
+    fun `several foods are moved to another day and back`() = runBlocking {
+        diary.addAll(listOf(portion(100.0).toEntry(today, 1), portion(200.0).toEntry(today, 2), portion(300.0).toEntry(today, 2)))
+        val (first, second, third) = diary.observeDay(today).first()
+        val tomorrow = today.plusDays(1)
+        diary.updateAll(listOf(first, second).map { it.copy(date = tomorrow.toEpochDay(), mealId = 3) })
+        assertEquals(listOf(third), diary.observeDay(today).first())
+        assertEquals(listOf(100.0, 200.0), diary.observeDay(tomorrow).first().map { it.grams })
+        assertEquals(setOf(3L), diary.observeDay(tomorrow).first().map { it.mealId }.toSet())
+        diary.updateAll(listOf(first, second))
+        assertEquals(listOf(first, second, third), diary.observeDay(today).first())
+    }
+
+    @Test
     fun `a weighed pot spreads its energy over the cooked weight`() = runBlocking {
         val items = portion(400.0).toEntry(today, 0).toItems()
         val id = meals.save(SavedMealEntity(name = "Curry", servings = 2.0, cookedGrams = 300.0, updatedAt = 0), items)

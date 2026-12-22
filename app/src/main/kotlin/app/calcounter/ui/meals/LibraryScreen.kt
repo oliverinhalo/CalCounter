@@ -9,6 +9,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -20,9 +23,12 @@ import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
+import app.calcounter.domain.Recipe
 import app.calcounter.domain.SaidFood
+import app.calcounter.domain.SharedLink
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.EmptyState
@@ -56,7 +62,7 @@ class LibraryViewModel(private val app: AppContainer) : ViewModel() {
     }
 }
 
-data class LibraryNavigation(val meal: (Long) -> Unit, val food: (String) -> Unit, val newFood: () -> Unit)
+data class LibraryNavigation(val meal: (Long) -> Unit, val food: (String) -> Unit, val newFood: () -> Unit, val link: (SharedLink) -> Unit = {}, val recipe: (Recipe) -> Unit = {})
 
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel, navigation: LibraryNavigation) {
@@ -66,12 +72,17 @@ fun LibraryScreen(viewModel: LibraryViewModel, navigation: LibraryNavigation) {
 
 @Composable
 fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (Food) -> Unit, onNewMeal: () -> Unit) = Screen("Meals and foods") {
+    var fromRecipe by rememberSaveable { mutableStateOf(false) }
+    if (fromRecipe) BottomSheet({ fromRecipe = false }) {
+        RecipeInput({ fromRecipe = false; navigation.link(it) }, { fromRecipe = false; navigation.recipe(it) })
+    }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin), Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("New meal", onNewMeal, Modifier.weight(1f), icon = R.drawable.ic_skillet)
                 SecondaryButton("New food", navigation.newFood, Modifier.weight(1f), icon = R.drawable.ic_edit)
             }
+            SecondaryButton("Meal from a recipe", { fromRecipe = true }, Modifier.fillMaxWidth().padding(start = CardMargin, end = CardMargin, top = 10.dp), icon = R.drawable.ic_download)
         }
         if (state.meals.isEmpty() && state.foods.isEmpty()) {
             item {

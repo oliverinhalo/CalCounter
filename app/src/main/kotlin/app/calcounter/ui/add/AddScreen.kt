@@ -139,7 +139,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
             query = viewModel::onQuery, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
             open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, logMeal = viewModel::logMeal, searchWhole = viewModel::searchWhole,
             logCalories = viewModel::logCalories, take = viewModel::take,
-            items = ReadActions(viewModel::correct, viewModel::remove, viewModel::choose, viewModel::measures, viewModel::find),
+            items = viewModel.items,
         ),
         offer,
     )
@@ -173,14 +173,14 @@ fun AddContent(
     val meal = search.meal
     PanelScreen(
         panel = {
-            Header(target, meals, mealKcal, navigation.back, actions.setMeal)
+            TargetBar(target, meals, mealKcal, navigation.back, actions.setMeal)
             SearchField(search.query, actions.query, focusSearch)
         },
         Modifier.imePadding(),
         bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
     ) {
         if (meal != null) {
-            ReadMealList(meal, actions.items, actions.searchWhole)
+            ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchWhole, Modifier.padding(horizontal = CardMargin)) } })
             return@PanelScreen
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
@@ -210,14 +210,14 @@ fun AddContent(
 private data class QuickStart(val name: String = "", val nutrients: Nutrients? = null)
 
 @Composable
-private fun ColumnScope.Header(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit) {
+internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit, onDone: (() -> Unit)? = onBack) {
     val look = LocalLook.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(R.drawable.ic_arrow_back, "Back", onBack)
         if (!target.isDiary) {
             Text("Add ingredients", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
-            TextAction("Done", onBack, colour = look.onPanel)
+            if (onDone != null) TextAction("Done", onDone, colour = look.onPanel)
             return@Row
         }
         Box(Modifier.weight(1f)) {
@@ -233,7 +233,7 @@ private fun ColumnScope.Header(target: Target, meals: List<MealSlotEntity>, meal
         }
         if (mealKcal > 0) {
             RollingFigure(energy(mealKcal), Figures.Tiny)
-            TextAction("Done", onBack, colour = look.onPanel)
+            if (onDone != null) TextAction("Done", onDone, colour = look.onPanel)
         }
     }
 }

@@ -14,6 +14,7 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.total
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.foods
 import app.calcounter.ui.label
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.startOfWeek
@@ -40,6 +41,9 @@ data class DiaryState(val date: LocalDate, val today: LocalDate, val meals: List
     val total: Nutrients = meals.map { it.total }.total()
     val isEmpty: Boolean get() = meals.all { it.entries.isEmpty() }
 }
+
+/** Where foods are moved or copied to. Without a [meal], each stays in the meal it was in. */
+data class Place(val day: LocalDate, val meal: MealSlotEntity?, val isCopy: Boolean)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryViewModel(private val app: AppContainer) : ViewModel() {
@@ -137,13 +141,38 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch { diary.update(entry.copy(mealId = meal.id)) }
     }
 
+    fun deleteAll(entries: List<DiaryEntryEntity>) {
+        val day = LocalDate.ofEpochDay(entries.firstOrNull()?.date ?: return)
+        viewModelScope.launch {
+            diary.deleteAll(entries.map { it.id }, day)
+            app.messages.show("Removed ${foods(entries.size)}", "Undo") { diary.addAll(entries.map { it.copy(id = 0) }) }
+        }
+    }
+
+    /** Moves or copies foods to another day or meal. */
+    fun place(entries: List<DiaryEntryEntity>, place: Place) {
+        if (entries.isEmpty()) return
+        val placed = entries.map { it.copy(date = place.day.toEpochDay(), mealId = place.meal?.id ?: it.mealId) }
+        val where = listOfNotNull(place.meal?.name, place.day.label().lowercaseFirst()).joinToString(", ")
+        viewModelScope.launch {
+            if (place.isCopy) {
+                val now = System.currentTimeMillis()
+                val copies = diary.addAll(placed.mapIndexed { index, entry -> entry.copy(id = 0, loggedAt = now + index) })
+                app.messages.show("Copied ${foods(entries.size)} to $where", "Undo") { diary.deleteAll(copies, place.day) }
+            } else {
+                diary.updateAll(placed)
+                app.messages.show("Moved ${foods(entries.size)} to $where", "Undo") { diary.updateAll(entries) }
+            }
+        }
+    }
+
     fun copyFrom(day: LocalDate, mealId: Long?) {
         val to = date.value
         viewModelScope.launch {
             val copies = diary.copy(day, to, mealId)
             val from = day.label().lowercaseFirst()
             if (copies.isEmpty()) app.messages.show("Nothing was logged there $from")
-            else app.messages.show("Copied ${copies.size} ${if (copies.size == 1) "food" else "foods"} from $from", "Undo") { diary.deleteAll(copies, to) }
+            else app.messages.show("Copied ${foods(copies.size)} from $from", "Undo") { diary.deleteAll(copies, to) }
         }
     }
 

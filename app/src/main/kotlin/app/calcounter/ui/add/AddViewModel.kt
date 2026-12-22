@@ -14,8 +14,6 @@ import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Food
-import app.calcounter.domain.FoodState
-import app.calcounter.domain.Measure
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
@@ -96,6 +94,7 @@ data class ShelfState(
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AddViewModel(private val app: AppContainer, initial: Target, query: String) : ViewModel() {
     private val writer = TargetWriter(app)
+    private val inRecipe = !initial.isDiary
     private var searching: Job? = null
     private var searchingOnline: Job? = null
 
@@ -179,14 +178,14 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     }
 
     private suspend fun answer(query: String): SearchState {
-        val read = if (query == whole) emptyList() else app.mealReader.read(query)
+        val read = if (query == whole) emptyList() else app.mealReader.read(query, inRecipe)
         if (read.size > 1 || read.singleOrNull() is ReadItem.Calories) {
             return SearchState(query, query, meal = ReadMeal(read.filter { it.said !in removed }.map { corrections[it.said] ?: it }))
         }
         val said = read.singleOrNull()?.said ?: SaidFood(query)
         val found = app.mealReader.search(said.name)
         val hits = found.foods.mapIndexed { index, food ->
-            Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, found.states[food.key]) else null)
+            Hit(food, if (index < COUNTED) app.mealReader.portion(food, said, found.states[food.key], inRecipe = inRecipe) else null)
         }
         return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, hits, corrected = found.correctedQuery)
     }
@@ -197,23 +196,18 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         onQuery(search.query)
     }
 
-    fun correct(item: ReadItem, correction: ReadItem) {
+    val items = readActions(app, inRecipe, ::correct, ::remove)
+
+    private fun correct(item: ReadItem, correction: ReadItem) {
         corrections[item.said] = correction
         search = search.copy(meal = search.meal?.let { meal -> ReadMeal(meal.items.map { if (it.said == item.said) correction else it }) })
     }
 
-    fun remove(item: ReadItem) {
+    private fun remove(item: ReadItem) {
         removed += item.said
         val left = search.meal?.items.orEmpty().filter { it.said != item.said }
         if (left.isEmpty()) onQuery("") else search = search.copy(meal = ReadMeal(left))
     }
-
-    /** Takes [food] for what was said, with the amount that was said. */
-    suspend fun choose(item: ReadItem, food: Food): ReadItem = app.mealReader.choose(item, food).also { app.foods.keep(food) }
-
-    suspend fun measures(food: Food, state: FoodState): List<Measure> = app.mealReader.measures(food, state)
-
-    suspend fun find(query: String): List<Food> = app.mealReader.search(query).foods
 
     fun logMeal() {
         val target = _target.value

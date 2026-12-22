@@ -35,9 +35,11 @@ import app.calcounter.AppContainer
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
 import app.calcounter.domain.LinkedProduct
-import app.calcounter.domain.ProductPage
 import app.calcounter.domain.ProductPageParser
+import app.calcounter.domain.Recipe
+import app.calcounter.domain.RecipePageParser
 import app.calcounter.domain.SharedLink
+import app.calcounter.domain.WebPage
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.PageGutter
@@ -65,6 +67,7 @@ data class LinkState(
 sealed interface LinkResult {
     data class Ready(val foodKey: String) : LinkResult
     data class Check(val draft: FoodDraft) : LinkResult
+    data class Dish(val recipe: Recipe) : LinkResult
 }
 
 class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel() {
@@ -90,12 +93,13 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
     }
 
     /** @return true when nothing more is needed from the page. */
-    fun onPage(page: ProductPage): Boolean {
+    fun onPage(page: WebPage): Boolean {
         if (_result.value != null) return true
         val product = ProductPageParser.parse(page)
         _state.update { it.copy(product = product) }
-        if (product.reading.per100 == null) return false
-        finish(product)
+        // A recipe's own table is for a serving of the finished dish, which says nothing about 100 g of anything.
+        val recipe = if (product.reading.per100 == null || !page.isOf("Product")) RecipePageParser.parse(page) else null
+        if (recipe != null) _result.value = LinkResult.Dish(recipe) else if (product.reading.per100 != null) finish(product) else return false
         return true
     }
 
@@ -144,7 +148,7 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
 }
 
 @Composable
-fun LinkScreen(viewModel: LinkViewModel, onBack: () -> Unit, onFood: (String) -> Unit, onCheck: (FoodDraft) -> Unit, onSearch: (String) -> Unit) {
+fun LinkScreen(viewModel: LinkViewModel, onBack: () -> Unit, onFood: (String) -> Unit, onCheck: (FoodDraft) -> Unit, onRecipe: (Recipe) -> Unit, onSearch: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val result by viewModel.result.collectAsStateWithLifecycle()
     LaunchedEffect(result) {
@@ -155,6 +159,7 @@ fun LinkScreen(viewModel: LinkViewModel, onBack: () -> Unit, onFood: (String) ->
                 viewModel.resultTaken()
                 onCheck(current.draft)
             }
+            is LinkResult.Dish -> onRecipe(current.recipe)
         }
     }
     LinkContent(state, onBack, { food -> viewModel.open(food, onFood) }, viewModel::enterByHand, onSearch) {
@@ -169,15 +174,15 @@ fun LinkContent(
     Screen("From ${state.link.shop}", onBack) {
         Column(Modifier.padding(top = 14.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
             if (state.gaveUp) {
-                Text("No nutrition table found on this page yet", Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.titleMedium)
+                Text("No nutrition table or recipe found on this page yet", Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "If the shop is asking you something, answer it below. Opening the nutrition section on the page also helps.",
+                    "If the site is asking you something, answer it below. Opening the nutrition section on the page also helps.",
                     Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Row(Modifier.padding(horizontal = PageGutter, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
-                    Text("Reading the nutrition table", style = MaterialTheme.typography.titleMedium)
+                    Text("Reading the page", style = MaterialTheme.typography.titleMedium)
                 }
             }
             if (state.matches.isNotEmpty()) {
@@ -231,7 +236,7 @@ private const val LOOKS_BEFORE_ASKING = 12
 /** The shop's page, shown as it is. Shops check visitors, and a real, visible browser lets the user answer. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun ProductBrowser(url: String, onPage: (ProductPage) -> Boolean, onSlow: () -> Unit, modifier: Modifier) {
+private fun ProductBrowser(url: String, onPage: (WebPage) -> Boolean, onSlow: () -> Unit, modifier: Modifier) {
     var view by remember { mutableStateOf<WebView?>(null) }
     LaunchedEffect(view) {
         val web = view ?: return@LaunchedEffect
@@ -241,7 +246,7 @@ private fun ProductBrowser(url: String, onPage: (ProductPage) -> Boolean, onSlow
         while (!done) {
             web.evaluateJavascript(READ_PAGE) { result ->
                 val page = runCatching { Json.decodeFromString<PageText>(result) }.getOrNull()
-                if (page != null && !done) done = onPage(ProductPage(page.title, page.text, page.jsonLd))
+                if (page != null && !done) done = onPage(WebPage(page.title, page.text, page.jsonLd))
             }
             if (++looks == LOOKS_BEFORE_ASKING) onSlow()
             delay(LOOK_EVERY_MS)

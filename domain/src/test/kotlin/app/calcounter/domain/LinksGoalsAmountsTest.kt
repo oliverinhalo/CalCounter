@@ -33,7 +33,7 @@ class LinksGoalsAmountsTest {
     @Test
     fun `product pages combine structured data and the visible table`() {
         val product = ProductPageParser.parse(
-            ProductPage(
+            WebPage(
                 title = "Heinz Beanz 415g | Ocado",
                 text = "Reviews 4.5 out of 5\nNutritional information\nTypical Values\tper 100g\nEnergy\t336kJ/79kcal\nFat\t0.2g\nCarbohydrate\t12.5g\nFibre\t3.7g\nProtein\t4.7g",
                 jsonLd = listOf("""{"@graph":[{"@type":"Product","name":"Heinz Beanz 415g","brand":{"@type":"Brand","name":"Heinz"},"gtin13":"5000157024671"}]}""", "not json"),

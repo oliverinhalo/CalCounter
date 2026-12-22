@@ -24,8 +24,7 @@ object Synonyms {
  * Someone who types "steak" wants beef, not the tuna steak that matches just as well, and "chips" aren't tortilla chips.
  */
 object CommonNames {
-    private val slugs: Map<String, List<String>> = buildMap {
-        fun name(names: String, slugs: String) = names.split(", ").forEach { put(key(SearchText.words(it)), slugs.split(' ')) }
+    private val slugs: Map<String, List<String>> = named {
         // Drinks
         name("tea, cup of tea, cuppa, brew, builders tea, white tea", "tea-with-semi-skimmed-milk tea-black green-tea")
         name("coffee, white coffee, instant coffee, cup of coffee, coffee with milk", "coffee-with-semi-skimmed-milk coffee-black latte-or-cappuccino")
@@ -154,10 +153,57 @@ object CommonNames {
         name("omelette", "omelette-plain omelette-cheese spanish-omelette")
     }
 
+    /** What the same words mean in a recipe, where a chilli isn't a bowl of it and lamb hasn't been roasted. */
+    private val ingredients: Map<String, List<String>> = named {
+        name("lamb, diced lamb, lamb shoulder, shoulder of lamb, lamb neck, stewing lamb, lamb leg, leg of lamb", "lamb-stewing-lean-and-fat lamb-shoulder-lean-and-fat lamb-mince")
+        name("beef, diced beef, stewing beef, stewing steak, braising beef, braising steak, chuck steak, beef chuck, beef shin", "stewing-beef-lean beef-braising-steak-lean-and-fat")
+        name("pork, diced pork", "pork-diced-lean-and-fat pork-fillet pork-loin-steak-lean")
+        name("pork shoulder, shoulder of pork", "pork-shoulder-joint-collar-lean-and-fat")
+        name("chicken, diced chicken, chicken fillet, chicken breast fillet", "chicken-breast-skinless chicken-thighs-skinless")
+        name("chicken thigh fillet", "chicken-thighs-skinless")
+        name("whole chicken", "roast-chicken-meat-only whole-roast-chicken-with-skin")
+        name("white cabbage, green cabbage, savoy cabbage", "cabbage")
+        name("turkey mince, minced turkey, turkey", "turkey-meat-average turkey-breast")
+        name("lardon, bacon lardon, bacon", "streaky-bacon back-bacon")
+        name("prawn, raw prawn, raw king prawn, tiger prawn", "king-prawns")
+        name("chilli, red chilli, chilli pepper, birds eye chilli", "red-chilli")
+        name("green chilli", "peppers-capsicum-chilli-green red-chilli")
+        name("rice, white rice, long grain rice, jasmine rice, thai rice", "white-rice-long-grain white-rice-basmati")
+        name("basmati, basmati rice, white basmati rice", "white-rice-basmati")
+        name("risotto rice, paella rice", "arborio-rice")
+        name("potato, floury potato, baking potato, maris piper potato, king edward potato", "potatoes-white new-potatoes")
+        name("cheddar, mature cheddar, cheddar cheese, mature cheddar cheese, cheese, grated cheese", "cheddar-cheese")
+        name("stock, chicken stock, vegetable stock, beef stock, lamb stock, fish stock, ham stock", "stock-chicken-ready-made-retail")
+        name("puff pastry, puff pastry sheet, ready rolled puff pastry", "pastry-flaky-puff-retail")
+        name("shortcrust pastry, ready rolled shortcrust pastry", "pastry-shortcrust-retail")
+        name("filo, filo pastry", "pastry-filo-retail")
+        name("chocolate, plain chocolate, cooking chocolate", "dark-chocolate milk-chocolate")
+        name("yeast, dried yeast, dried active yeast, fast action dried yeast, fast action yeast, instant yeast", "yeast-dried")
+        name("cocoa, cocoa powder", "cocoa-powder")
+        name("ricotta", "cheese-ricotta")
+        name("wine, white wine, dry white wine", "white-wine-dry red-wine")
+        name("bun, burger bun", "white-roll-soft")
+        name("breadcrumb, fresh breadcrumb, white breadcrumb", "white-bread-sliced")
+        name("sugar, granulated sugar, caster sugar, golden caster sugar, icing sugar", "white-sugar")
+        name("flour, white flour", "plain-flour")
+        name("sultana, raisin", "sultanas raisins")
+        name("noodle", "egg-noodles rice-noodles")
+        name("bean", "kidney-beans")
+    }
+
+    private class Names(private val into: MutableMap<String, List<String>>) {
+        fun name(names: String, slugs: String) = names.split(", ").forEach { into[key(SearchText.words(it))] = slugs.split(' ') }
+    }
+
+    private fun named(all: Names.() -> Unit): Map<String, List<String>> = buildMap { Names(this).all() }
+
     private fun key(words: List<String>): String = words.map(Synonyms::canonical).filterNot { it == "of" || it == "and" }.joinToString(" ")
 
     /** Keys of the staples meant by exactly these words, likeliest first. */
     fun of(words: List<String>): List<String> = slugs[key(words)].orEmpty().map { "cofid:$it" }
+
+    /** What these words mean in a list of ingredients, where that differs from [of]. */
+    fun inRecipes(words: List<String>): List<String> = ingredients[key(words)].orEmpty().map { "cofid:$it" }
 
     /** Things named after what they're made of. The last word says it's one food, however many others come before. */
     private val dishes = (
@@ -179,5 +225,5 @@ object CommonNames {
 
     fun expand(text: String): String = pairs.fold(text.lowercase()) { all, (short, long) -> all.replace(short, long) }
 
-    val keys: Set<String> get() = slugs.values.flatten().map { "cofid:$it" }.toSet()
+    val keys: Set<String> get() = (slugs.values + ingredients.values).flatten().map { "cofid:$it" }.toSet()
 }

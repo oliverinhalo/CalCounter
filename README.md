@@ -10,6 +10,7 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
   <img src="docs/screenshots/portion.webp" width="200" alt="Portion screen: 180 g raw chicken, same as about 135 g grilled">
   <img src="docs/screenshots/cooking.webp" width="200" alt="Cooking a chicken breast in a stainless steel pan with 7 g of olive oil, salt, pepper and a splash of water">
   <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
+  <img src="docs/screenshots/recipe.webp" width="200" alt="A chilli recipe read as mince, tomatoes, onions and beans, 279 kcal a serving">
   <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme">
 </p>
 
@@ -25,6 +26,9 @@ The app looks for a new release once a day and offers it in Settings. Updates ke
 
 - **One line for a meal:** type or say "2 eggs, toast with butter and a flat white", check the list, add it all.
 - **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
+- **Recipes** from a shared link or pasted ingredients, worked out per serving.
+- **Several barcodes in a row**, for everything on the table at once.
+- **Move, copy or delete** many foods together: press and hold one in the diary.
 - **Scan** a barcode or label, **share** a product from a shop's app, or take a **photo** for an estimate.
 - **Just calories** when that's all you know.
 - **Minimal view** for only the number and one line per food: diary menu, or Settings.

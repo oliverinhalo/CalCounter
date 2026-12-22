@@ -1,16 +1,21 @@
 package app.calcounter
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import app.calcounter.ui.add.AddActions
 import app.calcounter.ui.add.AddContent
 import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.Hit
+import app.calcounter.ui.add.ReadActions
 import app.calcounter.ui.add.ReadMeal
 import app.calcounter.ui.add.SearchState
 import app.calcounter.ui.add.ShelfState
@@ -61,6 +67,7 @@ import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
@@ -76,11 +83,20 @@ import app.calcounter.ui.link.LinkState
 import app.calcounter.ui.meals.LibraryContent
 import app.calcounter.ui.meals.LibraryNavigation
 import app.calcounter.ui.meals.LibraryState
+import app.calcounter.ui.meals.RecipeActions
+import app.calcounter.ui.meals.RecipeContent
+import app.calcounter.ui.meals.RecipeInput
+import app.calcounter.ui.meals.RecipeState
 import app.calcounter.ui.meals.SavedMealActions
 import app.calcounter.ui.meals.SavedMealContent
 import app.calcounter.ui.photo.Guess
 import app.calcounter.ui.photo.PhotoContent
 import app.calcounter.ui.photo.PhotoState
+import app.calcounter.ui.scan.BarcodeActions
+import app.calcounter.ui.scan.BarcodePanel
+import app.calcounter.ui.scan.BasketReview
+import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.scan.ScanState
 import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.FirstRun
 import app.calcounter.ui.settings.GoalsScreen
@@ -204,9 +220,9 @@ class ScreenshotTest {
         }
     }
 
-    private fun found(name: String, grams: Double): ReadItem.Found {
+    private fun found(name: String, grams: Double, kind: StateKind = StateKind.Cooked): ReadItem.Found {
         val food = food(name.lowercase())
-        return ReadItem.Found(SaidFood(name.lowercase()), Portion(food, food.states.firstOrNull { it.kind == StateKind.Cooked } ?: food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams), emptyList())
+        return ReadItem.Found(SaidFood(name.lowercase()), Portion(food, food.states.firstOrNull { it.kind == kind } ?: food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams), emptyList())
     }
 
     private fun suggestions(meal: Long, after: DiaryEntryEntity) = Suggestions(
@@ -320,6 +336,51 @@ class ScreenshotTest {
         val rice = PhotoItem("White rice", "white rice", true, 140.0, 180.0, 230.0, 130.0, 2.7, 28.0, 0.3)
         val meat = PhotoItem("Grilled chicken", "chicken breast", true, 110.0, 140.0, 175.0, 150.0, 31.0, 0.0, 2.5)
         PhotoContent(PhotoState(guesses = listOf(Guess(meat, chicken to chicken.states[1]), Guess(rice, null))), "", {}, {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun recipe() {
+        val raw = listOf("beef mince, lean" to 500.0, "chopped tomatoes" to 800.0, "onions" to 150.0, "red pepper" to 100.0).map { (name, grams) -> found(name, grams, StateKind.Uncooked) }
+        val items = raw.dropLast(1) + found("kidney beans", 240.0) + raw.last().copy(isGuess = true) + ReadItem.Unknown(SaidFood("chipotle paste"))
+        shoot("recipe") { RecipeContent(RecipeState("Chilli con carne", "4", listOf("salt", "boiling water", "parsley"), 312.0, ready = true), ReadMeal(items), RecipeActions()) }
+    }
+
+    @Test
+    fun recipeInput() = shoot("recipe-input") { Column(Modifier.padding(top = 20.dp)) { RecipeInput({}, {}) } }
+
+    @Test
+    fun diarySelecting() = shoot("diary-selecting") {
+        DiaryContent(
+            DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, Settings(goalKcal = 2150)),
+            DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}), initiallyChosen = listOf(entries[0].id, entries[1].id, entries[4].id),
+        )
+    }
+
+    @Test
+    fun place() = shoot("place") {
+        Column(Modifier.padding(top = 20.dp)) { PlaceSheet(3, DiaryState(today.minusDays(4), today, slots.map { DiaryMeal(it, emptyList()) }, Settings())) {} }
+    }
+
+    @Test
+    fun scanSeveral() {
+        val basket = ReadMeal(listOf(found("natural yogurt, whole", 150.0), found("muesli", 45.0), found("orange juice", 200.0)))
+        shoot("scan-several") {
+            CalCounterTheme(ThemeMode.Dark) {
+                CompositionLocalProvider(LocalContentColor provides Color.White) {
+                    Column(Modifier.fillMaxSize().background(Color.Black).padding(20.dp), Arrangement.spacedBy(40.dp, Alignment.Bottom)) {
+                        val gathering = ScanState(ScanMode.Barcode, isGathering = true)
+                        BarcodePanel(ScanState(ScanMode.Barcode), ReadMeal(emptyList()), BarcodeActions(gather = {}))
+                        BarcodePanel(gathering.copy(barcode = "5000000000001", outcome = ScanState.Outcome.NotFound), basket, BarcodeActions())
+                        BarcodePanel(gathering.copy(latest = basket.items[1] as ReadItem.Found), basket, BarcodeActions())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun scanReview() = shoot("scan-review") {
+        BasketReview(Target(today.toEpochDay(), 1), slots, ReadMeal(listOf(found("natural yogurt, whole", 150.0), found("muesli", 45.0))), ReadActions(), {}, {}, {})
     }
 
     @Test

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -59,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -68,22 +72,44 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.ReadItem
+import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.Food
 import app.calcounter.domain.LabelReading
+import app.calcounter.domain.SaidFood
+import app.calcounter.ui.Target
+import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.add.LogMealButton
+import app.calcounter.ui.add.MealDraft
+import app.calcounter.ui.add.ReadActions
+import app.calcounter.ui.add.ReadMeal
+import app.calcounter.ui.add.ReadMealList
+import app.calcounter.ui.add.TargetBar
+import app.calcounter.ui.add.kcal
+import app.calcounter.ui.amountText
+import app.calcounter.ui.components.AppDialog
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.PanelScreen
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
-import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.ToggleChip
+import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodDraft
+import app.calcounter.ui.foods
 import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.title
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -94,6 +120,12 @@ data class ScanState(
     val barcode: String? = null,
     val outcome: Outcome = Outcome.Looking,
     val label: LabelReading = LabelReading(),
+    /** Whether products are gathered to be logged together, instead of opened one by one. */
+    val isGathering: Boolean = false,
+    /** The product gathered last, or the one that turned up again. */
+    val latest: ReadItem.Found? = null,
+    val isRepeat: Boolean = false,
+    val isReviewing: Boolean = false,
 ) {
     enum class Outcome { Looking, Searching, NotFound, Offline }
 }
@@ -103,7 +135,7 @@ sealed interface ScanResult {
     data class Label(val draft: FoodDraft) : ScanResult
 }
 
-class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val draft: FoodDraft) : ViewModel() {
+class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val draft: FoodDraft, initial: Target) : ViewModel() {
     private val _state = MutableStateFlow(ScanState(mode))
     val state: StateFlow<ScanState> = _state
     private val _result = MutableStateFlow<ScanResult?>(null)
@@ -115,21 +147,85 @@ class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val d
     private var candidate: String? = null
     private var steadyReadings = 0
 
+    private val writer = TargetWriter(app)
+    private val _target = MutableStateFlow(initial)
+
+    /** Where gathered products go. */
+    val target: StateFlow<Target> = _target
+    val meals: StateFlow<List<MealSlotEntity>> = app.diary.observeMeals().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val basket = MealDraft(app, inRecipe = !initial.isDiary)
+
+    /** What each code was taken for, to tell a product that is still in view, or comes back, from a new one. */
+    private val gathered = mutableMapOf<String, SaidFood>()
+    private var inView: String? = null
+
+    /** Set by the first tap, so that a second one can't log everything twice. */
+    private var isLogged = false
+    private var lastSeen = 0L
+
     init {
         camera.mode = mode
+        viewModelScope.launch { writer.meal(initial)?.let { meal -> _target.update { it.copy(mealId = meal.id) } } }
+    }
+
+    fun setMeal(meal: MealSlotEntity) = _target.update { it.copy(mealId = meal.id) }
+
+    fun gather(on: Boolean) = _state.update { it.copy(isGathering = on) }
+
+    fun review(on: Boolean) {
+        scanAnother()
+        _state.update { it.copy(isReviewing = on) }
+    }
+
+    private suspend fun gather(code: String, food: Food) {
+        val same = basket.meal.items.maxOfOrNull { if (it.said.name == food.name) it.said.times + 1 else 0 } ?: 0
+        val said = SaidFood(food.name, times = same)
+        val item = ReadItem.Found(said, app.mealReader.portion(food, said, null), emptyList())
+        gathered[code] = said
+        basket.add(listOf(item))
+        seen(code)
+        candidate = null
+        _state.update { it.copy(barcode = null, outcome = ScanState.Outcome.Looking, latest = item, isRepeat = false) }
+    }
+
+    private fun seen(code: String) {
+        inView = code
+        lastSeen = System.currentTimeMillis()
+    }
+
+    /** @return whether [code] is in the basket already. Nothing is said about it for as long as the product stays in view. */
+    private fun isGathered(code: String): Boolean {
+        val item = basket.meal.items.find { it.said == gathered[code] } as? ReadItem.Found ?: return false
+        val isNews = code != inView || System.currentTimeMillis() - lastSeen > OUT_OF_VIEW_MS
+        seen(code)
+        if (isNews) _state.update { it.copy(latest = item, isRepeat = true) }
+        return true
+    }
+
+    fun logBasket(then: () -> Unit) {
+        if (isLogged) return
+        isLogged = true
+        val target = _target.value
+        val now = System.currentTimeMillis()
+        val entries = basket.meal.known.mapNotNull { it.toEntry(target.day, target.mealId, now) }
+        // Not tied to this screen, which closes at once.
+        app.scope.launch { writer.addAll(entries, target) }
+        then()
     }
 
     fun setMode(mode: ScanMode) {
         camera.mode = mode
         candidate = null
         steadyReadings = 0
-        _state.update { ScanState(mode, barcode = it.barcode) }
+        _state.update { it.copy(mode = mode, outcome = ScanState.Outcome.Looking, label = LabelReading()) }
     }
 
     /** Called from the camera thread. A code has to be read twice in a row, because single frames can misread a digit. */
     fun onBarcode(code: String) = onMain {
         if (_state.value.outcome != ScanState.Outcome.Looking || _state.value.mode != ScanMode.Barcode) return@onMain
-        if (code == candidate) lookUp(code) else candidate = code
+        if (_state.value.isReviewing) return@onMain
+        if (code != candidate) candidate = code
+        else if (!_state.value.isGathering || !isGathered(code)) lookUp(code)
     }
 
     fun lookUp(code: String) {
@@ -137,6 +233,7 @@ class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val d
         viewModelScope.launch {
             val outcome = try {
                 val food = app.foods.byBarcode(code)
+                if (food != null && _state.value.isGathering) return@launch gather(code, food)
                 if (food != null) _result.value = ScanResult.Found(food.key)
                 ScanState.Outcome.NotFound
             } catch (_: IOException) {
@@ -150,7 +247,7 @@ class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val d
 
     fun scanAnother() {
         candidate = null
-        _state.update { ScanState(it.mode) }
+        _state.update { it.copy(barcode = null, outcome = ScanState.Outcome.Looking, label = LabelReading(), latest = null, isRepeat = false) }
     }
 
     /** Merges frames, because glare or a curved pack usually hides a different line in each one. */
@@ -174,6 +271,10 @@ class ScanViewModel(private val app: AppContainer, mode: ScanMode, private val d
         scanAnother()
     }
 
+    private companion object {
+        const val OUT_OF_VIEW_MS = 1_500L
+    }
+
     private fun onMain(block: () -> Unit) {
         viewModelScope.launch { block() }
     }
@@ -189,7 +290,7 @@ data class ScanNavigation(
 )
 
 @Composable
-fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: ScanNavigation) {
+fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, canGather: Boolean, navigation: ScanNavigation) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val result by viewModel.result.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -202,6 +303,21 @@ fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: Scan
             is ScanResult.Found -> navigation.found(current.foodKey)
             is ScanResult.Label -> navigation.label(current.draft)
         }
+    }
+
+    LaunchedEffect(state.latest, state.isRepeat) { if (state.latest != null) haptics.performHapticFeedback(if (state.isRepeat) HapticFeedbackType.Reject else HapticFeedbackType.Confirm) }
+    val basket = viewModel.basket.meal
+    var leaving by remember { mutableStateOf(false) }
+    val leave = { if (basket.items.isEmpty()) navigation.back() else leaving = true }
+    BackHandler(enabled = state.isReviewing || basket.items.isNotEmpty()) { if (state.isReviewing) viewModel.review(false) else leave() }
+    if (leaving) AppDialog("Leave without adding ${foods(basket.items.size)}?", "Leave", navigation.back, { leaving = false }) {}
+    if (state.isReviewing) {
+        val target by viewModel.target.collectAsStateWithLifecycle()
+        val meals by viewModel.meals.collectAsStateWithLifecycle()
+        // With the last food taken out there is nothing left to review.
+        LaunchedEffect(basket.items.isEmpty()) { if (basket.items.isEmpty()) viewModel.review(false) }
+        BasketReview(target, meals, basket, viewModel.basket.actions, viewModel::setMeal, { viewModel.review(false) }) { viewModel.logBasket(navigation.back) }
+        return
     }
 
     fun isAllowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -219,7 +335,7 @@ fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: Scan
         CalCounterTheme(mode = ThemeMode.Dark) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 CameraPreview(viewModel.camera, viewModel::onBarcode, viewModel::onLabel)
-                CompositionLocalProvider(LocalContentColor provides Color.White) { Overlay(state, modes, viewModel, navigation) }
+                CompositionLocalProvider(LocalContentColor provides Color.White) { Overlay(state, modes, canGather, viewModel, navigation, leave) }
             }
         }
     } else {
@@ -235,11 +351,11 @@ fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, navigation: Scan
 }
 
 @Composable
-private fun Overlay(state: ScanState, modes: List<ScanMode>, viewModel: ScanViewModel, navigation: ScanNavigation) {
+private fun Overlay(state: ScanState, modes: List<ScanMode>, canGather: Boolean, viewModel: ScanViewModel, navigation: ScanNavigation, onClose: () -> Unit) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(navigation.photo) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Shade).statusBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
-            IconAction(R.drawable.ic_close, "Close", navigation.back)
+            IconAction(R.drawable.ic_close, "Close", onClose)
             Box(Modifier.weight(1f))
             if (viewModel.camera.hasTorch) {
                 IconAction(if (viewModel.camera.torchOn) R.drawable.ic_flash_on else R.drawable.ic_flash_off, if (viewModel.camera.torchOn) "Turn light off" else "Turn light on", viewModel.camera::toggleTorch)
@@ -257,13 +373,20 @@ private fun Overlay(state: ScanState, modes: List<ScanMode>, viewModel: ScanView
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (state.mode) {
-                ScanMode.Barcode -> BarcodePanel(state, viewModel, navigation)
+                ScanMode.Barcode -> BarcodePanel(
+                    state, viewModel.basket.meal,
+                    BarcodeActions(
+                        readLabel = { viewModel.setMode(ScanMode.Label) }, tryAgain = { state.barcode?.let(viewModel::lookUp) }, another = viewModel::scanAnother, search = navigation.search,
+                        gather = if (canGather) viewModel::gather else null, review = { viewModel.review(true) },
+                    ),
+                )
                 ScanMode.Label -> LabelPanel(state.label, viewModel::useLabel)
                 ScanMode.Photo -> PhotoPanel(viewModel.camera, navigation.photo) {
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
-            Choice(modes.map { it.label }, modes.indexOf(state.mode), onPanel = true) { viewModel.setMode(modes[it]) }
+            // The other modes lead away from here, and what has been gathered would be lost.
+            if (viewModel.basket.meal.items.isEmpty()) Choice(modes.map { it.label }, modes.indexOf(state.mode), onPanel = true) { viewModel.setMode(modes[it]) }
         }
     }
 }
@@ -290,37 +413,69 @@ private fun Frame(modifier: Modifier) = Canvas(modifier) {
     }
 }
 
+data class BarcodeActions(
+    val readLabel: () -> Unit = {}, val tryAgain: () -> Unit = {}, val another: () -> Unit = {}, val search: () -> Unit = {}, val review: () -> Unit = {},
+    /** Null where only one product is wanted. */
+    val gather: ((Boolean) -> Unit)? = null,
+)
+
 @Composable
-private fun BarcodePanel(state: ScanState, viewModel: ScanViewModel, navigation: ScanNavigation) {
+fun BarcodePanel(state: ScanState, basket: ReadMeal, actions: BarcodeActions) {
+    val alternatives = @Composable {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton("Scan another", actions.another, Modifier.weight(1f))
+            if (basket.items.isEmpty()) SecondaryButton("Search by name", actions.search, Modifier.weight(1f))
+        }
+    }
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state.outcome) {
-            ScanState.Outcome.Looking -> Text("Point at the barcode", style = MaterialTheme.typography.titleMedium)
+            ScanState.Outcome.Looking -> Looking(state, basket, actions)
             ScanState.Outcome.Searching -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp, color = Color.White)
                 Text("Looking up ${state.barcode}")
             }
             ScanState.Outcome.NotFound -> {
                 Text("${state.barcode} isn't in the database", style = MaterialTheme.typography.titleMedium)
-                Text("Read its nutrition label once and it will be found every time after that.", style = MaterialTheme.typography.bodyMedium)
-                PrimaryButton("Read the label", { viewModel.setMode(ScanMode.Label) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_document_scanner)
-                Alternatives(viewModel, navigation)
+                if (basket.items.isEmpty()) {
+                    Text("Read its nutrition label once and it will be found every time after that.", style = MaterialTheme.typography.bodyMedium)
+                    PrimaryButton("Read the label", actions.readLabel, Modifier.fillMaxWidth(), icon = R.drawable.ic_document_scanner)
+                } else {
+                    Text("Leave it for now. Scanned by itself later, you can read its label.", style = MaterialTheme.typography.bodyMedium)
+                }
+                alternatives()
             }
             ScanState.Outcome.Offline -> {
                 Text("Not on this phone, and there's no connection to look online", style = MaterialTheme.typography.titleMedium)
-                PrimaryButton("Try again", { state.barcode?.let(viewModel::lookUp) }, Modifier.fillMaxWidth())
-                Alternatives(viewModel, navigation)
+                PrimaryButton("Try again", actions.tryAgain, Modifier.fillMaxWidth())
+                alternatives()
             }
         }
+        if (basket.items.isNotEmpty() && state.outcome != ScanState.Outcome.Searching) PrimaryButton("Review ${foods(basket.items.size)}, ${energy(basket.kcal)}", actions.review, Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun Alternatives(viewModel: ScanViewModel, navigation: ScanNavigation) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SecondaryButton("Scan another", viewModel::scanAnother, Modifier.weight(1f))
-        SecondaryButton("Search by name", navigation.search, Modifier.weight(1f))
+private fun Looking(state: ScanState, basket: ReadMeal, actions: BarcodeActions) {
+    val latest = state.latest
+    if (latest != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (state.isRepeat) "Already added" else "Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(latest.portion.food.title(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${latest.portion.amountText()}, ${energy(latest.portion.nutrients.kcal)}", style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Text(if (basket.items.isEmpty()) "Point at the barcode" else "Point at the next barcode", style = MaterialTheme.typography.titleMedium)
+        if (basket.items.isEmpty() && actions.gather != null) ToggleChip("Several in a row", state.isGathering, actions.gather)
     }
 }
+
+/** Everything that was scanned, to set the amounts and log it together. */
+@Composable
+fun BasketReview(
+    target: Target, meals: List<MealSlotEntity>, basket: ReadMeal, actions: ReadActions, onMeal: (MealSlotEntity) -> Unit, onBack: () -> Unit, onLog: () -> Unit,
+) = PanelScreen({ TargetBar(target, meals, 0.0, onBack, onMeal, onDone = null) }, bottom = { LogMealButton(basket, onLog) }) { ReadMealList(basket, actions, Modifier.weight(1f)) }
 
 /** Ticks values off as they are read, so it's clear when to move closer or tilt the pack. */
 @Composable

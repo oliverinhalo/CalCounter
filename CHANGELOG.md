@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.2.0
+
+Recipes, several barcodes at once, and changing many diary entries together.
+
+- **Recipes from a link.** Share a recipe page to CalCounter, or paste its link or its ingredients under Meals. Each ingredient is found with its raw weight, divided by the servings, and ready to save and log. Amounts that had to be guessed say so, and what isn't counted is listed.
+- **Several barcodes in a row.** Turn it on while scanning, point at one pack after another, then check the amounts and add everything together. A pack that comes past twice is only added once.
+- **Select several foods in the diary.** Press and hold one, or use the diary's menu, then move or copy them to another day or meal, save them as a meal, or delete them. One tap undoes it.
+- Sharing the text of a recipe or a longer list of food from another app works too.
+- The protein, carbs and fat goals no longer get squeezed at large text sizes.
+
 ## 1.1.0
 
 Log a whole meal in one go, and a new look with a minimal version of it.

@@ -297,21 +297,45 @@ def share_with_health(diary: str) -> None:
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
 
 
+def cook_from_a_recipe(diary: str) -> None:
+    step("Share a recipe as text")
+    share("Chilli\nServes 4\n500g beef mince\n2 x 400g tins chopped tomatoes")
+    see("Chopped tomatoes")
+    shot("11-recipe")
+    tap("Save and log")
+    tap("Add,")
+    eventually("the meal is saved", lambda: rows(diary, "SELECT name, servings FROM saved_meal") == [("Chilli", 4.0)])
+    eventually("a serving is in the diary", lambda: rows(diary, "SELECT name FROM diary_entry") == [("Chilli",)])
+
+    step("Delete by selecting")
+    see("Add food")
+    tap("More")
+    tap("Select foods")
+    tap("All")
+    see("1 selected")
+    shot("12-selected")
+    tap("Delete")
+    eventually("the diary is empty", lambda: rows(diary, "SELECT count(*) FROM diary_entry") == [(0,)])
+
+
+def share(text: str) -> None:
+    shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT {shlex.quote(text)} -n {APP}/.MainActivity")
+
+
 def look_around() -> None:
     step("Open every other screen")
     for tab in ("Meals", "Trends", "Diary"):
         tap(tab)
         time.sleep(1)
-        shot(f"11-{tab.lower()}")
+        shot(f"13-{tab.lower()}")
     shell("cmd uimode night yes")
     time.sleep(3)
     see("Add food")
-    shot("12-dark")
+    shot("14-dark")
     shell("cmd uimode night no")
-    shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "
-          f"{shlex.quote('https://www.ocado.com/products/heinz-baked-beans-415g-1234')} -n {APP}/.MainActivity")
+    share("https://www.ocado.com/products/heinz-baked-beans-415g-1234")
     see("From Ocado")
-    shot("13-link")
+    shot("15-link")
 
 
 def main() -> None:
@@ -333,6 +357,7 @@ def main() -> None:
         minimal_view()
         scan(diary)
         share_with_health(diary)
+        cook_from_a_recipe(diary)
         look_around()
         crashed()
     finally:

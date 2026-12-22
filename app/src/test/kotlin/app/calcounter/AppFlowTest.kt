@@ -8,12 +8,14 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyPress
@@ -30,6 +32,11 @@ import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.Target
+import app.calcounter.ui.food.FoodDraft
+import app.calcounter.ui.scan.ScanMode
+import app.calcounter.ui.scan.ScanState
+import app.calcounter.ui.scan.ScanViewModel
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -295,11 +302,7 @@ class AppFlowTest {
     @Test
     fun `yesterday's meal is one tap away`() {
         skipSetup()
-        runBlocking {
-            val meal = app.diary.meals().first()
-            val yesterday = LocalDate.now().minusDays(1)
-            app.diary.addAll(listOf("cofid:banana", "cofid:almonds").mapNotNull { app.foods.get(it) }.map { app.mealReader.portion(it, SaidFood(it.name), null).toEntry(yesterday, meal.id) })
-        }
+        logged("cofid:banana", "cofid:almonds", day = LocalDate.now().minusDays(1))
         launch().use {
             tap(hasContentDescription("Add breakfast from yesterday", substring = true))
             await("diary change") { diary().size == 2 }
@@ -322,6 +325,105 @@ class AppFlowTest {
             tap(hasContentDescription("More"))
             tap("Full view")
             await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Full }
+        }
+    }
+
+    private fun logged(vararg keys: String, day: LocalDate = LocalDate.now()) = runBlocking {
+        val meal = app.diary.meals().first()
+        app.diary.addAll(keys.mapNotNull { app.foods.get(it) }.map { app.mealReader.portion(it, SaidFood(it.name), null).toEntry(day, meal.id) })
+    }
+
+    @Test
+    fun `several foods are moved, copied and deleted together`() {
+        skipSetup()
+        logged("cofid:banana", "cofid:almonds", "cofid:porridge-oats")
+        assertEquals(3, diary().size)
+        val tomorrow = { runBlocking { app.diary.observeDay(LocalDate.now().plusDays(1)).first() } }
+        launch().use {
+            see("Banana")
+            compose.onNode(hasText("Banana")).performTouchInput { longClick() }
+            tap("Select several")
+            tap("Almonds")
+            see("2 selected")
+            tap("Move or copy")
+            tap("Tomorrow")
+            // Not the heading behind the sheet.
+            tap(hasText("Lunch") and hasClickAction())
+            tap("Move")
+            await("the move") { diary().size == 1 && tomorrow().size == 2 }
+            assertEquals(listOf("Lunch"), runBlocking { app.diary.meals() }.filter { slot -> tomorrow().any { it.mealId == slot.id } }.map { it.name })
+            see("Moved 2 foods to Lunch, tomorrow")
+            tap("Undo")
+            await("the undo") { diary().size == 3 && tomorrow().isEmpty() }
+
+            // From the menu this time, and a whole meal at once.
+            tap(hasContentDescription("More"))
+            tap("Select foods")
+            tap("All")
+            see("3 selected")
+            tap("Move or copy")
+            tap("Tomorrow")
+            tap("Copy")
+            await("the copy") { diary().size == 3 && tomorrow().size == 3 }
+
+            tap(hasContentDescription("More"))
+            tap("Select foods")
+            tap("Banana")
+            tap("Porridge oats")
+            tap("Delete")
+            await("the deletion") { diary().size == 1 }
+            see("Removed 2 foods")
+            tap("Undo")
+            await("the undo") { diary().size == 3 }
+        }
+    }
+
+    @Test
+    fun `a pasted recipe becomes a meal and is logged by the serving`() {
+        skipSetup()
+        launch().use {
+            tap("Meals")
+            tap("Meal from a recipe")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("Chilli\nServes 4\n500g lean beef mince\n2 x 400g tins chopped tomatoes\n1 tsp of flurble\nsalt, to taste\nMethod\nCook it all.")
+            tap("Read it")
+            see("\u201cflurble\u201d wasn't found")
+            see(hasText("salt", substring = true))
+            tap("Save and log")
+            tap(addButton())
+            await("diary change") { diary().isNotEmpty() }
+            val meal = runBlocking { app.savedMeals.observe().first() }.single()
+            assertEquals("Chilli" to 4.0, meal.entity.name to meal.entity.servings)
+            assertEquals(listOf(500.0, 800.0), meal.items.map { it.grams })
+            assertEquals(meal.items.sumOf { it.nutrients.kcal } / 4, diary().single().nutrients.kcal, 0.5)
+        }
+    }
+
+    /** Without a camera, so the codes are handed over as if one had read them. */
+    @Test
+    fun `products scanned in a row are logged together, each once`() {
+        skipSetup()
+        launch().use {
+            see("Add food")
+            val scan = ScanViewModel(app, ScanMode.Barcode, FoodDraft(), Target.today())
+            val read = { code: String -> repeat(6) { scan.onBarcode(code) } }
+            scan.gather(true)
+            read("5010029000016")
+            await("the first product") { scan.basket.meal.items.size == 1 }
+            read("5010029000016")
+            assertEquals(false, scan.state.value.isRepeat, "nothing new to say while it stays in view")
+            read("5010029221701")
+            await("the second product") { scan.basket.meal.items.size == 2 }
+            read("5010029000016")
+            await("the message") { scan.state.value.isRepeat }
+            assertEquals(2, scan.basket.meal.items.size)
+            assertEquals(null, scan.result.value)
+            scan.review(true)
+            read("5010029208610")
+            assertEquals(ScanState.Outcome.Looking, scan.state.value.outcome, "the camera is ignored while looking over the list")
+            repeat(2) { scan.logBasket {} }
+            await("diary change") { diary().isNotEmpty() }
+            assertEquals(listOf("Weetabix", "Weetabix Protein"), diary().map { it.name })
         }
     }
 
@@ -348,6 +450,19 @@ class AppFlowTest {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, "greek yogurt")
         }.use { see(hasText("yogurt", substring = true, ignoreCase = true) and !hasSetTextAction()) }
+    }
+
+    @Test
+    fun `a shared recipe is read as one`() {
+        skipSetup()
+        launch {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "Banana bread\nServes 8\n3 bananas\n250g plain flour\nMethod\nBake it.\nhttps://example.com/banana-bread")
+        }.use {
+            see(hasText("Banana bread") and hasSetTextAction())
+            see("Plain flour")
+        }
     }
 
     @Test

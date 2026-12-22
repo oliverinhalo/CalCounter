@@ -88,6 +88,9 @@ interface DiaryDao {
     @Update
     suspend fun update(entry: DiaryEntryEntity)
 
+    @Update
+    suspend fun updateAll(entries: List<DiaryEntryEntity>)
+
     @Query("DELETE FROM diary_entry WHERE id = :id")
     suspend fun delete(id: Long)
 

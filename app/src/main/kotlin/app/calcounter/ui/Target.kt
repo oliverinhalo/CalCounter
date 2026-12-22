@@ -42,7 +42,7 @@ class TargetWriter(private val app: AppContainer) {
     /** Adds copies of [entries] together, with one message that takes them all back. */
     suspend fun addAll(entries: List<DiaryEntryEntity>, target: Target) {
         if (entries.isEmpty()) return
-        val what = entries.singleOrNull()?.name ?: "${entries.size} foods"
+        val what = entries.singleOrNull()?.name ?: foods(entries.size)
         if (!target.isDiary) {
             app.savedMeals.addItems(target.savedMealId, entries.flatMap { it.toItems() })
             app.messages.show("Added $what")

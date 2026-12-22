@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.calcounter.AppContainer
 import app.calcounter.R
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
@@ -58,11 +61,13 @@ import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
+import app.calcounter.ui.foods
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.title
@@ -77,17 +82,42 @@ data class ReadActions(
     val find: suspend (String) -> List<Food> = { emptyList() },
 )
 
+/** @param inRecipe whether the foods go into a dish, and so are weighed raw unless said otherwise. */
+fun readActions(app: AppContainer, inRecipe: Boolean, correct: (ReadItem, ReadItem) -> Unit, remove: (ReadItem) -> Unit) = ReadActions(
+    correct, remove,
+    // Foods found online have to be kept, or they couldn't be opened later.
+    choose = { item, food -> app.mealReader.choose(item, food, inRecipe).also { app.foods.keep(food) } },
+    measures = app.mealReader::measures,
+    find = { app.mealReader.search(it).foods },
+)
+
+/** Foods that are put right before they are kept together. */
+@Stable
+class MealDraft(app: AppContainer, inRecipe: Boolean = false) {
+    var meal by mutableStateOf(ReadMeal(emptyList()))
+        private set
+
+    val actions = readActions(
+        app, inRecipe,
+        correct = { item, correction -> meal = ReadMeal(meal.items.map { if (it.said == item.said) correction else it }) },
+        remove = { item -> meal = ReadMeal(meal.items.filter { it.said != item.said }) },
+    )
+
+    fun add(items: List<ReadItem>) {
+        meal = ReadMeal(meal.items + items)
+    }
+}
+
 /** Every food that was named, with the amount it was taken to be. A tap changes one. */
 @Composable
-fun ReadMealList(meal: ReadMeal, actions: ReadActions, onSearchWhole: () -> Unit) {
+fun ReadMealList(meal: ReadMeal, actions: ReadActions, modifier: Modifier = Modifier.fillMaxSize(), above: LazyListScope.() -> Unit = {}, below: LazyListScope.() -> Unit = {}) {
     var changing by remember { mutableStateOf<SaidFood?>(null) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)) {
+        above()
         itemsIndexed(meal.items) { index, item ->
             CardPiece(index, meal.items.size) { ReadRow(item, { changing = item.said }) { actions.remove(item) } }
         }
-        item {
-            TextAction("Search for this as one food", onSearchWhole, Modifier.padding(horizontal = CardMargin))
-        }
+        below()
     }
     meal.items.find { it.said == changing }?.let { item ->
         BottomSheet({ changing = null }) { ReadItemEditor(item, actions) { changing = null } }
@@ -103,7 +133,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     when (item) {
         is ReadItem.Found -> {
             val portion = item.portion
-            FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
+            FoodLine(portion.food.title(), pictureOf(portion.food), if (item.isGuess) "Guessed ${portion.amountText()}" else portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
         }
         is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), "Calories only", kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
@@ -121,10 +151,8 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
 
 @Composable
 fun LogMealButton(meal: ReadMeal, onLog: () -> Unit) {
-    val count = meal.known.size
-    val foods = if (count == 1) "1 food" else "$count foods"
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp)) {
-        PrimaryButton("Add $foods, ${energy(meal.kcal)}", onLog, Modifier.fillMaxWidth(), enabled = count > 0)
+        PrimaryButton("Add ${foods(meal.known.size)}, ${energy(meal.kcal)}", onLog, Modifier.fillMaxWidth(), enabled = meal.known.isNotEmpty())
     }
 }
 
@@ -154,7 +182,7 @@ fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () 
 private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions, onOther: () -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val portion = item.portion
-    val change = { changed: Portion -> actions.correct(item, item.copy(portion = changed)) }
+    val change = { changed: Portion -> actions.correct(item, item.copy(portion = changed, isGuess = false)) }
     val measures by produceState(listOf(portion.measure), portion.food, portion.state) { value = actions.measures(portion.food, portion.state) }
     var amount by remember(portion.food.key) { mutableStateOf(Amounts.format(portion.quantity)) }
     FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOther, clickLabel = "Choose another food")
@@ -190,7 +218,7 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        SecondaryButton("Another food", onOther, Modifier.weight(1f))
+        SecondaryButton("Another food", onOther, Modifier.weight(1f).asTallAsPrimary())
         PrimaryButton("Done", onDone, Modifier.weight(1f))
     }
 }

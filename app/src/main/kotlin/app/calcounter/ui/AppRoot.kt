@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.domain.Recipe
 import app.calcounter.domain.SharedLink
 import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.AddScreen
@@ -84,6 +85,8 @@ import app.calcounter.ui.link.LinkViewModel
 import app.calcounter.ui.meals.LibraryNavigation
 import app.calcounter.ui.meals.LibraryScreen
 import app.calcounter.ui.meals.LibraryViewModel
+import app.calcounter.ui.meals.RecipeScreen
+import app.calcounter.ui.meals.RecipeViewModel
 import app.calcounter.ui.meals.SavedMealScreen
 import app.calcounter.ui.meals.SavedMealViewModel
 import app.calcounter.ui.photo.PhotoScreen
@@ -109,6 +112,7 @@ import kotlinx.serialization.json.Json
 /** What opened the app, other than its icon. */
 sealed interface LaunchRequest {
     data class Link(val link: SharedLink) : LaunchRequest
+    data class Cook(val recipe: Recipe) : LaunchRequest
     data class Photo(val uri: Uri) : LaunchRequest
     data class Search(val query: String) : LaunchRequest
     data class Scan(val mode: ScanMode) : LaunchRequest
@@ -128,6 +132,7 @@ sealed interface LaunchRequest {
 @Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long, val amount: String?)
 @Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
 @Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long)
+@Serializable internal data class RecipeRoute(val recipe: String)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
 /**
@@ -145,6 +150,10 @@ private val tabs = listOf(
     Tab(TrendsRoute, "Trends", R.drawable.ic_monitoring, R.drawable.ic_monitoring),
     Tab(SettingsRoute, "Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
 )
+
+private fun NavController.recipe(recipe: Recipe) = open(RecipeRoute(Json.encodeToString(recipe)))
+
+private fun NavController.link(link: SharedLink) = open(LinkRoute(link.url, link.shop, link.guessedName, Target.today().date))
 
 /** Single top, so a double tap doesn't open the same screen twice. */
 private fun NavController.open(route: Any) = navigate(route) { launchSingleTop = true }
@@ -204,7 +213,8 @@ private fun NavHostController.follow(request: LaunchRequest) {
     popBackStack(graph.findStartDestination().id, inclusive = false)
     val today = Target.today()
     when (request) {
-        is LaunchRequest.Link -> open(LinkRoute(request.link.url, request.link.shop, request.link.guessedName, today.date))
+        is LaunchRequest.Link -> link(request.link)
+        is LaunchRequest.Cook -> recipe(request.recipe)
         is LaunchRequest.Photo -> open(PhotoRoute(request.uri.toString(), today.date, 0))
         is LaunchRequest.Search -> add(today, search = true, query = request.query)
         is LaunchRequest.Scan -> scan(request.mode, today)
@@ -283,6 +293,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 LibraryNavigation(
                     meal = { nav.open(SavedMealRoute(it)) },
                     food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
+                    link = { nav.link(it) }, recipe = { nav.recipe(it) },
                 ),
             )
         }
@@ -292,6 +303,12 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 viewModel { SavedMealViewModel(app, id) }, back,
                 onAddItem = { nav.add(Target(LocalDate.now().toEpochDay(), savedMealId = id), search = true) },
                 onLog = { nav.portion(it, Target.today()) },
+            )
+        }
+        composable<RecipeRoute> { entry ->
+            RecipeScreen(
+                viewModel { RecipeViewModel(app, Json.decodeFromString(entry.toRoute<RecipeRoute>().recipe)) }, back,
+                onSaved = { nav.popBackStack(); nav.open(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
             )
         }
         composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }) }
@@ -368,10 +385,12 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
         composable<ScanRoute> { entry ->
             val route = entry.toRoute<ScanRoute>()
             val target = Target(route.date, route.mealId, route.savedMealId)
+            val isForLabel = nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() == true
             ScanScreen(
-                viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft)) },
+                viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft), target) },
                 // A photo is logged as several diary entries, which isn't what an ingredient or a label needs.
-                modes = if (target.isDiary && nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() != true) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
+                modes = if (target.isDiary && !isForLabel) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
+                canGather = !isForLabel,
                 ScanNavigation(
                     back = back,
                     found = { nav.popBackStack(); nav.portion(it, target) },
@@ -400,6 +419,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 viewModel { LinkViewModel(app, SharedLink(route.url, route.shop, route.name)) }, back,
                 onFood = { nav.popBackStack(); nav.portion(it, target) },
                 onCheck = { nav.popBackStack(); nav.editor(target, it) },
+                onRecipe = { nav.popBackStack(); nav.recipe(it) },
                 onSearch = { nav.popBackStack(); nav.add(target, search = true, query = it) },
             )
         }

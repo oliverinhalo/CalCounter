@@ -107,7 +107,9 @@ object FoodRanker {
     /** Above anything a name alone can score. */
     private const val COMMON = 13.0
 
-    internal fun singular(word: String): String = when {
+    private val irregular = mapOf("chillies" to "chilli", "chilies" to "chili", "loaves" to "loaf", "halves" to "half", "leaves" to "leaf")
+
+    internal fun singular(word: String): String = irregular[word] ?: when {
         word in endInS -> word
         word in endInIes -> word.dropLast(1)
         word.length > 4 && word.endsWith("ies") -> word.dropLast(3) + "y"

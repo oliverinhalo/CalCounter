@@ -1,5 +1,6 @@
 package app.calcounter.ui.diary
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -161,13 +163,18 @@ data class DiaryActions(
     val take: (MealOffer) -> Unit = {},
     val changeCalories: (DiaryEntryEntity, String, Nutrients) -> Unit = { _, _, _ -> },
     val setView: (ViewStyle) -> Unit = {},
+    val deleteAll: (List<DiaryEntryEntity>) -> Unit = {},
+    val place: (List<DiaryEntryEntity>, Place) -> Unit = { _, _ -> },
 )
 
 private fun DiaryViewModel.actions() =
-    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView)
+    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place)
 
+/** @param initiallyChosen the ids of foods that are selected from the start, for pictures of the screen. */
 @Composable
-fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null, offers: Map<Long, MealOffer> = emptyMap()) {
+fun DiaryContent(
+    state: DiaryState, actions: DiaryActions, navigation: DiaryNavigation, suggestions: Suggestions? = null, offers: Map<Long, MealOffer> = emptyMap(), initiallyChosen: List<Long>? = null,
+) {
     val list = rememberLazyListState()
     val minimal = LocalLook.current.isMinimal
     // Once the big figure has scrolled away, the bar takes over telling it.
@@ -175,17 +182,22 @@ fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavi
     val tellsInBar by remember(figureEnds) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > figureEnds } }
     var changing by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     val open = { entry: DiaryEntryEntity -> if (entry.isQuick) changing = entry else navigation.edit(entry) }
+    var chosen by rememberSaveable(state.date) { mutableStateOf(initiallyChosen) }
+    val selection = chosen?.let { ids -> Selection(state.meals.flatMap { it.entries }.filter { it.id in ids }) { chosen = it } }
+    BackHandler(enabled = selection != null) { chosen = null }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        DateBar(state, actions, tellsInBar)
+        if (selection == null) DateBar(state, actions, tellsInBar) { chosen = emptyList() } else SelectionBar(selection)
         Box(Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(if (minimal) 4.dp else 12.dp)) {
                 item(key = "summary") { Summary(state, actions) }
                 items(state.meals, key = { it.slot.id }, contentType = { "meal" }) { meal ->
-                    val next = suggestions?.takeIf { it.date == state.date && it.mealId == meal.slot.id && !minimal }
-                    MealCard(meal, state, actions, open, next, offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal }) { navigation.add(state.date, meal.slot.id, false) }
+                    val next = suggestions?.takeIf { it.date == state.date && it.mealId == meal.slot.id && !minimal && selection == null }
+                    val offer = offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal && selection == null }
+                    MealCard(meal, state, actions, open, next, offer, selection, { chosen = listOf(it.id) }) { navigation.add(state.date, meal.slot.id, false) }
                 }
             }
-            AddBar(
+            if (selection != null) SelectionActions(selection, state, actions, Modifier.align(Alignment.BottomCenter))
+            else AddBar(
                 Modifier.align(Alignment.BottomCenter), onSearch = { navigation.add(state.date, null, true) },
                 onScan = { navigation.scan(state.date) }, onPhoto = { navigation.photo(state.date) },
             )
@@ -200,7 +212,7 @@ fun DiaryContent(state: DiaryState, actions: DiaryActions, navigation: DiaryNavi
 }
 
 @Composable
-private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boolean) {
+private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boolean, onSelect: () -> Unit) {
     val look = LocalLook.current
     var picking by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -227,6 +239,7 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
                 Menu(menu, { menu = false }) {
                     val before = state.date.minusDays(1)
                     MenuItem("Copy all of ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, null) }, R.drawable.ic_content_copy)
+                    if (!state.isEmpty) MenuItem("Select foods", { menu = false; onSelect() }, R.drawable.ic_check)
                     MenuItem(
                         if (look.isMinimal) "Full view" else "Minimal view",
                         { menu = false; actions.setView(if (look.isMinimal) ViewStyle.Full else ViewStyle.Minimal) }, R.drawable.ic_visibility,
@@ -235,17 +248,17 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
             }
         }
     }
-    if (picking) DayPicker(state.date, { picking = false }) { picking = false; actions.show(it) }
+    if (picking) DayPicker(state.date, "Show day", { picking = false }) { picking = false; actions.show(it) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DayPicker(date: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+fun DayPicker(date: LocalDate, confirm: String, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * DAY_MS)
     val colours = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
     DatePickerDialog(
         onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge, tonalElevation = 0.dp, colors = colours,
-        confirmButton = { TextAction("Show day", { picker.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(it / DAY_MS)) } }) },
+        confirmButton = { TextAction(confirm, { picker.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(it / DAY_MS)) } }) },
         dismissButton = { TextAction("Cancel", onDismiss, colour = MaterialTheme.colorScheme.onSurfaceVariant) },
     ) { DatePicker(picker, colors = colours) }
 }
@@ -343,16 +356,17 @@ private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
 
 @Composable
 private fun MealCard(
-    meal: DiaryMeal, state: DiaryState, actions: DiaryActions, onOpen: (DiaryEntryEntity) -> Unit, suggestions: Suggestions?, offer: MealOffer?, onAdd: () -> Unit,
+    meal: DiaryMeal, state: DiaryState, actions: DiaryActions, onOpen: (DiaryEntryEntity) -> Unit, suggestions: Suggestions?, offer: MealOffer?,
+    selection: Selection?, onSelect: (DiaryEntryEntity) -> Unit, onAdd: () -> Unit,
 ) {
     Card {
         // Inside the card, because animating the size also clips, and that would cut off the shadow.
         Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
-            MealHeader(meal, state, actions, onAdd)
+            if (selection == null) MealHeader(meal, state, actions, onAdd) else SelectionHeader(meal, selection)
             meal.entries.forEachIndexed { index, entry ->
                 key(entry.id) {
                     if (index > 0 && !LocalLook.current.isMinimal) RowLine(Modifier.padding(start = 52.dp))
-                    EntryRow(entry, state, actions) { onOpen(entry) }
+                    EntryRow(entry, state, actions, selection, { onSelect(entry) }) { onOpen(entry) }
                 }
             }
             if (offer != null) OfferRow(offer, meal.slot.name, state.today) { actions.take(offer) }
@@ -400,11 +414,11 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
 }
 
 @Composable
-private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryActions, onOpen: () -> Unit) {
+private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryActions, selection: Selection?, onSelect: () -> Unit, onOpen: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     SwipeToDismissBox(
-        rememberSwipeToDismissBoxState(), enableDismissFromStartToEnd = false,
+        rememberSwipeToDismissBoxState(), enableDismissFromStartToEnd = false, gesturesEnabled = selection == null,
         onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) actions.delete(entry) },
         backgroundContent = {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = Gutter), Alignment.CenterEnd) {
@@ -416,13 +430,15 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
             FoodLine(
                 entry.name, pictureOf(entry.name), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
                 Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
-                tags = entry.tags(), kcal = entry.nutrients.kcal, showUnit = false, note = entry.cookingText(), onClick = onOpen, clickLabel = "Edit",
+                tags = entry.tags(), kcal = entry.nutrients.kcal, showUnit = false, note = entry.cookingText(),
+                onClick = { if (selection == null) onOpen() else selection.toggle(entry) }, clickLabel = "Edit", chosen = selection?.let { entry in it.entries },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menu = true
+                    if (selection == null) menu = true else selection.toggle(entry)
                 },
             )
             Menu(menu, { menu = false }) {
+                MenuItem("Select several", { menu = false; onSelect() }, R.drawable.ic_check)
                 MenuItem("Log again today", { menu = false; actions.repeatToday(entry) }, R.drawable.ic_history)
                 state.meals.filter { it.slot.id != entry.mealId }.forEach { other -> MenuItem("Move to ${other.slot.name}", { menu = false; actions.move(entry, other.slot) }) }
                 MenuItem("Delete", { menu = false; actions.delete(entry) }, R.drawable.ic_delete)
@@ -500,7 +516,24 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
 
 /** Search, scan and photo, always within reach of a thumb. */
 @Composable
-private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) {
+private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit, onPhoto: () -> Unit) = FloatingBar(modifier) {
+    val colours = MaterialTheme.colorScheme
+    Row(
+        Modifier.weight(1f).clickable(role = Role.Button, onClick = onSearch).height(60.dp).padding(start = 18.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        AppIcon(R.drawable.ic_search, null, tint = colours.primary)
+        Text("Add food", style = MaterialTheme.typography.bodyLarge, color = colours.onSurfaceVariant)
+    }
+    CompositionLocalProvider(LocalContentColor provides colours.primary) {
+        IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
+        IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto, Modifier.padding(end = 6.dp))
+    }
+}
+
+/** What floats above the end of the diary. */
+@Composable
+internal fun FloatingBar(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
     val look = LocalLook.current
     val shape = RoundedCornerShape(24.dp)
@@ -509,20 +542,8 @@ private fun AddBar(modifier: Modifier, onSearch: () -> Unit, onScan: () -> Unit,
     Box(modifier.fillMaxWidth().background(fade).padding(horizontal = 12.dp).padding(top = 18.dp, bottom = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().softShadow(shape, if (look.isMinimal) 0f else 2f).clip(shape).background(surface)
-                .border(if (look.isMinimal) 1.dp else 2.dp, if (look.isMinimal) colours.outlineVariant else colours.primary, shape).padding(end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier.weight(1f).clickable(role = Role.Button, onClick = onSearch).height(60.dp).padding(start = 18.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                AppIcon(R.drawable.ic_search, null, tint = colours.primary)
-                Text("Add food", style = MaterialTheme.typography.bodyLarge, color = colours.onSurfaceVariant)
-            }
-            CompositionLocalProvider(LocalContentColor provides colours.primary) {
-                IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
-                IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto)
-            }
-        }
+                .border(if (look.isMinimal) 1.dp else 2.dp, if (look.isMinimal) colours.outlineVariant else colours.primary, shape),
+            verticalAlignment = Alignment.CenterVertically, content = content,
+        )
     }
 }

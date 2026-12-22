@@ -2,11 +2,13 @@ package app.calcounter.ui.components
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,9 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -60,28 +65,37 @@ data class Tag(val label: String, val kind: StateKind)
  * The full view gives it a plate and two lines. The minimal view puts it all on one line, with the state written out next to
  * the weight, because which state a weight means is never left out.
  *
+ * @param chosen whether it is ticked, while several foods are being selected.
  * @param note a further line, such as what it was cooked with.
  * @param end buttons after the energy; they bring their own margin.
  */
 @Composable
 fun FoodLine(
     name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, showUnit: Boolean = true, note: String? = null,
-    onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null,
+    onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
     Row(
         modifier.fillMaxWidth()
-            .combinedClickable(onClickLabel = clickLabel, role = Role.Button, onLongClickLabel = if (onLongClick != null) "More options" else null, onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(
+                onClickLabel = clickLabel.takeIf { chosen == null }, role = if (chosen == null) Role.Button else Role.Checkbox,
+                onLongClickLabel = if (onLongClick != null && chosen == null) "More options" else null, onLongClick = onLongClick, onClick = onClick,
+            )
+            .semantics { if (chosen != null) toggleableState = ToggleableState(chosen) }
             .heightIn(min = if (minimal) 48.dp else 64.dp)
             .padding(start = if (minimal) Gutter else 12.dp, end = if (end == null) Gutter else 4.dp, top = if (minimal) 4.dp else 7.dp, bottom = if (minimal) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (minimal) {
+            if (chosen != null) CheckMark(chosen, Modifier.padding(end = 12.dp))
             val detail = (listOf(amount) + tags.map { it.label.lowercase() }).filter { it.isNotEmpty() }.joinToString(" ")
             NameAndDetail(name, detail, Modifier.weight(1f))
         } else {
-            FoodPlate(picture)
+            Box {
+                FoodPlate(picture)
+                if (chosen != null) CheckMark(chosen, Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp))
+            }
             Column(Modifier.weight(1f).padding(start = 12.dp), Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {

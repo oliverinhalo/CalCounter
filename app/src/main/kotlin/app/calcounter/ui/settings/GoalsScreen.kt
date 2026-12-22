@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -142,11 +141,11 @@ fun GoalsScreen(current: Goals, onBack: (() -> Unit)?, firstRun: FirstRun? = nul
                         kcal, { kcal = it }, "Energy a day", Modifier.fillMaxWidth(), "kcal",
                         isError = kcalWrong, supporting = if (kcalWrong) "Between 800 and 10,000, without a comma" else null,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField(protein, { protein = it }, "Protein", Modifier.weight(1f), "g")
-                        NumberField(carbs, { carbs = it }, "Carbs", Modifier.weight(1f), "g")
-                        NumberField(fat, { fat = it }, "Fat", Modifier.weight(1f), "g", imeAction = ImeAction.Done)
-                    }
+                    SideBySide(
+                        { NumberField(protein, { protein = it }, "Protein", it, "g") },
+                        { NumberField(carbs, { carbs = it }, "Carbs", it, "g") },
+                        { NumberField(fat, { fat = it }, "Fat", it, "g", imeAction = ImeAction.Done) },
+                    )
                     if (goals != null) {
                         Text(
                             "These macros add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.",

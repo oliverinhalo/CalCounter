@@ -83,7 +83,7 @@ fun rememberTyping(value: String, onChange: (String) -> Unit, longest: Int = 300
 @Composable
 fun AppField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, suffix: String? = null, supporting: String? = null, isError: Boolean = false,
-    typing: Typing = rememberTyping(value, onChange), secret: Boolean = false,
+    typing: Typing = rememberTyping(value, onChange), secret: Boolean = false, lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), onAction: KeyboardActionHandler? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -113,7 +113,7 @@ fun AppField(
             )
         } else {
             BasicTextField(
-                typing.box, field, inputTransformation = typing.filter, textStyle = style, keyboardOptions = keyboard, onKeyboardAction = onAction, lineLimits = TextFieldLineLimits.SingleLine,
+                typing.box, field, inputTransformation = typing.filter, textStyle = style, keyboardOptions = keyboard, onKeyboardAction = onAction, lineLimits = lines,
                 interactionSource = interaction, cursorBrush = SolidColor(colours.primary), decorator = decorator,
             )
         }
