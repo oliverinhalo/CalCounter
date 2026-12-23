@@ -2,6 +2,18 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.15.0
+
+Your goal keeps up with you, and a corrected food is right everywhere.
+
+- **The diary tells you when another goal fits better.** That's when your weight has changed, when you've reached your goal weight, or when your own diary shows that you burn more or less than the estimate. It says why, and one tap changes the goal or keeps it. Nothing changes by itself.
+- **If your goal came out too high in the past,** you're asked once how active you are, with the goal for either answer on the button. You no longer have to look for it in Settings.
+- **A goal you typed in yourself is left alone.** One that you keep isn't questioned again for two weeks, and then only if something has changed.
+- **Past days keep the goal they had.** A new goal counts from today, and no longer changes how earlier weeks look in the diary and in Trends.
+- **Correct a food once.** If you change a food's figures or its serving size, everything you log again uses the new ones: usual foods, yesterday's lunch, copied days, reminders and the widget. Before, they took the old figures along. Saved meals with that food in them are corrected too.
+- **Past days as well, if you like.** When you correct a food you've already logged, the switch "Correct past days too" changes those entries. You can undo it.
+- **Fixed: your corrections stay.** Finding a product online again could overwrite the figures you had corrected.
+
 ## 1.14.0
 
 Say it the way you'd order it: "a large Big Mac meal with a Diet Coke", "a grande oat latte", "a tesco meal deal".

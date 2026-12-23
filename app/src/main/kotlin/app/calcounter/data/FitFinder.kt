@@ -65,10 +65,11 @@ class FitFinder(
         val budget = WhatFits.budget(left, usual.getValue(meal.id) - eaten.sumOf { it.nutrients.kcal }, mealsToCome.map { usual.getValue(it.id) })
         val proteinForThisMeal = if (left > 0) missingProtein * (budget / left).coerceAtMost(1.0) else 0.0
 
-        val known = savedMeals(day, past, meal) + regulars(past, eaten, meal)
+        val pastAsNow = foods.asTheyAreNow(past)
+        val known = savedMeals(day, past, meal) + regulars(pastAsNow, eaten, meal)
         Fits(
             day.date, meal, left, budget, missingProtein, mealsToCome,
-            sameMealBefore = if (eaten.isEmpty()) WhatFits.best(sameMealOnEarlierDays(past, meal), budget, proteinForThisMeal, areMeals = true).take(SHOWN_MEALS) else emptyList(),
+            sameMealBefore = if (eaten.isEmpty()) WhatFits.best(sameMealOnEarlierDays(pastAsNow, meal), budget, proteinForThisMeal, areMeals = true).take(SHOWN_MEALS) else emptyList(),
             usualFoods = WhatFits.best(known, budget, proteinForThisMeal, areMeals = false).take(SHOWN_FOODS),
             ideas = if (known.size < ENOUGH_FOODS) WhatFits.best(ideas(day, meal, known), budget, proteinForThisMeal, areMeals = false).take(SHOWN_IDEAS) else emptyList(),
         )

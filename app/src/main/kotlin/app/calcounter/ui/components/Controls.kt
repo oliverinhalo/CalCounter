@@ -123,10 +123,13 @@ private fun ButtonRow(text: String, icon: Int?, ink: Color, modifier: Modifier) 
     }
 }
 
+/** How far the words of a [TextAction] stand in, to be taken off where they should line up with other text. */
+val TextInset = 12.dp
+
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colour: Color = MaterialTheme.colorScheme.primary) {
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = TextInset),
         Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = colour.copy(alpha = if (enabled) 1f else 0.4f), textAlign = TextAlign.Center) }
 }

@@ -43,6 +43,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 - **Just calories** when that's all you know.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
 - **Different goals on some days**, such as the weekend.
+- **A goal that keeps up:** when your weight or your diary call for another one, the app says why and you decide.
 - **Just numbers** instead of pictures, with one plain line for each food: diary menu, or Settings.
 
 ## How it treats numbers
@@ -51,7 +52,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 - Lab-measured values, pack labels, typical recipes, conversions and photo estimates are each labelled as what they are.
 - Spoons, handfuls and chunks always show their weight in grams. Set your own once and it is used from then on.
 - Oil, butter, salt and sauces are added by weight when you say how a food was cooked, and are listed with it.
-- Diary entries are snapshots: correcting a food later doesn't change past days.
+- Diary entries are snapshots: correcting a food later only changes past days if you say so.
 - What your body burns in a day is measured from your own food and weight once there are two or three weeks of both, with its margin. Until then it is an estimate from an equation, and says so.
 - Exercise counts only what it takes on top of resting, and only makes room in the goal when you ask for that.
 

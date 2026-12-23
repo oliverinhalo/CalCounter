@@ -84,6 +84,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
+import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
@@ -145,6 +146,7 @@ data class DiaryNavigation(
     val photo: (LocalDate) -> Unit,
     val edit: (DiaryEntryEntity) -> Unit,
     val speak: (LocalDate) -> Unit = {},
+    val goals: () -> Unit = {},
 )
 
 @Composable
@@ -173,11 +175,12 @@ data class DiaryActions(
     val deleteAll: (List<DiaryEntryEntity>) -> Unit = {},
     val place: (List<DiaryEntryEntity>, Place) -> Unit = { _, _ -> },
     val scale: (List<DiaryEntryEntity>, Double) -> Unit = { _, _ -> },
+    val answer: (GoalOffer, GoalOffer.Option?) -> Unit = { _, _ -> },
     val body: BodyActions = BodyActions(),
 )
 
 private fun DiaryViewModel.actions() =
-    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, body.actions())
+    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, ::answer, body.actions())
 
 /** @param initiallyChosen for pictures of the screen. */
 @Composable
@@ -199,6 +202,9 @@ fun DiaryContent(
         Box(Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(if (minimal) 4.dp else 12.dp)) {
                 item(key = "summary") { Summary(state, actions) }
+                if (state.goalOffer != null && state.date == state.today && selection == null) {
+                    item(key = "goal") { GoalCard(state.goalOffer, state.settings, { actions.answer(state.goalOffer, it) }, navigation.goals) }
+                }
                 items(state.meals, key = { it.slot.id }, contentType = { "meal" }) { meal ->
                     val next = suggestions?.takeIf { it.date == state.date && it.mealId == meal.slot.id && !minimal && selection == null }
                     val offer = offers[meal.slot.id].takeIf { meal.entries.isEmpty() && !minimal && selection == null }

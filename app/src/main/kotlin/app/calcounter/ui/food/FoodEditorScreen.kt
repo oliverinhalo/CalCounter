@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -23,7 +24,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.health.connect.client.units.Energy
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +33,7 @@ import app.calcounter.domain.Amounts
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.FormCard
@@ -42,6 +43,8 @@ import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SideBySide
+import app.calcounter.ui.components.SwitchRow
+import app.calcounter.ui.foods
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -50,13 +53,33 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     var draft: FoodDraft by mutableStateOf(saved.get<String>(TYPED)?.let { Json.decodeFromString(it) } ?: initial)
         private set
 
+    /** Null for a food that isn't the user's own yet. */
+    private var stored by mutableStateOf<FoodDraft?>(null)
+    private var timesLogged by mutableIntStateOf(0)
+
+    /** Null while there is nothing to correct. */
+    val diaryCorrection: DiaryCorrection? get() = DiaryCorrection(timesLogged, alsoCorrectDiary).takeIf { timesLogged > 0 && draft != stored }
+
+    var alsoCorrectDiary: Boolean by mutableStateOf(saved[ALSO_DIARY] ?: false)
+        private set
+
     /** Makes a second tap do nothing. */
     private var isClosing = false
 
     init {
-        if (foodKey != null && !saved.contains(TYPED)) viewModelScope.launch {
-            app.foods.get(foodKey)?.let { update(FoodDraft.of(it)) }
+        val key = initial.key ?: foodKey
+        if (key != null) viewModelScope.launch {
+            val food = FoodDraft.of(app.foods.get(key) ?: return@launch)
+            if (foodKey != null && !saved.contains(TYPED)) update(food)
+            if (food.key == null) return@launch
+            stored = food
+            timesLogged = app.diary.timesLogged(food.key)
         }
+    }
+
+    fun correctDiaryToo(on: Boolean) {
+        alsoCorrectDiary = on
+        saved[ALSO_DIARY] = on
     }
 
     fun update(draft: FoodDraft) {
@@ -69,7 +92,12 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
         if (isClosing) return
         isClosing = true
         viewModelScope.launch {
+            val correction = diaryCorrection
             app.foods.save(food)
+            if (correction?.isOn == true) {
+                val before = app.diary.correctAllOf(food.key)
+                app.messages.show("Corrected ${foods(before.size)} in your diary", "Undo") { app.diary.updateAll(before) }
+            }
             then(food.key)
         }
     }
@@ -89,8 +117,11 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     private companion object {
         /** Different from every argument of the route, because those are in the saved state as well. */
         const val TYPED = "typed"
+        const val ALSO_DIARY = "alsoDiary"
     }
 }
+
+data class DiaryCorrection(val timesLogged: Int, val isOn: Boolean)
 
 @Composable
 fun FoodEditorScreen(viewModel: FoodEditorViewModel, onBack: () -> Unit, onScanLabel: () -> Unit, onSaved: (String) -> Unit, onDeleted: () -> Unit) {
@@ -99,12 +130,14 @@ fun FoodEditorScreen(viewModel: FoodEditorViewModel, onBack: () -> Unit, onScanL
         draft, viewModel::update, onBack, onScanLabel,
         onSave = { viewModel.save(onSaved) },
         onDelete = draft.key?.takeIf { it.startsWith("own:") }?.let { key -> { viewModel.delete(key, onDeleted) } },
+        viewModel.diaryCorrection, viewModel::correctDiaryToo,
     )
 }
 
 @Composable
 fun FoodEditorContent(
     draft: FoodDraft, onChange: (FoodDraft) -> Unit, onBack: () -> Unit, onScanLabel: () -> Unit, onSave: () -> Unit, onDelete: (() -> Unit)?,
+    correction: DiaryCorrection? = null, onCorrectDiary: (Boolean) -> Unit = {},
 ) {
     Screen(
         if (draft.key == null) "New food" else "Edit food", onBack, Modifier.imePadding(),
@@ -120,8 +153,15 @@ fun FoodEditorContent(
                 AppField(draft.brand, { onChange(draft.copy(brand = it)) }, "Brand (optional)", Modifier.fillMaxWidth())
             }
             FormCard { NutritionFields(draft, onChange) }
+            if (correction != null) CorrectionCard(correction, onCorrectDiary)
         }
     }
+}
+
+@Composable
+internal fun CorrectionCard(correction: DiaryCorrection, onChange: (Boolean) -> Unit) = Card {
+    val times = if (correction.timesLogged == 1) "once. If this stays off, that entry keeps" else "${correction.timesLogged} times. If this stays off, those entries keep"
+    SwitchRow("Correct past days too", correction.isOn, onChange, body = "You logged this $times the old figures.")
 }
 
 @Composable

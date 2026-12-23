@@ -42,6 +42,12 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE foodKey = :foodKey ORDER BY loggedAt DESC LIMIT 1")
     suspend fun lastUse(foodKey: String): DiaryEntryEntity?
 
+    @Query("SELECT * FROM diary_entry WHERE foodKey = :foodKey")
+    suspend fun entriesWith(foodKey: String): List<DiaryEntryEntity>
+
+    @Query("SELECT COUNT(*) FROM diary_entry WHERE foodKey = :foodKey")
+    suspend fun timesLogged(foodKey: String): Int
+
     @Query("SELECT stateLabel FROM diary_entry WHERE stateKind = 'WithMilk' ORDER BY loggedAt DESC LIMIT 1")
     suspend fun lastMilk(): String?
 
@@ -147,6 +153,9 @@ interface FoodDao {
     @Query("DELETE FROM own_food WHERE `key` = :key")
     suspend fun deleteOwn(key: String)
 
+    @Query("SELECT * FROM calibration")
+    suspend fun allCalibrations(): List<CalibrationEntity>
+
     @Query("SELECT * FROM calibration WHERE foodKey = :foodKey")
     suspend fun calibrations(foodKey: String): List<CalibrationEntity>
 
@@ -191,6 +200,12 @@ interface SavedMealDao {
 
     @Update
     suspend fun update(meal: SavedMealEntity)
+
+    @Query("SELECT * FROM saved_meal_item WHERE foodKey = :foodKey")
+    suspend fun itemsWith(foodKey: String): List<SavedMealItemEntity>
+
+    @Update
+    suspend fun update(item: SavedMealItemEntity)
 
     @Insert
     suspend fun insertItems(items: List<SavedMealItemEntity>)

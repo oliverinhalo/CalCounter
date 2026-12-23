@@ -72,6 +72,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 }
 
 @Composable
+fun TextCard(title: String, content: @Composable ColumnScope.() -> Unit) = Card {
+    Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@Composable
 fun RowLine(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(horizontal = Gutter).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)))
 
 /** Uncooked is an outline and cooked is filled, so the two can be told apart without reading or relying on colour. */

@@ -71,10 +71,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-/** How active somebody is besides the exercise that is added to the goal on the day. */
-private val activitiesWithoutExercise = listOf(Activity.Sedentary, Activity.Light, Activity.VeryActive)
-
-private fun Activity.label(withExercise: Boolean) = when (this) {
+fun Activity.label(withExercise: Boolean) = when (this) {
     Activity.Sedentary -> "Mostly sitting"
     Activity.Light -> "On my feet a bit"
     Activity.Moderate -> "Exercise 3 to 5 days"
@@ -98,26 +95,19 @@ private fun Pace.label(unit: WeightUnit): String =
 
 /** How the goal follows from what somebody burns, so that it can be checked. */
 @Composable
-private fun PaceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit) {
+fun paceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit): String {
     val wanted = burned + pace.kcalADay
     val change = GoalCalculator.kgPerWeek(goal.kcal.toDouble(), burned)
-    Hint(
-        when {
-            goal.kcal - wanted > ROUNDING_KCAL -> "Losing ${pace.amount(unit)} a week would leave you ${energy(wanted)}, which is too little. ${energy(goal.kcal.toDouble())} is the least CalCounter suggests, and " +
-                if (change < -LEAST_KG_WORTH_SAYING) "with that you lose about ${unit.changeWithoutSign(change)} a week." else "about what you burn. To lose weight, move more instead of eating less."
-            pace == Pace.Maintain -> "To stay the same weight, you eat what you burn."
-            else -> "${if (pace.kgPerWeek < 0) "Losing" else "Gaining"} ${pace.amount(unit)} a week ${if (pace.kgPerWeek < 0) "takes off" else "adds"} ${energy(abs(pace.kcalADay))} a day."
-        },
-    )
+    return when {
+        goal.kcal - wanted > ROUNDING_KCAL -> "Losing ${pace.amount(unit)} a week would leave you ${energy(wanted)}, which is too little. ${energy(goal.kcal.toDouble())} is the least CalCounter suggests, and " +
+            if (change < -LEAST_KG_WORTH_SAYING) "with that you lose about ${unit.changeWithoutSign(change)} a week." else "about what you burn. To lose weight, move more instead of eating less."
+        pace == Pace.Maintain -> "To stay the same weight, you eat what you burn."
+        else -> "${if (pace.kgPerWeek < 0) "Losing" else "Gaining"} ${pace.amount(unit)} a week ${if (pace.kgPerWeek < 0) "takes off" else "adds"} ${energy(abs(pace.kcalADay))} a day."
+    }
 }
 
 private const val ROUNDING_KCAL = 5
 private const val LEAST_KG_WORTH_SAYING = 0.05
-
-private fun profileOf(sex: Sex?, age: Int?, cm: Double?, kg: Double?, activity: Activity?, pace: Pace): BodyProfile? =
-    if (sex != null && age != null && cm != null && kg != null && activity != null) BodyProfile(sex, age, cm, kg, activity, pace) else null
-
-private val KCAL_RANGE = 800..10_000
 
 /** @property need what this person was measured to burn, less the exercise that is added to the goal on the day. */
 data class GoalsStart(val settings: Settings, val weightKg: Double? = null, val need: EnergyNeed.Measured? = null)
@@ -133,14 +123,14 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     var tab by rememberSaveable { mutableIntStateOf(if (workOut) 0 else 1) }
     var measured by rememberSaveable { mutableStateOf(start.need != null) }
     val withExercise = !before.exerciseCounts
-    val activities = if (withExercise) Activity.entries else activitiesWithoutExercise
+    val activities = if (withExercise) Activity.entries else Activity.BesidesExercise
     // Nothing is chosen in advance, because a wrong guess moves the goal by hundreds of calories.
     var sex by rememberSaveable { mutableStateOf(before.sex) }
     var age by rememberSaveable { mutableStateOf(before.birthYear?.let { "${thisYear - it}" }.orEmpty()) }
     var unit by rememberSaveable { mutableStateOf(before.weightUnit) }
     val height = rememberHeightTyping(inFeet = unit != WeightUnit.Kilograms, before.heightCm)
     val weight = rememberWeightTyping(unit, start.weightKg)
-    var activity by rememberSaveable { mutableStateOf(before.activity.takeIf { before.heightCm != null && it in activities }) }
+    var activity by rememberSaveable { mutableStateOf(before.activity.takeIf { before.heightCm != null && it in activities && !before.activityWasGuessed }) }
     var pace by rememberSaveable { mutableStateOf(before.pace) }
     var kcal by rememberSaveable { mutableStateOf("${before.goalKcal}") }
     var protein by rememberSaveable { mutableStateOf("${before.goalProtein}") }
@@ -149,10 +139,10 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     var otherDays by rememberSaveable(stateSaver = listSaver({ days -> days.map { it.value } }, { days -> days.map(DayOfWeek::of).toSet() })) { mutableStateOf(before.otherDays) }
     var otherKcal by rememberSaveable { mutableStateOf(if (before.otherDays.isEmpty()) "" else "${before.otherDaysKcal}") }
 
-    val years = Amounts.parse(age)?.toInt()?.takeIf { it in 18..100 }
+    val years = Amounts.parse(age)?.toInt()?.takeIf { it in BodyProfile.Ages }
     val kg = weight.kg
     val cm = height.cm
-    val profile = profileOf(sex, years, cm, kg, activity, pace)
+    val profile = BodyProfile.of(sex, years, cm, kg, activity, pace)
     val need = start.need?.takeIf { measured }
     val burned = if (need != null) need.kcal.toDouble() else profile?.let(GoalCalculator::burnedInADay)
     val suggestion = if (burned != null && kg != null) GoalCalculator.suggest(burned, kg, pace, sex) else null
@@ -168,19 +158,22 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
         }
     }
     val typed = listOf(kcal, protein, carbs, fat).map { Amounts.parse(it)?.toInt() }
-    val goals = if (typed.all { it != null } && typed[0]!! in KCAL_RANGE) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
-    val onOtherDays = Amounts.parse(otherKcal)?.toInt()?.takeIf { it in KCAL_RANGE }
+    val goals = if (typed.all { it != null } && typed[0]!! in Goals.KcalRange) Goals(typed[0]!!, typed[1]!!, typed[2]!!, typed[3]!!) else null
+    val onOtherDays = Amounts.parse(otherKcal)?.toInt()?.takeIf { it in Goals.KcalRange }
     val ready = goals != null && (tab == 1 || suggestion != null) && (otherDays.isEmpty() || onOtherDays != null)
     val save = save@{
         if (goals == null) return@save
         fun Settings.withAll() = withGoals(goals).copy(otherDays = otherDays, otherDaysKcal = onOtherDays ?: goals.kcal)
-        // The numbers of the form are only kept when the goal came from them.
-        val change: (Settings) -> Settings = if (tab == 1) ({ it.withAll().copy(goalIncludesExercise = false) }) else ({ now ->
-            now.withAll().copy(
-                sex = sex ?: now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit,
-                activity = activity ?: now.activity, pace = pace, goalIncludesExercise = withExercise && (need != null || (activity ?: now.activity) >= Activity.Moderate),
-            )
-        })
+        // The answers of the form are only kept when the goal came from them.
+        val change: (Settings) -> Settings = when {
+            tab == 0 -> { now ->
+                now.workedOut(goals, activity ?: now.activity, pace, isMeasured = need != null).withAll().copy(
+                    sex = sex ?: now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit, goalWorkedOut = goals.kcal == suggestion?.kcal,
+                )
+            }
+            goals == before.goals && !isFirstRun -> { now -> now.withAll() }
+            else -> { now -> now.withAll().copy(goalIncludesExercise = false, goalWorkedOut = false) }
+        }
         onSave(ChosenGoals(change, kg.takeIf { tab == 0 && it != null && (start.weightKg == null || abs(it - start.weightKg) >= 0.1) }))
     }
     Screen(
@@ -235,7 +228,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         Hint("What you enter stays on this phone.")
                     } else {
                         if (need == null && profile != null) Hint("You burn about ${energy(GoalCalculator.restingEnergy(profile))} a day at rest, and ${energy(burned)} with how active you are.")
-                        PaceSum(burned, pace, suggestion, unit)
+                        Hint(paceSum(burned, pace, suggestion, unit))
                         Hint(
                             if (need != null) "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
                             else "That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After two or three weeks of logging food and weight, Trends can measure what you really burn.",
@@ -245,7 +238,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
             }
             if (tab == 1 || suggestion != null) {
                 FormCard {
-                    val kcalWrong = typed[0]?.let { it in KCAL_RANGE } != true
+                    val kcalWrong = typed[0]?.let { it in Goals.KcalRange } != true
                     NumberField(
                         kcal, { kcal = it }, "Calories a day", Modifier.fillMaxWidth(), "kcal",
                         isError = kcalWrong, supporting = if (kcalWrong) "Between 800 and 10,000, without a comma" else null,
@@ -255,7 +248,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         { NumberField(carbs, { carbs = it }, "Carbs", it, "g") },
                         { NumberField(fat, { fat = it }, "Fat", it, "g", imeAction = ImeAction.Done) },
                     )
-                    if (goals != null) Hint("Protein, carbs and fat add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
+                    if (goals != null) Hint("Protein, carbs and fat add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.${if (isFirstRun) "" else " A new goal counts from today. Earlier days keep the one they had."}")
                 }
             }
             if (!isFirstRun && goals != null) {

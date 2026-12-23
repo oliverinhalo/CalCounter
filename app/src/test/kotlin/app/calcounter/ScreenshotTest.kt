@@ -41,6 +41,8 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import app.calcounter.data.BodyDay
 import app.calcounter.data.Fits
+import app.calcounter.data.GoalCheck
+import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
@@ -126,6 +128,8 @@ import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
 import app.calcounter.ui.food.FoodDraft
+import app.calcounter.ui.food.CorrectionCard
+import app.calcounter.ui.food.DiaryCorrection
 import app.calcounter.ui.food.FoodEditorContent
 import app.calcounter.ui.food.PortionActions
 import app.calcounter.ui.food.PortionContent
@@ -262,6 +266,21 @@ class ScreenshotTest {
             TabBar(0) {}
         }
     }
+
+    private fun diaryWith(offer: GoalOffer, settings: Settings): @Composable () -> Unit = {
+        DiaryContent(
+            DiaryState(today, today, slots.map { slot -> DiaryMeal(slot, entries.filter { it.mealId == slot.id }) }, settings, week, goalOffer = offer),
+            DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
+        )
+    }
+
+    private val answers = Settings(goalKcal = 2040, sex = Sex.Male, birthYear = today.year - 34, heightCm = 178.0, pace = Pace.Lose, weightUnit = WeightUnit.Kilograms)
+
+    @Test
+    fun goalActivity() = shoot("goal-activity", content = diaryWith(GoalCheck.offer(answers, 78.4, emptyList(), null, today)!!, answers))
+
+    @Test
+    fun goalMeasured() = shoot("goal-measured", content = diaryWith(GoalCheck.offer(answers, 78.4, emptyList(), EnergyNeed.Measured(2380, 90, firstDay = 1, lastDay = 27), today)!!, answers))
 
     @Test
     fun diaryOver() = shoot("diary-over") {
@@ -430,6 +449,14 @@ class ScreenshotTest {
     @Test
     fun editor() = shoot("editor") {
         FoodEditorContent(FoodDraft(name = "Overnight oats", brand = "Moma", kcal = "384", fat = "7.2", saturates = "1.1", carbs = "62", sugar = "16", fibre = "7.9", protein = "31", salt = "0.05", barcode = "5060123456789"), {}, {}, {}, {}, null)
+    }
+
+    @Test
+    fun editorCorrection() = shoot("editor-correction") {
+        Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) {
+            CorrectionCard(DiaryCorrection(timesLogged = 12, isOn = true)) {}
+            CorrectionCard(DiaryCorrection(timesLogged = 1, isOn = false)) {}
+        }
     }
 
     @Test

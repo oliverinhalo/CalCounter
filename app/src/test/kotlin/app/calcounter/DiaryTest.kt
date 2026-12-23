@@ -13,12 +13,14 @@ import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.SavedMealEntity
+import app.calcounter.data.db.toColumns
 import app.calcounter.data.health.HealthSync
 import app.calcounter.data.photo.ClaudeEstimator
 import app.calcounter.data.photo.EstimateException
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.ClaudeModel
+import app.calcounter.data.settings.EarlierGoal
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.ExtraNutrient
 import app.calcounter.data.settings.PhotoEngine
@@ -36,9 +38,11 @@ import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
+import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.MeasurePrecision
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
+import app.calcounter.domain.Provenance
 import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
@@ -75,7 +79,7 @@ class DiaryTest {
     private val context = RuntimeEnvironment.getApplication()
     private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
-    private val diary by lazy { DiaryRepository(database, HealthSync(context, database, settings), onChanged = {}) }
+    private val diary by lazy { DiaryRepository(database, HealthSync(context, database, settings), asTheyAreNow = { foods.asTheyAreNow(it) }, onChanged = {}) }
     private val meals = SavedMealRepository(database.savedMeals())
     private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
     private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), meals)
@@ -114,6 +118,75 @@ class DiaryTest {
         assertEquals(102.0, lunch.first().grams)
     }
 
+    private val flapjack = Food(
+        key = "own:flapjack", name = "Flapjack", servingGrams = 30.0,
+        states = listOf(FoodState(null, StateKind.AsEaten, Nutrients(400.0, 6.0, 59.0, 22.0), provenance = Provenance.Label)),
+    )
+    private val corrected = flapjack.copy(servingGrams = 40.0, states = flapjack.states.map { it.copy(per100 = it.per100.copy(kcal = 460.0)) })
+
+    private fun servings(food: Food, amount: Double) = Portion(food, food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.id == Measure.SERVING }, amount)
+
+    @Test
+    fun `whatever is logged again has the corrected figures while past days keep theirs`() = runBlocking {
+        foods.save(flapjack)
+        val id = diary.add(servings(flapjack, 2.0).toEntry(today, mealId = 2))
+        foods.save(corrected)
+
+        val again = assertNotNull(diary.entry(diary.logAgain(diary.entry(id)!!, today, mealId = 1)))
+        assertEquals(listOf(80.0, 368.0, 2.0), listOf(again.grams, again.nutrients.kcal, again.quantity))
+        val copy = assertNotNull(diary.entry(diary.copyDay(today, today.plusDays(1), onlyMealId = 2).single()))
+        assertEquals(368.0, copy.nutrients.kcal, 1e-6)
+        assertEquals(368.0, diary.usualMealOrYesterdays(2, today.plusDays(1))!!.kcal, 1e-6)
+        assertEquals(368.0, diary.mealOf(today, 2)!!.kcal, 1e-6)
+        assertEquals(240.0, diary.entry(id)!!.nutrients.kcal, 1e-6)
+    }
+
+    @Test
+    fun `past days are corrected when asked and can be put back`() = runBlocking {
+        foods.save(flapjack)
+        val entry = servings(flapjack, 1.0).toEntry(today.minusDays(9), mealId = 2)
+        val id = diary.add(entry)
+        foods.save(corrected)
+        val before = diary.correctAllOf(flapjack.key)
+        assertEquals(entry.copy(id = id, grams = 40.0, nutrients = corrected.defaultState.per100.forGrams(40.0).toColumns()), diary.entry(id))
+        diary.updateAll(before)
+        assertEquals(entry.copy(id = id), diary.entry(id))
+    }
+
+    @Test
+    fun `logging again keeps the own weight of a measure, what it was cooked in, and foods that are gone`() = runBlocking {
+        foods.save(flapjack)
+        foods.calibrate(flapjack.key, Measure.SERVING, 50.0)
+        val oil = Addition(AdditionRole.Fat, "cofid:olive-oil", "Olive oil", Nutrients(899.0, 0.0, 0.0, 99.9), 7.0)
+        val fried = servings(flapjack, 1.0).copy(cooking = Cooking(CookingMethod.entries.first(), additions = listOf(oil)))
+        val gone = portion(100.0).copy(food = chicken.copy(key = "own:gone")).toEntry(today, 2)
+        val (now, stillGone) = foods.asTheyAreNow(listOf(fried.toEntry(today, 2), gone))
+        assertEquals(50.0, now.grams)
+        assertEquals(oil.key, now.cooking!!.additions.single().key)
+        assertEquals(200.0, now.foodNutrients.kcal, 1e-6)
+        assertEquals(now.nutrients.kcal, 200.0 + now.cooking.additions.single().grams * 8.99, 1e-6)
+        assertEquals(gone, stillGone)
+    }
+
+    @Test
+    fun `a saved meal takes over what is corrected in its ingredients`() = runBlocking {
+        foods.save(flapjack)
+        val meal = meals.saveFromDiary("Tea", listOf(servings(flapjack, 2.0).toEntry(today, 2), portion(100.0).toEntry(today, 2)))
+        foods.save(corrected)
+        val items = meals.get(meal)!!.items
+        assertEquals(listOf(276.0, 106.0), items.map { it.nutrients.kcal })
+        assertEquals(60.0, items.first().grams)
+    }
+
+    @Test
+    fun `finding a product online again keeps the user's correction`() = runBlocking {
+        val online = flapjack.copy(key = "off:5000000000000", barcode = "5000000000000")
+        foods.keepOffline(online)
+        foods.save(corrected.copy(key = online.key, barcode = online.barcode))
+        foods.keepOffline(online)
+        assertEquals(460.0, foods.get(online.key)!!.defaultState.per100.kcal)
+    }
+
     @Test
     fun `raw and cooked are remembered separately`() = runBlocking {
         diary.add(portion(200.0, state = 0).toEntry(today, 2))
@@ -134,6 +207,7 @@ class DiaryTest {
     fun `every setting is still there the next time the app opens`() = runBlocking {
         val changed = Settings(
             setupDone = true, goalKcal = 1850, goalProtein = 120, goalCarbs = 200, goalFat = 60, otherDays = setOf(DayOfWeek.SATURDAY), otherDaysKcal = 2300,
+            earlierGoals = listOf(EarlierGoal(20_000, 1700, 100, 180, 55, setOf(DayOfWeek.SUNDAY), 2100)), goalWorkedOut = true, goalDecidedOn = 20_001, refusedGoalKcal = 1650,
             energyUnit = EnergyUnit.Kj, theme = ThemeMode.Dark, view = ViewStyle.Minimal, wallpaperColours = true, showRemaining = false,
             extraNutrients = setOf(ExtraNutrient.Salt), preferredState = StateKind.Cooked, suggestFoods = false, remindAbout = setOf(2, 4), remindedUntil = 1,
             voiceReply = false, photoEngine = PhotoEngine.Claude, claudeModel = ClaudeModel.Haiku, plateCm = 25, trackers = setOf(Tracker.Water), waterGoalMl = 2500,

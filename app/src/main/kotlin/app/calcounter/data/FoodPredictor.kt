@@ -33,7 +33,7 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
         val likely = Pairings.predict(plate, mealId, date.toEpochDay(), history, feedback, CONSIDERED)
         val found = likely.mapNotNull { prediction ->
             val food = foods.get(prediction.key) ?: return@mapNotNull null
-            val entry = foods.lastUse(food.key) ?: Portion.initial(food, preferences.preferredState).toEntry(date, mealId)
+            val entry = foods.lastUse(food.key)?.let { foods.asTheyAreNow(listOf(it)).single() } ?: Portion.initial(food, preferences.preferredState).toEntry(date, mealId)
             SuggestedFood(entry, prediction.timesTogether)
         }.take(SHOWN)
         Suggestions(date, mealId, last, found).takeIf { found.isNotEmpty() }.also { onScreen = it }

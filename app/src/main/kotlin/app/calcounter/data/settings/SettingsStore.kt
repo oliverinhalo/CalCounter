@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -47,6 +48,12 @@ enum class ClaudeModel(val id: String, val label: String, val note: String) {
     Haiku("claude-haiku-5-5", "Haiku 5.5", "Cheapest and quickest"),
 }
 
+/** What somebody aimed for up to and including the day [until], so that a new goal doesn't judge the days before it. */
+@Serializable
+data class EarlierGoal(val until: Long, val kcal: Int, val protein: Int, val carbs: Int, val fat: Int, val otherDays: Set<DayOfWeek>, val otherDaysKcal: Int) {
+    fun on(day: LocalDate): Goals = Goals(kcal, protein, carbs, fat).let { if (day.dayOfWeek in otherDays) it.withEnergy(otherDaysKcal) else it }
+}
+
 @Serializable
 data class Settings(
     val setupDone: Boolean = false,
@@ -57,6 +64,14 @@ data class Settings(
     /** Days with a goal of their own, [otherDaysKcal], such as the weekend. */
     val otherDays: Set<DayOfWeek> = emptySet(),
     val otherDaysKcal: Int = Goals.UkReferenceIntake.kcal,
+    /** The oldest one first. */
+    val earlierGoals: List<EarlierGoal> = emptyList(),
+    /** False for a goal that was typed in, which is left alone. Null for one from before 1.15, when that wasn't kept. */
+    val goalWorkedOut: Boolean? = null,
+    /** The day a goal was last chosen or kept. */
+    val goalDecidedOn: Long = 0,
+    /** Offered instead of the goal, and turned down. */
+    val refusedGoalKcal: Int? = null,
     val energyUnit: EnergyUnit = EnergyUnit.Kcal,
     val theme: ThemeMode = ThemeMode.System,
     val view: ViewStyle = ViewStyle.Full,
@@ -104,7 +119,32 @@ data class Settings(
 ) {
     val goals: Goals get() = Goals(goalKcal, goalProtein, goalCarbs, goalFat)
 
-    fun goalsOn(day: LocalDate): Goals = if (day.dayOfWeek in otherDays) goals.withEnergy(otherDaysKcal) else goals
+    fun goalsOn(day: LocalDate): Goals = (earlierGoals.firstOrNull { day.toEpochDay() <= it.until } ?: goalUntil(day.toEpochDay())).on(day)
+
+    private fun goalUntil(day: Long) = EarlierGoal(day, goalKcal, goalProtein, goalCarbs, goalFat, otherDays, otherDaysKcal)
+
+    /** The goal was worked out from the answers below, so it can be worked out again when something has changed. */
+    val goalFollowsAnswers: Boolean get() = goalWorkedOut ?: (heightCm != null || goalIncludesExercise)
+
+    /** Until 1.13.1 the form opened with [Activity.Light] already chosen. */
+    val activityWasGuessed: Boolean get() = goalWorkedOut == null && activity == Activity.Light
+
+    /** @param change gives the new goal, which counts from [today] on. */
+    fun withNewGoal(today: LocalDate, change: Settings.() -> Settings): Settings {
+        val changed = change().copy(goalDecidedOn = today.toEpochDay(), refusedGoalKcal = null)
+        val yesterday = today.toEpochDay() - 1
+        val isKept = earlierGoals.any { it.until >= yesterday }
+        return if (!setupDone || isKept || goalUntil(yesterday) == changed.goalUntil(yesterday)) changed else changed.copy(earlierGoals = earlierGoals + goalUntil(yesterday))
+    }
+
+    fun workedOut(goals: Goals, activity: Activity, pace: Pace, isMeasured: Boolean) = withGoals(goals).copy(
+        activity = activity, pace = pace, goalWorkedOut = true, goalIncludesExercise = !exerciseCounts && (isMeasured || activity >= Activity.Moderate),
+    )
+
+    fun withGoalOf(other: Settings) = withGoals(other.goals).copy(
+        otherDays = other.otherDays, otherDaysKcal = other.otherDaysKcal, earlierGoals = other.earlierGoals, activity = other.activity, pace = other.pace,
+        goalWorkedOut = other.goalWorkedOut, goalIncludesExercise = other.goalIncludesExercise, goalDecidedOn = other.goalDecidedOn, refusedGoalKcal = other.refusedGoalKcal,
+    )
 
     fun goalKcalOn(day: LocalDate, exerciseKcal: Double): Double = goalsOn(day).kcal + if (exerciseCounts) exerciseKcal else 0.0
 
@@ -164,6 +204,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             Stored(intPreferencesKey("goal_fat"), { it.goalFat }) { copy(goalFat = it) },
             choices("other_days", { it.otherDays }) { copy(otherDays = it) },
             Stored(intPreferencesKey("other_days_kcal"), { it.otherDaysKcal }) { copy(otherDaysKcal = it) },
+            Stored(stringPreferencesKey("earlier_goals"), { s -> s.earlierGoals.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) } }) { copy(earlierGoals = Json.decodeFromString(it)) },
+            Stored(booleanPreferencesKey("goal_worked_out"), { it.goalWorkedOut }) { copy(goalWorkedOut = it) },
+            Stored(longPreferencesKey("goal_decided_on"), { it.goalDecidedOn }) { copy(goalDecidedOn = it) },
+            Stored(intPreferencesKey("refused_goal_kcal"), { it.refusedGoalKcal }) { copy(refusedGoalKcal = it) },
             choice("energy_unit", { it.energyUnit }) { copy(energyUnit = it) },
             choice("theme", { it.theme }) { copy(theme = it) },
             choice("view", { it.view }) { copy(view = it) },

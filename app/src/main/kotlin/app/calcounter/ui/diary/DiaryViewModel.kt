@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.BodyDay
+import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealOffer
 import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
@@ -22,6 +23,7 @@ import app.calcounter.ui.foods
 import app.calcounter.ui.label
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.startOfWeek
+import app.calcounter.ui.text
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,10 @@ data class DiaryMeal(val slot: MealSlotEntity, val entries: List<DiaryEntryEntit
     val total: Nutrients = entries.map { it.nutrients.toDomain() }.total()
 }
 
-data class DiaryState(val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, WeekDay> = emptyMap(), val body: BodyDay = BodyDay()) {
+data class DiaryState(
+    val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, WeekDay> = emptyMap(), val body: BodyDay = BodyDay(),
+    val goalOffer: GoalOffer? = null,
+) {
     val total: Nutrients = meals.map { it.total }.total()
     val goals: Goals = settings.goalsOn(date)
     val goalKcal: Double = settings.goalKcalOn(date, body.exerciseKcal)
@@ -63,9 +68,10 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         date.flatMapLatest { day -> combine(diary.observeDay(day), diary.observeMeals(), week(day), app.body.observeDay(day), ::Day) },
         app.settings.settings,
         today,
-    ) { day, settings, now ->
+        today.flatMapLatest { app.goalCheck.observe(it) },
+    ) { day, settings, now, goalOffer ->
         val byMeal = day.entries.groupBy { it.mealId }
-        DiaryState(day.date, now, day.meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings, day.week, day.body)
+        DiaryState(day.date, now, day.meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings, day.week, day.body, goalOffer)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private data class Day(val entries: List<DiaryEntryEntity>, val meals: List<MealSlotEntity>, val totals: Pair<LocalDate, Map<LocalDate, WeekDay>>, val body: BodyDay) {
@@ -106,6 +112,20 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         if (offer === taken) return
         taken = offer
         viewModelScope.launch { TargetWriter(app).addAll(offer.entries, Target(date.value.toEpochDay(), offer.mealId)) }
+    }
+
+    private var answered: GoalOffer? = null
+
+    /** @param option null keeps the goal as it is. */
+    fun answer(offer: GoalOffer, option: GoalOffer.Option?) {
+        if (offer === answered) return
+        answered = offer
+        viewModelScope.launch {
+            val before = app.settings.current().goalKcal
+            val undo = if (option == null) app.goalCheck.keep(offer) else app.goalCheck.accept(offer, option)
+            val settings = app.settings.current()
+            app.messages.show("Your goal ${if (settings.goalKcal == before) "stays" else "is now"} ${settings.energyUnit.text(settings.goalKcal.toDouble())} a day", "Undo", undo)
+        }
     }
 
     fun changeCalories(entry: DiaryEntryEntity, name: String, nutrients: Nutrients) {
@@ -173,8 +193,7 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         val where = listOfNotNull(place.meal?.name, place.day.label().lowercaseFirst()).joinToString(", ")
         viewModelScope.launch {
             if (place.isCopy) {
-                val now = System.currentTimeMillis()
-                val copies = diary.addAll(placed.mapIndexed { index, entry -> entry.copy(id = 0, loggedAt = now + index) })
+                val copies = diary.copy(placed)
                 app.messages.show("Copied ${foods(entries.size)} to $where", "Undo") { diary.deleteAll(copies, place.day) }
             } else {
                 diary.updateAll(placed)

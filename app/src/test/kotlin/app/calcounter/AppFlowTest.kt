@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -21,9 +22,15 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
+import app.calcounter.data.Portion
 import app.calcounter.data.settings.ViewStyle
+import app.calcounter.domain.Activity as HowActive
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Exercise
+import app.calcounter.domain.Measure
+import app.calcounter.domain.MeasurePrecision
+import app.calcounter.domain.Pace
+import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.Target
@@ -403,6 +410,40 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `correcting a food changes past days only when asked, and an undo puts them back`() {
+        skipSetup()
+        val kcalLogged = { runBlocking { app.diary.observeDay(LocalDate.now()).first().map { it.nutrients.kcal } } }
+        runBlocking {
+            val food = FoodDraft(name = "Flapjack", kcal = "400", fat = "22", carbs = "59", protein = "6").toFood()!!
+            app.foods.save(food)
+            app.diary.add(Portion(food, food.defaultState, Measure(Measure.GRAMS, "g", 1.0, MeasurePrecision.Exact), 100.0).toEntry(LocalDate.now(), app.diary.meals().first().id))
+        }
+        launch().use { phone ->
+            tap("Meals")
+            tap("Flapjack")
+            see(hasContentDescription("Delete this food"))
+            awaitNo("Correct past days too")
+            type("450", "Energy")
+            tap("Save food")
+            awaitNo("Save food")
+            assertEquals(listOf(400.0), kcalLogged())
+
+            tap("Flapjack")
+            see(hasContentDescription("Delete this food"))
+            type("460", "Energy")
+            scrollTo("Correct past days too")
+            tap("Correct past days too")
+            phone.recreate()
+            see(hasText("Correct past days too") and isOn())
+            tap("Save food")
+            see("Corrected 1 food in your diary")
+            assertEquals(listOf(460.0), kcalLogged())
+            tap("Undo")
+            await("the old figures") { kcalLogged() == listOf(400.0) }
+        }
+    }
+
+    @Test
     fun `products scanned in a row are logged together, each once`() {
         skipSetup()
         launch().use {
@@ -557,6 +598,27 @@ class AppFlowTest : AppTest() {
             see(hasText("3,000 kcal on", substring = true))
             tap("Diary")
             see("3,000")
+        }
+    }
+
+    @Test
+    fun `the diary offers a better goal, and an undo takes it back`() {
+        skipSetup()
+        val before = runBlocking {
+            app.settings.update { it.copy(goalKcal = 2040, sex = Sex.Male, birthYear = LocalDate.now().year - 36, heightCm = 180.0, activity = HowActive.Light, pace = Pace.Lose) }
+            app.body.logWeight(LocalDate.now(), 80.0)
+            app.settings.current()
+        }
+        launch().use {
+            see("How active are you?")
+            tap("Mostly sitting: 1,550 kcal")
+            await("the new goal") { runBlocking { app.settings.current() }.run { goalKcal == 1550 && activity == HowActive.Sedentary } }
+            await("the card to go") { compose.onAllNodes(hasText("How active are you?")).fetchSemanticsNodes().isEmpty() }
+            tap("Undo")
+            await("the old goal") { runBlocking { app.settings.current() }.withGoalOf(before) == runBlocking { app.settings.current() } }
+            see("Keep 2,040 kcal")
+            tap("How it's worked out")
+            see("Choose the one that fits a normal week. Between two, take the lower one.")
         }
     }
 

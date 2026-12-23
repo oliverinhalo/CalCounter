@@ -36,7 +36,7 @@ class GoalsViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
 suspend fun AppContainer.saveGoals(chosen: ChosenGoals, alsoChange: (Settings) -> Settings = { it }) {
     val kg = chosen.newWeightKg
     if (kg != null) body.saveWeight(WeighInEntity(LocalDate.now().toEpochDay(), kg, System.currentTimeMillis()))
-    settings.update { alsoChange(chosen.change(it)) }
+    settings.update { it.withNewGoal(LocalDate.now()) { alsoChange(chosen.change(this)) } }
 }
 
 @Composable

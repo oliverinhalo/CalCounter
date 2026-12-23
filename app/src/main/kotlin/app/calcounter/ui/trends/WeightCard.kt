@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +50,7 @@ import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
 import app.calcounter.ui.label
@@ -240,13 +240,5 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
             }
             EnergyNeed.Unclear -> Note("Your food and your weight don't add up to a clear figure yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
         }
-    }
-}
-
-@Composable
-internal fun TextCard(title: String, content: @Composable ColumnScope.() -> Unit) = Card {
-    Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        content()
     }
 }

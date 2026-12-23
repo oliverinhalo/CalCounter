@@ -59,6 +59,7 @@ import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.Goals
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.WeekBalance
+import app.calcounter.domain.average
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.BodyLog
 import app.calcounter.ui.components.AppIcon
@@ -70,6 +71,7 @@ import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.MacroGoals
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
+import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.majorStep
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
@@ -82,7 +84,6 @@ import app.calcounter.ui.value
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -108,7 +109,7 @@ data class TrendsState(
     val average: Nutrients = if (finished.isEmpty()) Nutrients.Zero else finished.fold(Nutrients.Zero) { sum, day ->
         sum + Nutrients(day.kcal, day.protein, day.carbs, day.fat)
     } * (1.0 / finished.size)
-    val goals: Goals = if (settings.otherDays.isEmpty() || finished.isEmpty()) settings.goals else settings.goals.withEnergy(finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)).kcal }.average().roundToInt())
+    val goals: Goals = finished.map { settings.goalsOn(LocalDate.ofEpochDay(it.date)) }.average() ?: settings.goals
     val week: WeekBalance? = today.startOfWeek().let { monday ->
         fun goal(day: LocalDate) = settings.goalKcalOn(day, burned[day.toEpochDay()] ?: 0.0)
         val eaten = days.associate { it.date to it.kcal }
@@ -278,7 +279,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
             values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} ${unit.label}" } ?: "$day, nothing logged"
         }
         Text(
-            reading ?: "Dashed line: goal, ${goals.distinct().sorted().joinToString(" or ") { Amounts.wholeNumber(it.toDouble()) }} ${unit.label}",
+            reading ?: "Dashed line: goal, ${goals.distinct().sorted().map { Amounts.wholeNumber(it.toDouble()) }.let { if (it.size > 2) "${it.first()} to ${it.last()}" else it.joinToString(" or ") }} ${unit.label}",
             style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant,
         )
         Canvas(
