@@ -14,11 +14,11 @@ import app.calcounter.ui.components.Tag
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.energy
-import app.calcounter.ui.per100Text
+import app.calcounter.ui.energyText
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
 
-/** Without a [portion] it shows the values per 100 g and the states it can be weighed in, so it's clear that both raw and cooked are covered. */
+/** Without a [portion] it shows the energy and the states it can be weighed in, so it's clear that both raw and cooked are covered. */
 @Composable
 fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, portion: Portion? = null, onLog: ((Portion) -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null) {
     if (portion != null) {
@@ -31,7 +31,7 @@ fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, port
     val detail = if (food.key.startsWith(SavedMealRepository.PREFIX)) {
         "Saved meal, ${energy(food.defaultState.per100.forGrams(food.pieces.first().grams).kcal)} a serving"
     } else {
-        food.per100Text()
+        food.energyText()
     }
     val tags = if (food.hasCookingChoice && !LocalLook.current.isMinimal) {
         listOf(Tag(food.states.first { it.kind == StateKind.Uncooked }.label.orEmpty(), StateKind.Uncooked), Tag("Cooked", StateKind.Cooked))

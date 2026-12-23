@@ -18,6 +18,7 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Cooking
+import app.calcounter.domain.Measure
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -98,13 +99,14 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         private const val FORMAT = 1
 
         internal fun csv(rows: List<DiaryEntryEntity>, meals: Map<Long, String>): String = buildString {
-            appendLine("Date,Meal,Food,Brand,Weighed as,Grams,kcal,Protein g,Carbs g,Fat g,Fibre g,Sugars g,Saturates g,Salt g,Cooked")
+            appendLine("Date,Meal,Food,Brand,Weighed as,Grams,kcal,Protein g,Carbs g,Fat g,Fibre g,Sugars g,Saturates g,Salt g,Cooked,Counted as")
             rows.forEach { e ->
                 val n = e.nutrients
-                val numbers = listOf(e.grams, n.kcal, n.protein, n.carbs, n.fat, n.fibre, n.sugar, n.saturates, n.salt)
+                val numbers = listOf(e.knownGrams, n.kcal, n.protein, n.carbs, n.fat, n.fibre, n.sugar, n.saturates, n.salt)
                 val cells = listOf(LocalDate.ofEpochDay(e.date).toString(), meals[e.mealId].orEmpty(), e.name, e.brand.orEmpty(), e.stateLabel.orEmpty())
                     .map(::quoted) + numbers.map { value -> value?.let { (Math.round(it * 100) / 100.0).toString() }.orEmpty() }
-                appendLine((cells + quoted(e.cooking?.toPlan()?.cooking?.let(::describe).orEmpty())).joinToString(","))
+                val count = if (e.isQuick || e.measureId in setOf(Measure.GRAMS, Measure.MILLILITRES)) "" else "${Amounts.format(e.quantity)} × ${e.measureLabel}"
+                appendLine((cells + quoted(e.cooking?.toPlan()?.cooking?.let(::describe).orEmpty()) + quoted(count)).joinToString(","))
             }
         }
 

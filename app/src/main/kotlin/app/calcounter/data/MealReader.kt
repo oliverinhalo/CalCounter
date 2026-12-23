@@ -27,6 +27,7 @@ import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SaidMeasure
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.weighing
 import java.time.LocalDate
 import java.util.Locale
 
@@ -118,7 +119,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val measures = measures(food, state)
         if (said.amount.isEmpty) return ReadItem.Found(said, Portion.initial(food, state, said.name), emptyList())
         val counted = SaidMeasure.find(food, state, said.amount, said.name, measures)
-        return ReadItem.Found(said, (counted ?: Counted(measures.first(), 100.0)).of(food, state), emptyList(), isAmountGuessed = counted == null)
+        return ReadItem.Found(said, (counted ?: measures.weighing(100.0)).of(food, state), emptyList(), isAmountGuessed = counted == null)
     }
 
     suspend fun measures(food: Food, state: FoodState): List<Measure> = MeasureCatalog.forFood(food, state, foods.calibrations(food.key))
@@ -297,10 +298,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
 
         fun Food.asLoggedIn(entry: DiaryEntryEntity): Portion {
             val state = state(entry.stateLabel)
-            val measures = MeasureCatalog.forFood(this, state)
-            val measure = measures.find { it.id == entry.measureId }?.copy(grams = entry.grams / entry.quantity)
-            val cooking = entry.cooking?.toPlan()?.cooking ?: Cooking()
-            return if (measure != null) Portion(this, state, measure, entry.quantity, cooking) else Portion(this, state, measures.first(), entry.grams, cooking)
+            val measures = MeasureCatalog.forFood(this, state).map { if (it.id == entry.measureId && entry.grams > 0) it.copy(grams = entry.grams / entry.quantity) else it }
+            return Portion.again(this, state, measures, entry.measureId, entry.quantity, entry.grams).copy(cooking = entry.cooking?.toPlan()?.cooking ?: Cooking())
         }
     }
 }

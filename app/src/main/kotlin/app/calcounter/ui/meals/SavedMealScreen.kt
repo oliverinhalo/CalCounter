@@ -53,6 +53,7 @@ import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.pictureOf
+import app.calcounter.ui.countText
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.theme.Figures
@@ -157,8 +158,11 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
                         { SumField(cooked, { text -> cooked = text; actions.setCookedGrams(Amounts.sum(text)) }, "Cooked weight", it, "g") },
                     )
                     Text(
-                        if (meal.entity.cookedGrams == null) "The ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. If you also weigh the finished dish, less its pan (such as 1250−380), you can log portions straight from the pot."
-                        else "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in.",
+                        when {
+                            !meal.isWeightKnown -> "Not all of this has a weight. If you weigh the finished dish, less its pan (such as 1250−380), you can still log portions by weight."
+                            meal.entity.cookedGrams == null -> "The ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. If you also weigh the finished dish, less its pan (such as 1250−380), you can log portions straight from the pot."
+                            else -> "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in."
+                        },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row {
@@ -177,9 +181,13 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
 
 @Composable
 private fun Item(item: SavedMealItemEntity, onRemove: () -> Unit) {
-    val quick = QuickCalories.isQuick(item.foodKey)
+    val amount = when {
+        QuickCalories.isQuick(item.foodKey) -> "Calories only"
+        item.grams > 0 -> "${Amounts.grams(item.grams)} g"
+        else -> countText(item.quantity, item.measureLabel)
+    }
     FoodLine(
-        item.name, pictureOf(item.name), listOfNotNull(if (quick) "Calories only" else "${Amounts.grams(item.grams)} g", item.stateLabel?.lowercaseFirst()).joinToString(" "),
+        item.name, pictureOf(item.name), listOfNotNull(amount, item.stateLabel?.lowercaseFirst()).joinToString(" "),
         kcal = item.nutrients.kcal, onClick = {}, clickLabel = null,
     ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { IconAction(R.drawable.ic_close, "Remove ${item.name}", onRemove) } }
 }

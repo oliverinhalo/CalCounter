@@ -11,6 +11,7 @@ import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.Food
 import app.calcounter.domain.FoodGroup
 import app.calcounter.domain.KnownPieces
 import app.calcounter.domain.StateKind
@@ -170,8 +171,8 @@ class CatalogTest {
     @Test
     fun `every food has values that can be shown and added up`() = runBlocking {
         val codes = BundledSQLiteDriver().open("src/main/assets/foods.db", SQLITE_OPEN_READONLY).use { catalogue ->
-            catalogue.prepare("SELECT source, code FROM food WHERE is_primary = 1 AND (source = 0 OR id % 25 = 0)").use { rows ->
-                buildList { while (rows.step()) add((if (rows.getLong(0) == 0L) FoodCatalog.STAPLE else FoodCatalog.PRODUCT) + rows.getText(1)) }
+            catalogue.prepare("SELECT source, code FROM food WHERE is_primary = 1 AND (source != 1 OR id % 25 = 0)").use { rows ->
+                buildList { while (rows.step()) add(listOf(FoodCatalog.STAPLE, FoodCatalog.PRODUCT, Food.MENU)[rows.getLong(0).toInt()] + rows.getText(1)) }
             }
         }
         val wrong = codes.filter { key ->

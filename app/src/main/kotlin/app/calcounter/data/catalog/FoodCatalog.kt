@@ -36,7 +36,7 @@ class FoodCatalog(private val openFile: () -> File) {
     }
 
     private val corrector: SpellingCorrector by lazy {
-        val rightlySpelt = connection.query("SELECT name FROM food WHERE source = $SOURCE_STAPLE") { it.getText(0) } + knownBrands()
+        val rightlySpelt = connection.query("SELECT name FROM food WHERE source != $SOURCE_PRODUCT") { it.getText(0) } + knownBrands()
         SpellingCorrector(connection.query("SELECT text, uses FROM word") { it.getText(0) to it.getLong(1).toInt() }, trusted = rightlySpelt.flatMap(SearchText::words).toSet())
     }
 
@@ -73,6 +73,7 @@ class FoodCatalog(private val openFile: () -> File) {
         val source = when {
             key.startsWith(STAPLE) -> SOURCE_STAPLE
             key.startsWith(PRODUCT) -> SOURCE_PRODUCT
+            key.startsWith(Food.MENU) -> SOURCE_MENU
             else -> return@withContext null
         }
         select("source = $source AND is_primary = 1 AND code = ?", 1) { bindText(1, key.substringAfter(':')) }
@@ -134,16 +135,16 @@ class FoodCatalog(private val openFile: () -> File) {
         val stapleKey: String?, val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>?,
     ) {
         fun toFood(variants: List<Row>): Food {
-            val isProduct = source == SOURCE_PRODUCT
-            val key = (if (isProduct) PRODUCT else STAPLE) + code
+            val key = when (source) { SOURCE_STAPLE -> STAPLE; SOURCE_MENU -> Food.MENU; else -> PRODUCT } + code
             val food = Food(
                 key = key,
-                name = name, brand = brand, barcode = code.takeIf { isProduct }, category = category, isLiquid = isLiquid,
+                name = name, brand = brand, barcode = code.takeIf { source == SOURCE_PRODUCT }, category = category, isLiquid = isLiquid,
                 states = listOf(state) + variants.map { it.state },
                 pieces = pieces.orEmpty().split(';').mapNotNull { piece ->
                     piece.substringAfterLast('=').toDoubleOrNull()?.let { Piece(piece.substringBeforeLast('='), it) }
                 } + KnownPieces.of(key),
                 servingGrams = servingGrams, servingLabel = servingLabel, packGrams = packGrams,
+                isWeightKnown = source != SOURCE_MENU || servingGrams != null,
             )
             return CookingRules.withCookedState(if (kcalOfLightAndRichKinds == null) food else food.withEnergyOfRichKinds(kcalOfLightAndRichKinds))
         }
@@ -163,7 +164,7 @@ class FoodCatalog(private val openFile: () -> File) {
                 kcal = s.getDouble(10), protein = s.getDouble(11), carbs = s.getDouble(12), fat = s.getDouble(13),
                 sugar = s.doubleOrNull(14), saturates = s.doubleOrNull(15), fibre = s.doubleOrNull(16), salt = s.doubleOrNull(17),
             ),
-            provenance = if (s.getLong(1) == SOURCE_STAPLE) Provenance.Measured else Provenance.Label,
+            provenance = when (s.getLong(1)) { SOURCE_STAPLE -> Provenance.Measured; SOURCE_MENU -> Provenance.Menu; else -> Provenance.Label },
         ),
         category = s.getText(8),
         isLiquid = s.getLong(9) != 0L,
@@ -181,6 +182,7 @@ class FoodCatalog(private val openFile: () -> File) {
         const val PRODUCT = "off:"
         private const val SOURCE_STAPLE = 0L
         private const val SOURCE_PRODUCT = 1L
+        private const val SOURCE_MENU = 2L
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
             "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
             "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high"

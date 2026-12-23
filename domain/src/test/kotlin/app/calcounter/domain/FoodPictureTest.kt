@@ -17,6 +17,7 @@ class FoodPictureTest {
             "7up Zero Sugar" to FoodPicture.Cola, "Muesli, no added sugar" to FoodPicture.Cereal, "Stonebaked pizza double cheese and ham" to FoodPicture.Pizza, "Pizza sauce" to FoodPicture.Sauce,
             "Olive oil & garlic" to FoodPicture.Oil, "Garlic" to FoodPicture.Garlic, "Ground cumin" to FoodPicture.Seasoning, "Onion salt" to FoodPicture.Seasoning, "Chorizo Mac & Cheese" to FoodPicture.Pasta,
             "Courgette, Feta & Pea Salad" to FoodPicture.Salad, "Egg Mayo & Cress on Malted Bread" to FoodPicture.Sandwich, "Jam sandwich biscuits" to FoodPicture.Biscuit, "Paneer Butter Masala" to FoodPicture.Curry,
+            "McCrispy" to FoodPicture.Burger, "Chicken McNuggets" to FoodPicture.Breaded, "Meatball marinara (pork & beef) sub" to FoodPicture.Roll, "Oreo McFlurry" to FoodPicture.IceCream, "Steak bake" to FoodPicture.Pie, "Pasta bake" to FoodPicture.Pasta,
             "Ice cream sandwich" to FoodPicture.IceCream, "Thai sweet chilli" to FoodPicture.Chilli, "Fizzy sweets" to FoodPicture.Sweets, "Porridge golden syrup flavour" to FoodPicture.Oats, "Cheese & onion flavour" to FoodPicture.Onion,
         )
         assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())

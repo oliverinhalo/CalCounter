@@ -10,6 +10,8 @@ import app.calcounter.data.Portion
 import app.calcounter.data.db.CookingRecord
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.isQuick
+import app.calcounter.data.knownGrams
 import app.calcounter.domain.Addition
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
@@ -23,6 +25,7 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
+import app.calcounter.domain.Piece
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
@@ -70,7 +73,7 @@ data class PortionState(
 
     /** The number typed, when it reads like a weight from the scale but is about to be counted in breasts or bowls. */
     val probablyGrams: Double?
-        get() = quantity?.takeIf { !measure.isWeight && it >= 10 && (it >= 50 || it * measure.grams > 2_500) }
+        get() = quantity?.takeIf { !measure.isWeight && food.isWeightKnown && it >= 10 && (it >= 50 || it * measure.grams > 2_500) }
 
     /** The same food weighed the other way, such as 75 g dry for 150 g boiled. */
     val equivalent: Pair<FoodState, Double>?
@@ -86,11 +89,11 @@ data class PortionState(
     }
 }
 
-/** @property grams for when the food no longer has that measure. */
+/** @property grams for when the food no longer has that measure, or 0 if nobody knows them. */
 @Serializable
 data class StartingAmount(val state: String?, val measure: String, val quantity: Double, val grams: Double, val cooking: CookingRecord? = null) {
     companion object {
-        fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.grams, portion.cookingRecord())
+        fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.knownGrams ?: 0.0, portion.cookingRecord())
         fun of(entry: DiaryEntryEntity) = StartingAmount(entry.stateLabel, entry.measureId, entry.quantity, entry.grams)
     }
 }
@@ -121,7 +124,7 @@ class PortionViewModel(
             val entry = if (entryId != 0L) app.diary.entry(entryId) else null
             val previous = entry ?: app.foods.lastUse(key)
             // Photo estimates and deleted foods live on only in the diary.
-            val food = app.foods.get(key) ?: previous?.takeIf { it.grams > 0 }?.toFood()
+            val food = app.foods.get(key) ?: previous?.takeIf { !it.isQuick }?.toFood()
             if (food == null) {
                 state = PortionScreenState.Missing
                 return@launch
@@ -146,9 +149,9 @@ class PortionViewModel(
         }
         val state = food.state(amount.state)
         val measures = MeasureCatalog.forFood(food, state)
-        val remembered = measures.find { it.id == amount.measure }
-        return if (remembered != null) PortionState(food, state, measures, remembered, Amounts.format(amount.quantity), target)
-        else PortionState(food, state, measures, measures.first(), Amounts.grams(amount.grams), target)
+        val portion = Portion.again(food, state, measures, amount.measure, amount.quantity, amount.grams)
+        val isSameMeasure = portion.measure.id == amount.measure
+        return PortionState(food, state, measures, portion.measure, if (isSameMeasure) Amounts.format(portion.quantity) else Amounts.grams(portion.quantity), target)
     }
 
     private fun edit(change: (PortionState) -> PortionState) {
@@ -255,11 +258,16 @@ class PortionViewModel(
     }
 
     /** For entries whose food has since been deleted. */
-    private fun DiaryEntryEntity.toFood() = Food(
-        key = foodKey, name = name, brand = brand, isLiquid = isLiquid,
-        states = listOf(FoodState(stateLabel, stateKind, foodNutrients.toDomain() * (100 / grams), provenance = provenance)),
-        servingGrams = (grams / quantity).takeIf { measureId == "serving" },
-    )
+    private fun DiaryEntryEntity.toFood(): Food {
+        val one = knownGrams?.div(quantity) ?: 100.0
+        return Food(
+            key = foodKey, name = name, brand = brand, isLiquid = isLiquid,
+            states = listOf(FoodState(stateLabel, stateKind, foodNutrients.toDomain() * (100 / (one * quantity)), provenance = provenance)),
+            pieces = listOf(Piece(measureLabel, one)).filter { measureId.startsWith(Measure.PIECE) },
+            servingGrams = one.takeIf { measureId == Measure.SERVING },
+            isWeightKnown = knownGrams != null,
+        )
+    }
 
     private companion object {
         const val SAUCES_FOUND = 20

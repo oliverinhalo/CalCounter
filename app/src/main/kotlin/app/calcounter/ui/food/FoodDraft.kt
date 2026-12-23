@@ -88,9 +88,10 @@ data class FoodDraft(
 
         /** Shipped lab data and photo estimates stay as they are; changing one makes a separate food of the user's own. */
         fun of(food: Food): FoodDraft {
-            val n = food.defaultState.per100
+            val n = if (food.isWeightKnown) food.defaultState.per100 else food.defaultState.per100.forGrams(food.pieces.first().grams)
             return FoodDraft(
                 key = food.key.takeIf { it.startsWith("own:") || it.startsWith(FoodCatalog.PRODUCT) }, name = food.name, brand = food.brand.orEmpty(), barcode = food.barcode.orEmpty(), isLiquid = food.isLiquid,
+                basis = if (food.isWeightKnown) Basis.Per100 else Basis.PerServing,
                 kcal = show(n.kcal), fat = show(n.fat), saturates = show(n.saturates), carbs = show(n.carbs), sugar = show(n.sugar),
                 fibre = show(n.fibre), protein = show(n.protein), salt = show(n.salt),
                 servingGrams = show(food.servingGrams), packGrams = show(food.packGrams), fromLabel = food.defaultState.provenance == Provenance.Label,

@@ -2,7 +2,6 @@ package app.calcounter
 
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Looper
 import app.calcounter.data.ReadItem
 import app.calcounter.data.photo.EstimateException
 import app.calcounter.data.photo.PhotoEstimator
@@ -24,7 +23,6 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import org.robolectric.Shadows.shadowOf
 
 /** From a photo to foods with a brand and a size. What the camera and the model see is made up here. */
 class PhotoFoodsTest : AppTest() {
@@ -34,15 +32,6 @@ class PhotoFoodsTest : AppTest() {
     private val threePacks = pack(0, "Walkers", "Cheese & Onion", "25g e") + pack(600, "Cadbury", "Dairy Milk", "45g") + pack(1200, "GREGGS")
 
     private fun pack(x: Int, vararg lines: String) = lines.mapIndexed { index, text -> TextBox(text, x.toFloat(), index * 100f, x + 100f, index * 100f + 50 - 10 * index) }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val end = System.nanoTime() + 8_000_000_000
-        while (!condition()) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-            check(System.nanoTime() < end) { "Never came: $what" }
-        }
-    }
 
     private fun finder(seen: suspend () -> List<SeenFood>) = PhotoFoods(app.mealReader, app.foods) {
         PhotoEstimator { _, question, _ ->
@@ -64,7 +53,7 @@ class PhotoFoodsTest : AppTest() {
         val steps = look("crisps, chocolate, sausage roll", threePacks, SeenFood(number = 3, onPack = "Greggs", grams = 100.0))
         assertEquals(listOf("Potato crisps, Small bag (25 g)", "Milk chocolate, Small bar (45 g)", "Sausage roll, Medium roll (60 g)"), steps.first().short())
         assertEquals(
-            listOf("Walkers, Walkers Cheese & Onion Crisps, Serving (25 g), pack", "Cadbury, Dairy milk chocolate bar, 45 g, pack", "Greggs, Greggs Sausage Rolls 4pk, Serving (103 g), guessed"),
+            listOf("Walkers, Walkers Cheese & Onion Crisps, Serving (25 g), pack", "Cadbury, Dairy milk chocolate bar, 45 g, pack", "Greggs, Sausage roll, Portion (103 g), guessed"),
             steps.last().short(),
         )
         assertEquals(listOf("crisps", "chocolate", "sausage roll"), questions.single().named)
@@ -84,7 +73,7 @@ class PhotoFoodsTest : AppTest() {
 
     @Test
     fun `a brand nearby that doesn't make the named food changes nothing`() {
-        assertEquals(listOf("Potato crisps, Small bag (25 g)"), look("crisps", pack(0, "Greggs", "100g")).last().short())
+        assertEquals(listOf("Potato crisps, Small bag (25 g)"), look("crisps", pack(0, "Kingsmill", "100g")).last().short())
     }
 
     @Test

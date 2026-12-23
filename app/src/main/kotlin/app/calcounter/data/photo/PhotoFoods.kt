@@ -114,7 +114,8 @@ class PhotoFoods(private val meals: MealReader, private val foods: FoodRepositor
 
     private suspend fun productsOf(brand: String, name: String, onPack: String?): List<Food> {
         val withoutBrand = (SearchText.words(name) - SearchText.words(brand).toSet()).joinToString(" ")
-        return listOfNotNull(onPack, "$brand $withoutBrand", brand).flatMap { meals.search(it).foods }.distinctBy { it.key }.filter { !it.key.startsWith(SavedMealRepository.PREFIX) }
+        val moreThanBrand = onPack?.takeIf { SearchText.words(it).size > SearchText.words(brand).size }
+        return listOfNotNull(moreThanBrand, "$brand $withoutBrand", brand).flatMap { meals.search(it).foods }.distinctBy { it.key }.filter { !it.key.startsWith(SavedMealRepository.PREFIX) }
     }
 
     private suspend fun withProduct(item: ReadItem, match: Match, seen: SeenFood?, printedGrams: Double?): ReadItem {
@@ -126,7 +127,7 @@ class PhotoFoods(private val meals: MealReader, private val foods: FoodRepositor
         printedGrams?.let { PhotoSize.ofPack(product, measures, it) }?.let { return meals.withAmount(found, it).copy(isSizeFromPack = true) }
         if (seen?.grams != null) return withSeenSize(found, seen)
         val usualGrams = (item as? ReadItem.Found)?.portion?.grams
-        val isAmountKnown = found.portion.grams != GRAMS_WHEN_NOTHING_IS_KNOWN || usualGrams == null
+        val isAmountKnown = !product.isWeightKnown || found.portion.grams != GRAMS_WHEN_NOTHING_IS_KNOWN || usualGrams == null
         return if (isAmountKnown) found else meals.withAmount(found, PhotoSize.nearest(measures, usualGrams, usualGrams..usualGrams)).copy(isAmountGuessed = true)
     }
 
@@ -134,6 +135,7 @@ class PhotoFoods(private val meals: MealReader, private val foods: FoodRepositor
         val grams = seen.grams
         if (item !is ReadItem.Found || !item.said.amount.isEmpty || grams == null) return item
         val food = item.portion.food
+        if (!food.isWeightKnown) return item
         val shown = food.stateLike(seen)
         if (!isBelievable(kcal = shown.per100.kcal * grams / 100, usualKcal = item.portion.nutrients.kcal)) return item
         val isStateSaid = item.said.cooking != null || Condition.split(SearchText.queryWords(item.said.name)) != null

@@ -4,6 +4,7 @@
 Sources
   * CoFID 2021 (McCance & Widdowson), Crown copyright, Open Government Licence v3.0
   * Open Food Facts product export, Open Database Licence (ODbL) 1.0
+  * menus of UK restaurant chains, see read_menus.py, CC BY 4.0
 
 Usage: build_food_db.py --cofid cofid.xlsx --off en.openfoodfacts.org.products.csv.gz --out foods.db
 Requires: pip install openpyxl
@@ -20,6 +21,7 @@ from pathlib import Path
 
 import openpyxl
 
+from add_menus import add_menus
 from group_foods import group_foods
 
 SCHEMA_VERSION = 1
@@ -32,7 +34,7 @@ CREATE TABLE food(
   group_id INTEGER NOT NULL,        -- variants of one food (raw, boiled...) share the id of the primary row
   is_primary INTEGER NOT NULL,
   source INTEGER NOT NULL,
-  code TEXT NOT NULL,               -- barcode, or a stable slug for CoFID foods
+  code TEXT NOT NULL,               -- barcode, or a stable slug for CoFID foods and food from menus
   name TEXT NOT NULL,
   brand TEXT,
   state_kind INTEGER NOT NULL,      -- 0 as eaten, 1 uncooked, 2 cooked
@@ -42,7 +44,8 @@ CREATE TABLE food(
   is_liquid INTEGER NOT NULL,
   kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
   sugar REAL, saturates REAL, fibre REAL, salt REAL,
-  serving_g REAL, serving_label TEXT, pack_g REAL,
+  serving_g REAL,                   -- missing for food from a menu that doesn't say what it weighs
+  serving_label TEXT, pack_g REAL,
   pieces TEXT,                      -- "Medium egg=50;Large egg=57"
   rank REAL NOT NULL                -- 0..1 prior for search ranking
 );
@@ -474,6 +477,7 @@ def build(cofid_path, off_path, staples_path, out_path):
     db.executemany("INSERT OR IGNORE INTO word VALUES(?, 4)", [(w,) for w in sorted(curated)])
     db.executemany("INSERT INTO meta VALUES(?,?)", [("schema", str(SCHEMA_VERSION)), ("foods", str(next_id - 1))])
     db.commit()
+    add_menus(db)
     group_foods(db)
     db.execute("VACUUM")
     db.close()

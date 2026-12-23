@@ -35,30 +35,29 @@ object SaidMeasure {
      * @return null when nothing was said that fits a measure, so that the usual portion is the best answer.
      */
     fun find(food: Food, state: FoodState, said: SaidAmount, name: String, weightsFirst: List<Measure>, usualId: String? = null): Counted? {
-        val weight = weightsFirst.first()
         val serving = weightsFirst.find { it.id == Measure.SERVING }
         val pieces = weightsFirst.filter { it.isPiece }
         val number = said.number ?: 1.0
         val unit = said.unit
-        if (unit == null && said.grams != null) return Counted(weight, said.grams)
+        if (unit == null && said.grams != null) return weightsFirst.weighing(said.grams)
         if (said.isEmpty) return null
 
         val nameWords = SearchText.words(name).map(FoodRanker::singular).toSet()
         fun List<Measure>.best() = maxByOrNull { score(it, said.size, nameWords, usualId, serving) }
         val piece = pieces.filter { unit == null || it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
         if (piece != null && unit != null) return Counted(piece, number)
-        if (said.grams != null) return Counted(weight, said.grams)
+        if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {
             utensil(unit, said.size, food, state, weightsFirst)?.let { return Counted(it, number) }
             val pack = weightsFirst.find { it.id == Measure.PACK }
             return when {
-                unit in containers -> (pack ?: serving)?.let { Counted(it, number) } ?: roughly(unit, food)?.let { Counted(weight, number * it) }
+                unit in containers -> (pack ?: serving)?.let { Counted(it, number) } ?: roughly(unit, food)?.let { weightsFirst.weighing(number * it) }
                 unit in servings -> serving?.let { Counted(it, number * helpingsIn(said)) }
                 else -> {
-                    val asEaten = MeasureCatalog.naturalPiece(weightsFirst)
+                    val asEaten = MeasureCatalog.naturalPiece(food, weightsFirst)
                     val roughly = roughly(unit, food)
                     if (asEaten != null && (roughly == null || asEaten.grams in roughly / 3..roughly * 3 && asEaten.grams != MANUFACTURERS_DEFAULT)) Counted(asEaten, number)
-                    else roughly?.let { Counted(weight, number * it) }
+                    else roughly?.let { weightsFirst.weighing(number * it) }
                 }
             }
         }
@@ -67,14 +66,14 @@ object SaidMeasure {
             ?.let { best -> if (best == serving && !best.isPiece && !isBelievable(best.grams, number, state)) piece ?: best else best }
         val looksLikeGrams = number >= 10 && (number >= 50 || itself == null || number * itself.grams > 2_500)
         return when {
-            looksLikeGrams -> Counted(weight, number)
+            looksLikeGrams -> weightsFirst.weighing(number)
             itself != null -> Counted(itself, number)
             else -> null
         }
     }
 
     /** For packs that say nothing about it. */
-    private fun roughly(unit: String, food: Food): Double? = when (unit) {
+    private fun roughly(unit: String, food: Food): Double? = if (food.comesInOwnSizes) null else when (unit) {
         "slice" -> if ("pizza" in food.wordsOnThePack) 80.0 else 40.0
         "rasher" -> 25.0
         "square" -> 9.0
@@ -134,7 +133,7 @@ object SaidMeasure {
         val perSlice = measures.firstOrNull { it.isPiece && "per slice" in it.label.lowercase() }
         if (slices != null && perSlice != null) return Counted(perSlice, slices)
         val isCereal = before.category == "AI"
-        if (isCereal && food.isLiquid && "milk" in SearchText.words(food.name) && FoodForm.of(food, state) == FoodForm.Liquid) return Counted(measures.first(), CEREAL_MILK)
+        if (isCereal && food.isLiquid && "milk" in SearchText.words(food.name) && FoodForm.of(food, state) == FoodForm.Liquid) return measures.weighing(CEREAL_MILK)
         return null
     }
 

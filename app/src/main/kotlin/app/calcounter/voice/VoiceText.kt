@@ -15,6 +15,7 @@ import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.offerTitle
 import app.calcounter.ui.shortName
 import app.calcounter.ui.text
+import app.calcounter.ui.weightText
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -103,7 +104,8 @@ fun ReadMeal.energyAndProtein(settings: Settings): String = "${settings.energyUn
 
 private fun ReadMeal.spoken(settings: Settings): String {
     val only = (known.singleOrNull() as? ReadItem.Found)?.portion
-    val what = if (only != null) "${only.food.name.shortName()}, ${Amounts.grams(only.grams)} ${if (only.food.isLiquid) "ml" else "g"}" else names(known.map { it.name })
+    val howMuch = only?.run { knownGrams?.let { weightText(it, food.isLiquid) } ?: amountText() }
+    val what = if (only != null) "${only.food.name.shortName()}, $howMuch" else names(known.map { it.name })
     return "${what.replaceFirstChar { it.uppercase() }}: ${energyAndProtein(settings)}.".forSpeech()
 }
 
@@ -136,7 +138,7 @@ fun DaySoFar.spoken(settings: Settings): String = "${title(settings)}. ${result(
 
 private val spokenUnits = listOf(
     Regex("(?<=\\d )kcal\\b") to "calories", Regex("(?<=\\d )kJ\\b") to "kilojoules", Regex("(?<=\\d )ml\\b") to "millilitres", Regex("(?<=\\d )kg\\b") to "kilos", Regex("(?<=\\d )g\\b") to "grams of",
-    Regex("(?<=\\d )st\\b") to "stone", Regex("(?<=\\d )lb\\b") to "pounds", Regex("grams of(?=[:.,)])") to "grams", Regex("\\b1 (gram|kilo|pound|calorie)s\\b") to "1 $1",
+    Regex("(?<=\\d )st\\b") to "stone", Regex("(?<=\\d )lb\\b") to "pounds", Regex("grams of(?=[:.,)])") to "grams", Regex("\\b1 (gram|kilo|pound|calorie)s\\b") to "1 $1", Regex(" × ") to " ",
 )
 
 /** Not every voice knows how to say units. */
