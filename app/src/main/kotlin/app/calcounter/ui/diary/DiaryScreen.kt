@@ -118,6 +118,7 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.extra
+import app.calcounter.ui.components.isTextLarge
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.pressScale
 import app.calcounter.ui.components.softShadow
@@ -481,8 +482,8 @@ private fun MealRow(offer: MealOffer, title: String, detail: String, detailInSen
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         PlateStack(offer.entries.map { it.name })
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = if (isTextLarge()) 4 else 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isTextLarge()) 3 else 2, overflow = TextOverflow.Ellipsis)
         }
         Text(LocalEnergyUnit.current.number(offer.kcal), Modifier.padding(start = 10.dp), style = Figures.Small, color = muted)
         add()

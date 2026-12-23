@@ -2,7 +2,7 @@ package app.calcounter.ui.diary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +30,7 @@ fun GoalCard(offer: GoalOffer, settings: Settings, onAnswer: (GoalOffer.Option?)
             val goal = energy(option.goals.kcal.toDouble())
             SecondaryButton(if (offer.options.size > 1) "${option.activity.label(!settings.exerciseCounts)}: $goal" else "Change to $goal", { onAnswer(option) }, Modifier.fillMaxWidth())
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             if (offer.options.none { it.goals.kcal == settings.goalKcal }) TextAction("Keep ${energy(settings.goalKcal.toDouble())}", { onAnswer(null) }, Modifier.offset(x = -TextInset))
             TextAction("How it's worked out", onDetails, Modifier.offset(x = TextInset), colour = MaterialTheme.colorScheme.onSurfaceVariant)
         }

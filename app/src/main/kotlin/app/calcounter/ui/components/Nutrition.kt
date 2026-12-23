@@ -58,7 +58,10 @@ private fun MacroGoal(label: String, grams: Double, goal: Int, colour: Color, tr
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = muted)
-        Row(verticalAlignment = Alignment.Bottom) {
+        if (isTextLarge()) {
+            Text(Amounts.wholeNumber(grams), style = Figures.Small)
+            Text("of $goal g", style = MaterialTheme.typography.bodySmall, color = muted)
+        } else Row(verticalAlignment = Alignment.Bottom) {
             Text(Amounts.wholeNumber(grams), Modifier.alignByBaseline(), style = Figures.Small)
             Text(" / $goal g", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
         }
@@ -86,7 +89,7 @@ private fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
 @Composable
 fun MacroLine(n: Nutrients, modifier: Modifier = Modifier) {
     val macros = LocalMacroColours.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp)) {
         MacroValue("Protein", n.protein, macros.protein)
         MacroValue("Carbs", n.carbs, macros.carbs)
         MacroValue("Fat", n.fat, macros.fat)

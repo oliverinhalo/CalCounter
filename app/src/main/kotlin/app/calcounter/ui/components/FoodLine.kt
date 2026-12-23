@@ -4,6 +4,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,13 +60,14 @@ fun pictureOf(name: String): FoodPicture = remember(name) { FoodPicture.of(name)
 data class Tag(val label: String, val kind: StateKind)
 
 /**
- * The minimal view puts it all on one line, but never leaves out which state a weight means.
+ * The minimal view puts it all on one line if it can, but never leaves out which state a weight means.
  *
+ * @param source where the amount comes from, unless it was given.
  * @param chosen null unless several foods are being selected.
  */
 @Composable
 fun FoodLine(
-    name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, showUnit: Boolean = true, note: String? = null,
+    name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, showUnit: Boolean = true, source: String? = null, note: String? = null,
     onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -83,20 +85,20 @@ fun FoodLine(
     ) {
         if (minimal) {
             if (chosen != null) CheckMark(chosen, Modifier.padding(end = 12.dp))
-            val detail = (listOf(amount) + tags.map { it.label.lowercase() }).filter { it.isNotEmpty() }.joinToString(" ")
-            NameAndDetail(name, detail, Modifier.weight(1f))
+            val weighed = (listOf(amount) + tags.map { it.label.lowercase() }).filter { it.isNotEmpty() }.joinToString(" ")
+            NameAndDetail(name, listOfNotNull(weighed, source).joinToString(", "), Modifier.weight(1f).padding(vertical = 4.dp))
         } else {
             Box {
                 FoodPlate(picture)
                 if (chosen != null) CheckMark(chosen, Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp))
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp), Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (amount.isNotEmpty()) Text(amount, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(start = 12.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = if (isTextLarge()) 6 else 3, overflow = TextOverflow.Ellipsis)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    if (amount.isNotEmpty()) Text(listOfNotNull(amount, source).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isTextLarge()) 3 else 2, overflow = TextOverflow.Ellipsis)
                     tags.forEach { StateTag(it.label, it.kind) }
                 }
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isTextLarge()) 4 else 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (kcal != null) Energy(kcal, showUnit && !minimal)
@@ -104,24 +106,24 @@ fun FoodLine(
     }
 }
 
-/** A long name is cut short before the weight is, but never to less than half of the line. */
+/** On one line if both fit there whole, and under each other otherwise. */
 @Composable
 internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
     {
-        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
     },
     modifier,
-) { (first, second), constraints ->
+) { texts, constraints ->
     val gap = 8.dp.roundToPx()
-    val room = (constraints.maxWidth - gap).coerceAtLeast(0)
-    val right = second.measure(Constraints(maxWidth = maxOf(room / 2, room - first.maxIntrinsicWidth(Constraints.Infinity))))
-    val left = first.measure(Constraints(maxWidth = room - right.width))
-    val baseline = maxOf(left[FirstBaseline], right[FirstBaseline])
-    val tops = listOf(left, right).map { it to baseline - it[FirstBaseline] }
-    layout(constraints.maxWidth, tops.maxOf { (text, top) -> top + text.height }) {
-        left.placeRelative(0, tops[0].second)
-        right.placeRelative(left.width + gap, tops[1].second)
+    val (first, second) = texts.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+    val isUnder = second.width > 0 && first.width + gap + second.width > constraints.maxWidth
+    val baseline = maxOf(first[FirstBaseline], second[FirstBaseline])
+    val top = if (isUnder) 0 else baseline - first[FirstBaseline]
+    val secondTop = if (isUnder) first.height else baseline - second[FirstBaseline]
+    layout(constraints.maxWidth, maxOf(top + first.height, secondTop + second.height)) {
+        first.placeRelative(0, top)
+        second.placeRelative(if (isUnder) 0 else first.width + gap, secondTop)
     }
 }
 

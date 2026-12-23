@@ -8,7 +8,9 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import app.calcounter.data.QuickCalories
+import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.db.WeighInEntity
+import app.calcounter.data.db.toColumns
 import app.calcounter.domain.Activity
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Sex
@@ -82,7 +84,9 @@ class EverydayActionsTest : AppTest() {
         runBlocking {
             val breakfast = app.diary.meals().first()
             app.diary.add(QuickCalories.entry("Smoothie", Nutrients(200.0, 0.0, 0.0, 0.0), today, breakfast.id))
-            app.savedMeals.saveFromDiary("Mornings", diary())
+            val id = app.savedMeals.saveFromDiary("Mornings", diary())
+            val ofDeletedFood = SavedMealItemEntity(0, id, 0, "own:deleted", "Flapjack", null, null, 120.0, 2.0, "Slice", Nutrients(480.0, 6.0, 60.0, 24.0).toColumns())
+            app.savedMeals.addItems(id, listOf(ofDeletedFood), before = 0)
         }
         val items = { runBlocking { app.savedMeals.observe().first() }.single().items }
         launch().use {
@@ -93,13 +97,19 @@ class EverydayActionsTest : AppTest() {
             tap("Grams")
             compose.onNode(hasSetTextAction()).performTextReplacement("40")
             tap(hasText("Save,", substring = true))
-            await("the amount") { items().map { it.name to it.grams }[1] == "Almonds" to 40.0 }
-            assertEquals(listOf("Porridge oats", "Almonds", "Smoothie"), items().map { it.name })
+            await("the amount") { items().map { it.name to it.grams }[2] == "Almonds" to 40.0 }
+            assertEquals(listOf("Flapjack", "Porridge oats", "Almonds", "Smoothie"), items().map { it.name })
 
             tap(hasText("Smoothie"))
             type("250", "Energy")
             tap("Save calories")
             await("the calories") { items().last().nutrients.kcal == 250.0 }
+
+            tap(hasText("Flapjack"))
+            see(hasText("Save, 480 kcal"))
+            compose.onNode(hasSetTextAction()).performTextReplacement("1")
+            tap("Save, 240 kcal")
+            await("one slice") { items().first().run { grams == 60.0 && nutrients.kcal == 240.0 && measureLabel == "Slice" } }
         }
     }
 

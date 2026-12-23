@@ -28,6 +28,7 @@ import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Piece
+import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
@@ -132,8 +133,8 @@ class PortionViewModel(
             val entry = if (target.isDiary && entryId != 0L) app.diary.entry(entryId) else null
             val ingredient = if (target.isDiary) null else app.savedMeals.get(target.savedMealId)?.items?.find { it.id == entryId }
             val previous = entry ?: app.foods.lastUse(key)
-            // Photo estimates and deleted foods live on only in the diary.
-            val food = app.foods.get(key) ?: previous?.takeIf { !it.isQuick }?.toFood()
+            // Photo estimates and deleted foods live on only where they were used.
+            val food = app.foods.get(key) ?: previous?.takeIf { !it.isQuick }?.toFood() ?: ingredient?.toFood()
             if (food == null) {
                 state = PortionScreenState.Missing
                 return@launch
@@ -281,6 +282,14 @@ class PortionViewModel(
             servingGrams = one.takeIf { measureId == Measure.SERVING },
             isWeightKnown = knownGrams != null,
         )
+    }
+
+    private fun SavedMealItemEntity.toFood(): Food {
+        val one = if (grams > 0) grams / quantity else 100.0
+        val per100 = nutrients.toDomain() * (100 / (one * quantity))
+        val food = Food(foodKey, name, brand, states = listOf(FoodState(stateLabel, StateKind.AsEaten, per100, provenance = Provenance.Personal)), isWeightKnown = grams > 0)
+        val isWeighed = MeasureCatalog.forFood(food, food.defaultState).any { it.label == measureLabel }
+        return if (isWeighed) food else food.copy(pieces = listOf(Piece(measureLabel, one)))
     }
 
     private companion object {

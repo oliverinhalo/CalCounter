@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +21,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -34,8 +40,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import androidx.core.view.children
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
@@ -188,6 +196,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.sin
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -231,20 +240,39 @@ class ScreenshotTest {
     }
 
     /** Each screen in both views and both themes, with its list scrolled as far as [scrollTo]. */
-    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, content: @Composable () -> Unit) {
+    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, previews: List<String> = emptyList(), content: @Composable () -> Unit) {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
-        compose.setContent { CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
+        var textSize by mutableFloatStateOf(1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, textSize)) {
+                CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } }
+            }
+        }
         if (typing) compose.onNode(hasSetTextAction()).requestFocus()
-        for (style in ViewStyle.entries) for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
-            view = style
-            theme = mode
+        fun picture(suffix: String) {
             if (scrollTo != null) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(scrollTo))
-            val suffix = listOfNotNull("minimal".takeIf { style == ViewStyle.Minimal }, mode.name.lowercase()).joinToString("-")
             compose.waitForIdle()
             // The handles of the text cursor are roots of their own.
             (if (typing) compose.onAllNodes(isRoot()).onFirst() else compose.onRoot()).captureRoboImage("build/screens/$name-$suffix.png")
+            assertEquals(emptyList(), textsCutShort() - previews.toSet(), "$name-$suffix")
         }
+        for (style in ViewStyle.entries) {
+            val minimal = if (style == ViewStyle.Minimal) "minimal-" else ""
+            view = style
+            for (mode in listOf(ThemeMode.Dark, ThemeMode.Light)) {
+                theme = mode
+                picture(minimal + mode.name.lowercase())
+            }
+            textSize = 1.5f
+            picture(minimal + "large")
+            textSize = 1f
+        }
+    }
+
+    private fun textsCutShort(): List<String> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { node ->
+        val text = buildList { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(this) }.firstOrNull()
+        text?.layoutInput?.text?.text.takeIf { text != null && (text.multiParagraph.didExceedMaxLines || (0 until text.lineCount).any(text::isLineEllipsized)) }
     }
 
     private val week by lazy { (0L..6L).associate { today.minusDays(it) to WeekDay(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
@@ -586,18 +614,27 @@ class ScreenshotTest {
     fun widget() {
         val context = RuntimeEnvironment.getApplication()
         val usual = MealOffer(1, isUsual = true, today.minusDays(1), entries.filter { it.mealId == 1L })
-        val day = TodayWidget.Day(entries.map { it.nutrients.toDomain() }.total(), 0.0, slots[0], usual)
-        for (view in ViewStyle.entries) for ((name, least) in listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall, "narrow" to TodayWidget.Tall)) {
-            val size = if (name == "narrow") least.copy(width = 230.dp) else least.copy(width = 340.dp)
-            val last = LoggedMeal(slots[0], usual, today, listOf(1)).takeIf { name == "tall" }
+        val day = TodayWidget.Day(entries.take(2).map { it.nutrients.toDomain() }.total(), 0.0, slots[0], usual)
+        val sizes = listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall)
+            .flatMap { (name, least) -> listOf(name to least.copy(width = 290.dp), "$name-narrow" to least.copy(width = 230.dp), "$name-narrowest" to least) }
+        for (view in ViewStyle.entries) for (textSize in listOf(1f, 1.5f, 2f)) for ((name, size) in sizes) {
+            RuntimeEnvironment.setFontScale(textSize)
+            val last = LoggedMeal(slots[0], usual, today, listOf(1)).takeIf { name.startsWith("tall") }
             val views = runBlocking { GlanceRemoteViews().compose(context, size) { GlanceTheme { TodayWidget().Content(day, today, Settings(view = view), last) } } }.remoteViews
             val scale = context.resources.displayMetrics.density
             val (width, height) = (size.width.value * scale).toInt() to (size.height.value * scale).toInt()
             val drawn = views.apply(context, FrameLayout(context))
             drawn.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             drawn.layout(0, 0, width, height)
-            createBitmap(width, height).also { drawn.draw(Canvas(it)) }.captureRoboImage("build/screens/widget-$name-${view.name.lowercase()}.png")
+            createBitmap(width, height).also { drawn.draw(Canvas(it)) }.captureRoboImage("build/screens/widget-$name-${view.name.lowercase()}-$textSize.png")
+            assertEquals(emptyList(), drawn.textsCutShort(), "$name, text size $textSize")
         }
+    }
+
+    private fun View.textsCutShort(): List<String> = when (this) {
+        is ViewGroup -> children.flatMap { it.textsCutShort() }.toList()
+        is TextView -> listOf(text.toString()).filter { layout.lineCount > maxLines || layout.getEllipsisCount(layout.lineCount - 1) > 0 || layout.height > height }
+        else -> emptyList()
     }
 
     @Test
@@ -701,7 +738,7 @@ class ScreenshotTest {
     fun afterAProblem() = shoot("after-a-problem") { AfterAProblem(problem, AppUpdate("1.10.1", "", "", "", 41_600_000, null), {}, {}) }
 
     @Test
-    fun problemReports() = shoot("problems") { ProblemsContent(listOf(problem, problem.copy(at = 2))) {} }
+    fun problemReports() = listOf(problem, problem.copy(at = 2)).let { problems -> shoot("problems", previews = problems.map { it.report }) { ProblemsContent(problems) {} } }
 
     @Test
     fun noProblems() = shoot("problems-none") { ProblemsContent(emptyList()) {} }

@@ -149,7 +149,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     when (item) {
         is ReadItem.Found -> {
             val portion = item.portion
-            FoodLine(portion.food.title(), pictureOf(portion.food), item.amountWithSource(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
+            FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, source = item.amountSource(), onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
         }
         is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), "Calories only", kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
@@ -165,10 +165,11 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     }
 }
 
-private fun ReadItem.Found.amountWithSource(): String {
-    val amount = portion.amountText()
-    if (portion.food.kcalOfMostOthers != null) return "$amount, check your pack"
-    return if (isAmountGuessed) "$amount, guessed" else if (isSizeFromPack) "$amount, from the pack" else amount
+private fun ReadItem.Found.amountSource(): String? = when {
+    portion.food.kcalOfMostOthers != null -> "check your pack"
+    isAmountGuessed -> "guessed"
+    isSizeFromPack -> "from the pack"
+    else -> null
 }
 
 @Composable

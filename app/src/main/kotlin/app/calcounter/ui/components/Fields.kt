@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -102,7 +101,7 @@ fun AppField(
             Modifier.fillMaxWidth().clip(shape).background(colours.surfaceContainerHigh).border(2.dp, edge, shape).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         ) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) colours.error else if (focused) colours.primary else colours.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) colours.error else if (focused) colours.primary else colours.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.weight(1f).alignByBaseline()) { inner() }
                 if (suffix != null) Text(suffix, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
@@ -130,7 +129,7 @@ fun AppField(
 
 @Composable
 fun SideBySide(vararg fields: @Composable (Modifier) -> Unit) {
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (isTextLarge()) {
         fields.forEach { it(Modifier.fillMaxWidth()) }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { fields.forEach { it(Modifier.weight(1f)) } }

@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -39,8 +40,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -253,13 +257,23 @@ private fun DayRow(day: DayTotal, state: TrendsState, onDay: (LocalDate) -> Unit
     }
 }
 
-/** The days that get a label under a chart, counted back from today so that today always has one. */
-internal inline fun dayLabels(span: Span, label: (index: Int, text: (LocalDate) -> String) -> Unit) {
-    val every = when (span) { Span.Week -> 1; Span.Month -> 7; Span.Quarter -> 30 }
-    for (index in span.days - 1 downTo 0 step every) {
-        label(index) { date -> if (span == Span.Week) date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) else "${date.dayOfMonth}/${date.monthValue}" }
+/** Counted back from today, so that today always has a label. One that would touch the next is left out. */
+internal fun DrawScope.dayLabels(state: TrendsState, measurer: TextMeasurer, style: TextStyle, top: Float, centre: (index: Int) -> Float) {
+    val every = when (state.span) { Span.Week -> 1; Span.Month -> 7; Span.Quarter -> 30 }
+    var next = Float.POSITIVE_INFINITY
+    for (index in state.span.days - 1 downTo 0 step every) {
+        val date = LocalDate.ofEpochDay(state.firstDay + index)
+        val text = measurer.measure(if (state.span == Span.Week) date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) else "${date.dayOfMonth}/${date.monthValue}", style)
+        val left = (centre(index) - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
+        if (left + text.size.width + 2.dp.toPx() > next) continue
+        drawText(text, topLeft = Offset(left, top))
+        next = left
     }
 }
+
+/** The space that the labels under a chart take up. */
+@Composable
+internal fun TextMeasurer.dayLabelsHeight(style: TextStyle): Dp = with(LocalDensity.current) { maxOf(22.dp, measure("0", style).size.height.toDp() + 5.dp) }
 
 @Composable
 private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
@@ -270,7 +284,10 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
     val first = state.firstDay
     val values = remember(state.days, unit) { state.days.associate { (it.date - first).toInt() to unit.value(it.kcal).toFloat() } }
     val goals = remember(state.settings, unit, first) { List(state.span.days) { unit.value(state.settings.goalsOn(LocalDate.ofEpochDay(first + it)).kcal.toDouble()).toFloat() } }
-    val gutter = with(LocalDensity.current) { 38.dp.toPx() }
+    val top = maxOf(goals.max(), values.values.maxOrNull() ?: 0f) * 1.08f
+    val lines = (majorStep(top) * 2).let { step -> generateSequence(0f) { it + step }.takeWhile { it <= top }.toList() }
+    val gutter = with(LocalDensity.current) { maxOf(38.dp.toPx(), measurer.measure(Amounts.wholeNumber(lines.last().toDouble()), axis).size.width + 8.dp.toPx()) }
+    val labels = measurer.dayLabelsHeight(axis)
     fun dayAt(x: Float, width: Int) = ((x - gutter) / (width - gutter) * state.span.days).toInt().coerceIn(0, state.span.days - 1)
     var selected by remember(state.span) { mutableStateOf<Int?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -285,28 +302,23 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
         Canvas(
             Modifier.fillMaxWidth().height(200.dp)
                 .semantics { contentDescription = "Bar chart of energy per day. The same figures are listed below." }
-                .pointerInput(state.span) {
+                .pointerInput(state.span, gutter) {
                     detectTapGestures { tap ->
                         val index = dayAt(tap.x, size.width)
                         selected = if (selected == index) null else index
                     }
                 }
-                .pointerInput(state.span) {
+                .pointerInput(state.span, gutter) {
                     detectHorizontalDragGestures { change, _ -> selected = dayAt(change.position.x, size.width) }
                 },
         ) {
-            val labels = 22.dp.toPx()
-            val plot = size.height - labels
-            val top = maxOf(goals.max(), values.values.maxOrNull() ?: 0f) * 1.08f
+            val plot = size.height - labels.toPx()
             fun y(value: Float) = plot - value / top * plot
 
-            val step = majorStep(top) * 2
-            var line = 0f
-            while (line <= top) {
+            lines.forEach { line ->
                 drawLine(colours.outlineVariant, Offset(gutter, y(line)), Offset(size.width, y(line)), 1.dp.toPx())
                 val text = measurer.measure(Amounts.wholeNumber(line.toDouble()), axis)
                 drawText(text, topLeft = Offset(gutter - text.size.width - 6.dp.toPx(), (y(line) - text.size.height / 2).coerceAtLeast(0f)))
-                line += step
             }
             val slot = (size.width - gutter) / state.span.days
             val width = minOf(slot - 2.dp.toPx(), 24.dp.toPx())
@@ -324,11 +336,7 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
                 }
             }
             drawPath(goalLine, colours.onSurfaceVariant, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
-            dayLabels(state.span) { index, label ->
-                val text = measurer.measure(label(LocalDate.ofEpochDay(first + index)), axis)
-                val x = (gutter + index * slot + slot / 2 - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
-                drawText(text, topLeft = Offset(x, plot + 5.dp.toPx()))
-            }
+            dayLabels(state, measurer, axis, plot + 5.dp.toPx()) { gutter + it * slot + slot / 2 }
         }
     }
 }

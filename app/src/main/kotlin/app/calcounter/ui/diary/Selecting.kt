@@ -26,10 +26,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.calcounter.R
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.ui.components.ActionName
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.ChoiceChip
@@ -127,7 +127,7 @@ private fun RowScope.BarAction(@DrawableRes icon: Int, label: String, enabled: B
         Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         AppIcon(icon, null, tint = colours.primary)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = colours.onSurface, textAlign = TextAlign.Center)
+        ActionName(label)
     }
 }
 
