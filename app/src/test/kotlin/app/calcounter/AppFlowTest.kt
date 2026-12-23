@@ -1,38 +1,31 @@
 package app.calcounter
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.BodyProfile
 import app.calcounter.domain.Exercise
 import app.calcounter.domain.GoalCalculator
-import app.calcounter.domain.SaidFood
 import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
@@ -52,19 +45,6 @@ import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
 class AppFlowTest : AppTest() {
-    private fun launch(intent: Intent.() -> Unit = {}): ActivityScenario<MainActivity> =
-        ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).apply(intent))
-
-    private fun find(food: String, name: String) {
-        tap("Add food")
-        see(hasSetTextAction())
-        compose.onNode(hasSetTextAction()).performTextInput(food)
-        tap(name)
-        see(hasText("Add,", substring = true))
-    }
-
-    private fun addButton() = hasText("Add,", substring = true)
-
     @Test
     fun `first run, then logging a cooked food`() {
         runBlocking { app.settings.update { it.copy(setupDone = false, checkUpdates = false) } }
@@ -75,7 +55,7 @@ class AppFlowTest : AppTest() {
             tap("Grilled")
             compose.onNode(hasSetTextAction()).performTextReplacement("150")
             tap("Use 150 g")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             val entry = diary().single()
             assertEquals("Grilled", entry.stateLabel)
@@ -105,7 +85,7 @@ class AppFlowTest : AppTest() {
         launch().use {
             find("banana", "Banana")
             see(hasText("Leaves", substring = true))
-            val button = compose.onNode(addButton())
+            val button = compose.onNode(addButton)
             button.performTouchInput {
                 down(center); up()
                 advanceEventTime(40)
@@ -122,13 +102,12 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             find("banana", "Banana")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().size == 1 }
             tap(hasContentDescription("Back"))
             tap("Banana")
             tap(hasContentDescription("Edit this food"))
-            see(hasText("Name"))
-            compose.onNode(hasText("Name") and hasSetTextAction()).performTextReplacement("Red banana")
+            type("Red banana", "Name")
             tap("Save food")
             tap(hasText("Save,", substring = true))
             await("diary change") { diary().single().name == "Red banana" }
@@ -140,7 +119,7 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             find("banana", "Banana")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().size == 1 }
             tap(hasContentDescription("Back"))
             see("Banana")
@@ -192,7 +171,7 @@ class AppFlowTest : AppTest() {
             tap("Stainless steel pan")
             scrollTo("15 g")
             tap("15 g")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             val chicken = diary().single()
             assertEquals("stainless", chicken.cooking?.method)
@@ -253,7 +232,7 @@ class AppFlowTest : AppTest() {
         launch().use {
             find("165g grilled chicken breast", "Chicken breast, skinless")
             see(hasSetTextAction() and hasText("165"))
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             assertEquals("Grilled" to 165.0, diary().single().let { it.stateLabel to it.grams })
         }
@@ -265,15 +244,13 @@ class AppFlowTest : AppTest() {
         launch().use {
             tap("Add food")
             tap("Quick calories")
-            see(hasText("Energy") and hasSetTextAction())
-            compose.onNode(hasText("Energy") and hasSetTextAction()).performTextInput("640")
+            type("640", "Energy")
             tap("Add calories")
             await("diary change") { diary().isNotEmpty() }
             assertEquals(640.0, diary().single().nutrients.kcal)
             tap(hasContentDescription("Back"))
             tap("Quick calories")
-            see(hasText("Energy") and hasSetTextAction())
-            compose.onNode(hasText("Energy") and hasSetTextAction()).performTextReplacement("700")
+            type("700", "Energy")
             tap("Save calories")
             await("diary change") { diary().single().nutrients.kcal == 700.0 }
         }
@@ -298,7 +275,7 @@ class AppFlowTest : AppTest() {
             tap("Show just numbers")
             await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Minimal }
             find("banana", "Banana")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().size == 1 }
             tap(hasContentDescription("Back"))
             see("Banana")
@@ -306,11 +283,6 @@ class AppFlowTest : AppTest() {
             tap("Show pictures")
             await("the setting") { runBlocking { app.settings.current().view } == ViewStyle.Full }
         }
-    }
-
-    private fun logged(vararg keys: String, day: LocalDate = LocalDate.now()) = runBlocking {
-        val meal = app.diary.meals().first()
-        app.diary.addAll(keys.mapNotNull { app.foods.get(it) }.map { app.mealReader.portion(it, SaidFood(it.name), null).toEntry(day, meal.id) })
     }
 
     @Test
@@ -380,12 +352,56 @@ class AppFlowTest : AppTest() {
             see("\u201cflurble\u201d wasn't found")
             see(hasText("salt", substring = true))
             tap("Save and log")
-            tap(addButton())
+            tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             val meal = runBlocking { app.savedMeals.observe().first() }.single()
             assertEquals("Chilli" to 4.0, meal.entity.name to meal.entity.servings)
             assertEquals(listOf(500.0, 800.0), meal.items.map { it.grams })
             assertEquals(meal.items.sumOf { it.nutrients.kcal } / 4, diary().single().nutrients.kcal, 0.5)
+        }
+    }
+
+    @Test
+    fun `turning the phone while something is being saved still opens the next page`() {
+        skipSetup()
+        launch().use { phone ->
+            tap("Meals")
+            tap("New meal")
+            phone.recreate()
+            see("Saved meal")
+            tap(hasContentDescription("Back"))
+
+            tap("New food")
+            type("Flapjack", "Name")
+            for ((label, per100) in listOf("Energy" to "460", "Fat" to "22", "Carbohydrate" to "59", "Protein" to "6")) type(per100, label)
+            tap("Save food")
+            phone.recreate()
+            awaitNo("Save food")
+            see("Flapjack")
+        }
+    }
+
+    @Test
+    fun `a food of your own is changed and deleted from the meals page`() {
+        skipSetup()
+        val ownFoods = { runBlocking { app.foods.observeOwn().first() } }
+        runBlocking { app.foods.save(FoodDraft(name = "Flapjack", kcal = "460", fat = "22", carbs = "59", protein = "6").toFood()!!) }
+        val before = ownFoods().single()
+        launch().use { phone ->
+            tap("Meals")
+            tap("Flapjack")
+            see(hasContentDescription("Delete this food"))
+            type("Oat bar", "Name")
+            phone.recreate()
+            see(hasText("Oat bar") and hasSetTextAction())
+            tap("Save food")
+            awaitNo("Save food")
+            assertEquals(before.copy(name = "Oat bar"), ownFoods().single())
+
+            tap("Oat bar")
+            tap(hasContentDescription("Delete this food"))
+            awaitNo("Save food")
+            assertEquals(emptyList(), ownFoods())
         }
     }
 
@@ -414,11 +430,6 @@ class AppFlowTest : AppTest() {
             await("diary change") { diary().isNotEmpty() }
             assertEquals(listOf("Weetabix", "Weetabix Protein"), diary().map { it.name })
         }
-    }
-
-    private fun scrollTo(text: String) {
-        see(hasText(text))
-        compose.onAllNodes(hasText(text)).onFirst().performScrollTo()
     }
 
     @Test
@@ -460,11 +471,6 @@ class AppFlowTest : AppTest() {
         launch { action = MainActivity.ACTION_SCAN }.use { see("CalCounter needs the camera to scan") }
     }
 
-    private fun scrollListTo(matcher: SemanticsMatcher) {
-        see(hasScrollToNodeAction())
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
-    }
-
     @Test
     fun `water, weight and exercise are kept in the diary`() {
         skipSetup()
@@ -484,7 +490,7 @@ class AppFlowTest : AppTest() {
 
             tap(hasContentDescription("Add exercise"))
             tap("Running")
-            compose.onNode(hasText("How long") and hasSetTextAction()).performTextReplacement("40")
+            type("40", "How long")
             compose.onNode(hasText("Add exercise") and hasClickAction()).performTouchInput {
                 down(center); up()
                 advanceEventTime(40)
@@ -547,12 +553,13 @@ class AppFlowTest : AppTest() {
         runBlocking { app.settings.update { it.copy(setupDone = false, checkUpdates = false) } }
         launch().use {
             tap("st, ft")
-            fun type(label: String, text: String, last: Boolean = false) = compose.onAllNodes(hasText(label) and hasSetTextAction()).run { if (last) onLast() else onFirst() }.performTextInput(text)
-            type("Age", "40")
-            type("Height", "5")
-            type("and", "10")
-            type("Weight", "12")
-            type("and", "8", last = true)
+            type("40", "Age")
+            type("5", "Height")
+            type("12", "Weight")
+            compose.onAllNodes(hasText("and") and hasSetTextAction()).run {
+                get(0).performTextInput("10")
+                get(1).performTextInput("8")
+            }
             tap("Start tracking")
             see("Add food")
             val (settings, weight) = runBlocking { app.settings.current() to app.body.latestWeight() }

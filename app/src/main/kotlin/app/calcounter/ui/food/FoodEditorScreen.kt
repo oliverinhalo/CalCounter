@@ -47,21 +47,21 @@ import kotlinx.serialization.json.Json
 
 class FoodEditorViewModel(private val app: AppContainer, private val saved: SavedStateHandle, initial: FoodDraft, foodKey: String?) : ViewModel(app.screenScope()) {
     /** Mirrored into saved state, so that a half-typed label survives the app being closed in the background. */
-    var draft: FoodDraft by mutableStateOf(saved.get<String>(DRAFT)?.let { Json.decodeFromString(it) } ?: initial)
+    var draft: FoodDraft by mutableStateOf(saved.get<String>(TYPED)?.let { Json.decodeFromString(it) } ?: initial)
         private set
 
     /** Makes a second tap do nothing. */
     private var isClosing = false
 
     init {
-        if (foodKey != null && !saved.contains(DRAFT)) viewModelScope.launch {
+        if (foodKey != null && !saved.contains(TYPED)) viewModelScope.launch {
             app.foods.get(foodKey)?.let { update(FoodDraft.of(it)) }
         }
     }
 
     fun update(draft: FoodDraft) {
         this.draft = draft
-        saved[DRAFT] = Json.encodeToString(draft)
+        saved[TYPED] = Json.encodeToString(draft)
     }
 
     fun save(then: (String) -> Unit) {
@@ -87,7 +87,8 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
     }
 
     private companion object {
-        const val DRAFT = "draft"
+        /** Different from every argument of the route, because those are in the saved state as well. */
+        const val TYPED = "typed"
     }
 }
 
