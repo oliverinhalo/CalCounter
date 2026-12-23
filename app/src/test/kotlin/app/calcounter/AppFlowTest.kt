@@ -6,6 +6,7 @@ import android.net.Uri
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -521,6 +522,26 @@ class AppFlowTest : AppTest() {
             awaitNo("Undo")
             await("the undoing") { undone.isNotEmpty() }
             assertEquals(listOf("Third"), undone)
+        }
+    }
+
+    @Test
+    fun `undo works while the next message is taking over`() {
+        skipSetup()
+        val undone = mutableListOf<String>()
+        fun show(text: String) = app.messages.show(text, "Undo") { undone += text }
+        launch().use {
+            see("Add food")
+            show("First")
+            see("First")
+            compose.mainClock.autoAdvance = false
+            show("Second")
+            compose.mainClock.advanceTimeUntil { listOf("First", "Second").all { compose.onAllNodes(hasText(it)).fetchSemanticsNodes().isNotEmpty() } }
+            val undoFirst = compose.onNode(hasText("Undo") and hasAnySibling(hasText("First")))
+            repeat(2) { undoFirst.performClick() }
+            compose.mainClock.autoAdvance = true
+            await("the undoing") { undone.isNotEmpty() }
+            assertEquals(listOf("First"), undone)
         }
     }
 

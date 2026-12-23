@@ -21,7 +21,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
@@ -69,7 +69,7 @@ fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
 ) { Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 12.dp), content = content) }
 
 @Composable
-fun Notice(data: SnackbarData) {
+fun Notice(message: SnackbarVisuals, onAction: () -> Unit) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -77,7 +77,7 @@ fun Notice(data: SnackbarData) {
             .heightIn(min = 54.dp).padding(start = 18.dp, end = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(data.visuals.message, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colours.inverseOnSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        data.visuals.actionLabel?.let { TextAction(it, data::performAction, colour = colours.inversePrimary) }
+        Text(message.message, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colours.inverseOnSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        message.actionLabel?.let { TextAction(it, onAction, colour = colours.inversePrimary) }
     }
 }
