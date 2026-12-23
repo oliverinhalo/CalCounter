@@ -4,20 +4,7 @@ Newest first. The release workflow uses the section that matches `versionName` a
 
 ## 1.17.0
 
-Everyday lunches and pub meals: say "burger and chips" or "a cheese toastie", and it's the whole thing.
-
-- **A burger comes in a bun.** "Burger" used to be only the meat. Say "burger patty" or "burger without the bun" if that's all you had. There are now cheeseburgers, bacon cheeseburgers, and veggie, fish and halloumi burgers too.
-- **Sandwiches.** BLT, club, prawn mayo, chicken and bacon, bacon and egg, steak, pulled pork, cheese and tomato, peanut butter and jam. Cheese toasties, tuna melts and cheese on toast are no longer counted as a plain cheese sandwich.
-- **Wraps, salads and stir-fries.** A chicken salad is no longer a chicken Caesar salad, and "stir fry" is a plate of food.
-- **Pasta with its sauce.** "Pasta with tomato sauce" used to be only the sauce. Pesto pasta, tuna pasta, carbonara and pasta bake are there as well.
-- **Meals said in one go.** "Ham, egg and chips" is no longer Eggs Benedict, and "boiled eggs and soldiers" comes with the buttered toast.
-- **The right number of pieces.** Two fingers of a KitKat are half a bar, and no longer two bars. Two rice cakes weigh 16 g, and a cookie is the size you'd buy in a bakery.
-
-Many of these are worked out from typical recipes or packs, and each one says so.
-
-## 1.16.0
-
-Ready for Christmas and for takeaways: "Christmas dinner with all the trimmings", "chicken madras, pilau rice and a garlic naan", "4 duck pancakes".
+Ready for Christmas, for takeaways and for lunch: say "Christmas dinner with all the trimmings", "chicken madras, pilau rice and a garlic naan" or "burger and chips", and it's the whole plate.
 
 - **Christmas dinner is a whole plate.** It becomes turkey, roast potatoes, pigs in blankets, stuffing, parsnips, sprouts, carrots, gravy and cranberry sauce, about 1,100 kcal. It used to be found as a ready meal with 135. You see the list first and take out what you didn't have.
 - **Roast dinners with the meat you name.** "Roast beef with all the trimmings", "sunday roast with lamb" and "nut roast dinner" each get their own plate. If you list what was on it, only that is counted.
@@ -26,6 +13,12 @@ Ready for Christmas and for takeaways: "Christmas dinner with all the trimmings"
 - **Chinese and Japanese takeaways.** Special fried rice, chow mein, Singapore noodles, satay, black bean sauce, spare ribs and duck pancakes. "4 chicken balls" and "4 salmon nigiri" are counted one by one.
 - **Kebabs.** "Kebab and chips" comes with chip shop chips, "donner" is understood, and there are doner meat, shish, seekh kebab and falafel wraps in the size shops sell.
 - **A slice of meat is a cooked slice.** "3 slices of turkey" now uses the roasted figures. Raw meat is still raw when you give its weight.
+- **A burger comes in a bun.** "Burger" used to be only the meat. Say "burger patty" or "burger without the bun" if that's all you had. There are now cheeseburgers, bacon cheeseburgers, and veggie, fish and halloumi burgers too.
+- **Sandwiches.** BLT, club, prawn mayo, chicken and bacon, bacon and egg, steak, pulled pork, cheese and tomato, peanut butter and jam. Cheese toasties, tuna melts and cheese on toast are no longer counted as a plain cheese sandwich.
+- **Wraps, salads and stir-fries.** A chicken salad is no longer a chicken Caesar salad, and "stir fry" is a plate of food.
+- **Pasta with its sauce.** "Pasta with tomato sauce" used to be only the sauce. Pesto pasta, tuna pasta, carbonara and pasta bake are there as well.
+- **Meals said in one go.** "Ham, egg and chips" is no longer Eggs Benedict, and "boiled eggs and soldiers" comes with the buttered toast.
+- **The right number of pieces.** Two fingers of a KitKat are half a bar, and no longer two bars. Two rice cakes weigh 16 g, and a cookie is the size you'd buy in a bakery.
 
 Many of these are worked out from typical recipes or packs, and each one says so.
 
