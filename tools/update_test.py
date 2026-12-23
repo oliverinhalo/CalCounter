@@ -194,6 +194,7 @@ def main() -> None:
     phone.OUT.mkdir(parents=True, exist_ok=True)
     phone.become_root()
     phone.start_in_the_evening()
+    phone.let_the_phone_settle()
     adb("logcat", "-c")
     try:
         step("Fill the last release")

@@ -16,9 +16,19 @@ object SaidMeasure {
     private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake", "cracker", "oatcake", "crispbread")
 
     private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "portion", "tablespoon")
+    private val servedBySpoon = setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
+    private val carved = setOf(FoodPicture.Chicken, FoodPicture.Steak)
 
-    fun meansCooked(unit: String?, food: Food): Boolean = unit in unitsForCookedFood && food.hasCookingChoice &&
-        food.states.first { it.kind == StateKind.Uncooked }.let { FoodForm.of(food, it) } in setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
+    /** Whatever is carved into slices or served with a spoon was cooked before. */
+    fun stateWhenServed(unit: String?, food: Food): FoodState? {
+        if (!food.hasCookingChoice) return null
+        val cooked = food.states.filter { it.kind == StateKind.Cooked }
+        return when (unit) {
+            "slice" -> (cooked.firstOrNull { "roast" in it.label.orEmpty().lowercase() } ?: cooked.first()).takeIf { FoodPicture.of(food.name, food.category) in carved }
+            in unitsForCookedFood -> cooked.first().takeIf { FoodForm.of(food, food.states.first { it.kind == StateKind.Uncooked }) in servedBySpoon }
+            else -> null
+        }
+    }
 
     private val slices = setOf("slice", "rasher")
     private val containers = setOf("tin", "pack", "pot", "bottle", "jar", "carton", "bar")
@@ -26,6 +36,8 @@ object SaidMeasure {
 
     private val helpingsBySize = mapOf("small" to 0.7, "large" to 1.5, EXTRA_LARGE to 1.8)
     private val fractions = Regex("^(half|quarter|small half) \\w", RegexOption.IGNORE_CASE)
+    /** A finger of a Kit Kat isn't "Four fingers". */
+    private val startsWithNumber = Regex("^(two|three|four) ", RegexOption.IGNORE_CASE)
     private val severalPieces = Regex("^portion of \\d", RegexOption.IGNORE_CASE)
     private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double")
 
@@ -47,7 +59,7 @@ object SaidMeasure {
         val nameWords = SearchText.words(name).map(FoodRanker::singular).toSet()
         val size = if (said.size == EXTRA_LARGE && pieces.none { it.ownSize == EXTRA_LARGE }) "large" else said.size
         fun List<Measure>.best() = maxByOrNull { score(it, size, nameWords, usualId, serving, UsualHelping.labelOfOne(food)) }
-        val piece = pieces.filter { unit == null || it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
+        val piece = pieces.filter { unit == null || !startsWithNumber.containsMatchIn(it.label) && it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
         if (piece != null && unit != null) return Counted(piece, number)
         if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {

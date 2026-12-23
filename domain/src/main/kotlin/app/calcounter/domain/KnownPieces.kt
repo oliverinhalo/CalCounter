@@ -29,8 +29,6 @@ object KnownPieces {
         one("frankfurter", "Frankfurter" to 45.0)
         one("frankfurter-with-bun", "Hot dog" to 125.0)
         one("burger-whopper-takeaway", "Whopper" to 275.0)
-        one("meat-samosas-takeaway", "Samosa" to 80.0)
-        one("pakora-bhajia-onion-homemade", "Onion bhaji" to 40.0)
         one("sushi-vegetable", "Piece" to 22.0)
         one("sushi-salmon-nigiri", "Nigiri" to 32.0)
         one("sushi-tuna-nigiri", "Nigiri" to 32.0)
@@ -106,6 +104,7 @@ object KnownPieces {
         Sweets to assorted + listOf(one("haribo", 5.0), anyOther("Sweet", 5.0)),
         Crisps to listOf(one("pringle", 2.0), one("tortilla chip", 3.0), one("dorito", 3.0)),
         IceCream to listOf(one("lolly", 70.0)),
+        Sushi to listOf(one("nigiri", 32.0)),
         Plate to listOf(one("gyoza", 20.0), one("dumpling", 25.0), one("dough ball", 12.0), one("bao", 38.0), one("skewer", 60.0)),
     )
 

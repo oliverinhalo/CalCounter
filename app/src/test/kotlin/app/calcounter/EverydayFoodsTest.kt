@@ -56,7 +56,7 @@ class EverydayFoodsTest {
     fun `meat fish and eggs`() = check(
         """
         chicken 160-270, chicken breast 160-270, roast chicken 150-280, chicken nuggets 220-350, chicken kiev 250-380, turkey 120-200, turkey mince 150-300, mince 130-300, steak 250-500
-        burger 230-400, lamb 180-300, pork chop 150-300, ham 25-60, bacon 120-220, sausages 280-420, sausage 140-210, pork pie 350-600, sausage roll 180-400, cornish pasty 380-700
+        burger patty 230-400, beefburger 230-400, lamb 180-300, pork chop 150-300, ham 25-60, bacon 120-220, sausages 280-420, sausage 140-210, pork pie 350-600, sausage roll 180-400, cornish pasty 380-700
         scotch egg 230-320, hot dog 250-400, liver 150-300, duck 180-450, meatballs 130-350
         salmon 220-320, smoked salmon 80-120, tuna 90-160, tinned tuna 90-160, cod 80-130, battered cod 350-600, fish fingers 150-240, prawns 60-110, kippers 220-400, scampi 220-400, mackerel 200-350
         egg 65-90, eggs 130-180, fried egg 85-130, boiled egg 65-90, scrambled eggs 200-350, omelette 180-350
@@ -85,6 +85,41 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `lunches and pub meals`() = check(
+        """
+        burger 430-600, 2 burgers 900-1200, burger and chips 650-950, burger without the bun 230-400, cheeseburger 500-700, bacon cheeseburger 580-780, veggie burger 350-500, fish burger 380-600
+        blt 330-480, prawn sandwich 300-450, chicken and bacon sandwich 380-520, club sandwich 500-700, bacon and egg sandwich 400-550, jam sandwich 250-370, peanut butter sandwich 300-430
+        cheese and tomato sandwich 330-480, cheese toastie 400-520, ham and cheese toastie 380-520, tuna melt 450-600, 2 slices of cheese on toast 380-500, steak sandwich 430-620, pulled pork sandwich 420-560
+        chicken wrap 380-500, chicken caesar wrap 450-580, 2 chicken fajitas 480-680, chicken salad 220-380, chicken caesar salad 380-550, jacket potato with tuna mayo 400-600
+        pasta with tomato sauce 380-540, pesto pasta 430-620, tuna pasta 550-780, spaghetti carbonara 550-780, pasta bake 450-650, chicken stir fry 300-450, prawn stir fry 180-300, vegetable stir fry 150-280
+        ham egg and chips 450-650, hunters chicken 400-600, sausage casserole 480-680, chicken casserole 260-400, sweet potato fries 230-340, halloumi fries 330-450, boiled eggs and soldiers 260-380
+        kit kat 200-225, 2 fingers of kit kat 95-115, a twix 230-260, 2 rice cakes 50-75, a cookie 150-210, a slice of apple pie 230-320, a muffin 300-380
+        """,
+    )
+
+    @Test
+    fun `christmas and parties`() = check(
+        """
+        christmas dinner 900-1400, christmas dinner with all the trimmings 900-1400, turkey dinner 900-1400, roast turkey 130-220, 3 slices of turkey 80-180, a slice of gammon 70-130, nut roast dinner 800-1300
+        2 pigs in blankets 100-180, stuffing 120-200, 2 stuffing balls 120-200, roast parsnips 120-220, 6 sprouts 25-50, cranberry sauce 25-60, bread sauce 40-120, braised red cabbage 40-90
+        christmas pudding 280-400, brandy butter 100-200, brandy sauce 120-240, a slice of christmas cake 220-300, a slice of panettone 280-450, a slice of stollen 200-300, stollen bites 70-300
+        prawn cocktail 150-300, 2 blinis 70-130, 3 cocktail sausages 60-110, vol au vent 60-250, 3 cheese straws 130-180, half a baked camembert 300-420
+        a glass of port 70-130, sherry 50-90, a glass of eggnog 150-300, mulled cider 100-220, advent calendar chocolate 15-30, cheeseboard 250-500
+        """,
+    )
+
+    @Test
+    fun takeaways() = check(
+        """
+        chicken jalfrezi 350-550, chicken madras 350-550, lamb bhuna 380-600, beef madras 400-700, butter chicken 400-650, prawn dhansak 280-480, chicken vindaloo 400-700, chicken tikka 280-480
+        saag aloo 200-330, bombay potatoes 130-250, aloo gobi 120-250, tarka dal 150-300, chana masala 130-280, paneer tikka masala 400-650, garlic naan 350-480, peshwari naan 300-420, 2 seekh kebabs 180-300
+        beef chow mein 400-650, special fried rice 420-650, 6 sweet and sour chicken balls 380-600, 4 chicken balls 250-450, chicken satay 200-400, chicken in black bean sauce 300-480, singapore noodles 400-650
+        chinese curry 330-520, 4 duck pancakes 380-600, 4 salmon nigiri 160-240, chicken teriyaki 250-420
+        doner meat 450-800, donner wrap 500-800, kebab and chips 1000-1700, doner meat and chips 1000-1500, falafel wrap 350-550, fish supper 800-1400
+        """,
+    )
+
+    @Test
     fun `snacks and sweet things`() = check(
         """
         crisps 120-180, nuts 140-200, popcorn 70-200, chocolate 200-280, mars bar 200-240, snickers 215-260, kit kat 200-225, maltesers 170-200, creme egg 165-185, bounty 260-285, dairy milk 130-280
@@ -102,7 +137,7 @@ class EverydayFoodsTest {
         3 ferrero rocher 205-235, 4 quality street 150-200, 4 squares of dairy milk 120-210, 5 jelly babies 80-110, 10 skittles 35-50, 2 bourbons 120-150, 2 jammie dodgers 145-170, 6 oreos 300-330
         3 mcvities digestives 200-230, 2 penguins 200-260, 10 pringles 85-120, 2 packets of crisps 240-360, a tin of heinz tomato soup 190-240
         10 smarties 35-55, a tube of smarties 150-190, 6 maltesers 50-75, a bag of maltesers 170-190, 2 after eights 60-80, 12 cashews 90-120, 6 walnut halves 100-140, 5 brazil nuts 130-190
-        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 380-480, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
+        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 440-560, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
         """,
     )
 

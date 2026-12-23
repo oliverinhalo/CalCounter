@@ -24,7 +24,7 @@ class MealTextTest {
         "a couple of biscuits" to "2|biscuits", "a few grapes" to "3|grapes", "half a dozen oysters" to "6|oysters", "a handful of nuts" to "1 handful|nuts", "handful of nuts" to "1 handful|nuts",
         "2 slices of wholemeal toast" to "2 slice|wholemeal toast", "a large spoon of rice" to "1 large spoon|rice", "1 tbsp olive oil" to "1 tablespoon|olive oil", "a heaped tablespoon of sugar" to "1 heaped tablespoon|sugar",
         "3 rashers bacon" to "3 rasher|bacon", "small bowl of porridge" to "1 small bowl|porridge", "2 fillets of salmon" to "2 fillet|salmon", "2 x 330ml cans of coke" to "660 g|coke", "1,5 l water" to "1500 g|water",
-        "a whole avocado" to "1 whole|avocado", "a double vodka" to "1 double|vodka", "three quarters of a pizza" to "0.75|pizza", "pint of lager" to "1 pint|lager", "2 pints of milk" to "2 pint|milk", "a serving spoon of peas" to "1 large spoon|peas",
+        "a whole avocado" to "1 whole|avocado", "a double vodka" to "1 double|vodka", "a double cointreau" to "1 double|cointreau", "three quarters of a pizza" to "0.75|pizza", "pint of lager" to "1 pint|lager", "2 pints of milk" to "2 pint|milk", "a serving spoon of peas" to "1 large spoon|peas",
     )
 
     @Test

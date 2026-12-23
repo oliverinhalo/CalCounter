@@ -89,7 +89,7 @@ object MealText {
     )
 
     private val namesStartingWithWhole = Regex("^whole (milk|grain|wheat|nut|earth|foods).*")
-    private val shots = Regex("^(double|single) (vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit|espresso).*")
+    private val shots = Regex("^(double|single) (vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit|espresso|liqueur|cointreau|amaretto|sambuca|baileys|irish cream|jagermeister|limoncello|drambuie|schnapps).*")
     private val eggOmelette = Regex("^(?:an? )?($NUMBER|two|three|four)[- ]eggs? (omelettes?|omelets?)\\b(.*)$")
     private val thousands = Regex("(?<=\\d),(?=\\d{3}\\b)")
     private val decimalComma = Regex("(?<=\\d),(?=\\d)")
