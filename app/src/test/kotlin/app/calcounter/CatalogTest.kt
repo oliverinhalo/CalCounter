@@ -79,6 +79,16 @@ class CatalogTest {
     }
 
     @Test
+    fun `brands are found however they're spelt`() {
+        val expected = mapOf(
+            "mcvities digestives" to "mcvitie", "aunt bessies yorkshire pudding" to "yorkshire", "haagendazs" to "dazs", "tictac" to "tic tac", "tic tacs" to "tic tac", "hulahoops" to "hula hoops",
+            "minicheddars" to "mini cheddars", "hob nobs" to "hobnobs", "mullerlight" to "light", "drpepper" to "dr pepper", "m & s percy pigs" to "percy pig", "marks and spencers percy pig" to "percy pig",
+            "co op pizza" to "pizza", "mr kipling mince pies" to "mince pies", "cherry" to "cherries",
+        )
+        assertEquals(emptyList(), expected.filterNot { (query, name) -> name in top(query).first().lowercase() }.map { (query, _) -> "$query -> ${top(query, 3)}" })
+    }
+
+    @Test
     fun `spelling mistakes still find the food`() {
         assertTrue("broccoli" in top("brocolli").first().lowercase(), top("brocolli", 3).toString())
         assertTrue("chicken" in top("chiken breast").first().lowercase(), top("chiken breast", 3).toString())

@@ -70,6 +70,43 @@ class SearchTest {
     }
 
     @Test
+    fun `a shop is the same however it's spelt`() {
+        assertEquals(setOf(listOf("marks", "spencer", "pie")), listOf("M&S pie", "m & s pie", "m and s pie", "Marks & Spencer pie", "Marks And Spencer’s pie", "marks&spencer pie").map(SearchText::queryWords).toSet())
+        assertEquals(setOf(listOf("coop", "pie")), listOf("Coop pie", "Co-op pie", "co op pie", "Co-operative pie").map(SearchText::queryWords).toSet())
+        assertEquals(listOf("mars", "scoop"), SearchText.queryWords("Mars scoop"))
+    }
+
+    @Test
+    fun `plurals that begin differently are looked for too`() {
+        assertEquals(listOf("cherries", "loaves", null, null), listOf("cherry", "loaf", "apple", "turkey").map(FoodRanker::pluralSpeltDifferently))
+    }
+
+    @Test
+    fun `how many are in the pack doesn't make it another food`() {
+        assertEquals("Tesco 2 Scotch Eggs", ranked("scotch egg", SearchCandidate("2 Scotch Eggs", "Tesco", 0.2), SearchCandidate("Scotch egg bites", "Tesco", 0.4)).first())
+        assertEquals("Tesco Pork pies 6pk", ranked("tesco pork pie", SearchCandidate("Pork pies 6pk", "Tesco", 0.1), SearchCandidate("Pork pie pickle", "Tesco", 0.4)).first())
+    }
+
+    @Test
+    fun `what is only named after a dish comes after the dish`() {
+        val order = ranked("mr kipling mince pies", SearchCandidate("Mr Kipling mince pie whirls", "Mr Kipling", 0.2), SearchCandidate("All Butter Mince Pies", "Mr Kipling", 0.1))
+        assertEquals("Mr Kipling All Butter Mince Pies", order.first())
+        assertEquals(listOf(true, false, false), listOf("4 Sausage Rolls (Wall's)", "Pork sausages 454g", "Lincolnshire").map { FoodRanker.isOtherDish(listOf("walls", "sausages"), it) })
+    }
+
+    @Test
+    fun `plant drinks are called milk`() {
+        assertEquals("alpro Soya", ranked("alpro soya milk", SearchCandidate("Chocolate Flavour Soya Milk", "alpro", 0.1), SearchCandidate("Soya", "alpro", 0.36)).first())
+    }
+
+    @Test
+    fun `words that were typed as one are split where both parts are common`() {
+        val corrector = SpellingCorrector(listOf("mini" to 900, "cheddars" to 40, "rice" to 900))
+        assertEquals(listOf("mini", "cheddars"), corrector.splitInTwo("minicheddars").first())
+        assertEquals(emptyList(), corrector.splitInTwo("egg"))
+    }
+
+    @Test
     fun `misspellings are corrected`() {
         val corrector = SpellingCorrector(listOf("broccoli" to 900, "chicken" to 5000, "chickpea" to 300, "yoghurt" to 700, "rice" to 900))
         assertEquals("broccoli", corrector.correct("brocolli"))

@@ -140,6 +140,8 @@ object UsualHelping {
         "\\b(tuna|egg|chicken|turkey|prawn|seafood)( and \\w+| \\w+)? mayo(nnaise)?\\b" to OfItsKind(80.0),
         "\\b(sparkling|fizzy)\\b(?!.*\\b(wine|ros[eé])\\b)" to OfItsKind(330.0, 30.0),
         "\\bfrench fanc(y|ies)\\b" to OfItsKind(28.0),
+        "\\byakult\\b" to OfItsKind(65.0),
+        "\\bactimel\\b" to OfItsKind(100.0),
     ).map { (pattern, usual) -> Regex(pattern) to usual }
 
     /** Between the middle and the upper quarter of what the packs of each kind call a serving. */
@@ -208,7 +210,7 @@ object UsualHelping {
     private val namedAfterTheirFilling = setOf(Pizza, Pasta, Rice, Salad, Soup, Curry, Pan, Pie, Sandwich, Noodles)
 
     /** With more energy than a meal can have, it only tastes like one: crisps, a powder or a snack. */
-    private val meals = setOf(Chicken, Steak, Mince, Burger, Salmon, Fish, Prawn, Wrap, Salad, Curry, Pan, Pizza, Sandwich, Sushi)
+    private val meals = setOf(Chicken, Steak, Mince, Burger, Salmon, Fish, Prawn, Wrap, Salad, Curry, Pan, Pizza, Sandwich, Sushi, Chips)
 
     /** Names of drinks often end in what they taste of. */
     private val drunkByTheGlass = FoodPicture.entries - setOf(
@@ -224,6 +226,7 @@ object UsualHelping {
     private const val STAPLE = "cofid:"
     private const val DENSE = 250.0
     private const val MOST_TIMES_THE_USUAL = 5
+    private const val LEAST_SHARE_OF_THE_USUAL = 25
     private const val PACK_OF_ONE_HELPING = 1.6
     private const val LARGEST_HELPING = 700.0
     private const val MOST_KCAL_OF_A_SNACK = 600.0
@@ -247,7 +250,15 @@ object UsualHelping {
         fun Measure.kcal() = grams * state.per100.kcal / 100
         val serving = measures.find { it.id == Measure.SERVING }?.takeIf { isBelievable(it.grams, it.kcal(), usual) }
         val smallPack = measures.find { it.id == Measure.PACK }?.takeIf { it.grams in usual / 2..usual * PACK_OF_ONE_HELPING && it.kcal() <= MOST_KCAL_AT_ONCE }
-        return (serving ?: smallPack)?.let { Counted(it, 1.0) } ?: Counted(weight, usual)
+        return (serving ?: smallPack)?.let { Counted(it, 1.0) } ?: inNamedPieces(measures, SearchText.words(said), usual) ?: Counted(weight, usual)
+    }
+
+    /** About as much as is [usual], in the pieces that the food is called after: one slice of cake, but three Roses. */
+    private fun inNamedPieces(measures: List<Measure>, said: List<String>, usual: Double): Counted? {
+        val piece = measures.find { it.isPiece && it.isNamedIn(said) } ?: return null
+        val isEnough = piece.grams >= usual / 2
+        val count = if (isEnough && piece.isOneIn(said)) 1 else Math.round(usual / piece.grams).toInt().coerceAtLeast(1)
+        return Counted(piece, count.toDouble()).takeIf { count <= MOST_COUNTED }
     }
 
     /** "Footlong meatball sub" says the size, but "mushroom arancini" isn't about one of them. */
@@ -282,7 +293,7 @@ object UsualHelping {
 
     /** Many packs give a serving of 100 g only because their nutrition is per 100 g, and some give the whole pack. */
     private fun isBelievable(serving: Double, kcal: Double, usual: Double): Boolean = when {
-        serving > LARGEST_HELPING -> false
+        serving > LARGEST_HELPING || serving < usual / LEAST_SHARE_OF_THE_USUAL -> false
         // "Curiously Cinnamon" is a cereal, not a spoon of cinnamon.
         serving > usual * MOST_TIMES_THE_USUAL -> usual <= SPOONFUL && serving in gramsOfASnack && serving != MANUFACTURERS_DEFAULT && kcal <= MOST_KCAL_OF_A_SNACK
         kcal > MOST_KCAL_AT_ONCE -> serving <= usual * PACK_OF_ONE_HELPING

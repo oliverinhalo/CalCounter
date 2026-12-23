@@ -216,11 +216,12 @@ interface SavedMealDao {
     @Query("DELETE FROM saved_meal WHERE id = :id")
     suspend fun deleteMeal(id: Long)
 
+    /** The meal's own ingredients keep their id, because the screen that removes one may have read it before another change. */
     @Transaction
     suspend fun save(meal: SavedMealEntity, items: List<SavedMealItemEntity>): Long {
         val id = if (meal.id == 0L) insert(meal) else meal.id.also { update(meal) }
         deleteItems(id)
-        insertItems(items.mapIndexed { index, item -> item.copy(id = 0, mealId = id, position = index) })
+        insertItems(items.mapIndexed { index, item -> item.copy(id = if (item.mealId == id) item.id else 0, mealId = id, position = index) })
         return id
     }
 

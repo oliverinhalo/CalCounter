@@ -189,9 +189,11 @@ object MeasureCatalog {
             Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Typical)
         }
         val printed = if (food.pieces.isEmpty()) KnownPieces.printedOn(food) else null
-        val servingAndPack = servingAndPack(food, printed)
+        val workedOut = if (food.pieces.isEmpty() && printed == null) KnownPieces.oneOfPack(food) else null
+        val servingAndPack = servingAndPack(food, printed ?: workedOut)
         printed?.takeIf { piece -> servingAndPack.none { it.label == piece.name } }?.let { result += Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Exact) }
-        if (food.pieces.isEmpty()) typicalPiece(food, printed)?.let { result += Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Typical) }
+        val typical = workedOut ?: if (food.pieces.isEmpty()) typicalPiece(food, printed) else null
+        typical?.takeIf { piece -> servingAndPack.none { it.label == piece.name } }?.let { result += Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Typical) }
         result += servingAndPack
         utensils.getValue(form).mapTo(result) { utensil ->
             Measure(utensil.id, utensil.label, utensilGrams(utensil, form), MeasurePrecision.Rough)

@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.Food
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
@@ -129,7 +130,7 @@ fun FoodEditorScreen(viewModel: FoodEditorViewModel, onBack: () -> Unit, onScanL
     FoodEditorContent(
         draft, viewModel::update, onBack, onScanLabel,
         onSave = { viewModel.save(onSaved) },
-        onDelete = draft.key?.takeIf { it.startsWith("own:") }?.let { key -> { viewModel.delete(key, onDeleted) } },
+        onDelete = draft.key?.takeIf { it.startsWith(Food.OWN) }?.let { key -> { viewModel.delete(key, onDeleted) } },
         viewModel.diaryCorrection, viewModel::correctDiaryToo,
     )
 }

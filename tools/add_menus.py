@@ -31,9 +31,15 @@ GRAMS_OF_UNWEIGHED = 100
 USES_OF_WORD = 4
 
 
+COOP = re.compile(r"\bco[- ]?op(?:erative)?\b")
+MARKS_AND_SPENCER = re.compile(r"\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?)\b")
+
+
 def plain(text):
-    text = unicodedata.normalize("NFD", text.lower().replace("'", ""))
-    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+    """Written as SearchText.words in the app reads what is typed, so that "McVitie's" is one word and every spelling of a shop is the same."""
+    text = unicodedata.normalize("NFD", re.sub("['’]", "", text.lower()))
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    return MARKS_AND_SPENCER.sub("marks spencer", COOP.sub("coop", text))
 
 
 def words(text):

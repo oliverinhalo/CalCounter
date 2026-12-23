@@ -17,6 +17,12 @@ class PhotoTest {
         Food("off:$name", name, brand, category = category, states = listOf(FoodState(null, StateKind.AsEaten, Nutrients(kcal, 6.0, 52.0, 30.0))), servingGrams = serving, packGrams = pack)
 
     @Test
+    fun `a name is known by its brand and what comes after it`() {
+        assertEquals(listOf("buttons", "cashew nuts", null, null), listOf("Cadbury Dairy Milk buttons", "KP cashew nuts", "cashew nuts", "KP").map(brands::withoutBrandInFront))
+        assertEquals(listOf(true, true, false), listOf("kelloggs", "Marks & Spencer", "cashew").map { it in brands })
+    }
+
+    @Test
     fun `a detailed reply is read and its weights are put in order`() {
         val foods = DetailedPhotoReply.parse(
             """Here you go: {"items":[{"name":"white rice","number":0,"on_pack":"","cooked":true,"grams_low":220,"grams":180,"grams_high":140,

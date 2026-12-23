@@ -76,7 +76,7 @@ class LinkViewModel(private val app: AppContainer, link: SharedLink) : ViewModel
     val result: StateFlow<LinkResult?> = _result
 
     /** The same page always gives the same food, so sharing it again opens it at once. */
-    private val key = "own:link-" + MessageDigest.getInstance("SHA-256").digest(link.identity.toByteArray())
+    private val key = "${Food.OWN}link-" + MessageDigest.getInstance("SHA-256").digest(link.identity.toByteArray())
         .take(10).joinToString("") { "%02x".format(it) }
 
     init {

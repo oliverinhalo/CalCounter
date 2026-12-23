@@ -19,12 +19,20 @@ data class SaidFood(
     val cooking: SaidCooking? = null, val nameWithCooking: String? = null,
 )
 
-/** "Macaroni and cheese" is one food and "chicken and rice" are two. Only the food database can tell, so this keeps every place to split. */
-class Mention internal constructor(private val parts: List<String>, private val joins: List<String>) {
+/**
+ * "Macaroni and cheese" is one food and "chicken and rice" are two. Only the food database can tell, so this keeps every place to split.
+ *
+ * @property isRunOn whether nothing but its amount sets it apart from what was said before, as in "weetabix 2 eggs".
+ */
+class Mention internal constructor(private val parts: List<String>, private val joins: List<String>, val isRunOn: Boolean) {
     val partCount: Int get() = parts.size
 
     fun food(fromPart: Int = 0, untilPart: Int = partCount): SaidFood? =
         MealText.food((fromPart until untilPart).joinToString("") { parts[it] + if (it < untilPart - 1) joins[it] else "" })
+
+    /** "6 nuggets" from McDonald's as "6 mcdonalds nuggets". */
+    fun madeBy(brand: String): Mention? =
+        MealText.withNameAfterAmount(brand, parts.first())?.let { Mention(listOf(it) + parts.drop(1), joins, isRunOn) }
 }
 
 /** Reads "2 eggs, 2 slices of toast with 10g butter and a flat white" into foods and amounts. */
@@ -86,6 +94,8 @@ object MealText {
         "heaped" to "heaped", "heaping" to "heaped",
     )
 
+    fun isSize(word: String): Boolean = word in sizes
+
     private val halfChicken = Regex("^(?:an? )?(?:half|quarter)(?: an?)?(?: nando'?s)? chicken(?:(?: from| at)? nando'?s)?$")
     private val namesStartingWithNumber = Regex("^(half (fat|and half)|quarter pounder|7 ?ups?|five (guys|alive)|three bean|\\d+ bean|a la)\\b.*")
 
@@ -114,7 +124,16 @@ object MealText {
 
     fun read(text: String): List<Mention> =
         CookingWords.joined(tidy(text)).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
-            .flatMap(::splitAtAmounts).flatMap { splitRun(withoutIntroduction(it)) }.mapNotNull(::mention)
+            .flatMap(::splitAtAmounts)
+            .flatMap { phrase -> splitRun(withoutIntroduction(phrase)).mapIndexedNotNull { index, said -> mention(said, isRunOn = index > 0) } }
+
+    /** However many foods [text] could be. */
+    fun readAsOneFood(text: String): SaidFood? = food(withoutIntroduction(tidy(text)))
+
+    internal fun withNameAfterAmount(name: String, phrase: String): String? {
+        val (amount, food) = leading(phrase)
+        return if (amount.isEmpty || !phrase.endsWith(food)) null else "${phrase.removeSuffix(food)}$name $food"
+    }
 
     /** Splits "two eggs two slices of toast" before the second amount, and "chicken 200g rice 150g" behind the first. */
     private fun splitRun(phrase: String): List<String> {
@@ -161,11 +180,11 @@ object MealText {
         return result + phrase.substring(from)
     }
 
-    private fun mention(phrase: String): Mention? {
+    private fun mention(phrase: String, isRunOn: Boolean): Mention? {
         val clean = withoutIntroduction(phrase)
         val whole = food(clean) ?: return null
         val joins = if (whole.kcal != null) emptyList() else softBreaks.findAll(clean).map { it.value }.toList()
-        return Mention(parts = if (joins.isEmpty()) listOf(clean) else clean.split(softBreaks), joins)
+        return Mention(parts = if (joins.isEmpty()) listOf(clean) else clean.split(softBreaks), joins, isRunOn)
     }
 
     private fun withoutIntroduction(phrase: String): String =
@@ -261,7 +280,7 @@ object MealText {
 
     private val brackets = Regex("[()]")
     private val dashBeforeAmount = Regex("\\s[-–:=]\\s?(?=\\S+$|\\S+ \\S+$)")
-    private val amountAtEnd = Regex("^(.*?[a-z%].*?) (x ?)?($NUMBER(?:/\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔]|a|an|one|two|three|four|five|six|half)( ?[a-z]+)?( [a-z]+)?$")
+    private val amountAtEnd = Regex("^(.*?[a-z%].*?) (x ?)?($NUMBER(?:/\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔]|a|an|one|two|three|four|five|six|(?:half|quarter)(?: (?:of )?an?)?)( ?[a-z]+)?( [a-z]+)?$")
 
     /** @return the amount that [text] ends with, as in "chicken breast 200g", "toast (2 slices)" or "eggs x2", and what stands before it. */
     private fun trailing(text: String): Pair<SaidAmount, String> {
@@ -269,7 +288,7 @@ object MealText {
         val tidy = text.replace(brackets, " ").replace(dashBeforeAmount, " ").replace(spaces, " ").trim()
         val match = amountAtEnd.matchEntire(tidy) ?: return nothing
         val (food, times, digits, first, second) = match.destructured
-        val number = numberWords[digits] ?: Amounts.parse(digits) ?: return nothing
+        val number = numberWords[digits.substringBefore(' ')] ?: Amounts.parse(digits) ?: return nothing
         val words = listOf(first, second).map { it.trim() }.filter { it.isNotEmpty() }
         val size = words.firstNotNullOfOrNull { sizes[it] }
         val rest = words.filter { it !in sizes }

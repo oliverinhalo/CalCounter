@@ -28,6 +28,20 @@ class KnownPiecesTest {
     }
 
     @Test
+    fun `a pack that's named after its number of pieces is shared out between them`() {
+        fun oneOf(name: String, pack: Double?) = KnownPieces.oneOfPack(food(name, pack = pack))?.let { "${it.name} ${Amounts.format(it.grams)}" }
+        assertEquals("Slice 35", oneOf("6 Almond Slices", 210.0))
+        assertEquals("Sausage 56.8", oneOf("8 Pork Sausages with herbs", 454.0))
+        assertEquals("Egg 113", oneOf("2 Scotch Eggs", 226.0))
+        assertEquals(null, oneOf("6 Almond Slices", null))
+        assertEquals(null, oneOf("6 Seed Rolls", 300.0), "six kinds of seed")
+        assertEquals(null, oneOf("4 Cheese Pizza", 340.0), "one pizza")
+        assertEquals(null, oneOf("99 Flakes", 100.0), "too small to be true")
+        val slice = MeasureCatalog.forFood(food("6 Almond Slices", pack = 210.0), food("x").defaultState).single { it.label == "Slice" }
+        assertEquals(MeasurePrecision.Typical, slice.precision, "worked out, not printed")
+    }
+
+    @Test
     fun `a label without pieces says nothing`() {
         listOf("1 Portion (30 G)", "30g", "100 Ml", "1 Half Pack (180 G)", "2 g twist", "1/0 pizza", "0 bars", "1 Burger (100g)", "", "about 3").forEach { assertEquals(null, printed(it, 100.0), it) }
     }
@@ -63,6 +77,7 @@ class KnownPiecesTest {
         fun typical(name: String) = KnownPieces.typicalOf(food(name))?.name
         assertEquals("Cookie", typical("Triple chocolate cookies"))
         assertEquals(null, typical("Cookies & cream ice cream"))
+        assertEquals(null, typical("Cookie dough"))
         assertEquals("Meatball", typical("Swedish style meatballs"))
         assertEquals(null, typical("Meatball marinara sub"))
         assertEquals("Slice", typical("Mature cheddar"))

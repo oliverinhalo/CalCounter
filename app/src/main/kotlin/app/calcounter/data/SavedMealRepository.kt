@@ -72,7 +72,7 @@ class SavedMealRepository(private val dao: SavedMealDao) {
 
     suspend fun addItems(id: Long, items: List<SavedMealItemEntity>) {
         val meal = get(id) ?: return
-        save(meal.entity, meal.items + items)
+        save(meal.entity, meal.items + items.map { it.copy(id = 0) })
     }
 
     /** Unlike the diary, a saved meal says what will be eaten, so it takes over corrected figures. */

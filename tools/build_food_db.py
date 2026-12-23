@@ -22,7 +22,7 @@ from pathlib import Path
 
 import openpyxl
 
-from add_menus import add_menus
+from add_menus import add_menus, plain
 from group_foods import group_foods, words
 
 SCHEMA_VERSION = 1
@@ -488,6 +488,17 @@ def lacks_nutrition(product, filling):
     return product["kcal"] == 0 and not product["liquid"] and product["category"] not in ("P", "Q") and bool(said) and said[-1] in filling
 
 
+PLANT_DRINK = re.compile(r"\b(soya|soy|oat|oatly|almond|coconut|hazelnut|cashew|rice)\b")
+NO_PLANT_MILK = re.compile(r"\b(milk|mylk|yog\w*|cream|single|double|water|juice|shake\w*|coffee|latte|mocha|frapp\w*|iced|espresso|kefir|smoothi?e|sauce|soup|wine|hydrate|powder|matcha|chai|breakfast)\b")
+
+
+def is_called_milk(product):
+    """No pack of soya milk may say "milk" (only "soya drink"), but everyone does."""
+    name = plain(product["name"])
+    return (product["category"] == "P" and product["liquid"] and product["kcal"] < 90
+            and bool(PLANT_DRINK.search(f"{name} {plain(product['brand'] or '')}")) and not NO_PLANT_MILK.search(name))
+
+
 def build(cofid_path, off_path, staples_path, out_path):
     rows = read_cofid(cofid_path)
     staples = StaplesReader(rows).read(staples_path.read_text())
@@ -515,7 +526,7 @@ def build(cofid_path, off_path, staples_path, out_path):
                 rounded(r.kcal, 1), rounded(r.protein), rounded(r.carbs), rounded(r.fat), rounded(r.sugar),
                 rounded(r.saturates), rounded(r.fibre), rounded(r.salt), None, None, None, group.pieces, group.rank, int(r.is_worked_out)))
             next_id += 1
-        search_rows.append((primary, group.name, "", group.aliases))
+        search_rows.append((primary, plain(group.name), "", group.aliases))
 
     top = max((p["scans"] for p in products), default=1) or 1
     for p in sorted(products, key=lambda p: (-p["scans"], p["code"])):
@@ -525,7 +536,7 @@ def build(cofid_path, off_path, staples_path, out_path):
             p["category"], int(p["liquid"]), rounded(p["kcal"], 1), rounded(p["protein"]), rounded(p["carbs"]),
             rounded(p["fat"]), rounded(p["sugar"]), rounded(p["saturates"]), rounded(p["fibre"]), rounded(p["salt"]),
             p["serving_g"], p["serving_label"], p["pack_g"], None, round(rank, 3), 0))
-        search_rows.append((next_id, p["name"], p["brand"] or "", ""))
+        search_rows.append((next_id, plain(p["name"]), plain(p["brand"] or ""), "milk" if is_called_milk(p) else ""))
         next_id += 1
 
     db.executescript("""

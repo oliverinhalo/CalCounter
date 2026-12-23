@@ -38,6 +38,7 @@ class MealTextTest {
     fun `amounts behind`() = check(
         "chicken breast 200g" to "200 g|chicken breast", "chicken breast - 200 g" to "200 g|chicken breast", "chicken breast (200g)" to "200 g|chicken breast", "milk 200ml" to "200 g|milk", "eggs x2" to "2|eggs",
         "eggs x 2" to "2|eggs", "eggs 2" to "2|eggs", "toast 2 slices" to "2 slice|toast", "banana 1 large" to "1 large|banana", "rice 150" to "150 g|rice", "coke 1 can" to "1 tin|coke",
+        "hummus half a tub" to "0.5 pot|hummus", "cake quarter of a pack" to "0.25 pack|cake",
     )
 
     @Test
@@ -83,6 +84,16 @@ class MealTextTest {
         assertEquals(listOf("150 g|chicken and rice", "chicken", "150 g|rice"), ways("chicken and rice 150g"))
         assertEquals(listOf("chicken breast", "chicken breast"), ways("chicken breast"))
         assertEquals("milk and sugar", MealText.read("tea with milk and sugar").single().food(1, 3)?.short())
+    }
+
+    @Test
+    fun `a brand said before the amount can go with the food`() {
+        val (brand, nuggets) = MealText.read("mcdonalds 6 nuggets")
+        assertEquals(listOf(false, true), listOf(brand.isRunOn, nuggets.isRunOn))
+        assertEquals("6|mcdonalds nuggets", nuggets.madeBy("mcdonalds")?.food()?.short())
+        assertEquals("2 slice|hovis wholemeal bread", MealText.read("hovis 2 slices of wholemeal bread").last().madeBy("hovis")?.food()?.short())
+        assertEquals(null, MealText.read("coffee").single().madeBy("costa"), "nothing was counted")
+        assertEquals(listOf(false, false), MealText.read("weetabix, 2 eggs").map { it.isRunOn })
     }
 
     @Test

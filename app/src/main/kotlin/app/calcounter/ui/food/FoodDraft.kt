@@ -72,7 +72,7 @@ data class FoodDraft(
         val serving = Amounts.parse(servingGrams)
         return CookingRules.withCookedState(
             Food(
-                key = key ?: ("own:" + barcode.ifBlank(newId)),
+                key = key ?: (Food.OWN + barcode.ifBlank(newId)),
                 name = name.trim(), brand = brand.trim().ifEmpty { null }, barcode = barcode.ifEmpty { null }, isLiquid = isLiquid,
                 states = listOf(FoodState(null, StateKind.AsEaten, per100!!, provenance = if (fromLabel) Provenance.Label else Provenance.Personal)),
                 servingGrams = serving, servingLabel = null, packGrams = Amounts.parse(packGrams),
@@ -90,7 +90,7 @@ data class FoodDraft(
         fun of(food: Food): FoodDraft {
             val n = if (food.isWeightKnown) food.defaultState.per100 else food.defaultState.per100.forGrams(food.pieces.first().grams)
             return FoodDraft(
-                key = food.key.takeIf { it.startsWith("own:") || it.startsWith(FoodCatalog.PRODUCT) }, name = food.name, brand = food.brand.orEmpty(), barcode = food.barcode.orEmpty(), isLiquid = food.isLiquid,
+                key = food.key.takeIf { it.startsWith(Food.OWN) || it.startsWith(FoodCatalog.PRODUCT) }, name = food.name, brand = food.brand.orEmpty(), barcode = food.barcode.orEmpty(), isLiquid = food.isLiquid,
                 basis = if (food.isWeightKnown) Basis.Per100 else Basis.PerServing,
                 kcal = show(n.kcal), fat = show(n.fat), saturates = show(n.saturates), carbs = show(n.carbs), sugar = show(n.sugar),
                 fibre = show(n.fibre), protein = show(n.protein), salt = show(n.salt),

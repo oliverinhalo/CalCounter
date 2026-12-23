@@ -2,6 +2,22 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.19.0
+
+Type what the pack says and you get that food, whether you write "mcvities", "m & s" or "haagendazs".
+
+- **The name on the pack is one food.** "Tomato, aubergine & basil pasta sauce" was read as three foods. It's now the sauce. Your own foods and saved meals are found by their whole name in the same way.
+- **The brand can come first.** "McDonald's 6 nuggets", "Richmond 3 sausages" and "Hovis 2 slices of wholemeal bread" are one food with its amount. "Weetabix 2 eggs" is still two.
+- **Brands with an apostrophe are found.** Many foods by McVitie's, Aunt Bessie's or Jacob's didn't come up unless you typed the apostrophe.
+- **Spaces and spelling matter less.** "Tictac", "hob nobs", "minicheddars" and "drpepper" find the right thing, and M&S and the Co-op are found however you write them. "Cherry" finds cherries.
+- **Alpro soya milk is milk.** Plant drinks that only say "drink" on the pack are found when you call them milk.
+- **The product itself comes first.** "Mr Kipling mince pies" no longer gives mince pie whirls, and "Co-op pizza" no longer gives crisps.
+- **If nobody knows that brand's version,** you get the everyday food instead of nothing, such as cashew nuts for "KP cashew nuts". You see it before it's saved.
+- **Counted the way you eat it.** Hash browns, Roses or almond slices start as a number of pieces. "6 Almond Slices" on a 210 g pack makes one slice 35 g, marked as a typical weight.
+- **More sensible first amounts.** A Yakult is 65 ml and not 330, a Warburtons Toastie is a slice of bread and not a whole toastie, and salt and vinegar crisps are a bag of crisps and not a spoon of vinegar.
+- **Small cakes and herbal tea.** French fancies, almond and angel slices, Battenberg, Viennese whirls, mini rolls, millionaire's shortbread, rocky road, custard slices, and herbal and fruit teas.
+- **An ingredient you remove is gone.** If you removed one right after changing a saved meal's name, it could stay, although the app said it was removed.
+
 ## 1.18.0
 
 The small things count properly: "half a pack of digestives", "a 330ml can of coke", "a squirt of ketchup". And whatever you tap is always saved.
