@@ -179,6 +179,23 @@ class DiaryTest {
     }
 
     @Test
+    fun `an ingredient that is on the screen can still be removed after the meal was renamed`() = runBlocking {
+        val id = meals.saveFromDiary("Tea", listOf(servings(flapjack, 2.0).toEntry(today, 2), portion(100.0).toEntry(today, 2)))
+        val shown = assertNotNull(meals.get(id))
+        meals.save(shown.entity.copy(name = "High tea"), shown.items)
+
+        val renamed = assertNotNull(meals.get(id))
+        assertEquals(shown.items, renamed.items)
+        meals.save(renamed.entity, renamed.items.filter { it.id != shown.items[0].id })
+        assertEquals(listOf(shown.items[1].name), meals.get(id)?.items?.map { it.name })
+
+        meals.addItems(id, listOf(shown.items[0], shown.items[0]))
+        assertEquals(3, meals.get(id)?.items?.size)
+        val copy = meals.save(shown.entity.copy(id = 0), shown.items)
+        assertEquals(listOf(3, 2), listOf(id, copy).map { meals.get(it)?.items?.size })
+    }
+
+    @Test
     fun `finding a product online again keeps the user's correction`() = runBlocking {
         val online = flapjack.copy(key = "off:5000000000000", barcode = "5000000000000")
         foods.keepOffline(online)

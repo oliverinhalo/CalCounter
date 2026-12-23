@@ -16,6 +16,7 @@ Type what the pack says and you get that food, whether you write "mcvities", "m 
 - **Counted the way you eat it.** Hash browns, Roses or almond slices start as a number of pieces. "6 Almond Slices" on a 210 g pack makes one slice 35 g, marked as a typical weight.
 - **More sensible first amounts.** A Yakult is 65 ml and not 330, a Warburtons Toastie is a slice of bread and not a whole toastie, and salt and vinegar crisps are a bag of crisps and not a spoon of vinegar.
 - **Small cakes and herbal tea.** French fancies, almond and angel slices, Battenberg, Viennese whirls, mini rolls, millionaire's shortbread, rocky road, custard slices, and herbal and fruit teas.
+- **An ingredient you remove is gone.** If you removed one right after changing a saved meal's name, it could stay, although the app said it was removed.
 
 ## 1.18.0
 
