@@ -1,0 +1,195 @@
+package app.calcounter
+
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import app.calcounter.data.db.WeighInEntity
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+
+class EverydayActionsTest : AppTest() {
+    private val today = LocalDate.now()
+
+    private fun mealOf(food: String) = runBlocking { app.diary.meals() }.first { meal -> meal.id == diary().first { it.name == food }.mealId }.name
+
+    private fun hold(food: String) {
+        see(food)
+        compose.onNode(hasText(food)).performTouchInput { longClick() }
+    }
+
+    @Test
+    fun `a meal is saved from the diary, changed, logged and deleted`() {
+        skipSetup()
+        logged("cofid:banana", "cofid:almonds")
+        val saved = { runBlocking { app.savedMeals.observe().first() } }
+        val foods = { saved().single().items.map { it.name } }
+        launch().use {
+            tap(hasContentDescription("Breakfast options"))
+            tap("Save as a meal")
+            type("Snack plate", "Name")
+            tap(hasText("Save") and hasClickAction())
+            await("the meal") { saved().isNotEmpty() }
+
+            tap("Meals")
+            tap("Snack plate")
+            type("Big plate", "Name")
+            await("the name") { saved().single().entity.name == "Big plate" }
+            tap(hasContentDescription("Remove Almonds"))
+            await("one food less") { foods() == listOf("Banana") }
+
+            tap("Add ingredient")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement("porridge oats")
+            tap("Porridge oats")
+            tap(addButton)
+            await("one food more") { foods() == listOf("Banana", "Porridge oats") }
+            tap(hasContentDescription("Back"))
+
+            scrollListTo(hasText("How much it makes"))
+            type("2", "Servings")
+            type("400-150", "Cooked weight")
+            await("the weight") { saved().single().entity.run { servings to cookedGrams } == 2.0 to 250.0 }
+            tap("Log this meal")
+            tap(addButton)
+            await("diary change") { diary().size == 3 }
+            assertEquals(saved().single().perServing.kcal, diary().first { it.name == "Big plate" }.nutrients.kcal, 0.5)
+
+            tap(hasContentDescription("Delete this meal"))
+            await("no meal") { saved().isEmpty() }
+            see("Meals and foods")
+            assertEquals(3, diary().size)
+        }
+    }
+
+    @Test
+    fun `yesterday's food is copied, and one food is moved and logged again`() {
+        skipSetup()
+        logged("cofid:banana", "cofid:almonds", day = today.minusDays(1))
+        launch().use {
+            tap(hasContentDescription("More"))
+            tap("Copy all of yesterday")
+            await("the copy") { diary().size == 2 }
+            tap("Undo")
+            await("the undo") { diary().isEmpty() }
+            tap(hasContentDescription("Breakfast options"))
+            tap("Copy from yesterday")
+            await("the copy") { diary().size == 2 }
+
+            hold("Almonds")
+            tap("Move to Lunch")
+            await("the move") { mealOf("Almonds") == "Lunch" }
+            assertEquals("Breakfast", mealOf("Banana"))
+            hold("Almonds")
+            tap("Delete")
+            await("one food less") { diary().map { it.name } == listOf("Banana") }
+
+            tap(hasContentDescription("Previous day"))
+            see("Yesterday")
+            hold("Banana")
+            tap("Log again today")
+            await("the same again") { diary().size == 2 }
+            tap("Today")
+            await("both") { compose.onAllNodes(hasText("Banana")).fetchSemanticsNodes().size == 2 }
+        }
+    }
+
+    @Test
+    fun `a meal of the day is added, renamed and deleted without losing its food`() {
+        skipSetup()
+        val names = { runBlocking { app.diary.meals() }.map { it.name } }
+        val before = names()
+        launch().use {
+            tap("Settings")
+            scrollListTo(hasContentDescription("Add a meal"))
+            tap(hasContentDescription("Add a meal"))
+            type("Second breakfast", "Name")
+            tap("Save meal")
+            await("the meal") { "Second breakfast" in names() }
+            tap("Second breakfast")
+            type("Elevenses", "Name")
+            tap("Save meal")
+            await("the name") { "Elevenses" in names() && "Second breakfast" !in names() }
+
+            val banana = runBlocking { app.foods.get("cofid:banana") }!!
+            logged(banana.key)
+            runBlocking { app.diary.update(diary().single().copy(mealId = app.diary.meals().first { it.name == "Elevenses" }.id)) }
+            tap("Elevenses")
+            tap("Delete meal and move its food")
+            await("no meal") { names() == before }
+            assertEquals("Banana", diary().single().name)
+            tap("Diary")
+            see("Banana")
+        }
+    }
+
+    @Test
+    fun `a spoon that was weighed counts from then on, and a favourite is kept`() {
+        skipSetup()
+        launch().use {
+            find("porridge oats", "Porridge oats")
+            scrollTo("Heaped tablespoon")
+            tap("Heaped tablespoon")
+            tap("Set weight")
+            type("60/4", "Weight")
+            tap("Save weight")
+            see("Counted as exactly 15 g each.")
+            tap(hasContentDescription("Add to favourites"))
+            see(hasContentDescription("Remove from favourites"))
+            tap(addButton)
+            await("diary change") { diary().size == 1 }
+            assertEquals(15.0, diary().single().grams)
+
+            tap(hasContentDescription("Back"))
+            tap("Porridge oats")
+            see("Counted as exactly 15 g each.")
+            tap("Set weight")
+            tap("Go back to the typical weight")
+            awaitNo("Counted as exactly 15 g each.")
+            tap(hasContentDescription("Remove from diary"))
+            await("diary change") { diary().isEmpty() }
+
+            tap("Add food")
+            tap("Favourites")
+            see("Porridge oats")
+        }
+    }
+
+    @Test
+    fun `a weigh-in and the goal weight are corrected and removed`() {
+        skipSetup()
+        runBlocking { app.body.saveWeight(WeighInEntity(today.minusDays(1).toEpochDay(), 81.0, takenAt = 0)) }
+        val weight = { runBlocking { app.body.latestWeight() } }
+        val goal = { runBlocking { app.settings.current().goalWeightKg } }
+        val enter = { kg: String ->
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement(kg)
+        }
+        launch().use {
+            tap("Trends")
+            scrollListTo(hasText("Goal weight"))
+            tap("Goal weight")
+            enter("75")
+            tap("Save goal weight")
+            await("the goal") { goal() == 75.0 }
+
+            scrollListTo(hasText("Weigh-ins"))
+            tap("Weigh-ins")
+            tap(hasText("Yesterday") and hasClickAction())
+            enter("80.4")
+            tap("Save weight")
+            await("the weight") { weight()?.kg == 80.4 }
+
+            tap("Weigh-ins")
+            tap(hasText("Yesterday") and hasClickAction())
+            tap("Remove this weigh-in")
+            await("no weight") { weight() == null }
+        }
+    }
+}

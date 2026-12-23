@@ -2,6 +2,12 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.12.1
+
+- **Fixed: your own foods open again.** Tapping one of your foods under Meals opened an empty "New food" page. Now it shows the food, so that you can change or delete it.
+- **Fixed: saving while the phone turns.** If you turned the phone in the very moment something was saved, the page could stay open with a "Save" button that did nothing.
+- Before each release, a test now taps, types, scrolls and turns the phone at random, hundreds of times, with a deliberately odd diary. Others go through saved meals, copied days, meal times, weighed spoons and corrected weigh-ins from start to finish.
+
 ## 1.12.0
 
 Type an everyday food and the right one is on top, with an amount that makes sense.

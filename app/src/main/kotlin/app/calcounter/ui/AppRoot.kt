@@ -182,6 +182,7 @@ private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(),
 @Composable
 fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Unit) {
     val nav = rememberNavController()
+    val navigator = viewModel { Navigator() }
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         app.messages.flow.collect { message ->
@@ -200,7 +201,8 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(bottomInset)) {
-            Screens(app, nav)
+            Screens(app, nav, navigator::go)
+            navigator.Use(nav)
             // After Screens, because the navigation graph only exists once that has been composed.
             LaunchedEffect(request) {
                 if (request == null) return@LaunchedEffect
@@ -282,10 +284,10 @@ fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
 private fun isTab(entry: NavBackStackEntry) = tabs.any { entry.destination.hasRoute(it.route::class) }
 
 @Composable
-private fun Screens(app: AppContainer, nav: NavHostController) {
+private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostController.() -> Unit) -> Unit) {
     // A screen that is already closing ignores further taps; otherwise a double tap would close the one below as well.
     val back: () -> Unit = {
-        if (nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
+        go { if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) popBackStack() }
     }
     NavHost(
         nav, DiaryRoute, Modifier.fillMaxSize(),
@@ -305,10 +307,10 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             DiaryScreen(
                 model,
                 DiaryNavigation(
-                    add = { date, mealId, search -> nav.add(Target(date.toEpochDay(), mealId ?: 0), search) },
-                    scan = { nav.scan(ScanMode.Barcode, Target(it.toEpochDay())) },
-                    photo = { nav.scan(ScanMode.Photo, Target(it.toEpochDay())) },
-                    edit = { nav.portion(it.foodKey, Target(it.date, it.mealId), it.id) },
+                    add = { date, mealId, search -> go { add(Target(date.toEpochDay(), mealId ?: 0), search) } },
+                    scan = { go { scan(ScanMode.Barcode, Target(it.toEpochDay())) } },
+                    photo = { go { scan(ScanMode.Photo, Target(it.toEpochDay())) } },
+                    edit = { go { portion(it.foodKey, Target(it.date, it.mealId), it.id) } },
                     speak = { context.startActivity(Intent(context, VoiceActivity::class.java).putExtra(MainActivity.EXTRA_DAY, it.toEpochDay())) },
                 ),
             )
@@ -317,9 +319,9 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             LibraryScreen(
                 viewModel { LibraryViewModel(app) },
                 LibraryNavigation(
-                    meal = { nav.openOnce(SavedMealRoute(it)) },
-                    food = { nav.editor(Target.today(), key = it, thenLog = false) }, newFood = { nav.editor(Target.today(), thenLog = false) },
-                    link = { nav.link(it) }, recipe = { nav.recipe(it) },
+                    meal = { go { openOnce(SavedMealRoute(it)) } },
+                    food = { go { editor(Target.today(), key = it, thenLog = false) } }, newFood = { go { editor(Target.today(), thenLog = false) } },
+                    link = { go { link(it) } }, recipe = { go { recipe(it) } },
                 ),
             )
         }
@@ -327,19 +329,22 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val id = entry.toRoute<SavedMealRoute>().id
             SavedMealScreen(
                 viewModel { SavedMealViewModel(app, id) }, back,
-                onAddItem = { nav.add(Target(LocalDate.now().toEpochDay(), savedMealId = id), search = true) },
-                onLog = { nav.portion(it, Target.today()) },
+                onAddItem = { go { add(Target(LocalDate.now().toEpochDay(), savedMealId = id), search = true) } },
+                onLog = { go { portion(it, Target.today()) } },
             )
         }
         composable<RecipeRoute> { entry ->
             RecipeScreen(
                 viewModel { RecipeViewModel(app, Json.decodeFromString(entry.toRoute<RecipeRoute>().recipe)) }, back,
-                onSaved = { nav.popBackStack(); nav.openOnce(SavedMealRoute(it)) }, onLog = { nav.popBackStack(); nav.portion(it, Target.today()) },
+                onSaved = { go { leave(entry) { openOnce(SavedMealRoute(it)) } } }, onLog = { go { leave(entry) { portion(it, Target.today()) } } },
             )
         }
-        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { nav.showDay(it) }, onGoals = { nav.openOnce(GoalsRoute(workOut = true)) }) }
+        composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { go { showDay(it) } }, onGoals = { go { openOnce(GoalsRoute(workOut = true)) } }) }
         composable<SettingsRoute> {
-            SettingsScreen(viewModel { SettingsViewModel(app) }, onGoals = { nav.openOnce(GoalsRoute()) }, onVoice = { nav.openOnce(VoiceHelpRoute) }, onProblems = { nav.openOnce(ProblemsRoute) }, onAbout = { nav.openOnce(AboutRoute) })
+            SettingsScreen(
+                viewModel { SettingsViewModel(app) },
+                onGoals = { go { openOnce(GoalsRoute()) } }, onVoice = { go { openOnce(VoiceHelpRoute) } }, onProblems = { go { openOnce(ProblemsRoute) } }, onAbout = { go { openOnce(AboutRoute) } },
+            )
         }
         composable<GoalsRoute> { entry ->
             GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
@@ -364,8 +369,8 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             AddScreen(
                 model, focusSearch = route.search,
                 AddNavigation(
-                    back = back, portion = { target, key, amount -> nav.portion(key, target, amount = amount) }, scan = { nav.scan(ScanMode.Barcode, it) },
-                    photo = { nav.scan(ScanMode.Photo, it) }, newFood = { target, name -> nav.editor(target, FoodDraft(name = name.trim().replaceFirstChar(Char::uppercase))) },
+                    back = back, portion = { target, key, amount -> go { portion(key, target, amount = amount) } }, scan = { go { scan(ScanMode.Barcode, it) } },
+                    photo = { go { scan(ScanMode.Photo, it) } }, newFood = { target, name -> go { editor(target, FoodDraft(name = name.trim().replaceFirstChar(Char::uppercase))) } },
                 ),
             )
         }
@@ -376,14 +381,8 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 viewModel { PortionViewModel(app, route.key, target, route.entryId, route.amount?.let(Json::decodeFromString)) },
                 PortionNavigation(
                     back = back,
-                    saved = {
-                        nav.previousBackStackEntry?.savedStateHandle?.set(LOGGED, true)
-                        nav.popBackStack()
-                    },
-                    editFood = {
-                        nav.popBackStack()
-                        nav.editor(target, FoodDraft.of(it), entryId = route.entryId)
-                    },
+                    saved = { go { leave(entry) { currentBackStackEntry?.savedStateHandle?.set(LOGGED, true) } } },
+                    editFood = { go { leave(entry) { editor(target, FoodDraft.of(it), entryId = route.entryId) } } },
                 ),
             )
         }
@@ -398,12 +397,9 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             }
             FoodEditorScreen(
                 model, back,
-                onScanLabel = { nav.scan(ScanMode.Label, target, model.draft) },
-                onSaved = {
-                    nav.popBackStack()
-                    if (route.thenLog) nav.portion(it, target, route.entryId)
-                },
-                onDeleted = { nav.popBackStack() },
+                onScanLabel = { go { scan(ScanMode.Label, target, model.draft) } },
+                onSaved = { go { leave(entry) { if (route.thenLog) portion(it, target, route.entryId) } } },
+                onDeleted = { go { leave(entry) } },
             )
         }
         composable<ScanRoute> { entry ->
@@ -417,14 +413,17 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
                 canGather = !isForLabel,
                 ScanNavigation(
                     back = back,
-                    found = { nav.popBackStack(); nav.portion(it, target) },
+                    found = { go { leave(entry) { portion(it, target) } } },
                     label = { draft ->
-                        nav.popBackStack()
-                        val editor = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
-                        if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else nav.editor(target, draft)
+                        go {
+                            leave(entry) {
+                                val editor = currentBackStackEntry?.takeIf { it.destination.hasRoute<EditorRoute>() }
+                                if (editor != null) editor.savedStateHandle[SCANNED] = Json.encodeToString(draft) else editor(target, draft)
+                            }
+                        }
                     },
-                    photo = { uri, words -> nav.popBackStack(); nav.openOnce(PhotoRoute(uri.toString(), target.date, target.mealId, words)) },
-                    search = { nav.popBackStack(); nav.add(target, search = true) },
+                    photo = { uri, words -> go { leave(entry) { openOnce(PhotoRoute(uri.toString(), target.date, target.mealId, words)) } } },
+                    search = { go { leave(entry) { add(target, search = true) } } },
                 ),
             )
         }
@@ -433,7 +432,7 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val load = rememberPhotoLoader()
             PhotoScreen(
                 viewModel { PhotoViewModel(app, route.uri.toUri(), load, route.words, Target(route.date, route.mealId)) },
-                onBack = back, onLogged = { nav.popBackStack() }, onSettings = { nav.openOnce(SettingsRoute) },
+                onBack = back, onLogged = { go { leave(entry) } }, onSettings = { go { openOnce(SettingsRoute) } },
             )
         }
         composable<LinkRoute> { entry ->
@@ -441,10 +440,10 @@ private fun Screens(app: AppContainer, nav: NavHostController) {
             val target = Target(route.date)
             LinkScreen(
                 viewModel { LinkViewModel(app, SharedLink(route.url, route.shop, route.name)) }, back,
-                onFood = { nav.popBackStack(); nav.portion(it, target) },
-                onCheck = { nav.popBackStack(); nav.editor(target, it) },
-                onRecipe = { nav.popBackStack(); nav.recipe(it) },
-                onSearch = { nav.popBackStack(); nav.add(target, search = true, query = it) },
+                onFood = { go { leave(entry) { portion(it, target) } } },
+                onCheck = { go { leave(entry) { editor(target, it) } } },
+                onRecipe = { go { leave(entry) { recipe(it) } } },
+                onSearch = { go { leave(entry) { add(target, search = true, query = it) } } },
             )
         }
     }
