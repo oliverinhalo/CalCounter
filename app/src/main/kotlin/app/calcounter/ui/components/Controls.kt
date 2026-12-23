@@ -48,15 +48,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import app.calcounter.R
 import app.calcounter.ui.theme.LocalLook
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** A spring, so that letting go early turns it round smoothly. */
 @Composable
@@ -144,19 +149,49 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
     val tile = if (onPanel && !look.isMinimal) look.panelFill else if (look.isDark) colours.primary else Color.White
     val chosen = if (onPanel && !look.isMinimal) look.panel else if (look.isDark) colours.onPrimary else colours.primary
     val other = if (onPanel) look.onPanelMuted else colours.onSurfaceVariant
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(track).padding(3.dp).drawBehind {
-            val width = size.width / options.size
-            if (at > -1f) drawRoundRect(tile, Offset(at * width, 0f), Size(width, size.height), CornerRadius(12.dp.toPx()))
-        }.selectableGroup(),
-    ) {
-        options.forEachIndexed { index, option ->
-            val ink by animateColorAsState(if (index == selected) chosen else other, label = "option")
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).selectable(index == selected, role = Role.RadioButton) { onSelect(index) }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
-                Alignment.Center,
-            ) { Text(option, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    val shape = RoundedCornerShape(12.dp)
+    Layout(
+        {
+            Box(Modifier.background(tile, shape))
+            options.forEachIndexed { index, option ->
+                val ink by animateColorAsState(if (index == selected) chosen else other, label = "option")
+                Box(
+                    Modifier.clip(shape).selectable(index == selected, role = Role.RadioButton) { onSelect(index) }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                    Alignment.Center,
+                ) { Text(option, style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        },
+        modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(track).padding(3.dp).selectableGroup(),
+    ) { all, constraints ->
+        val choices = all.drop(1)
+        val widths = shares(constraints.maxWidth, choices.map { it.minIntrinsicWidth(Constraints.Infinity)..it.maxIntrinsicWidth(Constraints.Infinity) })
+        val height = choices.zip(widths).maxOf { (choice, width) -> choice.maxIntrinsicHeight(width) }
+        val placed = choices.zip(widths).map { (choice, width) -> choice.measure(Constraints.fixed(width, height)) }
+        val starts = widths.runningFold(0, Int::plus)
+        layout(constraints.maxWidth, height) {
+            val (left, right) = listOf(floor(at), ceil(at)).map { it.toInt().coerceIn(options.indices) }
+            val between = (at - left).coerceIn(0f, 1f)
+            val marker = all.first().measure(Constraints.fixed(lerp(widths[left], widths[right], between), height))
+            if (at > -1f) marker.placeRelative(lerp(starts[left], starts[right], between), 0)
+            placed.forEachIndexed { index, choice -> choice.placeRelative(starts[index], 0) }
         }
+    }
+}
+
+/**
+ * Equal shares, unless one text needs more and another has room to spare. If they don't all fit on one line, no word is broken while that can be helped.
+ *
+ * @param texts from the width of the longest word to that of the whole text.
+ */
+internal fun shares(width: Int, texts: List<IntRange>): List<Int> {
+    val equal = width / texts.size
+    val whole = texts.sumOf { it.last }
+    val words = texts.sumOf { it.first }
+    return when {
+        texts.all { it.last <= equal } -> texts.map { equal }
+        whole <= width -> texts.map { it.last + (width - whole) / texts.size }
+        words <= width -> texts.map { it.first + (it.last - it.first) * (width - words) / (whole - words) }
+        else -> texts.map { it.first * width / words }
     }
 }
 

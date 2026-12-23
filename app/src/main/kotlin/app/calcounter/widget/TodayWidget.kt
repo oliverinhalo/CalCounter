@@ -2,12 +2,17 @@ package app.calcounter.widget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
+import android.text.TextPaint
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -72,7 +77,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 class TodayWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(listOf(OneRow, Bar, Low, Middle, Tall).flatMap { listOf(it, it.wide()) }.toSet())
+    override val sizeMode = SizeMode.Responsive(listOf(OneRow, Bar, Low, Middle, Tall).flatMap { listOf(it, it.copy(width = TWO_SHORTCUTS), it.copy(width = THREE_SHORTCUTS)) }.toSet())
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = (context.applicationContext as CalCounterApp).container
@@ -102,58 +107,70 @@ class TodayWidget : GlanceAppWidget() {
         val unit = settings.energyUnit
         val colours = Colours.of(settings)
         val (width, height) = LocalSize.current
+        val context = LocalContext.current
+        val energyAlone = height < heightOf(context)
+        val showsMeal = (last != null || day.offer != null) && height >= heightOf(context, meal = true)
+        val showsProtein = height >= heightOf(context, meal = showsMeal, protein = true)
+        val shortcuts = if (width >= THREE_SHORTCUTS) 3 else if (width >= TWO_SHORTCUTS) 2 else 1
+        val inside = width - MARGIN * 2
+        val numberSize = (NUMBER_SIZE downTo TEXT_SIZE).firstOrNull { lineHeight(context, it) + lineHeight(context, TEXT_SIZE) <= height - LEAST_MARGIN * 2 } ?: TEXT_SIZE
+        val besideShortcuts = inside - (SHORTCUT_SIZE + 8.dp) * shortcuts
         Column(
-            GlanceModifier.fillMaxSize().background(colours.panel).cornerRadius(24.dp).padding(horizontal = 16.dp, vertical = if (height < Bar.height) 8.dp else 16.dp).clickable(open(Intent.ACTION_MAIN)),
+            GlanceModifier.fillMaxSize().background(colours.panel).cornerRadius(24.dp).padding(horizontal = MARGIN, vertical = if (energyAlone) LEAST_MARGIN else MARGIN).clickable(open(Intent.ACTION_MAIN)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(unit.number(abs(left)), style = TextStyle(if (left < 0) colours.over else colours.ink, 34.sp, FontWeight.Bold))
-                    Text("${unit.label} ${if (left < 0) "over" else "left"}", style = TextStyle(colours.muted, 14.sp))
+                    val energy = unit.number(abs(left))
+                    Text(energy, style = TextStyle(if (left < 0) colours.over else colours.ink, sizeToFit(context, energy, numberSize, besideShortcuts), FontWeight.Bold), maxLines = 1)
+                    val meaning = "${unit.label} ${if (left < 0) "over" else "left"}"
+                    Text(meaning, style = TextStyle(colours.muted, sizeToFit(context, meaning, TEXT_SIZE, besideShortcuts)), maxLines = 1)
                 }
-                if (width >= ROOM_FOR_MICROPHONE) {
-                    Shortcut(R.drawable.ic_mic, "Say it", actionStartActivity(Intent(LocalContext.current, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), colours)
-                    Spacer(GlanceModifier.width(8.dp))
-                }
-                Shortcut(R.drawable.ic_barcode_scanner, "Scan barcode", open(MainActivity.ACTION_SCAN), colours)
-                Spacer(GlanceModifier.width(8.dp))
+                if (shortcuts > 2) Shortcut(R.drawable.ic_mic, "Say it", actionStartActivity(Intent(context, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), colours)
+                if (shortcuts > 1) Shortcut(R.drawable.ic_barcode_scanner, "Scan barcode", open(MainActivity.ACTION_SCAN), colours)
                 Shortcut(R.drawable.ic_add, "Add food", open(MainActivity.ACTION_ADD), colours)
             }
-            if (height >= Bar.height) {
+            if (!energyAlone) {
                 Spacer(GlanceModifier.height(10.dp))
                 LinearProgressIndicator(
-                    (total.kcal / goal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f), GlanceModifier.fillMaxWidth().height(8.dp),
+                    (total.kcal / goal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f), GlanceModifier.fillMaxWidth().height(BAR_HEIGHT),
                     color = if (left < 0) colours.over else colours.fill, backgroundColor = colours.track,
                 )
             }
-            val oneTap = height >= Middle.height && (last != null || day.offer != null)
-            if (height >= if (oneTap) Tall.height else Low.height) {
+            if (showsProtein) {
                 Spacer(GlanceModifier.height(8.dp))
-                Text(
-                    "Protein ${Amounts.wholeNumber(total.protein)} / ${settings.goalsOn(today).protein} g",
-                    style = TextStyle(colours.muted, 13.sp), maxLines = 1,
-                )
+                val protein = "Protein ${Amounts.wholeNumber(total.protein)} / ${settings.goalsOn(today).protein} g"
+                Text(protein, style = TextStyle(colours.muted, sizeToFit(context, protein, PROTEIN_SIZE, inside)), maxLines = 1)
             }
-            if (oneTap) {
+            if (showsMeal) {
                 Spacer(GlanceModifier.height(10.dp))
                 if (last != null) {
                     val undo = tap(ReminderReceiver.ACTION_UNDO, last.meal, last.day).putExtra(ReminderReceiver.EXTRA_IDS, last.entryIds.toLongArray())
-                    MealRow("Added ${offerTitle(last.offer, last.meal.name, today).lowercaseFirst()}", "Undo", R.drawable.ic_undo, undo, colours)
+                    MealRow("Added ${offerTitle(last.offer, last.meal.name, today).lowercaseFirst()}", "Undo", R.drawable.ic_undo, undo, colours, inside)
                 } else if (day.offer != null && day.emptyMealNow != null) {
-                    MealRow(offerTitle(day.offer, day.emptyMealNow.name, today), unit.text(day.offer.kcal), R.drawable.ic_add, tap(ReminderReceiver.ACTION_LOG_FROM_WIDGET, day.emptyMealNow, today), colours)
+                    MealRow(offerTitle(day.offer, day.emptyMealNow.name, today), unit.text(day.offer.kcal), R.drawable.ic_add, tap(ReminderReceiver.ACTION_LOG_FROM_WIDGET, day.emptyMealNow, today), colours, inside)
                 }
             }
         }
     }
 
     @Composable
-    private fun MealRow(title: String, detail: String, icon: Int, tap: Intent, colours: Colours) = Row(
-        GlanceModifier.fillMaxWidth().height(44.dp).cornerRadius(14.dp).background(colours.track).clickable(actionSendBroadcast(tap)).padding(start = 14.dp, end = 12.dp),
+    private fun MealRow(title: String, detail: String, icon: Int, tap: Intent, colours: Colours, width: Dp) = Row(
+        GlanceModifier.fillMaxWidth().height(MEAL_HEIGHT).cornerRadius(14.dp).background(colours.track).clickable(actionSendBroadcast(tap)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, GlanceModifier.defaultWeight(), TextStyle(colours.ink, 14.sp, FontWeight.Medium), maxLines = 1)
-        Text(detail, GlanceModifier.padding(horizontal = 8.dp), TextStyle(colours.ink, 14.sp), maxLines = 1)
-        Image(ImageProvider(icon), null, GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(colours.ink))
+        val context = LocalContext.current
+        val room = width - 24.dp - 20.dp - 8.dp
+        if (width >= TWO_SHORTCUTS - MARGIN * 2) {
+            val size = sizeToFit(context, title + detail, TEXT_SIZE, room - 8.dp)
+            Text(title, GlanceModifier.defaultWeight(), TextStyle(colours.ink, size, FontWeight.Medium), maxLines = 1)
+            Text(detail, GlanceModifier.padding(horizontal = 8.dp), TextStyle(colours.ink, size), maxLines = 1)
+            Image(ImageProvider(icon), null, GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(colours.ink))
+        } else {
+            val roomOnTwoLines = room * 1.6f
+            Text(title, GlanceModifier.defaultWeight().padding(end = 8.dp), TextStyle(colours.ink, sizeToFit(context, title, TEXT_SIZE, roomOnTwoLines), FontWeight.Medium), maxLines = 2)
+            Image(ImageProvider(icon), detail, GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(colours.ink))
+        }
     }
 
     @Composable
@@ -183,8 +200,9 @@ class TodayWidget : GlanceAppWidget() {
 
     @Composable
     private fun Shortcut(icon: Int, description: String, action: Action, colours: Colours) {
+        Spacer(GlanceModifier.width(8.dp))
         Box(
-            GlanceModifier.size(48.dp).cornerRadius(16.dp).background(colours.button).clickable(action),
+            GlanceModifier.size(SHORTCUT_SIZE).cornerRadius(16.dp).background(colours.button).clickable(action),
             contentAlignment = Alignment.Center,
         ) {
             Image(ImageProvider(icon), description, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(colours.onButton))
@@ -197,16 +215,37 @@ class TodayWidget : GlanceAppWidget() {
     )
 
     companion object {
-        // What fits: the energy alone, a bar too, the protein too, a meal instead of the protein, or all of them.
+        // With text at its normal size, the energy alone fits, a bar too, the protein too, a meal instead of the protein, or all of them.
         internal val OneRow = DpSize(160.dp, 90.dp)
         internal val Bar = DpSize(160.dp, 116.dp)
         internal val Low = DpSize(160.dp, 142.dp)
         internal val Middle = DpSize(160.dp, 170.dp)
         internal val Tall = DpSize(160.dp, 196.dp)
 
-        private val ROOM_FOR_MICROPHONE = 290.dp
+        private val TWO_SHORTCUTS = 230.dp
+        private val THREE_SHORTCUTS = 290.dp
+        private val MARGIN = 16.dp
+        private val LEAST_MARGIN = 4.dp
+        private val SHORTCUT_SIZE = 48.dp
+        private val BAR_HEIGHT = 8.dp
+        private val MEAL_HEIGHT = 44.dp
+        private val SMALLEST_TEXT = 11.dp
+        private const val NUMBER_SIZE = 34
+        private const val TEXT_SIZE = 14
+        private const val PROTEIN_SIZE = 13
 
-        private fun DpSize.wide() = copy(width = ROOM_FOR_MICROPHONE)
+        private fun heightOf(context: Context, meal: Boolean = false, protein: Boolean = false): Dp =
+            MARGIN * 2 + lineHeight(context, NUMBER_SIZE) + lineHeight(context, TEXT_SIZE) + BAR_HEIGHT + 10.dp +
+                (if (meal) MEAL_HEIGHT + 10.dp else 0.dp) + (if (protein) lineHeight(context, PROTEIN_SIZE) + 8.dp else 0.dp)
+
+        /** With the space that a text view leaves above and below its text. */
+        private fun lineHeight(context: Context, size: Int): Dp = with(Density(context)) { size.sp.toDp() } * 1.33f
+
+        private fun sizeToFit(context: Context, text: String, size: Int, room: Dp): TextUnit = with(Density(context)) {
+            val paint = TextPaint().apply { typeface = Typeface.DEFAULT_BOLD }
+            fun fits(size: Int) = paint.apply { textSize = size.sp.toPx() }.measureText(text) <= room.toPx()
+            generateSequence(size) { it - 1 }.first { fits(it) || it.sp.toDp() <= SMALLEST_TEXT }.sp
+        }
 
         suspend fun refresh(context: Context) = TodayWidget().updateAll(context)
     }

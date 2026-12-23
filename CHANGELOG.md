@@ -2,6 +2,17 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.21.0
+
+Every text can be read in full, also with large text, in the plain view and on a small widget.
+
+- **Large text.** If you set your phone's text larger, names, amounts and buttons now get more lines or more room instead of being cut off. All screens are checked with text at one and a half times its size.
+- **Nothing cut in the plain view.** A long name used to push out part of the amount, or a word such as "guessed" or "from the pack". Such a food now gets a second line.
+- **Clearer guesses.** "100 g, guessed raw" sounded as if only "raw" was a guess. It now says "100 g raw, guessed".
+- **The widget fits its size.** On a widget two or three squares wide, a number such as 1,810 was broken in two. It now shows one, two or three buttons, depending on the room, and always the whole number. That also goes for kilojoules and large text.
+- **Tidier charts.** Dates under a chart no longer run into each other, and large numbers beside it have enough room.
+- **Deleted foods in saved meals.** You can still change the amount of an ingredient after you've deleted its food.
+
 ## 1.20.0
 
 Shorter, tidier search results, protein bars and other newer foods, and saved meals you can change with a tap.

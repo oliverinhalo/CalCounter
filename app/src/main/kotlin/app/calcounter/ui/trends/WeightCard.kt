@@ -140,6 +140,7 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
     val scale = Scale.around(values.min(), values.max(), goal?.let(unit::value), if (unit == WeightUnit.Stones) Scale.STONES else Scale.DECIMAL)
     val showsGoal = goal != null && unit.value(goal) in scale.from..scale.to
     val gutter = with(LocalDensity.current) { scale.lines.maxOf { measurer.measure(unit.mark(it), axis).size.width } + 8.dp.toPx() }
+    val labels = measurer.dayLabelsHeight(axis)
     val days = state.span.days
     fun nearest(x: Float, width: Int): WeighIn {
         val day = state.firstDay + (x - gutter) / (width - gutter) * days - 0.5
@@ -155,8 +156,7 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
                 .pointerInput(state.span, shown) { detectTapGestures { tap -> nearest(tap.x, size.width).let { selected = if (selected == it) null else it } } }
                 .pointerInput(state.span, shown) { detectHorizontalDragGestures { change, _ -> selected = nearest(change.position.x, size.width) } },
         ) {
-            val labels = 22.dp.toPx()
-            val plot = size.height - labels
+            val plot = size.height - labels.toPx()
             fun x(day: Long) = gutter + ((day - state.firstDay) + 0.5f) / days * (size.width - gutter)
             fun y(value: Double) = (plot - (value - scale.from) / (scale.to - scale.from) * (plot - 8.dp.toPx())).toFloat()
             scale.lines.forEach { line ->
@@ -179,10 +179,7 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
                 drawCircle(colours.surface, 8.dp.toPx(), at)
                 drawCircle(colours.primary, 6.dp.toPx(), at)
             }
-            dayLabels(state.span) { index, text ->
-                val label = measurer.measure(text(LocalDate.ofEpochDay(state.firstDay + index)), axis)
-                drawText(label, topLeft = Offset((x(state.firstDay + index) - label.size.width / 2).coerceIn(0f, size.width - label.size.width), plot + 5.dp.toPx()))
-            }
+            dayLabels(state, measurer, axis, plot + 5.dp.toPx()) { x(state.firstDay + it) }
         }
     }
 }

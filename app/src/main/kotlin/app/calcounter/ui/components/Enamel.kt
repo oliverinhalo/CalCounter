@@ -106,8 +106,8 @@ fun TitleBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
     ) {
         if (onBack != null) IconAction(R.drawable.ic_arrow_back, "Back", onBack)
         Text(
-            title, Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp).semantics { heading() },
-            style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            title, Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp, top = 6.dp, bottom = 6.dp).semantics { heading() },
+            style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = if (isTextLarge()) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
         actions()
     }

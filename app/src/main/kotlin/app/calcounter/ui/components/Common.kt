@@ -26,17 +26,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,11 +48,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.theme.LocalLook
 
 val Gutter = 18.dp
+
+/** Beyond what fits beside each other on most phones. */
+@Composable
+@ReadOnlyComposable
+fun isTextLarge(): Boolean = LocalDensity.current.fontScale > 1.25f
+
+/** The name of an action under its icon. It gets smaller rather than break a word in two, because a line for each word is always enough. */
+@Composable
+fun ActionName(text: String, lines: Int = text.count { it == ' ' } + 1) {
+    val style = MaterialTheme.typography.labelMedium
+    Text(text, style = style, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = lines, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize))
+}
 
 @Composable
 fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -92,7 +109,7 @@ fun StateTag(label: String, kind: StateKind, modifier: Modifier = Modifier) {
         label,
         modifier.clip(shape).background(if (filled) colours.primaryContainer else Color.Transparent).border(1.dp, if (filled) Color.Transparent else colours.outline.copy(alpha = 0.7f), shape)
             .padding(horizontal = 7.dp, vertical = 1.dp),
-        style = MaterialTheme.typography.labelSmall, color = if (filled) colours.onPrimaryContainer else colours.onSurfaceVariant, maxLines = 1,
+        style = MaterialTheme.typography.labelSmall, color = if (filled) colours.onPrimaryContainer else colours.onSurfaceVariant, maxLines = 2,
     )
 }
 

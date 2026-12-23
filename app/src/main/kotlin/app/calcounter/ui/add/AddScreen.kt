@@ -11,10 +11,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -27,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -56,7 +58,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.Fits
@@ -72,6 +73,7 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.Target
 import app.calcounter.ui.amountText
+import app.calcounter.ui.components.ActionName
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
@@ -91,6 +93,7 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.isTextLarge
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.pressScale
 import app.calcounter.ui.components.rememberTyping
@@ -305,8 +308,8 @@ private fun Shortcuts(target: Target, navigation: AddNavigation, onCalories: () 
         Triple("Quick calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
         Triple("New food", R.drawable.ic_edit) { navigation.newFood(target, "") },
     )
-    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin), Arrangement.spacedBy(8.dp)) {
-        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f)) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin).then(if (isTextLarge()) Modifier.height(IntrinsicSize.Max) else Modifier), Arrangement.spacedBy(8.dp)) {
+        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f).then(if (isTextLarge()) Modifier.fillMaxHeight() else Modifier)) }
     }
 }
 
@@ -323,8 +326,7 @@ private fun Shortcut(text: String, @DrawableRes icon: Int, onClick: () -> Unit, 
         Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
     ) {
         if (!minimal) AppIcon(icon, null, tint = colours.primary)
-        val style = MaterialTheme.typography.labelMedium
-        Text(text, style = style, color = colours.onSurface, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize))
+        if (isTextLarge()) ActionName(text) else ActionName(text, lines = 1)
     }
 }
 

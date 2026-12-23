@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
@@ -193,8 +196,8 @@ private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (isAboutMilk) "Which milk is in it?" else "How was it when you weighed it?", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
         if (states.size <= 3) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Gutter).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                rawFirst.forEach { StateChoice(it, it.label == selected.label, Modifier.weight(1f)) { onSelect(it) } }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = Gutter).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                rawFirst.forEach { StateChoice(it, it.label == selected.label, Modifier.weight(1f).fillMaxHeight()) { onSelect(it) } }
             }
         } else {
             val startingAtTheSelected = rememberLazyListState(rawFirst.indexOfFirst { it.label == selected.label }.coerceAtLeast(0))
@@ -224,7 +227,7 @@ private fun StateChoice(state: FoodState, isSelected: Boolean, modifier: Modifie
                 StateKind.AsEaten -> "as eaten"
                 StateKind.WithMilk -> "${energy(state.per100.kcal)} per 100 ml"
             },
-            style = MaterialTheme.typography.labelSmall, color = if (isSelected) ink else colours.onSurfaceVariant, maxLines = 1,
+            style = MaterialTheme.typography.labelSmall, color = if (isSelected) ink else colours.onSurfaceVariant,
         )
     }
 }
