@@ -85,6 +85,28 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `christmas and parties`() = check(
+        """
+        christmas dinner 900-1400, christmas dinner with all the trimmings 900-1400, turkey dinner 900-1400, roast turkey 130-220, 3 slices of turkey 80-180, a slice of gammon 70-130, nut roast dinner 800-1300
+        2 pigs in blankets 100-180, stuffing 120-200, 2 stuffing balls 120-200, roast parsnips 120-220, 6 sprouts 25-50, cranberry sauce 25-60, bread sauce 40-120, braised red cabbage 40-90
+        christmas pudding 280-400, brandy butter 100-200, brandy sauce 120-240, a slice of christmas cake 220-300, a slice of panettone 280-450, a slice of stollen 200-300, stollen bites 70-300
+        prawn cocktail 150-300, 2 blinis 70-130, 3 cocktail sausages 60-110, vol au vent 60-250, 3 cheese straws 130-180, half a baked camembert 300-420
+        a glass of port 70-130, sherry 50-90, a glass of eggnog 150-300, mulled cider 100-220, advent calendar chocolate 15-30, cheeseboard 250-500
+        """,
+    )
+
+    @Test
+    fun takeaways() = check(
+        """
+        chicken jalfrezi 350-550, chicken madras 350-550, lamb bhuna 380-600, beef madras 400-700, butter chicken 400-650, prawn dhansak 280-480, chicken vindaloo 400-700, chicken tikka 280-480
+        saag aloo 200-330, bombay potatoes 130-250, aloo gobi 120-250, tarka dal 150-300, chana masala 130-280, paneer tikka masala 400-650, garlic naan 350-480, peshwari naan 300-420, 2 seekh kebabs 180-300
+        beef chow mein 400-650, special fried rice 420-650, 6 sweet and sour chicken balls 380-600, 4 chicken balls 250-450, chicken satay 200-400, chicken in black bean sauce 300-480, singapore noodles 400-650
+        chinese curry 330-520, 4 duck pancakes 380-600, 4 salmon nigiri 160-240, chicken teriyaki 250-420
+        doner meat 450-800, donner wrap 500-800, kebab and chips 1000-1700, doner meat and chips 1000-1500, falafel wrap 350-550, fish supper 800-1400
+        """,
+    )
+
+    @Test
     fun `snacks and sweet things`() = check(
         """
         crisps 120-180, nuts 140-200, popcorn 70-200, chocolate 200-280, mars bar 200-240, snickers 215-260, kit kat 200-225, maltesers 170-200, creme egg 165-185, bounty 260-285, dairy milk 130-280
@@ -102,7 +124,7 @@ class EverydayFoodsTest {
         3 ferrero rocher 205-235, 4 quality street 150-200, 4 squares of dairy milk 120-210, 5 jelly babies 80-110, 10 skittles 35-50, 2 bourbons 120-150, 2 jammie dodgers 145-170, 6 oreos 300-330
         3 mcvities digestives 200-230, 2 penguins 200-260, 10 pringles 85-120, 2 packets of crisps 240-360, a tin of heinz tomato soup 190-240
         10 smarties 35-55, a tube of smarties 150-190, 6 maltesers 50-75, a bag of maltesers 170-190, 2 after eights 60-80, 12 cashews 90-120, 6 walnut halves 100-140, 5 brazil nuts 130-190
-        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 380-480, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
+        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 440-560, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
         """,
     )
 

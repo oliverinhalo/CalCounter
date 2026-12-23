@@ -22,7 +22,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 ## Data
 
 - **Staples:** McCance & Widdowson's Composition of Foods 2021 (UK government, Open Government Licence). Raw and cooked rows are grouped into one food.
-- **Dishes and drinks nobody has measured:** worked out in `tools/staples.txt` from what is in them, or taken from the USDA Food and Nutrient Database for Dietary Studies. The app says "Worked out from a typical recipe".
+- **Dishes and drinks nobody has measured:** worked out in `tools/staples.txt` from what is in them, or taken from the USDA Food and Nutrient Database for Dietary Studies or the middle of what such products have on their packs. The app says "Worked out from typical recipes or packs".
 - **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
 - **Restaurant chains:** what 20 UK chains published online in 2024, collected by the University of Oxford (CC BY). `tools/read_menus.py` turns the dataset into `tools/menus.tsv`, and `tools/add_menus.py` adds that to the database.
 - `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly.
@@ -37,7 +37,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 - [x] Diary with meals, daily totals and goals
 - [x] Offline search with ranking and spelling correction
-- [x] Whole meals from one typed or spoken line, with amounts, also by names such as "full English"
+- [x] Whole meals from one typed or spoken line, with amounts, also by names such as "full English" or "Christmas dinner with all the trimmings"
 - [x] A usual helping for every food that was never logged, where a serving printed on the pack only counts if it is believable
 - [x] Food of 20 restaurant chains with the chains' own figures, in the sizes they sell
 - [x] Anything counted by the piece, weighed by what its pack says about one, or else by the typical weight

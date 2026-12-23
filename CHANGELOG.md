@@ -2,6 +2,20 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.16.0
+
+Ready for Christmas and for takeaways: "Christmas dinner with all the trimmings", "chicken madras, pilau rice and a garlic naan", "4 duck pancakes".
+
+- **Christmas dinner is a whole plate.** It becomes turkey, roast potatoes, pigs in blankets, stuffing, parsnips, sprouts, carrots, gravy and cranberry sauce, about 1,100 kcal. It used to be found as a ready meal with 135. You see the list first and take out what you didn't have.
+- **Roast dinners with the meat you name.** "Roast beef with all the trimmings", "sunday roast with lamb" and "nut roast dinner" each get their own plate. If you list what was on it, only that is counted.
+- **Christmas food and drink.** Christmas cake, yule log, panettone, stollen, brandy butter, bread sauce, prawn cocktail, blinis, cocktail sausages, baked camembert, an advent calendar chocolate, eggnog, mulled cider and more. A glass of port is 75 ml, where it used to be 250.
+- **Curries by name.** Jalfrezi, madras, bhuna, balti, dhansak, vindaloo, butter chicken, saag aloo, Bombay potatoes, chana masala, and naans with garlic, keema or peshwari. They're counted as a takeaway portion, and no longer as a small ready meal.
+- **Chinese and Japanese takeaways.** Special fried rice, chow mein, Singapore noodles, satay, black bean sauce, spare ribs and duck pancakes. "4 chicken balls" and "4 salmon nigiri" are counted one by one.
+- **Kebabs.** "Kebab and chips" comes with chip shop chips, "donner" is understood, and there are doner meat, shish, seekh kebab and falafel wraps in the size shops sell.
+- **A slice of meat is a cooked slice.** "3 slices of turkey" now uses the roasted figures. Raw meat is still raw when you give its weight.
+
+Many of these are worked out from typical recipes or packs, and each one says so.
+
 ## 1.15.0
 
 Your goal keeps up with you, and a corrected food is right everywhere.

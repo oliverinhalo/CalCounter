@@ -49,4 +49,17 @@ class SaidMeasureTest {
         assertEquals("1 Large cup, 470 g", latte.having("a large latte"))
         assertEquals("1 Large cup, 470 g", latte.copy(pieces = latte.pieces.dropLast(1)).having("an extra large latte"))
     }
+
+    @Test
+    fun `what is carved or served with a spoon was cooked before`() {
+        fun raw(name: String, category: String, vararg cooked: String) = Food(
+            key = "staple:x", name = name, category = category,
+            states = listOf(FoodState("Raw", StateKind.Uncooked, Nutrients(100.0, 24.0, 0.0, 1.0))) + cooked.map { FoodState(it, StateKind.Cooked, Nutrients(150.0, 34.0, 0.0, 2.0)) },
+        )
+        val turkey = raw("Turkey breast", "MCO", "Grilled", "Roasted")
+        assertEquals("Roasted", SaidMeasure.stateWhenServed("slice", turkey)?.label)
+        assertEquals("Boiled", SaidMeasure.stateWhenServed("slice", raw("Gammon", "MAA", "Boiled"))?.label)
+        assertEquals(null, SaidMeasure.stateWhenServed(null, turkey))
+        assertEquals(null, SaidMeasure.stateWhenServed("slice", food("Christmas cake")))
+    }
 }

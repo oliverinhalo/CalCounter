@@ -79,6 +79,6 @@ After a crash the app offers a problem report to share. [`tools/read_report.sh`]
 ## Data
 
 - Contains public sector information from [McCance and Widdowson's Composition of Foods Integrated Dataset 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), licensed under the Open Government Licence v3.0.
-- Typical recipes of some takeaway dishes and drinks from the [USDA Food and Nutrient Database for Dietary Studies](https://fdc.nal.usda.gov/download-datasets), which is in the public domain. Other dishes and drinks are worked out in [`tools/staples.txt`](tools/staples.txt).
+- Typical recipes of some takeaway dishes and drinks from the [USDA Food and Nutrient Database for Dietary Studies](https://fdc.nal.usda.gov/download-datasets), which is in the public domain. Other dishes and drinks are worked out in [`tools/staples.txt`](tools/staples.txt) from what is in them or from typical packs.
 - Product data from [Open Food Facts](https://world.openfoodfacts.org), under the Open Database Licence.
 - Food of restaurant chains from A. O'Hagan (2025), [Dataset to support "Voluntary UK sugar, salt, and calorie reduction targets: Adherence within the highest-grossing restaurants"](https://doi.org/10.5287/ora-6raddkrg9), University of Oxford, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sizes of the same item were put together and some names shortened.

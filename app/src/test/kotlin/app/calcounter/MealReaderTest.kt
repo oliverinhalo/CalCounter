@@ -118,6 +118,7 @@ class MealReaderTest {
     fun `how it was cooked decides which values are used`() = check(
         "2 fried eggs" to "2 medium egg of egg (fried in oil)", "150g grilled salmon" to "150 g salmon fillet (grilled)", "150g raw salmon" to "150 g salmon fillet (raw)",
         "large spoon of rice" to "1 large serving spoon of white rice, basmati (boiled)", "bowl of pasta" to "200 g white pasta (boiled)", "bowl of porridge" to "40 g porridge oats (dry)",
+        "3 slices of turkey" to "3 slice of turkey breast (roasted)", "2 slices of gammon" to "2 slice of gammon (roasted or baked)", "turkey breast" to "1 steak of turkey breast (raw)",
     )
 
     /** "250 g sirloin steak: stainless steel, 8.5 g olive oil". */
@@ -147,6 +148,27 @@ class MealReaderTest {
         "a big bowl of porridge" to "60 g porridge oats (dry)",
         "beef stew" to "350 g stew, beef, homemade",
     )
+
+    @Test
+    fun `a takeaway is what the shop would hand over`() = check(
+        "4 chicken balls" to "4 ball of chicken balls, battered",
+        "6 sweet and sour chicken balls" to "6 ball in sauce of sweet and sour chicken",
+        "4 salmon nigiri" to "4 nigiri of sushi, salmon nigiri",
+        "kebab and chips" to "1 small kebab of doner kebab in pitta with salad; 240 g chips, chip shop",
+        "large donner kebab" to "1 large kebab of doner kebab in pitta with salad",
+        "chicken madras, pilau rice and a garlic naan" to "1 medium portion of chicken madras; 1 takeaway tub of pilau rice; 1 naan of garlic naan",
+    )
+
+    @Test
+    fun `a christmas dinner is everything on the plate, shown before it's logged`() {
+        val dinner = read("christmas dinner").filterIsInstance<ReadItem.Found>()
+        assertEquals(
+            listOf("Turkey breast", "Potatoes, white", "Pigs in blankets", "Sage and onion stuffing", "Parsnips", "Brussels sprouts", "Carrots", "Gravy", "Cranberry sauce"),
+            dinner.map { it.portion.food.name },
+        )
+        assertEquals(listOf(false), dinner.map { it.isSafeToLogUnseen }.distinct())
+        check("a glass of port" to "1 glass of port", "a slice of christmas cake" to "1 slice of christmas cake", "half a baked camembert" to "0.5 whole of camembert")
+    }
 
     @Test
     fun `a chain's meal comes with fries and a drink`() = check(

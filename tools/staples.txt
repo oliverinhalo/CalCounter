@@ -4,7 +4,7 @@
 #   11-861            the food with that code in CoFID
 #   ~Name             the food with that name in CoFID, where the code isn't unique
 #   *131,2.8,...      kcal, protein, carbohydrate, fat, sugars, saturates, fibre, salt, for what CoFID leaves incomplete
-#   ?219,11.1,...     the same, but worked out from a typical recipe by somebody else
+#   ?219,11.1,...     the same, but worked out from a typical recipe by somebody else, or the middle of such products
 #   308 milk + 42 espresso   the weights in one, worked out here from the @ingredients below
 # The app tells the user which foods were only worked out. Black pepper is from the USDA table that CoFID cites for it.
 # States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. "Milk" stands for every milk below,
@@ -87,6 +87,28 @@
 @curry sauce = 15-751
 @pepper and onion = 13-525
 @peach = 14-299
+@roast pork = 18-516
+@lamb mince = 18-159
+@prawns = 16-384
+@smoked salmon = 16-412
+@cucumber = 13-523
+@sweet cider = 17-224
+@egg fried rice = 11-444
+@boiled rice noodles = 11-725
+@naan = 11-973
+@crispy duck = 18-490
+@duck pancake = 11-922
+@hoisin sauce = *209,1.6,48,1.1,41.4,0.2,0.5,4.25
+@seafood sauce = *342,1.4,20.3,29,16.7,2.3,0.6,1.7
+@blini = *252,5.9,37.7,9.2,5.3,1.2,2.8,1.4
+@soft cheese = 12-551
+@roast turkey = 18-361
+@stuffing = 11-1000
+@cranberry sauce = ?171,0.3,40,0.5,38.4,0.1,1.5,0.03
+@boiled carrots = 13-497
+@boiled swede = 13-650
+@honey = 17-050
+@double cream = 12-334
 
 [MR]
 
@@ -135,6 +157,8 @@ Green beans | french fine runner beans | Raw=13-514; Boiled=13-515 |
 Spinach | baby spinach leaves | Raw=13-521; Boiled=13-550 | Handful=30
 Cabbage | white green savoy cabbage | Raw=13-582; Boiled=13-581 | Quarter=225; Whole cabbage=900
 Red cabbage | cabbage | Raw=13-190; Boiled=13-540 | Quarter=225; Whole cabbage=900
+Red cabbage, braised with apple (cabbage-red) | spiced christmas | As eaten=~Cabbage, red, cooked with apple | Heaped spoon=45; Medium portion=90
+Carrot and swede mash | mashed roast christmas | As eaten=50 boiled carrots + 45 boiled swede + 5 butter | Medium portion
 Brussels sprouts | sprout | Raw=13-177; Boiled=13-630 | Sprout=15
 Courgette | zucchini | Raw=13-627; Boiled=13-628; Roasted in oil=13-629; Fried in oil=13-587 | Medium courgette=200
 Aubergine | eggplant | Raw=13-161; Boiled=13-651; Roasted in oil=~Aubergine, flesh and skin, roasted in rapeseed oil; Fried in oil=13-577 | Medium aubergine=300
@@ -236,7 +260,7 @@ Pork sausages | sausage banger | Raw=19-510; Grilled=19-509 | Chipolata, cooked=
 Pork sausages, reduced fat | sausage lean low fat | Raw=19-658; Grilled=19-511 | Sausage, raw=57; Sausage, cooked=45
 Vegetarian sausages | veggie vegan sausage | As eaten=15-658 | Sausage=45
 Ham | sliced sandwich cooked wafer | As eaten=19-496 | Wafer-thin slice=10; Slice=25
-Gammon | ham joint | Raw=19-020; Boiled=19-021; Rashers, grilled=19-505 | Steak=170
+Gammon | ham joint | Raw=19-020; Boiled=19-021; Roasted or baked=?204,23.3,0,12.3,0,4.1,0,2.95; Rashers, grilled=19-505 | Steak=170; Slice=45
 
 # Fish
 Salmon fillet | farmed salmon | Raw=16-356; Baked=16-359; Grilled=16-357; Steamed=16-358 | Fillet, raw=125
@@ -271,6 +295,7 @@ Baguette | french stick bread | As eaten=11-978 | 10 cm piece=60
 Ciabatta | italian bread roll | As eaten=11-969 | Roll=90
 Garlic bread | baguette | As eaten=11-937 | Slice=20; Half baguette=100
 Naan | nan bread indian | As eaten=11-973 | Mini naan=65; Naan=130
+Peshwari naan (bread-naan-peshwari-naan-takeaway-and-retail) | nan bread indian almond coconut | As eaten=11-910 | Naan=130
 Pitta bread, white | pita | As eaten=11-974 | Pitta=60
 Tortilla wrap | wraps flour wheat fajita burrito | As eaten=11-925 | Mini wrap=35; Medium wrap=62; Large wrap=90
 White roll, soft | burger bun bap barm bread roll | As eaten=11-1006 | Medium roll=55; Large roll=80
@@ -288,6 +313,7 @@ Feta | greek salad cheese | As eaten=12-525 | Quarter block=50
 Halloumi | grilling cheese | As eaten=12-496 | Slice=30
 Parmesan | parmigiano grana padano | As eaten=12-526 | Grated tablespoon=5
 Brie | camembert cheese | As eaten=12-344 | Wedge=30
+Camembert (cheese-camembert) | baked | As eaten=12-345 | Wedge=30; Half=125; Whole=250
 Edam | cheese | As eaten=12-355 | Slice=20
 Cottage cheese | plain | As eaten=12-539 | Half tub=150
 Soft cheese, full fat | philadelphia cream cheese spread | As eaten=12-551 |
@@ -324,6 +350,9 @@ Mayonnaise, reduced fat | light mayo hellmanns | As eaten=17-679 |
 Tomato ketchup | heinz sauce red | As eaten=17-709 | Sachet=9
 Soy sauce | shoyu dark light | As eaten=17-721 |
 Barbecue sauce | bbq | As eaten=17-705 | Sachet=20
+Mango chutney (chutney-mango-sweet) | indian poppadom dip | As eaten=17-343 | Heaped teaspoon=15; Small pot=50
+Raita (raita-homemade) | yogurt cucumber mint indian poppadom dip | As eaten=17-832 | Small pot=50
+Bread sauce (bread-sauce-made-with-semi-skimmed-milk-homemade) | christmas roast turkey | As eaten=~Bread sauce, made with semi-skimmed milk, HOMEMADE | Heaped spoon=45
 Brown sauce | hp daddies | As eaten=17-706 | Sachet=9
 Chilli sauce | hot sauce sriracha | As eaten=17-719 |
 Curry sauce | chip shop sweet katsu | As eaten=15-751 | Small pot=120
@@ -343,6 +372,7 @@ Digestive biscuits | mcvities biscuit | As eaten=~Biscuits, digestive, plain | B
 Plain flour | white wheat | As eaten=11-886 |
 Self-raising flour | white wheat | As eaten=11-888 |
 Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Small bar=45; Square=5
+Advent calendar chocolate | milk chocolate christmas | As eaten=17-648 | Chocolate=4
 Dark chocolate | plain | As eaten=17-491 | Square=8
 
 # Drinks
@@ -395,21 +425,45 @@ Cottage pie | beef mince mash | As eaten=19-575 | Small portion=230; Medium port
 Fish pie | mash creamy | As eaten=16-460 | Medium portion=250; Large portion=380
 Chicken tikka masala | curry takeaway indian | As eaten=19-296 | Medium portion=300; Takeaway tub=350
 Chicken korma | curry takeaway indian | As eaten=19-565 | Medium portion=300; Takeaway tub=350
-Chicken curry | indian takeaway jalfrezi bhuna madras | As eaten=19-322 | Medium portion=300; Takeaway tub=350
-Beef curry | madras | As eaten=19-549 | Medium portion=300; Takeaway tub=350
+Chicken curry | indian takeaway | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken jalfrezi | curry indian takeaway | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken madras | curry indian takeaway | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken bhuna | curry indian takeaway | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken balti | curry indian takeaway | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken dopiaza | curry indian takeaway onion | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken dhansak | curry indian takeaway lentil | As eaten=19-322 | Medium portion=300; Takeaway tub=350
+Chicken vindaloo (curry-chicken-vindaloo-homemade) | curry indian takeaway hot | As eaten=~Curry, chicken vindaloo, homemade | Medium portion=300; Takeaway tub=350
+Butter chicken | curry indian takeaway murgh makhani | As eaten=19-296 | Medium portion=300; Takeaway tub=350
+Chicken pasanda | curry indian takeaway | As eaten=19-565 | Medium portion=300; Takeaway tub=350
+Chicken tikka or tandoori chicken (curry-chicken-tandoori-retail) | indian takeaway starter grilled dry | As eaten=19-540 | Piece=25; Medium portion=200
+Beef curry | madras indian takeaway | As eaten=19-549 | Medium portion=300; Takeaway tub=350
 Thai green curry, chicken | takeaway | As eaten=19-465 | Medium portion=300; Takeaway tub=350
+Thai red curry, chicken | massaman panang yellow takeaway | As eaten=19-465 | Medium portion=300; Takeaway tub=350
 Vegetable curry | indian takeaway | As eaten=15-619 | Medium portion=250; Takeaway tub=330
 Dal | dahl daal lentil curry | As eaten=15-758 | Medium portion=200; Takeaway tub=300
 Lamb rogan josh | curry indian | As eaten=19-595 | Medium portion=300; Takeaway tub=350
+Lamb curry | bhuna madras balti jalfrezi indian takeaway | As eaten=19-595 | Medium portion=300; Takeaway tub=350
 Lamb biryani | curry rice indian | As eaten=19-591 | Medium portion=350
 Chicken biryani | curry rice indian takeaway | As eaten=19-454 | Medium portion=350
-Prawn curry | bhuna madras takeaway | As eaten=16-333 | Medium portion=300; Takeaway tub=350
+Prawn curry | takeaway | As eaten=16-333 | Medium portion=300; Takeaway tub=350
+Prawn bhuna (curry-prawn-bhuna-takeaway) | curry indian takeaway | As eaten=16-365 | Medium portion=300; Takeaway tub=350
+Prawn madras (curry-prawn-madras-takeaway) | curry indian takeaway | As eaten=16-366 | Medium portion=300; Takeaway tub=350
+Saag aloo (bhaji-spinach-and-potato-homemade) | sag spinach potato curry indian takeaway side | As eaten=15-695 | Medium portion=150; Takeaway tub=300
+Bombay potatoes (curry-bombay-potato-homemade) | aloo curry indian takeaway side | As eaten=15-739 | Medium portion=150; Takeaway tub=300
+Aloo gobi (bhaji-cauliflower-and-potato-homemade) | gobhi cauliflower potato curry indian takeaway side | As eaten=15-679 | Medium portion=150; Takeaway tub=300
+Chana masala (curry-chick-pea-whole-and-tomato-punjabi-with-vegetable-oil-homemade) | chickpea curry channa chole indian takeaway side | As eaten=15-108 | Medium portion=150; Takeaway tub=300
+Mushroom bhaji (bhaji-mushroom-homemade) | curry indian takeaway side | As eaten=~Bhaji, mushroom, homemade | Medium portion=150; Takeaway tub=300
 Chicken chow mein | noodles chinese takeaway | As eaten=19-321 | Medium portion=350; Takeaway tub=450
-Sweet and sour chicken | chinese takeaway | As eaten=19-324 | Medium portion=300; Takeaway tub=400
+Beef chow mein (chow-mein-beef-retail) | noodles chinese takeaway | As eaten=19-519 | Medium portion=350; Takeaway tub=450
+Sweet and sour chicken | chinese takeaway balls sauce | As eaten=19-324 | Ball in sauce=40; Medium portion=300; Takeaway tub=400
+Chicken satay (chicken-satay-takeaway) | chinese thai takeaway peanut skewers | As eaten=19-323 | Skewer=40; Medium portion=170
 Beef in black bean sauce | chinese takeaway | As eaten=19-460 | Medium portion=300; Takeaway tub=360
+Chicken in black bean sauce (chicken-stir-fried-with-peppers-in-black-bean-sauce-homemade) | chinese takeaway | As eaten=19-570 | Medium portion=300; Takeaway tub=360
 Fried egg noodles | chinese stir fry | As eaten=11-1096 | Medium portion=230
 Rice noodles | vermicelli | Boiled=11-725 | Medium portion=180
 Doner kebab in pitta with salad | donner takeaway | As eaten=19-526 | Small kebab=240; Large kebab=350
+Doner meat (doner-kebabs-meat-only) | donner kebab takeaway | As eaten=19-539 | Small portion=130; Medium portion=180; Large portion=250
+Shish kebab in pitta with salad (shish-kebab-in-pitta-bread-with-salad) | chicken lamb kebab takeaway | As eaten=19-525 | Small kebab=240; Large kebab=350
 Hamburger, takeaway | burger bun mcdonalds | As eaten=19-544 | Burger=110
 Cheeseburger, takeaway | burger bun mcdonalds | As eaten=19-545 | Burger=119; Double burger=165
 Quarter pounder with cheese | burger mcdonalds takeaway | As eaten=19-487 | Burger=195
@@ -417,12 +471,14 @@ Big Mac | burger mcdonalds takeaway | As eaten=19-493 | Burger=215
 Chicken burger, takeaway | sandwich mcdonalds kfc mayo | As eaten=19-315 | Burger=180
 Chicken fajita filling | mexican peppers | As eaten=19-464 | Medium portion=170
 Chicken wings, barbecued | bbq buffalo hot wing | As eaten=19-541 | Wing, no bone=25
+Spare ribs, barbecue style (pork-spare-ribs-barbecue-style-homemade) | bbq pork chinese rack takeaway sparerib | As eaten=19-670 | Rib, no bone=35; Medium portion=200
 Chicken Kiev | garlic butter breaded | As eaten=18-504 | Kiev=125
 Risotto | rice | As eaten=11-999 | Medium portion=250; Large portion=350
 Moussaka | greek lamb aubergine | As eaten=19-609 | Medium portion=330
 Toad in the hole | sausage yorkshire batter | As eaten=19-635 | Medium portion=170
 Yorkshire pudding | yorkie sunday roast | As eaten=11-960 | Small pudding=20; Large pudding=60
-Stuffing | sage and onion paxo | As eaten=17-372 | Ball=25; Heaped spoon=45
+Sage and onion stuffing (stuffing-sage-and-onion-homemade) | balls roast christmas | As eaten=11-1000 | Ball=30; Heaped spoon=45
+Stuffing, packet mix (stuffing) | sage and onion paxo | As eaten=17-372 | Ball=25; Heaped spoon=45
 Cornish pasty | meat pastie | As eaten=19-466 | Medium pasty=155; Large pasty=260
 Sausage roll | greggs pastry | As eaten=19-468 | Mini roll=15; Medium roll=60; Large roll=105
 Pork pie | melton mowbray | As eaten=19-467 | Mini pie=50; Individual pie=140
@@ -435,10 +491,12 @@ Omelette, cheese | egg omelet | As eaten=12-947 | Omelette, 2 eggs=150; Omelette
 Spanish omelette | tortilla potato egg | As eaten=12-957 | Slice=120
 Spring roll | chinese pancake | As eaten=19-327 | Mini roll=18; Roll=60
 Vegetable samosa | indian | As eaten=15-305 | Mini samosa=25; Samosa=70
+Meat samosa (meat-samosas-takeaway) | lamb indian | As eaten=19-326 | Samosa=80
 Prawn crackers | chinese takeaway | As eaten=11-1023 | Cracker=2; Handful=12; Takeaway bag=70
 Falafel | chickpea | As eaten=15-795 | Falafel=25
 Sesame prawn toast | chinese takeaway | As eaten=16-367 | Piece=15
 Vegetable pakora | bhaji onion indian | As eaten=15-620 | Pakora=30
+Onion bhaji (pakora-bhajia-onion-homemade) | pakora bhajia indian | As eaten=15-828 | Onion bhaji=40
 Saveloy | chip shop sausage | As eaten=19-319 | Saveloy=65
 Fish cakes | fishcake cod breaded | As eaten=16-407 | Fish cake=50; Large fish cake=90
 Salmon fish cakes | fishcake breaded | As eaten=16-408 | Fish cake=50; Large fish cake=90
@@ -459,6 +517,8 @@ Ham and cheese sandwich, buttered white bread | sarnie butty | As eaten=?263,13.
 Chicken mayonnaise sandwich, white bread | mayo sarnie butty | As eaten=?221,13.1,20.8,9.3,1.8,1,1.2,0.6 | Sandwich=147
 Sausage sandwich, buttered white bread | butty sarnie bap roll | As eaten=?288,10.7,23.2,16.7,2.2,7.3,2.3,1.35 | Sandwich=160
 Tuna mayonnaise sandwich | tuna mayo | As eaten=11-967 | Sandwich=175
+Turkey sandwich, buttered white bread | sarnie butty christmas leftover | As eaten=75 white bread + 60 roast turkey + 10 butter | Sandwich
+Turkey and stuffing sandwich | christmas dinner cranberry sausage lunch | As eaten=80 white bread + 60 roast turkey + 35 stuffing + 15 cranberry sauce + 10 butter | Sandwich
 Potato croquettes | croquette | As eaten=13-038 | Croquette=28
 Poppadom, fried | papadum papadam papad indian poppadoms | As eaten=11-998 | Poppadom=13
 Tomato soup, cream of | heinz tinned canned | As eaten=17-652 | Half tin=200; Whole tin=400
@@ -501,16 +561,34 @@ Bibimbap | korean rice bowl | As eaten=?76,5.5,8.11,2.44,1.52,0.49,1.1,1.09 | Me
 Churros | spanish doughnut chocolate | As eaten=?419,6.05,48.87,22.21,23.38,9.25,2.6,0.77 | Churro=45
 Gyoza | dumplings japanese chinese dim sum potsticker | Fried=?192,8.76,14.05,11.13,2.92,2.53,1.5,1.17; Steamed=?113,6.9,11.07,4.6,2.3,1.44,1.2,0.92 | Piece=25
 Pigs in blankets | christmas sausage wrapped in bacon | As eaten=20 grilled sausage + 10 grilled streaky bacon | Piece=25
+Cocktail sausages | party buffet sausage | As eaten=?260,12.7,12,17.3,1.5,6.1,1.4,1.3 | Sausage=10
+Prawn cocktail | starter marie rose sauce | As eaten=80 prawns + 40 seafood sauce + 40 lettuce | Starter
+Blini with smoked salmon | canape party cream cheese | As eaten=8 blini + 8 smoked salmon + 7 soft cheese | Blini
+Vol-au-vent, filled | canape party puff pastry vol au vents mushroom chicken prawn | As eaten=?381,8.7,25.2,28.2,2.2,16.8,1.1,0.87 | Vol-au-vent=20
 Eggs Benedict | royale florentine poached muffin ham hollandaise brunch | As eaten=100 poached egg + 70 muffin + 50 ham + 60 hollandaise | Portion; Half portion=140
 Avocado on toast | smashed avocado toast sourdough brunch | As eaten=50 toast + 75 avocado + 4 oil | Slice
 Fish finger sandwich | butty sarnie | As eaten=80 white bread + 84 fish fingers + 10 butter + 15 tartare sauce | Sandwich
 Chip butty | sandwich sarnie barm cob chips roll | As eaten=80 white roll + 100 chip shop chips + 10 butter | Butty
 Chips with cheese | cheesy chips fries takeaway | As eaten=250 chip shop chips + 60 cheddar | Medium portion; Large portion=450
 Battered sausage | chip shop jumbo sausage | As eaten=95 fried sausage + 15 flour + 8 oil + 7 water | Sausage; Jumbo sausage=200
+Chicken balls, battered | chinese takeaway sweet and sour | As eaten=35 battered chicken | Ball; Medium portion=210
 Salt and pepper chicken | chinese takeaway chilli | As eaten=250 battered chicken + 60 pepper and onion + 10 oil | Medium portion; Takeaway tub=360
 Salt and pepper chips | chinese takeaway chilli | As eaten=250 chip shop chips + 60 pepper and onion + 10 oil | Medium portion; Takeaway tub=360
 Chicken katsu curry | japanese breaded rice | As eaten=150 breaded chicken + 200 boiled rice + 150 curry sauce | Medium portion; Large portion=650
 Chicken Caesar salad | cesar croutons parmesan | As eaten=120 lettuce + 100 chicken breast + 25 toast + 15 parmesan + 40 caesar dressing | Medium bowl
+Paneer tikka masala | curry indian takeaway vegetarian butter paneer makhani | As eaten=?163,5.35,15.56,7.56,2.9,3.78,1.6,0.49 | Medium portion=300; Takeaway tub=350
+Saag paneer | sag palak paneer spinach curry indian takeaway vegetarian | As eaten=?174,7.2,4.6,14.1,3.2,3.45,2.25,0.91 | Medium portion=250; Takeaway tub=350
+Seekh kebab | sheekh sheek kofta lamb indian takeaway starter | As eaten=?204,15.43,7.3,11.52,2.1,4.18,1.8,0.84 | Kebab=60
+Garlic naan | nan bread indian | As eaten=125 naan + 8 butter | Naan
+Keema naan | nan bread indian lamb mince | As eaten=110 naan + 35 lamb mince | Naan
+Special fried rice | chinese takeaway egg pork prawn yung chow | As eaten=230 egg fried rice + 40 roast pork + 30 prawns | Takeaway tub
+Chicken fried rice | chinese takeaway egg | As eaten=250 egg fried rice + 70 chicken breast | Takeaway tub
+Chinese chicken curry | takeaway chip shop curry sauce | As eaten=120 chicken breast + 160 curry sauce + 60 pepper and onion + 10 oil | Takeaway tub; Medium portion=300
+Singapore noodles | chinese takeaway curry vermicelli rice noodles prawn pork | As eaten=230 boiled rice noodles + 40 roast pork + 30 prawns + 40 poached egg + 45 pepper and onion + 15 oil | Takeaway tub; Medium portion=350
+Egg foo yung | fu young chinese takeaway omelette | As eaten=?125,11.69,5.2,6.16,3.07,1.71,0.3,0.85 | Medium portion=250
+Duck pancake, filled | crispy peking duck pancakes hoisin wrap chinese takeaway | As eaten=12 duck pancake + 20 crispy duck + 7 hoisin sauce + 8 cucumber | Pancake
+Chicken teriyaki | japanese takeaway | As eaten=?163,25.73,1.62,5.96,1.47,1.48,0,1.81 | Medium portion=200
+Falafel wrap | houmous salad lunch vegetarian vegan | As eaten=?224,5.75,30.38,7.8,5,1.7,3.1,0.69 | Wrap=200
 
 # Bakery, puddings, sweets and snacks
 Croissant | pastry butter | As eaten=11-988 | Mini croissant=30; Medium croissant=60
@@ -533,7 +611,7 @@ Cereal bar | granola nature valley | As eaten=11-819 | Bar=33
 Carrot cake | iced | As eaten=11-836 | Slice=75
 Chocolate cake | fudge gateau birthday | As eaten=11-830 | Slice=75
 Victoria sponge | jam cream cake birthday | As eaten=11-831 | Slice=70
-Fruit cake | genoa christmas | As eaten=11-829 | Slice=70
+Fruit cake | genoa | As eaten=11-829 | Slice=70
 Cheesecake | strawberry vanilla | As eaten=12-562 | Slice=110
 Apple pie | pastry | As eaten=11-921 | Slice=110; Individual pie=55
 Apple crumble | fruit | As eaten=11-1055 | Medium portion=170
@@ -541,6 +619,7 @@ Custard | ambrosia birds | As eaten=12-543 | Quarter tin=100; Ladle=120
 Rice pudding | ambrosia creamed tinned | As eaten=12-580 | Half tin=200; Whole tin=400
 Sticky toffee or sponge pudding | syrup steamed treacle | As eaten=11-1121 | Medium portion=110
 Christmas pudding | plum | As eaten=11-1022 | Medium portion=100
+Christmas cake (cake-fruit-rich-iced-homemade) | iced rich fruit cake marzipan | As eaten=11-991 | Slice=70
 Trifle | sherry | As eaten=12-409 | Medium portion=170
 Tiramisu | italian | As eaten=12-476 | Medium portion=90
 Profiteroles | choux chocolate cream | As eaten=12-405 | Profiterole=20; Medium portion=150
@@ -557,6 +636,7 @@ Ginger nuts | gingernut ginger biscuit | As eaten=11-798 | Biscuit=10
 Custard creams | bourbon sandwich biscuit cream | As eaten=11-813 | Biscuit=12
 Jam sandwich biscuits | jammie dodger | As eaten=11-804 | Biscuit=19
 Cream crackers | jacobs cracker | As eaten=11-820 | Cracker=8
+Cheese straws (cheese-straws-twists-retail) | twists party | As eaten=11-824 | Straw=10
 Oatcakes | nairns cracker | As eaten=11-823 | Oatcake=10
 Popcorn, salted | cinema | As eaten=17-692 | Small bag=17; Large handful=10; Cinema medium=90
 Popcorn, sweet | toffee caramel cinema butterkist | As eaten=17-691 | Small bag=25; Cinema medium=110
@@ -584,6 +664,17 @@ Crème fraîche, half fat | creme fraiche light | As eaten=12-336 |
 Crème fraîche | creme fraiche full fat | As eaten=12-335 |
 Fruit yogurt, low fat | yoghurt strawberry | As eaten=12-380 | Small pot=125
 Fromage frais, fat free | quark skyr plain | As eaten=12-528 | Small pot=100
+
+[AN]
+Panettone | italian christmas pandoro | As eaten=?367,6.5,51.1,14.2,25,8.7,2,0.45 | Slice=100
+Stollen | german christmas marzipan fruit | As eaten=?399,5.5,55.5,17,36,7.1,2.7,0.29 | Slice=60; Stollen bite=20
+Yule log | chocolate christmas cake | As eaten=?431,4,55.5,21,38.9,12.3,1.6,0.3 | Slice=60
+[BR]
+Brandy sauce | custard christmas pudding rum | As eaten=250 whole milk + 20 butter + 20 flour + 35 sugar + 35 spirit | Ladle=120
+[OA]
+Brandy butter | rum christmas pudding mince pie | As eaten=100 butter + 100 sugar + 40 spirit | Heaped teaspoon=15
+[WCN]
+Cranberry sauce | jelly christmas turkey | As eaten=?171,0.3,40,0.5,38.4,0.1,1.5,0.03 |
 
 # Drinks
 
@@ -627,6 +718,11 @@ Buck's fizz | mimosa champagne orange juice cocktail | As eaten=75 prosecco + 75
 White wine spritzer | soda | As eaten=125 white wine + 100 soda | Glass
 Sangria | red wine fruit punch | As eaten=?85,0.04,7.23,0.02,6.14,0,0,0.03 | Glass=230; Jug=1000
 Mulled wine | gluhwein christmas hot | As eaten=17-812 | Glass=175; Mug=250
+Mulled cider | christmas hot spiced | As eaten=250 sweet cider + 12 sugar | Mug; Glass=175
+Eggnog | egg nog christmas advocaat | As eaten=?113,3.74,6.62,3.45,6.62,2.13,0,0.11 | Glass=175
+Snowball, advocaat cocktail | christmas lemonade | As eaten=50 liqueur + 100 lemonade + 10 lime juice | Glass
+Hot toddy | whisky honey lemon | As eaten=50 spirit + 10 lemon juice + 15 honey + 150 water | Glass
+Irish coffee | whiskey cream | As eaten=50 spirit + 150 espresso + 8 sugar + 30 double cream | Glass
 Pimm's and lemonade | pimms cup cocktail | As eaten=50 pimms + 150 lemonade | Glass; Pint=568
 Pornstar martini | passion fruit martini passionfruit cocktail | As eaten=50 spirit + 25 liqueur + 40 passion fruit + 10 syrup + 10 lime juice + 50 prosecco | Glass
 Espresso martini | vodka coffee cocktail | As eaten=50 spirit + 25 liqueur + 30 espresso + 10 syrup | Glass
@@ -656,7 +752,10 @@ Black Russian | vodka kahlua cocktail | As eaten=50 spirit + 25 liqueur | Glass
 Jägerbomb | jager bomb jagermeister energy drink red bull | As eaten=25 orange liqueur + 125 energy drink | Glass
 Spirits, 40% | gin vodka whisky whiskey rum brandy tequila shot | As eaten=17-247 | Single=25; Double=50
 Cream liqueur, Baileys type | baileys irish | As eaten=17-768 | Measure=50
-Port | fortified wine | As eaten=17-234 | Measure=50
+Liqueur (liqueurs-low-medium-strength) | advocaat amaretto limoncello kahlua tia maria sloe gin schnapps jagermeister | As eaten=17-245 | Single=25; Double=50
+Liqueur, strong (liqueurs-high-strength) | cointreau triple sec grand marnier drambuie sambuca | As eaten=17-244 | Single=25; Double=50
+Port | fortified wine | As eaten=17-234 | Measure=50; Glass=75
+Sherry (sherry-medium) | fortified wine cream dry medium sweet | As eaten=17-236 | Measure=50; Glass=75
 Apple juice | clear copella | As eaten=14-331 | Small glass=150; Glass=200
 Smoothie, fruit | innocent strawberry banana | As eaten=17-747 | Small glass=150; Bottle=250
 Lemonade | sprite 7up fizzy | As eaten=17-179 | Can=330; Glass=250; Bottle=500; Small cup=250; Medium cup=400; Large cup=500

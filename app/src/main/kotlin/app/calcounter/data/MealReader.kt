@@ -275,8 +275,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val amount = said.amount
         val last = foods.lastUse(food.key)
         val usual = last?.let { food.asLoggedIn(it, foods.calibrations(food.key)) }?.takeUnless { usually -> said.cooking != null && CookingGuide.includesFat(usually.state) }
-        val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
-            ?: usual?.state ?: foods.usualState(food, settings.current().preferredState)
+        val state = asked ?: SaidMeasure.stateWhenServed(amount.unit, food) ?: usual?.state ?: foods.usualState(food, settings.current().preferredState)
         val measures = measures(food, state)
         SaidMeasure.find(food, state, amount, said.name, measures, last?.measureId)?.let { return it.of(food, state) }
         if (amount.isEmpty && before != null) {

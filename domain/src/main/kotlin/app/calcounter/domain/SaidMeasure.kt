@@ -16,9 +16,19 @@ object SaidMeasure {
     private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake", "cracker", "oatcake", "crispbread")
 
     private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "portion", "tablespoon")
+    private val servedBySpoon = setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
+    private val carved = setOf(FoodPicture.Chicken, FoodPicture.Steak)
 
-    fun meansCooked(unit: String?, food: Food): Boolean = unit in unitsForCookedFood && food.hasCookingChoice &&
-        food.states.first { it.kind == StateKind.Uncooked }.let { FoodForm.of(food, it) } in setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
+    /** Whatever is carved into slices or served with a spoon was cooked before. */
+    fun stateWhenServed(unit: String?, food: Food): FoodState? {
+        if (!food.hasCookingChoice) return null
+        val cooked = food.states.filter { it.kind == StateKind.Cooked }
+        return when (unit) {
+            "slice" -> (cooked.firstOrNull { "roast" in it.label.orEmpty().lowercase() } ?: cooked.first()).takeIf { FoodPicture.of(food.name, food.category) in carved }
+            in unitsForCookedFood -> cooked.first().takeIf { FoodForm.of(food, food.states.first { it.kind == StateKind.Uncooked }) in servedBySpoon }
+            else -> null
+        }
+    }
 
     private val slices = setOf("slice", "rasher")
     private val containers = setOf("tin", "pack", "pot", "bottle", "jar", "carton", "bar")
