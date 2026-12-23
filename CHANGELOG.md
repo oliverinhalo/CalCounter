@@ -2,6 +2,19 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.20.0
+
+Shorter, tidier search results, protein bars and other newer foods, and saved meals you can change with a tap.
+
+- **Nothing twice in a list.** The same product often came up two or three times, once for every size of pack. Now it's there once. Products that only say "Ham" or "Orange juice", without a brand, no longer stand between the others.
+- **One spelling for each brand.** "TESCO", "tesco" and "Tesco" are one brand now, and so are the many ways to write M&S, Co-op and Sainsbury's. Names in capitals are written normally.
+- **Protein and health foods.** Protein bars, shakes, powder, yogurt, pudding, cookies and flapjacks, skyr, kefir, overnight oats, fruit and nut bars, breakfast biscuits, beef jerky, biltong, kombucha, and lentil and vegetable crisps have everyday values, so you don't have to know the brand.
+- **More to choose from for a short word.** "Cheese", "nuts", "biscuits", "juice", "sauce", "beer" and "fish" list more of the usual kinds before any brands.
+- **Sausages before sausage rolls.** A search for a food lists that food first, and then what is only named after it.
+- **Wrong figures stay out of the way.** For 473 products the calories don't match most other packs with the same name, such as a Mars bar with less than half of what it has. The search no longer shows them. If you scan one, the app says what the others have, so you can check your pack.
+- **Change what's in a saved meal.** Tap an ingredient to change its amount. You used to have to remove it and add it again.
+- **Undo brings back everything.** A deleted meal returns as the same one, so your usual foods still find it, and a deleted food keeps its star. A removed ingredient goes back to its old place.
+
 ## 1.19.0
 
 Type what the pack says and you get that food, whether you write "mcvities", "m & s" or "haagendazs".

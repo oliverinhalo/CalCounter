@@ -57,6 +57,7 @@ import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SumField
@@ -64,6 +65,7 @@ import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.diary.QuickCaloriesForm
+import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.foods
@@ -165,6 +167,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
 
 private fun ReadItem.Found.amountWithSource(): String {
     val amount = portion.amountText()
+    if (portion.food.kcalOfMostOthers != null) return "$amount, check your pack"
     return if (isAmountGuessed) "$amount, guessed" else if (isSizeFromPack) "$amount, from the pack" else amount
 }
 
@@ -204,6 +207,7 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
     val measures by produceState(listOf(portion.measure), portion.food, portion.state) { value = actions.measures(portion.food, portion.state) }
     var amount by remember(portion.food.key) { mutableStateOf(Amounts.format(portion.quantity)) }
     FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOther, clickLabel = "Choose another food")
+    portion.food.doubtText()?.let { Note("$it Check yours.", Modifier.padding(start = Gutter, end = Gutter, bottom = 12.dp)) }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(14.dp)) {
         if (portion.food.states.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

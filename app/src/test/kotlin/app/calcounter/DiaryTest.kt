@@ -196,6 +196,20 @@ class DiaryTest {
     }
 
     @Test
+    fun `a deleted meal comes back as the one that was logged before`() = runBlocking {
+        val id = meals.saveFromDiary("Tea", listOf(servings(flapjack, 2.0).toEntry(today, 2), portion(100.0).toEntry(today, 2)))
+        val before = assertNotNull(meals.get(id))
+        meals.delete(id)
+        assertNull(meals.asFood(before.key))
+        meals.save(before.entity, before.items)
+        assertEquals(before.items, meals.get(id)?.items)
+
+        meals.change(id) { meal -> meal.copy(items = meal.items.drop(1)) }
+        meals.addItems(id, listOf(before.items[0]), before = before.items[0].position)
+        assertEquals(before.items.map { it.name }, meals.get(id)?.items?.map { it.name })
+    }
+
+    @Test
     fun `finding a product online again keeps the user's correction`() = runBlocking {
         val online = flapjack.copy(key = "off:5000000000000", barcode = "5000000000000")
         foods.keepOffline(online)

@@ -7,8 +7,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.db.WeighInEntity
 import app.calcounter.domain.Activity
+import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Sex
 import java.time.LocalDate
 import kotlin.test.Test
@@ -63,10 +65,41 @@ class EverydayActionsTest : AppTest() {
             await("diary change") { diary().size == 3 }
             assertEquals(saved().single().perServing.kcal, diary().first { it.name == "Big plate" }.nutrients.kcal, 0.5)
 
+            val meal = saved().single().key
             tap(hasContentDescription("Delete this meal"))
             await("no meal") { saved().isEmpty() }
             see("Meals and foods")
+            tap("Undo")
+            await("the same meal") { saved().singleOrNull()?.key == meal }
             assertEquals(3, diary().size)
+        }
+    }
+
+    @Test
+    fun `what is in a saved meal is changed by a tap on it`() {
+        skipSetup()
+        logged("cofid:porridge-oats", "cofid:almonds")
+        runBlocking {
+            val breakfast = app.diary.meals().first()
+            app.diary.add(QuickCalories.entry("Smoothie", Nutrients(200.0, 0.0, 0.0, 0.0), today, breakfast.id))
+            app.savedMeals.saveFromDiary("Mornings", diary())
+        }
+        val items = { runBlocking { app.savedMeals.observe().first() }.single().items }
+        launch().use {
+            tap("Meals")
+            tap("Mornings")
+            tap(hasText("Almonds"))
+            see(hasText("Save,", substring = true))
+            tap("Grams")
+            compose.onNode(hasSetTextAction()).performTextReplacement("40")
+            tap(hasText("Save,", substring = true))
+            await("the amount") { items().map { it.name to it.grams }[1] == "Almonds" to 40.0 }
+            assertEquals(listOf("Porridge oats", "Almonds", "Smoothie"), items().map { it.name })
+
+            tap(hasText("Smoothie"))
+            type("250", "Energy")
+            tap("Save calories")
+            await("the calories") { items().last().nutrients.kcal == 250.0 }
         }
     }
 

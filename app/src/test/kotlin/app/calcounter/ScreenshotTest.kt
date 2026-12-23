@@ -332,6 +332,8 @@ class ScreenshotTest {
         }
     }
 
+    private val doubtfulMars by lazy { runBlocking { catalog.get(FoodCatalog.PRODUCT + "5000159563574")!! } }
+
     private fun found(name: String, grams: Double, kind: StateKind = StateKind.Cooked): ReadItem.Found {
         val food = food(name.lowercase())
         return ReadItem.Found(SaidFood(name.lowercase()), Portion(food, food.states.firstOrNull { it.kind == kind } ?: food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams), emptyList())
@@ -420,6 +422,9 @@ class ScreenshotTest {
 
     @Test
     fun portionFromMenu() = shoot("portion-menu") { PortionContent(portion(menu("mcdonalds-chicken-mcnuggets"), null, "mcnugget", "6"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun portionDoubtful() = shoot("portion-doubtful") { PortionContent(portion(doubtfulMars, null, "g", "45"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
     fun portionWithMilk() {
@@ -774,7 +779,7 @@ class ScreenshotTest {
                         val gathering = ScanState(ScanMode.Barcode, isGathering = true)
                         BarcodePanel(ScanState(ScanMode.Barcode), ReadMeal(emptyList()), BarcodeActions(gather = {}))
                         BarcodePanel(gathering.copy(barcode = "5000000000001", outcome = ScanState.Outcome.NotFound), basket, BarcodeActions())
-                        BarcodePanel(gathering.copy(latest = basket.items[1] as ReadItem.Found), basket, BarcodeActions())
+                        BarcodePanel(gathering.copy(latest = ReadItem.Found(SaidFood("mars"), hit(doubtfulMars, 45.0).portion!!, emptyList())), basket, BarcodeActions())
                     }
                 }
             }
@@ -783,7 +788,7 @@ class ScreenshotTest {
 
     @Test
     fun scanReview() = shoot("scan-review") {
-        BasketReview(Target(today.toEpochDay(), 1), slots, ReadMeal(listOf(found("natural yogurt, whole", 150.0), found("muesli", 45.0))), ReadActions(), {}, {}, {})
+        BasketReview(Target(today.toEpochDay(), 1), slots, ReadMeal(listOf(found("natural yogurt, whole", 150.0), ReadItem.Found(SaidFood("mars"), hit(doubtfulMars, 45.0).portion!!, emptyList()))), ReadActions(), {}, {}, {})
     }
 
     @Test

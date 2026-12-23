@@ -46,6 +46,7 @@ import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.components.SwitchRow
 import app.calcounter.ui.foods
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -108,9 +109,13 @@ class FoodEditorViewModel(private val app: AppContainer, private val saved: Save
         isClosing = true
         viewModelScope.launch {
             val food = app.foods.get(key)
+            val wasFavourite = key in app.foods.observeFavouriteKeys().first()
             app.foods.deleteOwn(key)
             app.foods.setFavourite(key, false)
-            if (food != null) app.messages.show("Deleted ${food.name}", "Undo") { app.foods.save(food) }
+            if (food != null) app.messages.show("Deleted ${food.name}", "Undo") {
+                app.foods.save(food)
+                app.foods.setFavourite(key, wasFavourite)
+            }
             then()
         }
     }

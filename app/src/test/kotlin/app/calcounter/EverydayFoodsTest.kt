@@ -130,6 +130,15 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `protein and what else the health shelf sells`() = check(
+        """
+        protein bar 180-260, protein shake 140-260, a protein shake with milk 220-300, a protein shake with water 90-140, a scoop of whey 90-130, 2 scoops of protein powder 190-260, a protein yogurt 110-190
+        skyr 80-130, kefir 100-170, overnight oats 300-550, protein pudding 130-190, beef jerky 80-140, biltong 70-120, kombucha 30-70, lentil crisps 80-120, veg crisps 110-160, a nakd bar 110-160
+        2 energy balls 130-220, breakfast biscuits 100-260, a yakult 35-55, herbal tea 0-10
+        """,
+    )
+
+    @Test
     fun `counted by the piece`() = check(
         """
         2 hash browns 130-230, 2 potato waffles 180-240, 6 gyoza 180-330, 8 dough balls 220-350, 6 chicken nuggets 240-330, 3 birds eye fish fingers 150-210, 3 pigs in blankets 130-240

@@ -81,9 +81,8 @@ fun DiaryEntryEntity.stateIfItMatters(): String? = stateLabel?.takeIf { stateKin
 @ReadOnlyComposable
 fun Food.energyText(state: FoodState = defaultState): String {
     if (comesInOwnSizes) return energyOfUsualSizeText()
-    val basis = if (isLiquid) "100 ml" else "100 g"
     val condition = state.label?.takeIf { hasCookingChoice }?.let { " " + it.lowercaseFirst() }.orEmpty()
-    return "${energy(state.per100.kcal)} per $basis$condition"
+    return "${energy(state.per100.kcal)} per $per100$condition"
 }
 
 @Composable
@@ -121,8 +120,15 @@ fun Food.sourceText(state: FoodState): String {
     val inThisState = state.per100.kcal / defaultState.per100.kcal
     val lowest = LocalEnergyUnit.current.number(kinds.start * inThisState)
     val highest = energy(kinds.endInclusive * inThisState)
-    return "$source. Brands and kinds have $lowest to $highest per ${if (isLiquid) "100 ml" else "100 g"}, and this counts the higher end."
+    return "$source. Brands and kinds have $lowest to $highest per $per100, and this counts the higher end."
 }
+
+/** Null if this pack agrees with the others. */
+@Composable
+@ReadOnlyComposable
+fun Food.doubtText(): String? = kcalOfMostOthers?.let { "Most other packs of this say ${energy(it)} per $per100." }
+
+private val Food.per100: String get() = if (isLiquid) "100 ml" else "100 g"
 
 fun Food.title(): String {
     val maker = brand?.takeIf { it.isNotBlank() } ?: return name

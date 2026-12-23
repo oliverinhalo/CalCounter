@@ -445,6 +445,25 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `a pack that says something else than most is questioned until it's corrected`() {
+        skipSetup()
+        val mars = "5000159563574"
+        runBlocking {
+            val food = app.foods.byBarcode(mars)!!
+            app.diary.add(Portion(food, food.defaultState, Measure(Measure.GRAMS, "g", 1.0, MeasurePrecision.Exact), 45.0).toEntry(LocalDate.now(), app.diary.meals().first().id))
+        }
+        launch().use {
+            tap("Mars")
+            see("Check your pack")
+            tap("Correct this food")
+            type("442", "Energy")
+            tap("Save food")
+            awaitNo("Check your pack")
+            assertEquals(442.0, runBlocking { app.foods.byBarcode(mars) }?.defaultState?.per100?.kcal)
+        }
+    }
+
+    @Test
     fun `products scanned in a row are logged together, each once`() {
         skipSetup()
         launch().use {

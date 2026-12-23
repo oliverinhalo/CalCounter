@@ -6,18 +6,19 @@ import kotlin.math.ln
 
 object SearchText {
     private val marks = Regex("\\p{Mn}+")
+    private val apostrophes = Regex("['‘’]")
     private val separators = Regex("[^a-z0-9%]+")
 
     /** Written in every way on packs, and typed in every way too. tools/add_menus.py stores them just as they're read here. */
-    private val shops = Regex("\\bco[- ]?op(?:erative)?\\b|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?)\\b")
+    private val shops = Regex("(?:\\bco[- ]?op(?:erative)?|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?))\\b(?: food\\b)?")
 
     fun words(text: String): List<String> =
-        Normalizer.normalize(text.lowercase().replace("'", "").replace("’", ""), Normalizer.Form.NFD)
+        Normalizer.normalize(text.lowercase().replace(apostrophes, ""), Normalizer.Form.NFD)
             .replace(marks, "").replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
             .replace("&", " and ").split(separators).filter { it.isNotEmpty() }
 
     /** Pret A Manger's food is found by "Pret". */
-    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "manger")
+    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "by", "manger")
     private val initials = mapOf("bk" to listOf("burger", "king"))
 
     fun queryWords(query: String): List<String> {
@@ -81,8 +82,7 @@ object FoodRanker {
         val wantsBrand = if (brand.isNotEmpty() && query.containsAll(brand.map(Synonyms::canonical))) 1.0 else 0.0
         val kind = kindOf(candidate.name.substringBefore(" with ").substringBefore(" in "))
         val isKind = if (candidate.isEveryday && kind != null && query.any { kind.startsWith(it) }) 0.9 else 0.0
-        val wanted = Synonyms.canonical(queryWords.last())
-        val isOnlyNamedAfterIt = !candidate.isEveryday && exact == 0.0 && CommonNames.isDish(wanted) && kind != wanted
+        val isOnlyNamedAfterIt = !candidate.isEveryday && exact == 0.0 && isOnlyNamedAfterIt(queryWords, candidate.name, kind)
         val significant = name.filterNot { it.length <= 1 }
         val shareOfNameAskedFor = if (significant.isEmpty()) 0.0 else significant.count { Synonyms.canonical(it) in query }.toDouble() / significant.size
         val startsRight = if (name.firstOrNull()?.startsWith(queryWords.first()) == true) 0.4 else 0.0
@@ -114,6 +114,14 @@ object FoodRanker {
         return CommonNames.isDish(kind) && query.none { Synonyms.canonical(it) == kind }
     }
 
+    /** Mince pie whirls are no mince pies, and a sausage roll is no sausage. But a chocolate bar is chocolate, and whoever types "pepperoni passion" means the pizza. */
+    private fun isOnlyNamedAfterIt(query: List<String>, name: String, kind: String?): Boolean {
+        val wanted = Synonyms.canonical(query.last())
+        if (CommonNames.isDish(wanted)) return kind != wanted
+        if (wanted == "chocolate" && kind == "bar") return false
+        return isOtherDish(query, name) && query.singleOrNull { CommonNames.likeliestKeys(listOf(it)).isNotEmpty() } == query.last()
+    }
+
     /** "Semi-skimmed milk" is milk, and "milk chocolate, plain" is chocolate. */
     private fun kindOf(name: String): String? = SearchText.words(name.substringBefore(',').substringBefore(" (")).lastOrNull { !sizeOfPack.matches(it) }?.let(Synonyms::canonical)
 
@@ -133,7 +141,6 @@ object FoodRanker {
 
     private const val ABOVE_ANY_NAME_SCORE = 13.0
 
-    /** Mince pie whirls are no mince pies. */
     private const val LESS_FOR_ANOTHER_DISH = 1.2
 
     private val irregular = mapOf("chillies" to "chilli", "chilies" to "chili", "loaves" to "loaf", "halves" to "half", "leaves" to "leaf", "quiches" to "quiche", "brioches" to "brioche", "mousses" to "mousse")

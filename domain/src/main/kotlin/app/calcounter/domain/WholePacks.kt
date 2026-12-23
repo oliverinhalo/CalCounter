@@ -48,7 +48,8 @@ object WholePacks {
         "cake-fruit-rich-iced-homemade" to 900.0, "cheesecake" to 600.0, "apple-pie" to 550.0,
     ).mapKeys { (slug, _) -> "cofid:$slug" }
 
-    private val largePots = setOf("cofid:greek-yogurt", "cofid:natural-yogurt-whole-milk", "cofid:natural-yogurt-low-fat").associateWith { 500.0 }
+    private val largePots = setOf("cofid:greek-yogurt", "cofid:natural-yogurt-whole-milk", "cofid:natural-yogurt-low-fat").associateWith { 500.0 } +
+        setOf("cofid:skyr", "cofid:skyr-with-fruit", "cofid:protein-yogurt").associateWith { 450.0 }
 
     val keys: Set<String> get() = packs.keys + piecesInPacks.keys + cakes.keys + largePots.keys
 

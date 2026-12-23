@@ -157,7 +157,7 @@ class FoodCatalog(private val openFile: () -> File) {
         val groupId: Long, val source: Long, val code: String, val name: String, val brand: String?,
         val state: FoodState, val category: String, val isLiquid: Boolean,
         val servingGrams: Double?, val servingLabel: String?, val packGrams: Double?, val pieces: String?, val likelihood: Double,
-        val stapleKey: String?, val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>?,
+        val stapleKey: String?, val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>?, val kcalOfMostOthers: Double?,
     ) {
         fun toFood(variants: List<Row>): Food {
             val key = when (source) { SOURCE_STAPLE -> STAPLE; SOURCE_MENU -> Food.MENU; else -> PRODUCT } + code
@@ -169,7 +169,7 @@ class FoodCatalog(private val openFile: () -> File) {
                     piece.substringAfterLast('=').toDoubleOrNull()?.let { Piece(piece.substringBeforeLast('='), it) }
                 } + KnownPieces.of(key),
                 servingGrams = servingGrams, servingLabel = servingLabel, packGrams = packGrams,
-                isWeightKnown = source != SOURCE_MENU || servingGrams != null,
+                isWeightKnown = source != SOURCE_MENU || servingGrams != null, kcalOfMostOthers = kcalOfMostOthers,
             )
             return CookingRules.withCookedState(if (kcalOfLightAndRichKinds == null) food else food.withEnergyOfRichKinds(kcalOfLightAndRichKinds))
         }
@@ -204,6 +204,7 @@ class FoodCatalog(private val openFile: () -> File) {
         likelihood = s.getDouble(22),
         stapleKey = s.textOrNull(23)?.let { STAPLE + it },
         kcalOfLightAndRichKinds = s.doubleOrNull(24)?.rangeTo(s.getDouble(25)),
+        kcalOfMostOthers = s.doubleOrNull(27),
     )
 
     companion object {
@@ -216,8 +217,8 @@ class FoodCatalog(private val openFile: () -> File) {
         private const val BEST_KNOWN = 5000
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
             "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
-            "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high, is_worked_out"
-        private const val FOODS = "food LEFT JOIN kind ON kind.food_id = food.id LEFT JOIN spread ON spread.staple_id = food.group_id"
+            "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high, is_worked_out, usual_kcal"
+        private const val FOODS = "food LEFT JOIN kind ON kind.food_id = food.id LEFT JOIN spread ON spread.staple_id = food.group_id LEFT JOIN doubt ON doubt.food_id = food.id"
         private const val ASSET = "foods.db"
 
         fun fromAssets(context: Context, versionCode: Int) = FoodCatalog { unpack(context, versionCode) }
