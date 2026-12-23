@@ -86,8 +86,8 @@ enum class FoodPicture(private val names: String, private val categories: String
     Wine("wine|prosecco|champagne|cava|port|sherry|vermouth|sangria|bellini|bucks fizz", "QE"),
     Shake("shake|milkshake|eggnog|protein shake|huel|slimfast|whey drink"),
     Chocolate("chocolate|chocolate bar|chocolate caramel bar|kit kat|mars|twix|snickers|dairy milk|galaxy|maltesers|kinder|bounty|truffle|chocolate egg|creme egg|advent|quality street|celebration|cadbury hero|cadbury rose|after eight|ferrero rocher|lindor|rolo|smartie", "SEA"),
-    Biscuit("biscuit|cookie|digestive|shortbread|oatcake|rice cake|corn cake|cracker|flapjack|hobnob|custard cream|ginger nut|jaffa cake|rich tea|breadstick|wafer|bourbon|biscotti|rusk", "AM"),
-    Cake("cake|muffin|brownie|cheesecake|sponge|gateau|cupcake|swiss roll|panettone|stollen|blueberry muffin|chocolate muffin|trifle|tiramisu|profiterole|eclair|meringue|banana bread|yule log|chocolate log|battenberg|cruffin|chouxnut|churro|eton mess", "AN AS"),
+    Biscuit("biscuit|cookie|digestive|shortbread|oatcake|rice cake|corn cake|cracker|flapjack|hobnob|custard cream|ginger nut|jaffa cake|rich tea|breadstick|wafer|bourbon|biscotti|rusk|viennese whirl", "AM"),
+    Cake("cake|muffin|brownie|cheesecake|sponge|gateau|cupcake|swiss roll|panettone|stollen|blueberry muffin|chocolate muffin|trifle|tiramisu|profiterole|eclair|meringue|banana bread|yule log|chocolate log|battenberg|cruffin|chouxnut|churro|eton mess|almond slice|angel slice|lemon slice|country slice|bakewell slice|caramel slice|custard slice|cherry slice|chocolate slice|french fancy|fondant fancy|cherry bakewell|chocolate mini roll|rocky road", "AN AS"),
     IceCream("ice cream|ice cream sandwich|sorbet|gelato|ice lolly|magnum|cornetto|frozen yogurt|ice cream bar|sundae|mcflurry|gelado|sorbetto|krushems", "BP"),
     Sweets("sweet|gum|gum jelly|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig", "SEC"),
     Bar("bar|protein bar|cereal bar|granola bar|nakd|graze|energy bar|fruit bar"),
@@ -110,6 +110,8 @@ enum class FoodPicture(private val names: String, private val categories: String
         private val withoutSugar = Regex("\\b(zero|no added|no|low|reduced|less|without|free from) (added )?sugars?\\b( added)?|\\bsugar[- ]free\\b")
         private val flavouredWith = Regex("[\\w-]+( (and|&) [\\w-]+)? flavou?r(ed)?\\b")
         private val sandwich = Regex("(?<!\\bice cream )\\bsandwich\\b(?! (biscuit|cookie|thin|filler|spread|pickle))|\\bon ([\\w-]+ ){0,3}(bread|baguette|ciabatta|roll|bloomer|bagel)\\b")
+        private val breadForToasties = Regex("^ toasties? $|\\btoasties?\\b.*\\b(white|wholemeal|thick|sliced|bread)\\b|\\b(white|wholemeal|thick|super)\\b.*\\btoasties?\\b")
+        private val saltAndVinegar = Regex("\\b(sea )?salt (and|&) (\\w+ )?vinegar\\b")
         private val sub = Regex("\\bsub\\s*$")
         private val pizza = Regex("\\bpizza\\b(?! (sauce|topping|seasoning|cheese|mozzarella|flavour))")
 
@@ -130,6 +132,8 @@ enum class FoodPicture(private val names: String, private val categories: String
         /** English says last what a thing is: a chicken pie is a pie. So the match nearest the end wins, and the longer of two there. */
         fun of(name: String, category: String = "X"): FoodPicture {
             val text = " ${name.lowercase().replace(withoutSugar, " ")} "
+            if (saltAndVinegar.containsMatchIn(text)) return ofCategory(category) ?: lastMatch(text.replace(saltAndVinegar, " ")) ?: Crisps
+            if (breadForToasties.containsMatchIn(text)) return Bread
             if (sandwich.containsMatchIn(text)) return Sandwich
             if (pizza.containsMatchIn(text)) return Pizza
             if (sub.containsMatchIn(text)) return Roll

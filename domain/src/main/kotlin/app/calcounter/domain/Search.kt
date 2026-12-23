@@ -8,9 +8,13 @@ object SearchText {
     private val marks = Regex("\\p{Mn}+")
     private val separators = Regex("[^a-z0-9%]+")
 
+    /** Written in every way on packs, and typed in every way too. tools/add_menus.py stores them just as they're read here. */
+    private val shops = Regex("\\bco[- ]?op(?:erative)?\\b|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?)\\b")
+
     fun words(text: String): List<String> =
         Normalizer.normalize(text.lowercase().replace("'", "").replace("’", ""), Normalizer.Form.NFD)
-            .replace(marks, "").replace("&", " and ").split(separators).filter { it.isNotEmpty() }
+            .replace(marks, "").replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
+            .replace("&", " and ").split(separators).filter { it.isNotEmpty() }
 
     /** Pret A Manger's food is found by "Pret". */
     private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "manger")
@@ -50,7 +54,7 @@ object FoodRanker {
             matched += when {
                 word in name -> 1.0
                 word in brand -> 0.95
-                all.any { Synonyms.canonical(it) == Synonyms.canonical(word) } -> 0.95
+                all.any { Synonyms.canonical(it) == Synonyms.canonical(word) } || word == "milk" && all.any { it in milkOfPlants } -> 0.95
                 else -> {
                     isNamed = false
                     when {
@@ -66,24 +70,25 @@ object FoodRanker {
         val coverage = matched / queryWords.size
 
         val query = queryWords.map(Synonyms::canonical).toSet()
-        val nameSet = name.map(Synonyms::canonical).toSet()
+        val nameSet = SearchText.queryWords(candidate.name).dropWhile { it !in queryWords && it.all(Char::isDigit) }.map(Synonyms::canonical).toSet()
         val fullSet = nameSet + brand.map(Synonyms::canonical)
-        val mainName = SearchText.words(candidate.name.substringBefore(',')).map(Synonyms::canonical).toSet()
-        val isOtherDish = kindOf(candidate.name)?.let { CommonNames.isDish(it) && it !in query } == true
+        val mainName = SearchText.queryWords(candidate.name.substringBefore(',')).map(Synonyms::canonical).toSet()
         val exact = when {
             nameSet == query || fullSet == query || candidate.isEveryday && mainName == query -> 3.0
-            candidate.isEveryday -> if (isNamed && !isOtherDish) 3.0 else 1.5
+            candidate.isEveryday -> if (isNamed && !isOtherDish(queryWords, candidate.name)) 3.0 else 1.5
             else -> 0.0
         }
         val wantsBrand = if (brand.isNotEmpty() && query.containsAll(brand.map(Synonyms::canonical))) 1.0 else 0.0
-        val kind = kindOf(candidate.name.substringBefore(" with "))
+        val kind = kindOf(candidate.name.substringBefore(" with ").substringBefore(" in "))
         val isKind = if (candidate.isEveryday && kind != null && query.any { kind.startsWith(it) }) 0.9 else 0.0
+        val wanted = Synonyms.canonical(queryWords.last())
+        val isOnlyNamedAfterIt = !candidate.isEveryday && exact == 0.0 && CommonNames.isDish(wanted) && kind != wanted
         val significant = name.filterNot { it.length <= 1 }
         val shareOfNameAskedFor = if (significant.isEmpty()) 0.0 else significant.count { Synonyms.canonical(it) in query }.toDouble() / significant.size
         val startsRight = if (name.firstOrNull()?.startsWith(queryWords.first()) == true) 0.4 else 0.0
         val habit = 0.9 * (1 - 1.0 / (1 + candidate.timesUsed))
         val nameScore = candidate.placeInCommonNames?.let { ABOVE_ANY_NAME_SCORE - 0.3 * it } ?: (4 * coverage + exact + isKind + wantsBrand + 1.4 * shareOfNameAskedFor + startsRight)
-        return nameScore + 1.8 * candidate.likelihood + habit
+        return nameScore + 1.8 * candidate.likelihood + habit - if (isOnlyNamedAfterIt) LESS_FOR_ANOTHER_DISH else 0.0
     }
 
     /** Dried mango and the packet of mix for a casserole are often sold under the name of the food itself. */
@@ -103,11 +108,23 @@ object FoodRanker {
         return Synonyms.canonical(query.last()) == kind
     }
 
+    /** Sausage rolls are no sausages. */
+    fun isOtherDish(query: List<String>, name: String): Boolean {
+        val kind = kindOf(name) ?: return false
+        return CommonNames.isDish(kind) && query.none { Synonyms.canonical(it) == kind }
+    }
+
     /** "Semi-skimmed milk" is milk, and "milk chocolate, plain" is chocolate. */
-    private fun kindOf(name: String): String? = SearchText.words(name.substringBefore(',')).lastOrNull()?.let(Synonyms::canonical)
+    private fun kindOf(name: String): String? = SearchText.words(name.substringBefore(',').substringBefore(" (")).lastOrNull { !sizeOfPack.matches(it) }?.let(Synonyms::canonical)
+
+    /** "Apple pies 6pk", "Sausages 8 pack 454g" */
+    private val sizeOfPack = Regex("x?\\d+ ?(?:x|pk|packs?|g|kg|ml|cl|l)?|packs?|pk|multipack")
 
     private val endInIes = setOf("cookies", "brownies", "smoothies", "toasties", "veggies", "calories", "sarnies", "smarties")
     private val endInS = setOf("asparagus", "couscous", "hummus", "houmous", "molasses", "swiss", "haggis")
+
+    /** Their packs may only say "drink". */
+    private val milkOfPlants = setOf("soya", "soy", "oat", "oatly", "almond", "coconut", "hazelnut", "cashew", "rice")
 
     const val SHORTEST_TELLING_BEGINNING = 4
 
@@ -116,8 +133,20 @@ object FoodRanker {
 
     private const val ABOVE_ANY_NAME_SCORE = 13.0
 
+    /** Mince pie whirls are no mince pies. */
+    private const val LESS_FOR_ANOTHER_DISH = 1.2
+
     private val irregular = mapOf("chillies" to "chilli", "chilies" to "chili", "loaves" to "loaf", "halves" to "half", "leaves" to "leaf", "quiches" to "quiche", "brioches" to "brioche", "mousses" to "mousse")
+    private const val VOWELS = "aeiou"
     private val hissing = Regex("(sh|ch|ss|x)es$")
+
+    private val irregularPlurals = irregular.entries.associate { (many, one) -> one to many }
+
+    /** The plural of a word that a search for its singular wouldn't find: "cherry" is no beginning of "cherries". */
+    internal fun pluralSpeltDifferently(singular: String): String? = when {
+        singular.length >= SHORTEST_TELLING_BEGINNING && singular.endsWith("y") && singular[singular.lastIndex - 1] !in VOWELS -> singular.dropLast(1) + "ies"
+        else -> irregularPlurals[singular]?.takeIf { !it.startsWith(singular) }
+    }
 
     internal fun singular(word: String): String = irregular[word] ?: when {
         word in endInS -> word
@@ -143,6 +172,7 @@ class SpellingCorrector(private val vocabulary: List<Pair<String, Int>>, private
     private companion object {
         const val RARE = 60
         const val COMMONER = 25
+        const val SHORTEST_PART = 2
 
         /** Rare in the names of products, but close to a common word. */
         val genuine = (
@@ -154,6 +184,10 @@ class SpellingCorrector(private val vocabulary: List<Pair<String, Int>>, private
         /** On enough products to pass for brands. */
         val misspeltBrands = "protien proteine morrissons morissons morisons teaco tesck sainburys lindtt quinola slicey delixe properoni".split(' ').toSet()
     }
+
+    /** "Tictac" as "tic tac", likeliest first. */
+    fun splitInTwo(word: String): List<List<String>> =
+        (SHORTEST_PART..word.length - SHORTEST_PART).map { listOf(word.take(it), word.drop(it)) }.sortedByDescending { parts -> parts.minOf { uses[it] ?: 0 } }
 
     fun correct(word: String): String? = if (word.length < 4) null else closest(word, limit = if (word.length <= 6) 1 else 2)
 

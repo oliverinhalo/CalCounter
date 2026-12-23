@@ -63,7 +63,7 @@ class MealReaderTest {
 
     @Test
     fun `an and doesn't always mean two foods, nor one`() = check(
-        "walkers cheese and onion" to "1 serving of walkers cheese & onion crisps",
+        "walkers cheese and onion" to "30 g walkers cheese and onion",
         "a pint of beer and crisps" to "1 pint of lager; 1 small bag of potato crisps",
         "coffee and cake" to "1 mug of coffee with milk; 1 slice of victoria sponge",
         "twix and coffee" to "1 bar of caramel biscuit fingers, twix type; 1 mug of coffee with milk",
@@ -109,6 +109,45 @@ class MealReaderTest {
         "3 egg omelette with cheese" to "1 omelette, 3 eggs of omelette, cheese",
         "chicken tikka masala with pilau rice" to "1 medium portion of chicken tikka masala; 1 takeaway tub of pilau rice",
     )
+
+    @Test
+    fun `the brand can come before how many there are`() = check(
+        "mcdonalds 6 nuggets" to "6 mcnugget of chicken mcnuggets",
+        "richmond 3 sausages" to "3 sausage of richmond sausages (raw)",
+        "hovis 2 slices of wholemeal bread" to "2 slice of wholemeal bread",
+        "birds eye 4 fish fingers and chips" to "4 fish finger of fish fingers; 150 g oven chips",
+        "weetabix 2 eggs" to "2 biscuit of wheat biscuits, weetabix type; 2 medium egg of egg (raw)",
+        "twix 2 eggs" to "1 bar of caramel biscuit fingers, twix type; 2 medium egg of egg (raw)",
+    )
+
+    @Test
+    fun `the name on a pack is one food, and what people cook is not`() {
+        check(
+            "tomato, aubergine & basil pasta sauce" to "1 serving of tomato, aubergine & basil pasta sauce",
+            "chicken and rice" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
+            "chips with salt and vinegar" to "150 g oven chips; 1 pinch of salt; 15 g vinegar",
+            "salt and vinegar" to "1 portion of salt & vinegar crisps",
+            "vegan sausages and mash" to "2 sausage of vegetarian sausages; 200 g mashed potato",
+        )
+    }
+
+    @Test
+    fun `an everyday food stands in for that of a brand nobody knows, but not unseen`() {
+        val nuts = assertIs<ReadItem.Found>(read("kp cashew nuts").single())
+        assertEquals("Cashew nuts", nuts.portion.food.name)
+        assertEquals(false, nuts.isSafeToLogUnseen)
+        assertEquals(true, assertIs<ReadItem.Found>(read("cashew nuts").single()).isSafeToLogUnseen)
+        check("walls 2 sausages" to "2 sausage, raw of pork sausages (raw)")
+    }
+
+    @Test
+    fun `an own meal is meant when its whole name is said`() = runBlocking {
+        check("eggs, toast and beans" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 half tin of baked beans")
+        val entries = read("2 eggs and beans").filterIsInstance<ReadItem.Found>().map { it.portion.toEntry(LocalDate.of(2026, 12, 21), 1) }
+        SavedMealRepository(database.savedMeals()).saveFromDiary("Eggs, toast and beans", entries)
+        reader.forgetResults()
+        check("eggs, toast and beans" to "1 serving of eggs, toast and beans")
+    }
 
     @Test
     fun `amounts use the food's own pieces and sensible spoons`() = check(

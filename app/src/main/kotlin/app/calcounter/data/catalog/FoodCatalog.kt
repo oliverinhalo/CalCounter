@@ -55,7 +55,8 @@ class FoodCatalog(private val openFile: () -> File) {
         }
 
         ensureActive()
-        val corrected = words.map { word -> if (hasPrefix(word)) word else corrector.correct(word) ?: word }
+        withOtherSpaces(words, limit)?.let { return@withContext it }
+        val corrected = words.map { word -> (if (hasPrefix(word)) corrector.correctRare(word) else corrector.correct(word)) ?: word }
         if (corrected != words) {
             val hits = match(corrected, limit)
             if (hits.isNotEmpty()) return@withContext CatalogSearch(hits, corrected)
@@ -118,6 +119,25 @@ class FoodCatalog(private val openFile: () -> File) {
 
     /** Before these come everyday foods and then products, each best known first. */
     private val firstFromMenus: Long by lazy { connection.query("SELECT min(id) FROM food WHERE source = $SOURCE_MENU") { it.getLong(0) }.single() }
+
+    /** "Hobnobs" for "hob nobs", and "mini cheddars" for "minicheddars". */
+    private fun withOtherSpaces(words: List<String>, limit: Int): CatalogSearch? {
+        for (index in 0 until words.lastIndex) {
+            if (words[index].last().isDigit() || words[index + 1].first().isDigit()) continue
+            val joined = words.take(index) + (words[index] + words[index + 1]) + words.drop(index + 2)
+            match(joined, limit).takeIf { it.isNotEmpty() }?.let { return CatalogSearch(it, joined) }
+        }
+        for ((index, word) in words.withIndex()) {
+            if (hasPrefix(word)) continue
+            for (parts in corrector.splitInTwo(word)) {
+                val split = words.take(index) + parts + words.drop(index + 1)
+                match(split, limit).filter { word in it.food.lettersOfName }.takeIf { it.isNotEmpty() }?.let { return CatalogSearch(it, split) }
+            }
+        }
+        return null
+    }
+
+    private val Food.lettersOfName: String get() = SearchText.words("$name ${brand.orEmpty()}").joinToString("")
 
     private fun hasPrefix(word: String): Boolean =
         connection.query("SELECT 1 FROM food_search WHERE food_search MATCH ? LIMIT 1", { bindText(1, "\"$word\"*") }) { true }

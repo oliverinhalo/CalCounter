@@ -73,5 +73,6 @@ data class Food(
 
     companion object {
         const val MENU = "menu:"
+        const val OWN = "own:"
     }
 }

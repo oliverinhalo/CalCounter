@@ -24,6 +24,7 @@ class UsualHelpingTest {
         assertEquals("1 Serving", food("Cola zero sugar", 0.0, serving = 500.0).helping(), "a drink, not sugar")
         assertEquals("1 Serving", food("Curiously Cinnamon", 423.0, serving = 30.0).helping(), "a cereal, not a spice")
         assertEquals("5 g", food("Ground cinnamon", 247.0, serving = 200.0).helping())
+        assertEquals("125 g", food("Baked fish", 197.0, serving = 1.0).helping(), "nobody has a gram of it")
     }
 
     @Test
@@ -44,6 +45,7 @@ class UsualHelpingTest {
         assertEquals("250 ml", food("Cloudy mango", 20.0, isLiquid = true).helping())
         assertEquals("330 ml", food("Diet cola", 1.0, isLiquid = true).helping())
         assertEquals("250 ml", food("Gin and tonic", 60.0, isLiquid = true).helping(), "mixed, not neat")
+        assertEquals("65 ml", food("Yakult", 66.0, isLiquid = true).helping(), "a very small bottle")
     }
 
     @Test
@@ -60,5 +62,12 @@ class UsualHelpingTest {
         assertEquals("6 Nugget", chicken.helping("chicken"))
         assertEquals("4 Goujon", chicken.helping("chicken goujons"))
         assertEquals("1 Goujon", chicken.helping("chicken goujon"))
+    }
+
+    @Test
+    fun `about a usual helping is counted in the pieces a product is called after`() {
+        assertEquals("1 Almond slice", food("Almond slices", 420.0).helping("almond slice"))
+        assertEquals("2 Almond slice", food("Almond slices", 420.0).helping("almond slices"))
+        assertEquals("3 Hash brown", food("Hash browns", 190.0).helping("hash browns"))
     }
 }

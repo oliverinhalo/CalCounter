@@ -35,8 +35,9 @@ object WholePacks {
         fun pieces(count: Int, slugs: String) = slugs.split(' ').forEach { put("cofid:$it", count) }
 
         pieces(10, "fish-fingers")
-        pieces(6, "egg crumpets white-roll-soft pitta-bread-white scotch-pancakes mince-pie")
-        pieces(5, "bagel doughnut-jam")
+        pieces(6, "egg crumpets white-roll-soft pitta-bread-white scotch-pancakes mince-pie almond-slice angel-slice viennese-whirl")
+        pieces(8, "french-fancy")
+        pieces(5, "bagel doughnut-jam chocolate-mini-roll")
         pieces(4, "hot-cross-bun croissant beef-burger")
         pieces(2, "naan")
         pieces(8, "tortilla-wrap")

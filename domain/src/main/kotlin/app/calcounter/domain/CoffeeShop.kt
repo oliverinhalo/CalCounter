@@ -7,6 +7,7 @@ object CoffeeShop {
     private val drinks = FoodsByName {
         name("tea, cup of tea, cuppa, brew, builders tea, white tea, tea with milk, milky tea, breakfast tea, english breakfast tea, earl grey, earl grey tea", "tea-with-semi-skimmed-milk tea-black green-tea")
         name("black tea", "tea-black")
+        name("herbal tea, fruit tea, peppermint tea, mint tea, camomile tea, chamomile tea, ginger tea, lemon tea, lemon and ginger tea, rooibos tea, redbush tea, nettle tea, berry tea, detox tea", "tea-herbal-infusion green-tea")
         name("coffee, white coffee, instant coffee, cup of coffee, coffee with milk, white americano, americano with milk, filter coffee with milk", "coffee-with-semi-skimmed-milk coffee-black latte-or-cappuccino")
         name("black coffee, americano, black americano, long black, filter coffee, cold brew, cold brew coffee, iced americano, iced black coffee", "coffee-black coffee-with-semi-skimmed-milk")
         name("espresso, shot of espresso, espresso shot, ristretto", "espresso")

@@ -10,6 +10,15 @@ class Brands(names: Collection<String>) {
         .associateBy { SearchText.words(it).joinToString(" ") }.minus(NO_BRANDS)
     private val mostWords: Int = byWords.keys.maxOfOrNull { words -> words.count { it == ' ' } + 1 } ?: 0
 
+    operator fun contains(name: String): Boolean = SearchText.words(name).joinToString(" ") in byWords
+
+    /** "Wholemeal bread" for "Jacksons wholemeal bread", or null if it doesn't begin with a brand. */
+    fun withoutBrandInFront(text: String): String? {
+        val words = SearchText.words(text)
+        val length = (minOf(mostWords, words.size - 1) downTo 1).firstOrNull { words.take(it).joinToString(" ") in byWords } ?: return null
+        return words.drop(length).joinToString(" ")
+    }
+
     /** Prefers the longer name where one brand begins like another. */
     fun findIn(text: String): List<String> {
         val words = SearchText.words(text)

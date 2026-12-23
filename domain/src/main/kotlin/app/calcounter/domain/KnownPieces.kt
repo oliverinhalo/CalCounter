@@ -98,7 +98,8 @@ object KnownPieces {
             one("oreo", 11.0), one("jammie dodger", 18.0), one("jaffa cake", 12.0), one("shortbread", 18.0), one("cookie", 25.0), one("breadstick", 7.0), one("oatcake", 10.0),
             one("cream cracker", 8.0), one("cracker", 6.0), one("rice cake", 8.0), one("flapjack", 80.0), anyOther("Biscuit", 15.0),
         ),
-        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("macaron", 12.0), anyOther("Slice", 60.0)),
+        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("macaron", 12.0),
+            one("almond slice", 33.0), one("angel slice", 33.0), one("lemon slice", 33.0), one("french fancy", 27.0), one("fondant fancy", 27.0), one("custard slice", 90.0), anyOther("Slice", 60.0)),
         Pudding to listOf(one("pancake", 60.0), one("waffle", 55.0), one("mince pie", 55.0), one("yorkshire pudding", 22.0)),
         Chips to listOf(one("waffle", 55.0)),
         Pie to listOf(one("sausage roll", 60.0), one("pasty", 180.0), one("pork pie", 140.0)),
@@ -118,7 +119,7 @@ object KnownPieces {
         val words = food.wordsOnThePack
         val piece = byKind[FoodPicture.of(food.name, food.category)]?.firstOrNull { words.containsAll(it.words) }?.piece
         return when {
-            piece == null || piece.name == "Slice" && words.any { it in neverSliced } -> null
+            piece == null || piece.name == "Slice" && words.any { it in neverSliced } || piece.name == "Cookie" && "dough" in words -> null
             "mini" in words && piece.grams > SMALL_ANYWAY -> Piece("Mini ${piece.name.lowercase()}", Math.round(piece.grams * MINI).toDouble())
             else -> piece
         }
@@ -148,6 +149,21 @@ object KnownPieces {
                 else -> Piece(name, Math.round(serving / count * 10) / 10.0).takeIf { it.grams >= 1 }
             }
         }
+    }
+
+    private val countInName = Regex("(\\d{1,2}) ?x? ([A-Za-z].*)")
+    private val afterTheName = Regex("[,(]| with | in | - ")
+    private val countedInside = setOf("grain", "seed", "bean", "cheese", "minute", "min", "step", "pack", "calorie", "layer", "way")
+    private val believableGramsOfOne = 4.0..400.0
+
+    /** "6 Almond Slices" in a pack of 210 g are 35 g each. */
+    fun oneOfPack(food: Food): Piece? {
+        val packGrams = food.packGrams ?: return null
+        val (count, name) = countInName.matchEntire(food.name)?.destructured ?: return null
+        val words = SearchText.words(name.split(afterTheName).first())
+        val one = FoodRanker.singular(words.lastOrNull() ?: return null)
+        val isCount = one != words.last() && FoodRanker.singular(words.first()) !in countedInside && count.toInt() > 1
+        return Piece(one.replaceFirstChar(Char::uppercase), Math.round(packGrams / count.toInt() * 10) / 10.0).takeIf { isCount && it.grams in believableGramsOfOne }
     }
 
     fun isContainer(piece: Piece): Boolean = piece.name.lowercase().substringAfterLast(' ') in containers
