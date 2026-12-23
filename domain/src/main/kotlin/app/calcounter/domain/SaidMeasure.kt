@@ -6,11 +6,11 @@ data class Counted(val measure: Measure, val quantity: Double) {
 
 object SaidMeasure {
     private val wordsForTheSame = mapOf(
-        "tin" to setOf("tin", "can"), "pack" to setOf("pack", "bag", "packet", "sachet", "box", "carton"), "pot" to setOf("pot", "tub", "punnet"),
+        "tin" to setOf("tin", "can"), "pack" to setOf("pack", "bag", "packet", "sachet", "box", "carton", "tube", "block", "punnet"), "pot" to setOf("pot", "tub", "punnet"),
         "slice" to setOf("slice", "rasher"), "rasher" to setOf("rasher", "slice"), "stick" to setOf("stick", "bar"), "bar" to setOf("bar", "stick"),
         "bottle" to setOf("bottle"), "jar" to setOf("jar"), "carton" to setOf("carton", "pack"), "measure" to setOf("measure", "single", "shot"),
         "shot" to setOf("single", "measure", "espresso", "shot"), "portion" to setOf("portion", "serving"), "cup" to setOf("cup"), "mug" to setOf("mug", "cup"),
-        "square" to setOf("square"), "chunk" to setOf("chunk", "piece", "matchbox"), "glass" to setOf("glass", "flute"),
+        "square" to setOf("square"), "chunk" to setOf("chunk", "piece", "matchbox"), "glass" to setOf("glass", "flute"), "sprinkle" to setOf("pinch"),
     )
 
     private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake", "cracker", "oatcake", "crispbread")
@@ -25,6 +25,7 @@ object SaidMeasure {
         val cooked = food.states.filter { it.kind == StateKind.Cooked }
         return when (unit) {
             "slice" -> (cooked.firstOrNull { "roast" in it.label.orEmpty().lowercase() } ?: cooked.first()).takeIf { FoodPicture.of(food.name, food.category) in carved }
+            in soldIn -> food.states.firstOrNull { it.kind == StateKind.Uncooked }?.takeIf { WholePacks.grams(food) != null || WholePacks.pieces(food) != null }
             in unitsForCookedFood -> cooked.first().takeIf { FoodForm.of(food, food.states.first { it.kind == StateKind.Uncooked }) in servedBySpoon }
             else -> null
         }
@@ -33,13 +34,14 @@ object SaidMeasure {
     private val slices = setOf("slice", "rasher")
     private val containers = setOf("tin", "pack", "pot", "bottle", "jar", "carton", "bar")
     private val servings = setOf("portion", "bowl", "scoop")
+    private val soldIn = containers + setOf("loaf", "block")
 
     private val helpingsBySize = mapOf("small" to 0.7, "large" to 1.5, EXTRA_LARGE to 1.8)
     private val fractions = Regex("^(half|quarter|small half) \\w", RegexOption.IGNORE_CASE)
     /** A finger of a Kit Kat isn't "Four fingers". */
     private val startsWithNumber = Regex("^(two|three|four) ", RegexOption.IGNORE_CASE)
     private val severalPieces = Regex("^portion of \\d", RegexOption.IGNORE_CASE)
-    private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double")
+    private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double", SHARING)
 
     fun helpingsIn(said: SaidAmount): Double = helpingsBySize[said.size] ?: 1.0
 
@@ -60,7 +62,15 @@ object SaidMeasure {
         val size = if (said.size == EXTRA_LARGE && pieces.none { it.ownSize == EXTRA_LARGE }) "large" else said.size
         fun List<Measure>.best() = maxByOrNull { score(it, size, nameWords, usualId, serving, UsualHelping.labelOfOne(food)) }
         val piece = pieces.filter { unit == null || !startsWithNumber.containsMatchIn(it.label) && it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
-        if (piece != null && unit != null) return Counted(piece, number)
+        if (size == SHARING && piece?.ownSize != SHARING) {
+            return weightsFirst.find { it.id == Measure.PACK && it.grams >= SMALLEST_SHARING_BAG }?.let { Counted(it, number) } ?: weightsFirst.weighing(number * SHARING_BAG)
+        }
+        if (said.grams == null) {
+            wholePack(food, state, unit, size, piece)?.let { return weightsFirst.weighing(number * it) }
+            WholePacks.pieces(food)?.takeIf { unit in soldIn && piece == null }?.let { count -> pieces.best()?.let { return Counted(it, number * count) } }
+            if (size == "whole" || unit == null && number < 1) WholePacks.gramsOfCake(food)?.let { return weightsFirst.weighing(number * it) }
+        }
+        if (piece != null && unit != null) return if (unit in setOf("half", "quarter")) Counted(piece, number) else weightsFirst.countingWholes(piece, number)
         if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {
             utensil(unit, size, food, state, weightsFirst)?.let { return Counted(it, number) }
@@ -85,9 +95,31 @@ object SaidMeasure {
         val looksLikeGrams = number >= 10 && (number >= 50 || itself == null || number * itself.grams > 2_500)
         return when {
             looksLikeGrams -> weightsFirst.weighing(number)
-            itself != null -> Counted(itself, number)
+            itself != null -> if (number < 1) weightsFirst.countingWholes(itself, number) else Counted(itself, number)
             else -> null
         }
+    }
+
+    private fun wholePack(food: Food, state: FoodState, unit: String?, size: String?, piece: Measure?): Double? {
+        val isCookedInIt = unit == "pot" && FoodForm.of(food, state) == FoodForm.DryPasta
+        return when {
+            unit !in soldIn || isCookedInIt -> null
+            piece == null -> WholePacks.grams(food)
+            size == "large" && piece.ownSize == "small" -> WholePacks.gramsOfLargePot(food)
+            else -> null
+        }
+    }
+
+    private val Measure.shareOfWhole: Double? get() = when (label.lowercase().substringBefore(' ', missingDelimiterValue = "")) {
+        "half" -> 0.5
+        "quarter" -> 0.25
+        else -> null
+    }
+
+    /** "Half a tub" is two of a "Quarter tub". */
+    private fun List<Measure>.countingWholes(measure: Measure, number: Double): Counted? {
+        val share = measure.shareOfWhole ?: return Counted(measure, number)
+        return if (number == share) Counted(measure, 1.0) else weighing(measure.grams * number / share)
     }
 
     /** For packs that say nothing about it. */
@@ -161,6 +193,7 @@ object SaidMeasure {
             }
             "chunk", "piece" -> when (size) { "small", "mini" -> "chunk-small"; "large" -> "chunk-large"; else -> "chunk" }.takeIf { unit == "chunk" || measures.none { it.isPiece } } ?: return null
             "scoop" -> "scoop".takeIf { measures.any { it.id == "scoop" } } ?: return null
+            "sprinkle" -> when (FoodForm.of(food, state)) { FoodForm.Sugar -> "tsp"; FoodForm.Cheese -> "tbsp-heaped"; else -> "tbsp" }
             "handful", "ladle", "cup", "mug", "glass", "splash", "drizzle" -> unit
             else -> return null
         }
@@ -178,4 +211,6 @@ object SaidMeasure {
     }
 
     private const val CEREAL_MILK = 125.0
+    private const val SMALLEST_SHARING_BAG = 80.0
+    private const val SHARING_BAG = 150.0
 }

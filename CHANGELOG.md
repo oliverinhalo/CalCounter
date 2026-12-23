@@ -2,6 +2,21 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.18.0
+
+The small things count properly: "half a pack of digestives", "a 330ml can of coke", "a squirt of ketchup". And whatever you tap is always saved.
+
+- **Half a pack is half a pack.** "Half a pack of digestives" used to be one biscuit, and "half a tub of houmous" an eighth of a tub. Packs, tubs, jars, tins, punnets, loaves and whole cakes now have the size shops usually sell. Give the weight on the pack if yours is different.
+- **The weight on the pack is understood.** "A 330ml can of coke", "2 150g chicken breasts", "a 12oz steak", "half a 400g tin of beans" and "a couple of 125g burgers" weren't understood, or gave another product.
+- **Small amounts.** A squirt, a smear, a squeeze, a dollop, a sprinkle or a pat has a sensible size.
+- **Egg whites, yolks and pickled onions** are counted one by one.
+- **More sandwiches, bagels and salads.** Fried egg, corned beef, cheese salad, tuna and sweetcorn and crisp sandwiches, filled bagels, and tuna, prawn, salmon, egg, ham and halloumi salads.
+- **More food from around the world.** Masala dosa, idli, paratha, curry goat, jerk chicken, and rice and peas.
+- **"A quarter pounder" is a whole one.** It used to be a quarter of a burger. Bean, veggie and Quorn chilli have a proper portion as well.
+- **Ice creams and treats.** A 99 with a Flake, soft serve cones, ice lollies, Kinder Bueno, Eton mess, custard tarts and teacakes.
+- **More boiled vegetables.** Swede, runner beans, kale, plantain and about 60 other vegetables, beans and pastas now have values for boiled as well as raw.
+- **What you tap is saved, even if you leave at once.** If the add screen closed in the same moment, the food could be missing from your diary.
+
 ## 1.17.0
 
 Ready for Christmas, for takeaways and for lunch: say "Christmas dinner with all the trimmings", "chicken madras, pilau rice and a garlic naan" or "burger and chips", and it's the whole plate.

@@ -25,6 +25,7 @@ object UsualHelping {
         grams(40, "porridge-oats", "Dry")
         grams(80, "peas-frozen peas-fresh broccoli cauliflower cabbage red-cabbage green-beans mangetout sugar-snap-peas brussels-sprouts baby-corn tenderstem-broccoli", "Boiled")
         grams(80, "asparagus", "Steamed")
+        grams(100, "swede-flesh-only turnip beans-broad-whole beans-runner curly-kale spring-greens pumpkin-flesh-only", "Boiled")
         grams(80, "carrots spinach mushrooms red-pepper green-pepper yellow-pepper onions beetroot", "Raw")
         grams(200, "butternut-squash", "Raw")
         grams(80, "cherry-tomatoes sweetcorn-canned mushy-peas quorn-pieces strawberries blueberries raspberries grapes-red grapes-green cherries-flesh-and-skin")
@@ -38,7 +39,7 @@ object UsualHelping {
         grams(60, "garlic-bread")
         grams(125, "beef-mince-lean-5-fat beef-mince-standard", "Raw")
         grams(120, "roast-chicken-meat-only whole-roast-chicken-with-skin", "Roasted")
-        grams(90, "cabbage-red")
+        grams(90, "cabbage-red sardines-canned-in-sunflower-oil-drained")
         grams(90, "roast-lamb-leg")
         grams(90, "roast-beef-topside-lean", "Roasted medium-rare")
         grams(90, "roast-pork-leg", "Roasted")
@@ -64,6 +65,17 @@ object UsualHelping {
         grams(10, "soy-sauce mint-sauce horseradish-sauce vegetable-oil sunflower-oil rapeseed-oil coconut-oil")
         grams(5, "olive-oil mustard")
         grams(4, "white-sugar brown-sugar")
+        grams(350, "corned-beef-hash-homemade chicken-chasseur-homemade beef-bourguignon-homemade")
+        grams(300, "chilli-bean-and-lentil-homemade chilli-vegetable-homemade chilli-quorn-homemade enchiladas-beef-homemade kedgeree-homemade sweet-and-sour-pork-battered-takeaway sweet-and-sour-pork-homemade szechuan-prawns-with-vegetables-takeaway lamb-stir-fried-with-vegetables-homemade")
+        grams(250, "liver-and-onions-homemade", "Stewed")
+        grams(200, "liver-and-bacon-homemade", "Fried")
+        grams(200, "pasta-spaghetti-canned-in-tomato-sauce beef-wellington-homemade beef-olives-homemade beef-steak-pudding-homemade steak-and-kidney-pudding-homemade banana-split-homemade knickerbocker-glory-homemade")
+        grams(180, "salmon-en-croute-retail")
+        grams(170, "pudding-bread-and-butter-homemade pudding-eve-s-pudding-homemade pudding-queen-of-puddings-homemade")
+        grams(150, "wiener-schnitzel-homemade peach-melba-homemade chocolate-nut-sundae")
+        grams(100, "welsh-rarebit-homemade")
+        grams(25, "pickle-sweet")
+        grams(10, "lemon-juice-fresh lime-juice-fresh")
     }
 
     private val pieces: Map<String, Pieces> = buildMap {
@@ -75,6 +87,8 @@ object UsualHelping {
         several(2, "seekh-kebab brandy-butter chutney-mango-sweet")
         several(2, "digestive-biscuits chocolate-digestive custard-creams jam-sandwich-biscuits oat-biscuits shortbread jaffa-cakes fig-rolls crispbread-rye")
         several(2, "rice-cakes cheese-on-toast fajita-chicken-in-a-wrap")
+        several(2, "chapatis-made-with-fat-retail chapatis-made-without-fat potato-scone faggots-in-gravy-retail idli")
+        several(3, "egg-white onions-pickled-drained")
         several(3, "chocolate-chip-cookies rich-tea-biscuits ginger-nuts oatcakes dates-dried toffees")
         several(3, "streaky-bacon back-bacon-fat-trimmed ham fish-fingers halloumi vegetable-pakora sesame-prawn-toast")
         several(4, "cream-crackers marshmallows breadsticks-plain radish-red-flesh-and-skin sushi-salmon-nigiri sushi-tuna-nigiri")
@@ -96,7 +110,8 @@ object UsualHelping {
         one("Bar", "chocolate-caramel-bar-mars-type")
         one("Four fingers", "chocolate-wafer-biscuit-kit-kat-type")
         one("Bar", "chocolate-covered-caramel-and-biscuit-fingers")
-        one("Slice", "apple-pie")
+        one("Slice", "apple-pie quiche-lorraine vegetable-quiche melon")
+        one("Lolly", "lollies-with-real-fruit-juice lollies-containing-ice-cream")
         one("Pint", "bitter ale-strong stout-guinness cider-dry cider-sweet")
     }
 
@@ -114,7 +129,7 @@ object UsualHelping {
         "\\bolives?\\b(?!.*\\boil\\b)" to OfItsKind(30.0),
         "\\b(pasta|curry|cooking|cook[- ]in|korma|masala|bolognese|jalfrezi|balti|madras|bhuna|tomato) sauce\\b" to OfItsKind(125.0, 30.0),
         "\\b(soy|soya|fish|oyster|worcester|worcestershire|teriyaki|hoisin|mint|horseradish|tartare?|cranberry|apple|burger|steak|peri peri) sauce\\b" to OfItsKind(20.0),
-        "\\b(single|double|whipping|whipped|clotted|soured?|extra thick) cream\\b|\\bdressing\\b" to OfItsKind(30.0),
+        "\\b(single|double|whipping|whipped|clotted|sour(ed)?|extra thick) cream\\b|\\bdressing\\b" to OfItsKind(30.0),
         "\\b(paste|puree)\\b" to OfItsKind(20.0),
         "\\b(stock (cubes?|pots?)|granules|yeast extract)\\b|^marmite$" to OfItsKind(10.0),
         "\\b(instant|ground) coffee\\b|\\bcoffee (granules|beans)\\b" to OfItsKind(3.0),

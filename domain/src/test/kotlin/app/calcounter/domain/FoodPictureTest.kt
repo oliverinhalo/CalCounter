@@ -20,6 +20,7 @@ class FoodPictureTest {
             "McCrispy" to FoodPicture.Burger, "Chicken McNuggets" to FoodPicture.Breaded, "Meatball marinara (pork & beef) sub" to FoodPicture.Roll, "Oreo McFlurry" to FoodPicture.IceCream, "Steak bake" to FoodPicture.Pie, "Pasta bake" to FoodPicture.Pasta,
             "Butter chicken" to FoodPicture.Curry, "Saag aloo" to FoodPicture.Curry, "Duck pancake, filled" to FoodPicture.Wrap, "Doner meat" to FoodPicture.Steak, "Stollen" to FoodPicture.Cake,
             "Ice cream sandwich" to FoodPicture.IceCream, "Thai sweet chilli" to FoodPicture.Chilli, "Fizzy sweets" to FoodPicture.Sweets, "Porridge golden syrup flavour" to FoodPicture.Oats, "Cheese & onion flavour" to FoodPicture.Onion,
+            "Masala dosa" to FoodPicture.Wrap, "Faggots in gravy" to FoodPicture.Mince, "Ice cream cone with a Flake" to FoodPicture.IceCream, "Crisp sandwich" to FoodPicture.Sandwich, "Curry goat" to FoodPicture.Curry,
         )
         assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
     }

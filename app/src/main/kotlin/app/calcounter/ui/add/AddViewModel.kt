@@ -236,7 +236,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         val now = System.currentTimeMillis()
         val entries = search.meal?.known.orEmpty().mapNotNull { it.toEntry(target.day, target.mealId, now) }
         if (entries.isEmpty()) return
-        viewModelScope.launch { writer.addAll(entries, target) }
+        save(target) { addAll(entries, it) }
         onQuery("")
     }
 
@@ -257,26 +257,28 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         }
     }
 
-    fun logAgain(entry: DiaryEntryEntity) {
-        viewModelScope.launch { writer.add(entry, _target.value) }
-    }
+    fun logAgain(entry: DiaryEntryEntity) = save { add(entry, it) }
 
     fun log(portion: Portion) {
         // A second tap can arrive before the row is gone.
         if (search.isBlank) return
-        viewModelScope.launch { writer.add(portion, _target.value) }
+        save { add(portion, it) }
         onQuery("")
     }
 
     fun take(offer: MealOffer) {
         if (offer === taken) return
         taken = offer
-        viewModelScope.launch { writer.addAll(offer.entries, _target.value) }
+        save { addAll(offer.entries, it) }
     }
 
     fun logCalories(name: String, nutrients: Nutrients) {
-        val target = _target.value
-        viewModelScope.launch { writer.add(QuickCalories.entry(name, nutrients, target.day, target.mealId), target) }
+        save { add(QuickCalories.entry(name, nutrients, it.day, it.mealId), it) }
+    }
+
+    /** Finishes even when the screen closes straight after the tap. */
+    private fun save(target: Target = _target.value, write: suspend TargetWriter.(Target) -> Unit) {
+        app.scope.launch { writer.write(target) }
     }
 
     /** Online results have to be stored before the portion screen can open them by key. */

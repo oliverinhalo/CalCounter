@@ -36,6 +36,27 @@ class SaidMeasureTest {
     }
 
     @Test
+    fun `half a tub is half of all that's in it`() {
+        val houmous = food("Houmous", pieces = "Quarter tub=50")
+        assertEquals("1 Quarter tub, 50 g", houmous.having("quarter of a tub of houmous"))
+        assertEquals("100 g, 100 g", houmous.having("half a tub of houmous"))
+        assertEquals("200 g, 200 g", houmous.having("a tub of houmous"))
+        assertEquals("250 g, 250 g", houmous.having("a 250g tub of houmous"))
+        assertEquals("1 Half baguette, 100 g", food("Garlic bread", pieces = "Slice=20; Half baguette=100").having("half a garlic bread"))
+    }
+
+    @Test
+    fun `a pack is all of it, in pieces where it has some`() {
+        val ham = food("Ham", pieces = "Slice=25").copy(key = "cofid:ham")
+        assertEquals("60 g, 60 g", ham.having("half a pack of ham"))
+        assertEquals("2 Slice, 50 g", ham.having("2 slices of ham"))
+        assertEquals("3 Crumpet, 150 g", food("Crumpets", pieces = "Crumpet=50").copy(key = "cofid:crumpets").having("half a pack of crumpets"))
+        val cheesecake = food("Cheesecake", pieces = "Slice=110").copy(key = "cofid:cheesecake")
+        assertEquals("300 g, 300 g", cheesecake.having("half a cheesecake"))
+        assertEquals("1 Slice, 110 g", cheesecake.having("a slice of cheesecake"))
+    }
+
+    @Test
     fun `six nuggets aren't six portions of nine`() {
         val nuggets = food("Chicken McNuggets", pieces = "Portion of 6=66; Portion of 9=99; McNugget=11")
         assertEquals("6 McNugget, 66 g", nuggets.having("6 nuggets from mcdonalds"))

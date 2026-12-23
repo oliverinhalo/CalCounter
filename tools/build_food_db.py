@@ -72,7 +72,7 @@ COOKED = re.compile(
     r"stir-fried|dry-fried|toasted|cooked|pot-roasted|pressure cooked|deep-fried|scrambled|griddled|re-?heated)", re.I)
 UNCOOKED = re.compile(r"^(raw|uncooked)$", re.I)
 SKIP_ROW = re.compile(
-    r"weighed (with|as|whole)|^Milk, human|salted water(?!.*unsalted)|\bfat only\b|^Giblets|boiled in salted", re.I)
+    r"weighed (with|as|whole)|^Milk, human|(?<!un)salted water|\bfat only\b|^Giblets|boiled in salted", re.I)
 
 
 def number(value):
