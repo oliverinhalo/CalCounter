@@ -141,13 +141,15 @@ sealed interface LaunchRequest {
 
 // Targets are flattened into the routes that need one, because routes only take simple values.
 @Serializable internal data class AddRoute(val date: Long, val mealId: Long, val savedMealId: Long, val search: Boolean, val query: String)
+
+/** @property entryId what is changed, instead of adding the food a second time: a diary entry, or an ingredient if there is a [savedMealId]. */
 @Serializable internal data class PortionRoute(val key: String, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long, val amount: String?)
+
 @Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
 @Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long, val words: String = "")
 @Serializable internal data class RecipeRoute(val recipe: String)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
-/** @property entryId the diary entry that is changed, instead of logging the food a second time. */
 @Serializable
 internal data class EditorRoute(val key: String?, val draft: String, val thenLog: Boolean, val date: Long, val mealId: Long, val savedMealId: Long, val entryId: Long)
 
@@ -329,6 +331,7 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
             SavedMealScreen(
                 viewModel { SavedMealViewModel(app, id) }, back,
                 onAddItem = { go { add(Target(LocalDate.now().toEpochDay(), savedMealId = id), search = true) } },
+                onChangeItem = { go { portion(it.foodKey, Target(LocalDate.now().toEpochDay(), savedMealId = id), it.id) } },
                 onLog = { go { portion(it, Target.today()) } },
             )
         }

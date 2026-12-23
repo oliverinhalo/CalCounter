@@ -7,9 +7,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.Portion
+import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.db.CookingRecord
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.isQuick
 import app.calcounter.data.knownGrams
 import app.calcounter.domain.Addition
@@ -53,12 +55,14 @@ data class PortionState(
     val target: Target,
     val meals: List<MealSlotEntity> = emptyList(),
     val entryToChange: DiaryEntryEntity? = null,
+    val ingredientToChange: SavedMealItemEntity? = null,
     val calibrations: Map<String, Double> = emptyMap(),
     /** Null for food that isn't cooked at home. */
     val cooking: CookingChoices? = null,
     /** Null for an ingredient. */
     val kcalLeftBefore: Double? = null,
 ) {
+    val isChange: Boolean get() = entryToChange != null || ingredientToChange != null
     val quantity: Double? get() = Amounts.sum(amount)
 
     private val withoutAdditions: Portion? get() = quantity?.let { Portion(food, state, measure, it) }?.takeIf { it.grams <= MAX_GRAMS }
@@ -89,12 +93,16 @@ data class PortionState(
     }
 }
 
-/** @property grams for when the food no longer has that measure, or 0 if nobody knows them. */
+/**
+ * @property measure its id, or its label in a saved meal, which doesn't store the id.
+ * @property grams for when the food no longer has that measure, or 0 if nobody knows them.
+ */
 @Serializable
 data class StartingAmount(val state: String?, val measure: String, val quantity: Double, val grams: Double, val cooking: CookingRecord? = null) {
     companion object {
         fun of(portion: Portion) = StartingAmount(portion.state.label, portion.measure.id, portion.quantity, portion.knownGrams ?: 0.0, portion.cookingRecord())
         fun of(entry: DiaryEntryEntity) = StartingAmount(entry.stateLabel, entry.measureId, entry.quantity, entry.grams)
+        fun of(ingredient: SavedMealItemEntity) = StartingAmount(ingredient.stateLabel, ingredient.measureLabel, ingredient.quantity, ingredient.grams)
     }
 }
 
@@ -121,7 +129,8 @@ class PortionViewModel(
 
     init {
         viewModelScope.launch {
-            val entry = if (entryId != 0L) app.diary.entry(entryId) else null
+            val entry = if (target.isDiary && entryId != 0L) app.diary.entry(entryId) else null
+            val ingredient = if (target.isDiary) null else app.savedMeals.get(target.savedMealId)?.items?.find { it.id == entryId }
             val previous = entry ?: app.foods.lastUse(key)
             // Photo estimates and deleted foods live on only in the diary.
             val food = app.foods.get(key) ?: previous?.takeIf { !it.isQuick }?.toFood()
@@ -134,10 +143,14 @@ class PortionViewModel(
             val cooking = CookedAs.of(food)?.let { type ->
                 // Read before the screen opens, so the first tap on a pan already knows the oil that goes with it.
                 val pantry = async { app.foods.cookingIngredients() }
-                CookingChoices(type, plan = (startingAmount?.cooking ?: previous?.cooking)?.toPlan(), pastNewestFirst = app.foods.cookedBeforeNewestFirst(type), pantry = pantry.await())
+                // What an ingredient was cooked in is an ingredient of its own.
+                val plan = if (ingredient == null) (startingAmount?.cooking ?: previous?.cooking)?.toPlan() else null
+                CookingChoices(type, plan, pastNewestFirst = app.foods.cookedBeforeNewestFirst(type), pantry = pantry.await())
             }
-            val amount = entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of)
-            state = PortionScreenState.Ready(start(food, amount, resolved).copy(entryToChange = entry, meals = app.diary.meals(), cooking = cooking, kcalLeftBefore = kcalLeftBefore.await()))
+            val amount = ingredient?.let(StartingAmount::of) ?: entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of)
+            state = PortionScreenState.Ready(
+                start(food, amount, resolved).copy(entryToChange = entry, ingredientToChange = ingredient, meals = app.diary.meals(), cooking = cooking, kcalLeftBefore = kcalLeftBefore.await()),
+            )
             app.foods.observeCalibrations(key).collect { calibrations -> edit { it.with(calibrations = calibrations) } }
         }
     }
@@ -149,8 +162,9 @@ class PortionViewModel(
         }
         val state = food.state(amount.state)
         val measures = MeasureCatalog.forFood(food, state)
-        val portion = Portion.again(food, state, measures, amount.measure, amount.quantity, amount.grams)
-        val isSameMeasure = portion.measure.id == amount.measure
+        val measure = measures.find { it.id == amount.measure || it.label == amount.measure }
+        val portion = Portion.again(food, state, measures, measure?.id.orEmpty(), amount.quantity, amount.grams)
+        val isSameMeasure = portion.measure == measure
         return PortionState(food, state, measures, portion.measure, if (isSameMeasure) Amounts.format(portion.quantity) else Amounts.grams(portion.quantity), target)
     }
 
@@ -236,11 +250,11 @@ class PortionViewModel(
         // Outlives this screen, which closes straight away.
         app.scope.launch {
             val entry = current.entryToChange
-            if (entry == null) {
-                writer.add(portion, current.target)
-            } else {
-                val changed = portion.toEntry(current.target.day, current.target.mealId, entry.loggedAt)
-                app.diary.update(changed.copy(id = entry.id))
+            val ingredient = current.ingredientToChange
+            when {
+                entry != null -> app.diary.update(portion.toEntry(current.target.day, current.target.mealId, entry.loggedAt).copy(id = entry.id))
+                ingredient != null -> app.savedMeals.replaceItem(ingredient.mealId, ingredient.id, portion.toEntry(current.target.day, mealId = 0).toIngredients())
+                else -> writer.add(portion, current.target)
             }
         }
         then()

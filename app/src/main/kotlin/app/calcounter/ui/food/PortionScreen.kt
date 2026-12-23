@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -68,6 +69,7 @@ import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.MacroLine
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PanelScreen
 import app.calcounter.ui.components.PrimaryButton
@@ -77,9 +79,12 @@ import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.SumKeys
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.TextCard
+import app.calcounter.ui.components.TextInset
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.resultOfSumOrNull
+import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
 import app.calcounter.ui.energyText
 import app.calcounter.ui.label
@@ -133,6 +138,12 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
     var calibrating by remember { mutableStateOf<Measure?>(null) }
     PanelScreen({ FoodHeader(state, favourite, navigation, actions) }, Modifier.imePadding(), bottom = { SaveBar(state, actions) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+            state.food.doubtText()?.let { doubt ->
+                TextCard("Check your pack") {
+                    Note("$doubt The figures for this one may have been typed in wrong.")
+                    TextAction("Correct this food", { navigation.editFood(state.food) }, Modifier.offset(x = -TextInset))
+                }
+            }
             Card {
                 Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
                     if (state.food.states.size > 1) StateSwitch(state.food.states, state.state, actions.setState)
@@ -317,7 +328,7 @@ private fun Nutrition(state: PortionState) {
         MacroLine(nutrients)
         ExtraNutrients(nutrients)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val sure = state.state.provenance in setOf(Provenance.Measured, Provenance.Label, Provenance.Menu)
+            val sure = state.food.kcalOfMostOthers == null && state.state.provenance in setOf(Provenance.Measured, Provenance.Label, Provenance.Menu)
             AppIcon(if (sure) R.drawable.ic_check else R.drawable.ic_info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(state.food.sourceText(state.state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -359,7 +370,7 @@ private fun SaveBar(state: PortionState, actions: PortionActions) {
                     Menu(menu, { menu = false }) { state.meals.forEach { option -> MenuItem(option.name, { menu = false; actions.setMeal(option) }) } }
                 }
             }
-            val verb = if (state.entryToChange != null) "Save" else "Add"
+            val verb = if (state.isChange) "Save" else "Add"
             PrimaryButton(if (kcal == null) verb else "$verb, $kcal", actions.save, Modifier.weight(1f), enabled = portion != null)
         }
     }

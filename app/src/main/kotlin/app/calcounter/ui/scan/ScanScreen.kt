@@ -98,6 +98,7 @@ import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.ToggleChip
+import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.foods
@@ -458,6 +459,7 @@ private fun Looking(state: ScanState, basket: ReadMeal, actions: BarcodeActions)
             Text(if (state.isRepeat) "Already added" else "Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(latest.portion.food.title(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${latest.portion.amountText()}, ${energy(latest.portion.nutrients.kcal)}", style = MaterialTheme.typography.bodyMedium)
+            latest.portion.food.doubtText()?.let { Text("$it Check yours.", style = MaterialTheme.typography.bodyMedium) }
         }
         return
     }

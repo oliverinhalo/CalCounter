@@ -9,11 +9,16 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.withoutCopies
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodGroup
+import app.calcounter.domain.FoodState
 import app.calcounter.domain.KnownPieces
+import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Provenance
+import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.UsualHelping
 import app.calcounter.domain.WholePacks
@@ -24,6 +29,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
 import kotlinx.coroutines.runBlocking
@@ -127,6 +133,30 @@ class CatalogTest {
             assertTrue(found.foods.take(4).any { it.barcode != null && brand in "${it.brand} ${it.name}".lowercase() }, "$query -> ${top(query, 4)}")
         }
     }
+
+    @Test
+    fun `nothing is listed twice, and nothing that says no more than was typed`() = runBlocking {
+        for (query in listOf("ham", "weetabix", "orange juice", "tesco houmous", "peanut butter", "granola")) {
+            val products = foods.search(query).foods.filter { it.barcode != null }
+            val names = products.map { "${it.brand} ${SearchText.words(it.name).toSet()} ${it.defaultState.per100.kcal.toInt()}" }
+            assertEquals(names.distinct(), names, query)
+            assertEquals(emptyList(), products.filter { it.brand == null && SearchText.words(it.name) == SearchText.words(query) }.map { it.key }, query)
+        }
+        assertEquals(listOf(listOf("Oats"), listOf("Oats", "Oats"), listOf("Oats", "Oats")), listOf(366.0 to 374.0, 366.0 to 420.0, 1.0 to 14.0).map { (one, other) ->
+            listOf(product("1", one), product("2", other)).withoutCopies().map { it.name }
+        })
+    }
+
+    @Test
+    fun `a pack that says something else than most is only found by its barcode`() = runBlocking {
+        val doubtful = assertNotNull(foods.byBarcode("5000159563574"))
+        assertEquals(199.0, doubtful.defaultState.per100.kcal)
+        assertEquals(443.0, assertNotNull(doubtful.kcalOfMostOthers), 2.0)
+        assertEquals(emptyList(), foods.search("mars").foods.filter { it.key == doubtful.key })
+        assertNull(assertNotNull(foods.byBarcode("5000159481090")).kcalOfMostOthers)
+    }
+
+    private fun product(barcode: String, kcal: Double) = Food("off:$barcode", "Oats", "Quaker", barcode = barcode, states = listOf(FoodState(null, StateKind.AsEaten, Nutrients(kcal, 1.0, 1.0, 1.0), provenance = Provenance.Label)))
 
     @Test
     fun `a product that was eaten before keeps its own row`() = runBlocking {

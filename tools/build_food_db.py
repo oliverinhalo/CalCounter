@@ -16,9 +16,10 @@ import math
 import re
 import sqlite3
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median_low
 
 import openpyxl
 
@@ -299,7 +300,7 @@ def clean_text(text, limit):
     text = unicodedata.normalize("NFC", text)
     for entity, char in (("&quot;", '"'), ("&amp;", "&"), ("&#39;", "'"), ("&lt;", "<"), ("&gt;", ">")):
         text = text.replace(entity, char)
-    text = re.sub(r"\s+", " ", text).strip(" ,;-.")
+    text = re.sub(r"\s+", " ", re.sub("[®™©]", "", text).replace("’", "'").replace("‘", "'")).strip(" ,;-.")
     if len(text) > 6 and (text.isupper() or text.islower()):
         text = re.sub(r"[^\W\d_]+('[a-z]+)?", lambda m: m.group(0).capitalize(), text.lower())
     return text[:limit].strip() or None
@@ -312,6 +313,31 @@ def clean_brand(text):
     """'H J Heinz Foods UK Ltd' -> 'H J Heinz'. A pack shows the brand, not the company that owns it."""
     brand = clean_text(text, 40)
     return brand and (COMPANY.sub("", brand).strip(" ,") or brand)
+
+
+SHOPS = {
+    "coop": "Co-op", "the coop": "Co-op", "marks spencer": "M&S", "marks spencer hall": "M&S", "marks spencer foods": "M&S", "by sainsburys": "Sainsbury's",
+}
+FEWEST_OF_A_BRAND = 3
+WORD = re.compile(r"[^\W\d_]{2,}")
+
+
+def spell_alike(products):
+    """Whoever adds a product types its names anew: "TESCO", "tesco" and "Tesco", or "Cheese" as the brand of some cheese."""
+    said = lambda name: re.sub(r"[\W_]+", " ", plain(name or "")).strip()
+    brands, spellings = defaultdict(Counter), defaultdict(Counter)
+    for p in products:
+        brands[said(p["brand"])][p["brand"]] += 1
+        for word in WORD.findall(p["name"]):
+            spellings[word.lower()][word] += 1
+    usual = lambda counts: max(counts, key=counts.get)
+    calm = lambda word: usual(spellings[word.group().lower()]) if word.group().isupper() else word.group()
+    for p in products:
+        name, brand = WORD.sub(calm, p["name"]), said(p["brand"])
+        p["name"] = name[0].upper() + name[1:]
+        if brand:
+            says_nothing = brand == said(name) and brands[brand].total() < FEWEST_OF_A_BRAND
+            p["brand"] = None if says_nothing else SHOPS.get(brand) or usual(brands[brand])
 
 
 CATEGORIES = [  # first match wins; values reuse CoFID's first-letter scheme where one fits
@@ -448,6 +474,7 @@ def read_off(path):
             serving_g=serving_g, serving_label=clean_text(serving, 40) if serving_g else None,
             pack_g=num(product_q) if num(product_q) and num(product_q) <= 20000 else pack,
             scans=num(scans) or 0)
+    spell_alike(products.values())
     stats["kept"] = len(products)
     print("Open Food Facts:", dict(stats))
     return list(products.values())
@@ -479,13 +506,30 @@ def filling_words(staples):
     """What foods with calories are called, such as "bacon" and "bread"."""
     kind = lambda group: words(group.name.split(",")[0])[-1]
     light = {kind(g) for g in staples if min(r.kcal for _, _, r in g.states) < LIGHTEST_FILLING_FOOD}
-    return {kind(g) for g in staples} - light - {"sugar", "flake"}  # "zero sugar" and "sea salt flakes"
+    return {kind(g) for g in staples} - light - {"sugar", "flake", "powder"}  # "zero sugar", "sea salt flakes" and "electrolyte powder"
 
 
 def lacks_nutrition(product, filling):
     """Water and tea have no calories, but for a loaf of bread that only means that nobody typed them in."""
     said = words(product["name"])
     return product["kcal"] == 0 and not product["liquid"] and product["category"] not in ("P", "Q") and bool(said) and said[-1] in filling
+
+
+FEWEST_THAT_AGREE = 3
+
+
+def unlike_most_others(products):
+    """Mostly typing errors, such as a Mars bar with 199 kcal per 100 g where eight others have 442. Gives what the others have for each barcode."""
+    copies = defaultdict(list)
+    for p in products:
+        if p["brand"]:
+            brand = frozenset(words(p["brand"]))
+            copies[frozenset(words(p["name"])) - brand, brand].append(p)
+    for alike in copies.values():
+        usual = median_low(p["kcal"] for p in alike)
+        others = [p for p in alike if abs(p["kcal"] - usual) > max(10, usual / 10)]
+        if len(alike) - len(others) >= max(FEWEST_THAT_AGREE, len(others) + 1):
+            yield from ((p["code"], usual) for p in others)
 
 
 PLANT_DRINK = re.compile(r"\b(soya|soy|oat|oatly|almond|coconut|hazelnut|cashew|rice)\b")
@@ -529,6 +573,7 @@ def build(cofid_path, off_path, staples_path, out_path):
         search_rows.append((primary, plain(group.name), "", group.aliases))
 
     top = max((p["scans"] for p in products), default=1) or 1
+    usual_kcal, doubts = dict(unlike_most_others(products)), []
     for p in sorted(products, key=lambda p: (-p["scans"], p["code"])):
         rank = 0.65 * math.log1p(p["scans"]) / math.log1p(top)
         db.execute(insert, (
@@ -536,7 +581,10 @@ def build(cofid_path, off_path, staples_path, out_path):
             p["category"], int(p["liquid"]), rounded(p["kcal"], 1), rounded(p["protein"]), rounded(p["carbs"]),
             rounded(p["fat"]), rounded(p["sugar"]), rounded(p["saturates"]), rounded(p["fibre"]), rounded(p["salt"]),
             p["serving_g"], p["serving_label"], p["pack_g"], None, round(rank, 3), 0))
-        search_rows.append((next_id, plain(p["name"]), plain(p["brand"] or ""), "milk" if is_called_milk(p) else ""))
+        if p["code"] in usual_kcal:
+            doubts.append((next_id, rounded(usual_kcal[p["code"]], 1)))
+        else:
+            search_rows.append((next_id, plain(p["name"]), plain(p["brand"] or ""), "milk" if is_called_milk(p) else ""))
         next_id += 1
 
     db.executescript("""
@@ -546,11 +594,13 @@ def build(cofid_path, off_path, staples_path, out_path):
       CREATE VIRTUAL TABLE food_search USING fts5(
         name, brand, aliases, content='', columnsize=1, detail=column,
         tokenize="unicode61 remove_diacritics 2", prefix='2 3');
+      CREATE TABLE doubt(food_id INTEGER PRIMARY KEY, usual_kcal REAL NOT NULL);
       CREATE TABLE word(text TEXT PRIMARY KEY, uses INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
     """)
     db.executemany("INSERT INTO food_search(rowid, name, brand, aliases) VALUES(?,?,?,?)", search_rows)
     db.execute("INSERT INTO food_search(food_search) VALUES('optimize')")
+    db.executemany("INSERT INTO doubt VALUES(?,?)", doubts)
     # Vocabulary for spelling correction: words common enough not to be typos themselves.
     db.executescript("""
       CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, food_search, row);
@@ -567,7 +617,7 @@ def build(cofid_path, off_path, staples_path, out_path):
     db.execute("VACUUM")
     db.close()
     grouped = sum(len(g.states) > 1 for g in groups)
-    print(f"Staples {len(staples)}, CoFID foods {len(groups)} ({grouped} with several states), products {len(products)}")
+    print(f"Staples {len(staples)}, CoFID foods {len(groups)} ({grouped} with several states), products {len(products)}, {len(doubts)} of them only found by barcode")
     print(f"{out_path}: {out_path.stat().st_size / 1e6:.1f} MB")
 
 

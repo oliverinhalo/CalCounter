@@ -91,7 +91,7 @@ object UsualHelping {
         several(3, "egg-white onions-pickled-drained")
         several(3, "chocolate-chip-cookies rich-tea-biscuits ginger-nuts oatcakes dates-dried toffees")
         several(3, "streaky-bacon back-bacon-fat-trimmed ham fish-fingers halloumi vegetable-pakora sesame-prawn-toast")
-        several(4, "cream-crackers marshmallows breadsticks-plain radish-red-flesh-and-skin sushi-salmon-nigiri sushi-tuna-nigiri")
+        several(4, "cream-crackers breakfast-biscuit marshmallows breadsticks-plain radish-red-flesh-and-skin sushi-salmon-nigiri sushi-tuna-nigiri")
         several(4, "duck-pancake-filled cocktail-sausages")
         several(4, "apricots-ready-to-eat-semi-dried prunes-ready-to-eat-semi-dried")
         several(5, "salami chorizo chicken-wings-barbecued")

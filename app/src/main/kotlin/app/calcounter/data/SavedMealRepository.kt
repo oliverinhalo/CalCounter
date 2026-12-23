@@ -15,6 +15,8 @@ import app.calcounter.domain.StateKind
 import app.calcounter.domain.total
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemEntity>) {
     val total: Nutrients get() = items.map { it.nutrients.toDomain() }.total()
@@ -53,6 +55,8 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
 }
 
 class SavedMealRepository(private val dao: SavedMealDao) {
+    private val changing = Mutex()
+
     fun observe(): Flow<List<SavedMeal>> = combine(dao.observe(), dao.observeItems()) { meals, items ->
         val byMeal = items.groupBy { it.mealId }
         meals.map { SavedMeal(it, byMeal[it.id].orEmpty()) }
@@ -70,10 +74,16 @@ class SavedMealRepository(private val dao: SavedMealDao) {
     suspend fun saveFromDiary(name: String, entries: List<DiaryEntryEntity>): Long =
         save(SavedMealEntity(name = name, servings = 1.0, cookedGrams = null, updatedAt = 0), entries.flatMap { it.toIngredients() })
 
-    suspend fun addItems(id: Long, items: List<SavedMealItemEntity>) {
-        val meal = get(id) ?: return
-        save(meal.entity, meal.items + items.map { it.copy(id = 0) })
+    /** One at a time, so that none is lost when a name is still being stored as an ingredient changes. */
+    suspend fun change(id: Long, edit: (SavedMeal) -> SavedMeal) {
+        changing.withLock { get(id)?.let(edit)?.let { save(it.entity, it.items) } }
     }
+
+    suspend fun addItems(id: Long, items: List<SavedMealItemEntity>, before: Int = Int.MAX_VALUE) =
+        change(id) { meal -> meal.copy(items = meal.items.take(before) + items.map { it.copy(id = 0) } + meal.items.drop(before)) }
+
+    suspend fun replaceItem(id: Long, itemId: Long, by: List<SavedMealItemEntity>) =
+        change(id) { meal -> meal.copy(items = meal.items.flatMap { if (it.id == itemId) by else listOf(it) }) }
 
     /** Unlike the diary, a saved meal says what will be eaten, so it takes over corrected figures. */
     suspend fun correct(food: Food) {
@@ -83,7 +93,7 @@ class SavedMealRepository(private val dao: SavedMealDao) {
         }
     }
 
-    suspend fun delete(id: Long) = dao.remove(id)
+    suspend fun delete(id: Long) = changing.withLock { dao.remove(id) }
 
     companion object {
         const val PREFIX = "meal:"

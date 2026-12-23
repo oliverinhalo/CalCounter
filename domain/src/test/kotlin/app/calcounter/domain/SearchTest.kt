@@ -71,8 +71,9 @@ class SearchTest {
 
     @Test
     fun `a shop is the same however it's spelt`() {
-        assertEquals(setOf(listOf("marks", "spencer", "pie")), listOf("M&S pie", "m & s pie", "m and s pie", "Marks & Spencer pie", "Marks And Spencer’s pie", "marks&spencer pie").map(SearchText::queryWords).toSet())
+        assertEquals(setOf(listOf("marks", "spencer", "pie")), listOf("M&S pie", "m & s pie", "m and s pie", "Marks & Spencer pie", "Marks And Spencer’s pie", "marks&spencer pie", "M&S Food pie").map(SearchText::queryWords).toSet())
         assertEquals(setOf(listOf("coop", "pie")), listOf("Coop pie", "Co-op pie", "co op pie", "Co-operative pie").map(SearchText::queryWords).toSet())
+        assertEquals(setOf(listOf("sainsburys", "pie")), listOf("Sainsbury's pie", "by Sainsbury‘s pie", "pie by sainsburys").map { SearchText.queryWords(it).sortedDescending() }.toSet())
         assertEquals(listOf("mars", "scoop"), SearchText.queryWords("Mars scoop"))
     }
 
@@ -91,6 +92,9 @@ class SearchTest {
     fun `what is only named after a dish comes after the dish`() {
         val order = ranked("mr kipling mince pies", SearchCandidate("Mr Kipling mince pie whirls", "Mr Kipling", 0.2), SearchCandidate("All Butter Mince Pies", "Mr Kipling", 0.1))
         assertEquals("Mr Kipling All Butter Mince Pies", order.first())
+        assertEquals("Tesco Beef Sausages", ranked("tesco sausages", SearchCandidate("Tesco Sausage Roll", "Tesco", 0.2), SearchCandidate("Beef Sausages", "Tesco", 0.1)).first())
+        val passion = ranked("dominos pepperoni passion", SearchCandidate("Pepperoni passion pizza", "Domino's", 0.3), SearchCandidate("Loaded fries - pepperoni passion", "Domino's", 0.3))
+        assertEquals("Domino's Pepperoni passion pizza", passion.first())
         assertEquals(listOf(true, false, false), listOf("4 Sausage Rolls (Wall's)", "Pork sausages 454g", "Lincolnshire").map { FoodRanker.isOtherDish(listOf("walls", "sausages"), it) })
     }
 

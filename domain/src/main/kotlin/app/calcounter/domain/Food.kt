@@ -20,7 +20,10 @@ data class Piece(val name: String, val grams: Double)
 internal const val MANUFACTURERS_DEFAULT = 100.0
 internal const val MOST_KCAL_AT_ONCE = 900.0
 
-/** @property isWeightKnown false for much of what restaurants sell. Then the grams of its [pieces] only tell their sizes apart. */
+/**
+ * @property isWeightKnown false for much of what restaurants sell. Then the grams of its [pieces] only tell their sizes apart.
+ * @property kcalOfMostOthers what 100 g have on most packs with this brand and name, if this one says something else.
+ */
 data class Food(
     /** `cofid:<slug>`, `off:<barcode>`, `menu:<slug>`, `own:<uuid>` or `meal:<id>`. */
     val key: String,
@@ -36,6 +39,7 @@ data class Food(
     val packGrams: Double? = null,
     val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>? = null,
     val isWeightKnown: Boolean = true,
+    val kcalOfMostOthers: Double? = null,
 ) {
     init {
         require(states.isNotEmpty()) { "A food needs at least one state" }

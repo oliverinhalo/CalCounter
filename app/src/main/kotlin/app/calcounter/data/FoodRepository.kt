@@ -86,7 +86,9 @@ class FoodRepository(
             val text = SearchText.words("${food.name} ${food.brand.orEmpty()}")
             rankingWords.all { word -> text.any { it.startsWith(word) } }
         }
-        val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + catalogue.hits.map { it.food to it.likelihood }
+        val hasEveryday = common.isNotEmpty() || catalogue.hits.any { it.likelihood >= 1.0 && FoodRanker.hasEveryWord(rankingWords, it.food.name) }
+        val hits = if (hasEveryday) catalogue.hits.filterNot { it.food.key !in uses && it.food.saysNoMoreThan(rankingWords) } else catalogue.hits
+        val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + hits.map { it.food to it.likelihood }
         val wantedBrand = brandsIn(rankingWords, catalogue.hits)
         val usualEnergy = FoodRanker.usualEnergy(catalogue.hits.map { it.food }.filter { it.barcode != null && FoodRanker.hasEveryWord(rankingWords, it.name) }.map { it.defaultState.per100.kcal })
         val ranked = candidates
@@ -98,7 +100,7 @@ class FoodRepository(
             }
             .sortedByDescending { it.second }
             .map { it.first }
-            .distinctBy(::sameForCopiesOfAProduct)
+            .withoutCopies()
         val grouped = shareRows(ranked, catalogue.hits.filter { it.food.key !in uses }, wantedBrand)
         val foods = grouped.foods.take(RESULT_LIMIT)
         return SearchResults(
@@ -124,12 +126,8 @@ class FoodRepository(
         return if (isRegular) listOf(regular) + (ranked - regular) else ranked
     }
 
-    private fun sameForCopiesOfAProduct(food: Food): Any =
-        if (food.barcode == null) food.key
-        else Triple(SearchText.words(food.name).toSet(), SearchText.words(food.brand.orEmpty()), (food.defaultState.per100.kcal / 10).toInt())
-
     suspend fun kindsOf(staple: Food, foundFirst: List<Food>): List<Food> =
-        (foundFirst + catalog.kindsBestKnownFirst(staple, KINDS_LIMIT)).distinctBy(::sameForCopiesOfAProduct).take(KINDS_LIMIT)
+        (foundFirst + catalog.kindsBestKnownFirst(staple, KINDS_LIMIT)).distinctBy { it.key }.withoutCopies().take(KINDS_LIMIT)
 
     suspend fun brands(): Brands = knownBrands ?: Brands(catalog.brands()).also { knownBrands = it }
 
