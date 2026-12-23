@@ -146,6 +146,16 @@ class CatalogTest {
         assertTrue(milliseconds.values.max() < 250, milliseconds.toString())
     }
 
+    /** Whoever has typed one letter only sees what comes first here. */
+    @Test
+    fun `products are stored best known first and menus last`() {
+        fun count(where: String) = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
+            connection.prepare("SELECT count(*) FROM food JOIN food AS next ON next.id = food.id + 1 WHERE $where").use { it.step(); it.getLong(0) }
+        }
+        assertEquals(0, count("food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
+        assertEquals(0, count("next.source < food.source"))
+    }
+
     @Test
     fun `every key a search returns opens the same food`() = runBlocking {
         foods.search("chicken").foods.take(30).forEach { found -> assertEquals(found, foods.get(found.key)) }

@@ -107,12 +107,17 @@ class FoodCatalog(private val openFile: () -> File) {
     private fun ftsSelect(match: String, words: List<String>, limit: Int): List<CatalogHit> {
         if (match.isEmpty()) return emptyList()
         val queryLength = words.sumOf { it.length + 1 }
+        val matching = "SELECT rowid FROM food_search WHERE food_search MATCH ?1"
+        val worthComparing = if (words.sumOf { it.length } > MOST_LETTERS_THAT_SAY_LITTLE) matching else "SELECT rowid FROM ($matching LIMIT $BEST_KNOWN) UNION ALL $matching AND rowid >= $firstFromMenus"
         return select(
-            "id IN (SELECT rowid FROM food_search WHERE food_search MATCH ?) " +
+            "id IN ($worthComparing) " +
                 "ORDER BY rank - MIN(ABS(length(name) - $queryLength), ABS(length(name) + length(ifnull(brand, '')) - $queryLength)) / 40.0 DESC",
             limit,
         ) { bindText(1, match) }
     }
+
+    /** Before these come everyday foods and then products, each best known first. */
+    private val firstFromMenus: Long by lazy { connection.query("SELECT min(id) FROM food WHERE source = $SOURCE_MENU") { it.getLong(0) }.single() }
 
     private fun hasPrefix(word: String): Boolean =
         connection.query("SELECT 1 FROM food_search WHERE food_search MATCH ? LIMIT 1", { bindText(1, "\"$word\"*") }) { true }
@@ -187,6 +192,8 @@ class FoodCatalog(private val openFile: () -> File) {
         private const val SOURCE_STAPLE = 0L
         private const val SOURCE_PRODUCT = 1L
         private const val SOURCE_MENU = 2L
+        private const val MOST_LETTERS_THAT_SAY_LITTLE = 2
+        private const val BEST_KNOWN = 5000
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
             "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
             "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high, is_worked_out"

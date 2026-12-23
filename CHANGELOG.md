@@ -15,6 +15,7 @@ The small things count properly: "half a pack of digestives", "a 330ml can of co
 - **"A quarter pounder" is a whole one.** It used to be a quarter of a burger. Bean, veggie and Quorn chilli have a proper portion as well.
 - **Ice creams and treats.** A 99 with a Flake, soft serve cones, ice lollies, Kinder Bueno, Eton mess, custard tarts and teacakes.
 - **More boiled vegetables.** Swede, runner beans, kale, plantain and about 60 other vegetables, beans and pastas now have values for boiled as well as raw.
+- **Faster from the first letter.** The first letter or two of a search used to take the longest. They now take about a third of the time.
 - **What you tap is saved, even if you leave at once.** If the add screen closed in the same moment, the food could be missing from your diary.
 
 ## 1.17.0
