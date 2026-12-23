@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,10 +57,10 @@ import app.calcounter.ui.theme.LocalLook
 
 val Gutter = 18.dp
 
-/** Beyond what fits beside each other on most phones. */
+/** Few words fit beside each other when the text is large, or the window narrow. A phone's own "Screen zoom" goes down to 320 dp. */
 @Composable
 @ReadOnlyComposable
-fun isTextLarge(): Boolean = LocalDensity.current.fontScale > 1.25f
+fun isRoomTight(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() / fontScale } < 328.dp
 
 /** The name of an action under its icon. It gets smaller rather than break a word in two, because a line for each word is always enough. */
 @Composable

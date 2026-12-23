@@ -16,9 +16,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -118,11 +121,12 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.extra
-import app.calcounter.ui.components.isTextLarge
+import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.pressScale
 import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.tags
+import app.calcounter.ui.components.usualPlateSize
 import app.calcounter.ui.cookingText
 import app.calcounter.ui.energy
 import app.calcounter.ui.foodNames
@@ -303,14 +307,14 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
     Panel(endsInLip = true) {
         Column(Modifier.padding(horizontal = PageGutter).padding(bottom = if (look.isMinimal) 10.dp else 16.dp), Arrangement.spacedBy(if (look.isMinimal) 6.dp else 16.dp)) {
             if (!look.isMinimal) WeekStrip(state, actions.show)
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth()
                     .clickable(interactionSource = null, indication = null, onClickLabel = if (state.settings.showRemaining) "Show eaten" else "Show left", onClick = actions.toggleRemaining)
                     .semantics(mergeDescendants = true) {},
-                verticalAlignment = Alignment.Bottom,
+                Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.Bottom,
             ) {
                 RollingFigure(figure, Figures.Hero, colour = if (isOver) look.panelOver else look.onPanel)
-                Column(Modifier.padding(start = 10.dp, bottom = 11.dp)) {
+                Column(Modifier.padding(bottom = 11.dp)) {
                     Text(caption, style = MaterialTheme.typography.titleMedium)
                     val exercise = goal - state.goals.kcal
                     Text("of ${unit.number(goal)}" + if (exercise > 0) "\n${unit.number(exercise)} from exercise" else "", style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
@@ -347,13 +351,13 @@ private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
             val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(day, week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
             val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(week.eatenKcal)}"
             Column(
-                Modifier.clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
+                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
                     .padding(horizontal = 3.dp, vertical = 2.dp),
                 Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally,
             ) {
                 Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.UK), style = MaterialTheme.typography.labelSmall, color = look.onPanelMuted)
                 Box(
-                    Modifier.size(38.dp).drawBehind {
+                    Modifier.widthIn(max = 38.dp).fillMaxWidth().aspectRatio(1f).drawBehind {
                         val line = 3.5.dp.toPx()
                         val stroke = Stroke(line, cap = StrokeCap.Round)
                         val inset = Offset(line / 2, line / 2)
@@ -482,8 +486,8 @@ private fun MealRow(offer: MealOffer, title: String, detail: String, detailInSen
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         PlateStack(offer.entries.map { it.name })
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = if (isTextLarge()) 4 else 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isTextLarge()) 3 else 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = if (isRoomTight()) 8 else 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isRoomTight()) 5 else 2, overflow = TextOverflow.Ellipsis)
         }
         Text(LocalEnergyUnit.current.number(offer.kcal), Modifier.padding(start = 10.dp), style = Figures.Small, color = muted)
         add()
@@ -492,8 +496,9 @@ private fun MealRow(offer: MealOffer, title: String, detail: String, detailInSen
 
 @Composable
 fun PlateStack(names: List<String>, modifier: Modifier = Modifier) {
-    val shown = names.take(3)
-    Box(modifier.size(46.dp + 16.dp * (shown.size - 1).coerceAtLeast(0), 46.dp)) {
+    val shown = names.take(if (isRoomTight()) 1 else 3)
+    val size = usualPlateSize()
+    Box(modifier.size(size + 16.dp * (shown.size - 1).coerceAtLeast(0), size)) {
         shown.forEachIndexed { index, name -> FoodPlate(pictureOf(name), Modifier.offset(x = 16.dp * index).zIndex((shown.size - index).toFloat())) }
     }
 }

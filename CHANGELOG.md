@@ -2,6 +2,15 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.22.0
+
+The app works on its side, in half of a split screen, in a pop-up window, and with everything on the phone made larger.
+
+- **You see what you type.** With the phone on its side, the keyboard left so little room that an amount was hidden while you typed it. The title and then the button now make way for as long as the keyboard is open.
+- **Nothing under the camera or the buttons.** On its side, Samsung's three navigation buttons lay on top of the "+" buttons. Everything now stays between them and the camera.
+- **Low windows.** In half of a split screen, a food's name moves up into the title, so the amount has the room. Windows such as "Quick calories" scroll, so their button can always be reached.
+- **Screen zoom.** With "Screen zoom" at its largest, Sunday was squashed and "kcal left" broke into single letters. All screens are now also checked at that size. Rows get smaller pictures there, so that the names have more room.
+
 ## 1.21.0
 
 Every text can be read in full, also with large text, in the plain view and on a small widget.

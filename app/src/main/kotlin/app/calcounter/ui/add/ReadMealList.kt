@@ -136,7 +136,7 @@ fun ReadMealList(meal: ReadMeal, actions: ReadActions, modifier: Modifier = Modi
         below()
     }
     meal.items.find { it.said == changing }?.let { item ->
-        BottomSheet({ changing = null }) { ReadItemEditor(item, actions) { changing = null } }
+        BottomSheet({ changing = null }, scrolls = false) { ReadItemEditor(item, actions) { changing = null } }
     }
 }
 

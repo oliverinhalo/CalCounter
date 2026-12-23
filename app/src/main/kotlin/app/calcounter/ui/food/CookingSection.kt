@@ -203,7 +203,7 @@ private fun AdditionRow(addition: Addition, onChange: (Addition) -> Unit, onType
     val amount = if (addition.grams > 0) "${Amounts.format(addition.grams)} g" else "None"
     Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (addition.nutrients.kcal >= 1) Text(energy(addition.nutrients.kcal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconAction(R.drawable.ic_remove, "Less ${addition.name.lowercaseFirst()}", { onChange(addition.copy(grams = (addition.grams - step).coerceAtLeast(0.0))) }, enabled = addition.grams > 0)
@@ -272,7 +272,7 @@ private fun AmountDialog(addition: Addition, onDismiss: () -> Unit, onSave: (Dou
 }
 
 @Composable
-private fun SauceSheet(known: List<Food>, find: suspend (String) -> List<Food>, onDismiss: () -> Unit, onPick: (Food) -> Unit) = BottomSheet(onDismiss) {
+private fun SauceSheet(known: List<Food>, find: suspend (String) -> List<Food>, onDismiss: () -> Unit, onPick: (Food) -> Unit) = BottomSheet(onDismiss, scrolls = false) {
     var query by rememberSaveable { mutableStateOf("") }
     val found by produceState(known, query, known) { value = if (query.isBlank()) known else find(query) }
     Text("Add a sauce", Modifier.padding(horizontal = Gutter, vertical = 6.dp), style = MaterialTheme.typography.titleLarge)

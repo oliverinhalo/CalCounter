@@ -58,7 +58,7 @@ private fun MacroGoal(label: String, grams: Double, goal: Int, colour: Color, tr
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = muted)
-        if (isTextLarge()) {
+        if (isRoomTight()) {
             Text(Amounts.wholeNumber(grams), style = Figures.Small)
             Text("of $goal g", style = MaterialTheme.typography.bodySmall, color = muted)
         } else Row(verticalAlignment = Alignment.Bottom) {

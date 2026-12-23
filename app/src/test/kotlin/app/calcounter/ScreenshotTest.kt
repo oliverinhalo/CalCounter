@@ -244,8 +244,9 @@ class ScreenshotTest {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
         var textSize by mutableFloatStateOf(1f)
+        var zoom by mutableFloatStateOf(1f)
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, textSize)) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density * zoom, textSize)) {
                 CalCounterTheme(theme, view = view) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } }
             }
         }
@@ -267,6 +268,9 @@ class ScreenshotTest {
             textSize = 1.5f
             picture(minimal + "large")
             textSize = 1f
+            zoom = LARGEST_SCREEN_ZOOM
+            picture(minimal + "zoomed")
+            zoom = 1f
         }
     }
 
@@ -835,3 +839,6 @@ class ScreenshotTest {
         }
     }
 }
+
+/** On a Galaxy S26 Ultra, where the window is then 320 dp wide. */
+private const val LARGEST_SCREEN_ZOOM = 412f / 320

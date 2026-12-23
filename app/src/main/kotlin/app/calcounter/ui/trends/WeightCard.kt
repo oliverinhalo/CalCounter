@@ -208,7 +208,7 @@ internal class Scale(val from: Double, val to: Double, private val step: Double)
 }
 
 @Composable
-private fun WeighInList(state: TrendsState, onDismiss: () -> Unit, onOpen: (LocalDate) -> Unit) = BottomSheet(onDismiss) {
+private fun WeighInList(state: TrendsState, onDismiss: () -> Unit, onOpen: (LocalDate) -> Unit) = BottomSheet(onDismiss, scrolls = false) {
     Text("Weigh-ins", Modifier.padding(horizontal = Gutter, vertical = 6.dp), style = MaterialTheme.typography.titleLarge)
     LazyColumn {
         items(state.weighIns.filter { it.date >= state.firstDay }.asReversed(), key = { it.date }) { weighIn ->

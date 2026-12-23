@@ -85,7 +85,7 @@ class VoiceActivity : ComponentActivity() {
         }
         if (state != VoiceState.Listening && state != VoiceState.Over) {
             val meals by model.meals.collectAsStateWithLifecycle()
-            BottomSheet(::finish) {
+            BottomSheet(::finish, scrolls = false) {
                 VoiceCard(state, meals, settings, VoiceActions(listen, model::setMeal, model::add, model::takeOutToChange, model::undo, model::redo, openDiary = { openApp(Intent.ACTION_MAIN) }, typeInstead = { openApp(MainActivity.ACTION_ADD, it) }))
             }
         }

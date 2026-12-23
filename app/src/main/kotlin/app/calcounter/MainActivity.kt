@@ -24,6 +24,7 @@ import app.calcounter.problems.Problem
 import app.calcounter.ui.AppRoot
 import app.calcounter.ui.LaunchRequest
 import app.calcounter.ui.Target
+import app.calcounter.ui.components.BetweenTheSides
 import app.calcounter.ui.scan.ScanMode
 import app.calcounter.ui.settings.AfterAProblemScreen
 import app.calcounter.ui.settings.FirstRunScreen
@@ -53,12 +54,14 @@ class MainActivity : ComponentActivity() {
             val loaded = current ?: return@setContent
             val problem = (lastEnding ?: return@setContent).problem
             CalCounterTheme(loaded.theme, loaded.wallpaperColours, loaded.energyUnit, loaded.view) {
-                if (problem != null) {
-                    AfterAProblemScreen(app, problem) { carryOnAfter(problem) }
-                } else if (loaded.setupDone) {
-                    AppRoot(app, request) { request = null }
-                } else {
-                    FirstRunScreen(app, loaded)
+                BetweenTheSides {
+                    if (problem != null) {
+                        AfterAProblemScreen(app, problem) { carryOnAfter(problem) }
+                    } else if (loaded.setupDone) {
+                        AppRoot(app, request) { request = null }
+                    } else {
+                        FirstRunScreen(app, loaded)
+                    }
                 }
             }
         }

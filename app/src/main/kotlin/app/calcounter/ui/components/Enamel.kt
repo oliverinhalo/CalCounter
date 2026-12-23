@@ -11,19 +11,29 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +49,15 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -54,6 +68,8 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 private val PageReachOverPanel = 24.dp
+private val RoomBesideTitle = 120.dp
+private val RoomBesideBottom = 96.dp
 
 val CardMargin = 12.dp
 
@@ -107,7 +123,7 @@ fun TitleBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
         if (onBack != null) IconAction(R.drawable.ic_arrow_back, "Back", onBack)
         Text(
             title, Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp, top = 6.dp, bottom = 6.dp).semantics { heading() },
-            style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = if (isTextLarge()) 2 else 1, overflow = TextOverflow.Ellipsis,
+            style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
         actions()
     }
@@ -117,34 +133,71 @@ fun TitleBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
 fun Screen(
     title: String, onBack: (() -> Unit)? = null, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {},
     header: (@Composable ColumnScope.() -> Unit)? = null, bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
-) = PanelScreen({ TitleBar(title, onBack, actions); header?.invoke(this) }, modifier, bottom, content)
+) = PanelScreen({ TitleBar(title, onBack, actions); header?.invoke(this) }, modifier, bottom, content = content)
 
+/**
+ * With the phone on its side or half of a split screen, a keyboard leaves room for little more than what's being typed. The
+ * [panel] gives way first and [bottom] next, and both are back once there's room.
+ *
+ * @param staying the part of the panel that never gives way.
+ */
 @Composable
-fun PanelScreen(panel: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier, bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun PanelScreen(
+    panel: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier, bottom: @Composable () -> Unit = {}, staying: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val look = LocalLook.current
-    val page = MaterialTheme.colorScheme.background
+    val background = MaterialTheme.colorScheme.background
+    val overPanel = if (look.isMinimal) 0.dp else PageReachOverPanel
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-        Column(modifier.fillMaxSize().background(page)) {
-            Panel {
-                panel()
-                if (!look.isMinimal) Box(Modifier.size(PageReachOverPanel))
+        Layout(
+            contents = listOf(
+                { Panel {} },
+                { CompositionLocalProvider(LocalContentColor provides look.onPanel) { Column(content = panel) } },
+                { CompositionLocalProvider(LocalContentColor provides look.onPanel) { Column(content = staying) } },
+                { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) },
+                { Column(Modifier.clip(RoundedCornerShape(topStart = overPanel, topEnd = overPanel)).background(background), content = content) },
+                { Column { bottom() } },
+            ),
+            modifier.fillMaxSize().background(background),
+        ) { parts, constraints ->
+            val (width, height) = constraints.maxWidth to constraints.maxHeight
+            val asTallAsNeeded = Constraints(minWidth = width, maxWidth = width)
+            val (enamel, title, kept, statusBar, page) = parts.map { it.single() }
+            val above = title.measure(asTallAsNeeded)
+            val stays = kept.measure(asTallAsNeeded)
+            val below = parts.last().single().measure(asTallAsNeeded)
+            val showsTitle = height - above.height - stays.height - below.height >= RoomBesideTitle.roundToPx()
+            val top = if (showsTitle) above.height else statusBar.measure(asTallAsNeeded).height + if (stays.height > 0) 8.dp.roundToPx() else 0
+            val pageTop = top + stays.height
+            val showsBottom = height - pageTop - below.height >= RoomBesideBottom.roundToPx()
+            val pageBottom = maxOf(pageTop, if (showsBottom) height - below.height else height)
+            val behind = enamel.measure(Constraints.fixed(width, pageTop + overPanel.roundToPx()))
+            val between = page.measure(Constraints.fixed(width, pageBottom - pageTop))
+            layout(width, height) {
+                behind.place(0, 0)
+                if (showsTitle) above.place(0, 0)
+                stays.place(0, top)
+                between.place(0, pageTop)
+                if (showsBottom) below.place(0, pageBottom)
             }
-            val overlap = if (look.isMinimal) Modifier else Modifier.reachOverPrevious(PageReachOverPanel).clip(RoundedCornerShape(topStart = PageReachOverPanel, topEnd = PageReachOverPanel)).background(page)
-            Column(Modifier.weight(1f).fillMaxWidth().then(overlap), content = content)
-            bottom()
         }
     }
 }
 
+/** For a screen that is on its side or shares the display with another app. */
+@Composable
+@ReadOnlyComposable
+fun isWindowLow(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+
+/** Keeps everything clear of the camera and of navigation buttons at the side. */
+@Composable
+fun BetweenTheSides(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().background(LocalLook.current.panel).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))) { content() }
+
 private fun Modifier.reachUnderNext(by: Dp) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height - by.roundToPx()) { placeable.place(0, 0) }
-}
-
-private fun Modifier.reachOverPrevious(by: Dp) = layout { measurable, constraints ->
-    val extra = by.roundToPx()
-    val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
-    layout(placeable.width, placeable.height - extra) { placeable.place(0, -extra) }
 }
 
 @Composable
@@ -190,10 +243,14 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
 
 /** A food on its plate. Only decoration: the food's name is always next to it. */
 @Composable
-fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = 46.dp) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f)) }
+@ReadOnlyComposable
+fun usualPlateSize(): Dp = if (isRoomTight()) 36.dp else 46.dp
 
 @Composable
-fun Plate(modifier: Modifier = Modifier, size: Dp = 46.dp, content: @Composable BoxScope.() -> Unit) {
+fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = usualPlateSize()) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f)) }
+
+@Composable
+fun Plate(modifier: Modifier = Modifier, size: Dp = usualPlateSize(), content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current
     val rim = if (look.isDark) Color(0xFF5B7BEA) else MaterialTheme.colorScheme.primary
     val plate = if (look.isDark) Color(0xFFEEF2FB) else Color.White

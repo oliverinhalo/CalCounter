@@ -499,6 +499,64 @@ def what_fits() -> None:
     back_to("Trends")
 
 
+def turn_the_phone() -> None:
+    step("Turn the phone on its side, with buttons at the side and a keyboard")
+    navigation = "com.android.internal.systemui.navbar"
+    had_gestures = shell("settings get secure navigation_mode").strip() == "2"
+    shell(f"cmd overlay enable-exclusive --category {navigation}.threebutton")
+    shell("settings put secure show_ime_with_hard_keyboard 1")
+    shell("settings put system accelerometer_rotation 0")
+    shell("settings put system user_rotation 1")
+    time.sleep(5)
+    see("Add food")
+    shot("23-side")
+    left, _, right, _ = covered_by("navigationBars")
+    under = [words(node) for node in nodes() if node.get("package") == APP and node.get("clickable") == "true" and edges(node)[0] < right and left < edges(node)[2]]
+    assert right - left < 400 and not under, f"Buttons from {left} to {right} cover {under}"
+
+    tap("Add food")
+    tap("Food, brand or meal")
+    type_text("banana")
+    shows_above_keyboard("Banana")
+    shot("24-side-search")
+    tap("Banana")
+    tap("How many")
+    type_text("2")
+    shows_above_keyboard("How many")
+    shot("25-side-amount")
+
+    shell("input keyevent BACK")  # closes the keyboard
+    back_to("Add food")
+    shell("settings put system user_rotation 0")
+    if had_gestures:
+        shell(f"cmd overlay enable-exclusive --category {navigation}.gestural")
+    time.sleep(5)
+    see("Add food")
+
+
+def covered_by(kind: str) -> tuple[int, ...]:
+    """Left, top, right and bottom of what the phone itself draws over the app."""
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        sources = re.findall(rf"ype={kind} .*", shell("dumpsys window"))
+        for frame in (re.search(r"rame=\[(\d+),(\d+)\]\[(\d+),(\d+)\] .*isible=true", source) for source in sources):
+            if frame and int(frame[3]) > int(frame[1]) and int(frame[4]) > int(frame[2]):
+                return tuple(map(int, frame.groups()))
+        time.sleep(1)
+    shot("failed")
+    raise AssertionError(f"No {kind} on the screen, only {sources}")
+
+
+def shows_above_keyboard(text: str) -> None:
+    time.sleep(1)
+    _, keyboard, _, _ = covered_by("ime")
+    _, top, _, bottom = edges(see(text))
+    if not top < bottom <= keyboard:
+        shot("failed")
+        raise AssertionError(f"'{text}' is from {top} to {bottom}, and the keyboard starts at {keyboard}")
+    print(f"  ok: '{text}' shows above the keyboard", flush=True)
+
+
 def set_clock(day: date, hour: int, minute: int) -> None:
     """Moves the phone's clock, which it tells its apps about, as it does for alarms."""
     shell("settings put global auto_time 0")
@@ -637,6 +695,7 @@ def main() -> None:
         cook_from_a_recipe(diary)
         what_fits()
         look_around()
+        turn_the_phone()
         be_reminded(diary)
         time_the_start()
         crashed()
