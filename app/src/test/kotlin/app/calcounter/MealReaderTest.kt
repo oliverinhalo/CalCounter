@@ -65,14 +65,15 @@ class MealReaderTest {
     fun `an and doesn't always mean two foods, nor one`() = check(
         "walkers cheese and onion" to "1 serving of walkers cheese & onion crisps",
         "a pint of beer and crisps" to "1 pint of lager; 1 small bag of potato crisps",
-        "coffee and cake" to "1 mug of coffee with semi-skimmed milk; 1 slice of victoria sponge",
-        "twix and coffee" to "1 bar of twix; 1 mug of coffee with semi-skimmed milk",
+        "coffee and cake" to "1 mug of coffee with milk; 1 slice of victoria sponge",
+        "twix and coffee" to "1 bar of twix; 1 mug of coffee with milk",
         "cheese and biscuits" to "30 g cheddar cheese; 4 cracker of cream crackers",
         "chicken rice and broccoli" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry); 60 g broccoli (raw)",
         "3 sausages and mash" to "3 sausage, raw of pork sausages (raw); 200 g mashed potato",
         "poached eggs on wholemeal toast" to "2 medium egg of egg (poached); 2 medium slice of wholemeal bread, sliced (toasted)",
         "2 eggs on toast with butter" to "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter",
         "egg on toast" to "1 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted)",
+        "avocado on toast with a poached egg" to "1 slice of avocado on toast; 1 medium egg of egg (poached)",
     )
 
     @Test
@@ -85,7 +86,7 @@ class MealReaderTest {
     @Test
     fun `whole meals are read in one go`() = check(
         "2 eggs, 2 slices of toast with butter and a flat white" to
-            "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter; 1 flat white of latte or cappuccino",
+            "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter; 1 cup of flat white",
         "fish and chips" to "1 small of cod in batter, chip shop; 240 g chips, chip shop",
         "200g chicken breast, 150g cooked rice, 80g broccoli" to "200 g chicken breast, skinless (raw); 150 g white rice, basmati (boiled); 80 g broccoli (raw)",
         "two eggs two slices of toast a banana" to "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 1 medium banana of banana",
@@ -94,7 +95,7 @@ class MealReaderTest {
         "greek yogurt with berries and granola" to "150 g greek yogurt; 80 g strawberries; 45 g granola",
         "2 eggs, toast and butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
         "gin and tonic" to "1 single of spirits, 40%; 150 g tonic water",
-        "tea with 2 sugars" to "1 mug of tea with semi-skimmed milk; 2 cube of white sugar",
+        "tea with 2 sugars" to "1 mug of tea with milk; 2 cube of white sugar",
     )
 
     @Test
@@ -110,7 +111,7 @@ class MealReaderTest {
         "half an avocado" to "0.5 whole of avocado", "2 rashers of bacon" to "2 rasher, raw of back bacon (raw)", "large banana" to "1 large banana of banana",
         "a tin of tuna" to "1 tin, drained of tuna in brine, drained", "half a tin of baked beans" to "0.5 whole tin of baked beans", "a handful of almonds" to "1 handful of almonds",
         "pint of lager" to "1 pint of lager", "4 chicken nuggets" to "4 nugget of breaded chicken", "4 squares of dark chocolate" to "4 square of dark chocolate",
-        "double vodka" to "1 double of spirits, 40%", "2 chocolate digestives" to "2 biscuit of chocolate digestive", "2 coffees" to "2 mug of coffee with semi-skimmed milk",
+        "double vodka" to "1 double of spirits, 40%", "2 chocolate digestives" to "2 biscuit of chocolate digestive", "2 coffees" to "2 mug of coffee with milk",
     )
 
     @Test
@@ -146,6 +147,41 @@ class MealReaderTest {
         "a big bowl of porridge" to "60 g porridge oats (dry)",
         "beef stew" to "350 g stew, beef, homemade",
     )
+
+    @Test
+    fun `a chain's meal comes with fries and a drink`() = check(
+        "big mac meal" to "1 portion of big mac; 1 medium of fries; 1 medium cup of cola",
+        "a large big mac meal with a diet coke" to "1 portion of big mac; 1 large of fries; 1 large cup of cola, diet",
+        "2 big mac meals" to "2 portion of big mac; 2 medium of fries; 2 medium cup of cola",
+        "chicken nugget happy meal" to "4 mcnugget of chicken mcnuggets; 1 small of fries; 1 small cup of cola",
+        "tesco meal deal with a chicken wrap, crisps and a coke" to read("chicken wrap, crisps and a coke").joinToString("; ") { it.short() },
+    )
+
+    @Test
+    fun `a drink nobody named is shown before it's logged`() {
+        assertEquals(listOf(true, true, false), read("big mac meal").map { (it as ReadItem.Found).isSafeToLogUnseen })
+        assertEquals(listOf(true, true, true), read("big mac meal with a diet coke").map { (it as ReadItem.Found).isSafeToLogUnseen })
+    }
+
+    @Test
+    fun `cups are as large as the coffee shop calls them`() = check(
+        "costa large latte" to "1 large cup of latte",
+        "venti caramel latte" to "1 extra large cup of latte with syrup",
+        "tall cappuccino" to "1 medium cup of cappuccino",
+        "double espresso" to "1 double espresso of espresso",
+        "can of coke" to "1 can of cola",
+        "small coke" to "1 small cup of cola",
+    )
+
+    @Test
+    fun `the milk in the last coffee is the milk in the next`() = runBlocking {
+        val latte = assertIs<ReadItem.Found>(read("latte with oat milk").single())
+        assertEquals("Oat milk", latte.portion.state.label)
+        database.diary().insert(latte.portion.toEntry(LocalDate.of(2026, 12, 23), mealId = 1))
+        assertEquals("Oat milk", assertIs<ReadItem.Found>(read("flat white").single()).portion.state.label)
+        assertEquals("Whole milk", assertIs<ReadItem.Found>(read("flat white with whole milk").single()).portion.state.label)
+        assertEquals(2, read("porridge with oat milk").size)
+    }
 
     @Test
     fun `calories alone are enough`() {

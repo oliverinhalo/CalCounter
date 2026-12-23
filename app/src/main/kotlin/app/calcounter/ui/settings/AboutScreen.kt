@@ -33,7 +33,8 @@ private val sections = listOf(
         "Update checks ask GitHub for the latest version, and updates are downloaded from there. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. An assistant that Android trusts with it, such as Gemini, can add to your diary and ask what you had today. If you choose Claude for photo estimates, the photo, the words on its packs and the foods you named are sent to Anthropic using your key.",
     "Food composition" to
         "Staple foods come from McCance and Widdowson's The Composition of Foods Integrated Dataset 2021. Contains public sector information " +
-        "licensed under the Open Government Licence v3.0.",
+        "licensed under the Open Government Licence v3.0. Café drinks, cocktails and some takeaway dishes are worked out from a typical recipe, partly from " +
+        "the Food and Nutrient Database for Dietary Studies by the US Department of Agriculture, and say so.",
     "Products" to
         "Packaged foods come from Open Food Facts (openfoodfacts.org), made available under the Open Database Licence. Anyone can add to it, " +
         "so check the pack if a value looks wrong. You can correct any food from its pencil button.",

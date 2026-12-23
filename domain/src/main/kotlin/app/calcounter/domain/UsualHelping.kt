@@ -77,15 +77,23 @@ object UsualHelping {
         several(5, "salami chorizo chicken-wings-barbecued")
         several(6, "breaded-chicken fruit-gums-jellies fruit-pastilles")
         several(8, "sushi-vegetable")
+        several(5, "gyoza mozzarella-sticks")
+        several(6, "sushi-roll-salmon-or-tuna sushi-roll-vegetable-or-california")
+        several(3, "taco fish-taco churros pigs-in-blankets")
         one("Half large pizza", "pizza-cheese-and-tomato pizza-ham-and-pineapple pizza-pepperoni-or-meat pizza-vegetable")
         one("Naan", "naan")
         one("Samosa", "vegetable-samosa")
         one("Roll", "spring-roll")
+        one("Medium portion", "onion-rings profiteroles")
+        one("Can", "cola cola-diet lemonade")
         one("Individual pie", "pork-pie")
         one("Bar", "chocolate-caramel-bar-mars-type")
         one("Four fingers", "chocolate-wafer-biscuit-kit-kat-type")
         one("Pint", "bitter ale-strong stout-guinness cider-dry cider-sweet")
     }
+
+    /** What one of them is, where a food has several sizes: "a coke" is a can. */
+    internal fun labelOfOne(food: Food): String? = pieces[food.key.removePrefix(STAPLE)]?.label
 
     private val byName: List<Pair<Regex, OfItsKind>> = listOf(
         "\\bgarlic (bread|baguette|ciabatta|flatbread|slices)\\b" to OfItsKind(70.0),

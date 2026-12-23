@@ -44,6 +44,13 @@ class CatalogTest {
     private fun top(query: String, count: Int = 1) = runBlocking { foods.search(query).foods.take(count).map { listOfNotNull(it.brand, it.name).joinToString(" ") } }
 
     @Test
+    fun `drinks are counted in millilitres`() {
+        val drinks = "water cola lemonade orange-juice tea-with-semi-skimmed-milk latte-or-cappuccino hot-chocolate bubble-tea lager premium-lager bitter stout-guinness red-wine mojito aperol-spritz pornstar-martini"
+        assertEquals(emptyList(), drinks.split(' ').filterNot { slug -> runBlocking { foods.get(FoodCatalog.STAPLE + slug) }!!.isLiquid })
+        assertEquals(false, runBlocking { foods.get(FoodCatalog.STAPLE + "cocoa-powder") }!!.isLiquid)
+    }
+
+    @Test
     fun `plain foods come before branded products`() {
         val expected = mapOf(
             "chicken breast" to "chicken breast", "egg" to "egg", "eggs" to "egg", "milk" to "milk", "banana" to "banana", "rice" to "rice",

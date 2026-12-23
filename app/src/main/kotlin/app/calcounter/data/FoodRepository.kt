@@ -181,6 +181,10 @@ class FoodRepository(
 
     suspend fun lastUse(key: String): DiaryEntryEntity? = database.diary().lastUse(key)
 
+    /** Whoever had oat milk in the last coffee has it in the next one too. */
+    suspend fun usualState(food: Food, preferred: StateKind): FoodState =
+        if (food.defaultState.kind == StateKind.WithMilk) food.state(database.diary().lastMilk()) else food.usualState(preferred)
+
     companion object {
         private const val LIKELIHOOD_OF_OWN_FOOD = 1.0
         private const val LESS_FOR_AN_ODD_ONE_OUT = 2.0

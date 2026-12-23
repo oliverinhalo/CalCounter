@@ -1,5 +1,7 @@
 package app.calcounter.domain
 
+internal const val EXTRA_LARGE = "extra large"
+
 /** Such as "200 g", "2 large", "half a tin" or "a handful". The [unit] is singular, and [grams] are only known for weights and volumes. */
 data class SaidAmount(val number: Double? = null, val unit: String? = null, val size: String? = null, val grams: Double? = null) {
     val isEmpty: Boolean get() = number == null && unit == null && size == null && grams == null
@@ -75,9 +77,11 @@ object MealText {
 
     private val sizes = mapOf(
         "small" to "small", "little" to "small", "mini" to "mini", "medium" to "medium", "large" to "large", "big" to "large", "thin" to "thin", "thick" to "thick",
+        "xl" to EXTRA_LARGE, "tall" to "large",
         "heaped" to "heaped", "heaping" to "heaped",
     )
 
+    private val halfChicken = Regex("^(?:an? )?(?:half|quarter)(?: an?)?(?: nando'?s)? chicken(?:(?: from| at)? nando'?s)?$")
     private val namesStartingWithNumber = Regex("^(half (fat|and half)|quarter pounder|7 ?up|five (guys|alive)|three bean|\\d+ bean|a la)\\b.*")
 
     private val namesStartingWithMeasure = Regex(
@@ -85,7 +89,7 @@ object MealText {
     )
 
     private val namesStartingWithWhole = Regex("^whole (milk|grain|wheat|nut|earth|foods).*")
-    private val shots = Regex("^(double|single) (vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit).*")
+    private val shots = Regex("^(double|single) (vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit|espresso).*")
     private val eggOmelette = Regex("^(?:an? )?($NUMBER|two|three|four)[- ]eggs? (omelettes?|omelets?)\\b(.*)$")
     private val thousands = Regex("(?<=\\d),(?=\\d{3}\\b)")
     private val decimalComma = Regex("(?<=\\d),(?=\\d)")
@@ -165,7 +169,7 @@ object MealText {
 
     internal fun food(phrase: String): SaidFood? {
         val text = phrase.replace(spaces, " ").trim()
-        val (cooking, rest) = CookingWords.split(text) ?: return plainFood(text)
+        val (cooking, rest) = CookingWords.split(text) ?: return plainFood(text)?.let { it.copy(name = CommonNames.withPlaceFirst(it.name)) }
         return plainFood(rest)?.copy(cooking = cooking.takeIf { it != SaidCooking() }, nameWithCooking = plainFood(text)?.name)
     }
 
@@ -199,14 +203,15 @@ object MealText {
     /** @return the amount that [text] starts with, and what follows it. */
     private fun leading(text: String): Pair<SaidAmount, String> {
         val nothing = SaidAmount() to text
-        if (namesStartingWithNumber.matches(text)) return nothing
+        if (namesStartingWithNumber.matches(text) || halfChicken.matches(text)) return nothing
         multiplied.matchEntire(text)?.let { match ->
             val (times, each, unit, rest) = match.destructured
             gramsOrMillilitres[unit]?.let { return SaidAmount(grams = (number(times) ?: 1.0) * (number(each) ?: 1.0) * it) to withoutOf(withoutContainer(rest)) }
         }
         var words = text.replace(stuckTogether, "$1 $2").replace(timesSign, "$1 ").split(' ')
         val (number, used) = numberAt(words)
-        words = words.drop(used)
+        words = CoffeeShop.withSizeFirst(words.drop(used), sizes.keys)
+        if (words.take(2) == listOf("extra", "large")) words = listOf("xl") + words.drop(2)
         if (words.isEmpty()) return nothing
         val hasNumber = used > 0
         val next = words.first()
@@ -224,7 +229,7 @@ object MealText {
         var size = when {
             words.size < 2 -> null
             shots.matches(name) || next == "whole" && !namesStartingWithWhole.matches(name) -> next
-            else -> sizes[next]
+            else -> CoffeeShop.cupSize(next, words.drop(1)) ?: sizes[next]
         }
         if (size != null) words = words.drop(1)
         if (words.first() == "dessert" && words.getOrNull(1) == "spoon") words = listOf("dessertspoon") + words.drop(2)

@@ -30,7 +30,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 
 - **By voice:** "Hey Google, open Cal Add", then "250 gram sirloin steak in a frying pan with a large plate of chips". It's logged with its oil, read back, and shown first if anything isn't clear. It also takes water, weight and exercise, and answers "how much have I got left?". There's a microphone in the diary, the widget and Quick Settings, and Bixby or the side button can start it too: see Settings, **Your diary by voice**.
 - **One row for foods that are nearly the same:** tap Apple, or open it to choose a brand or kind. Where they differ, the higher end is counted.
-- **One line for a meal:** type or say "2 eggs, toast with butter and a flat white", check the list, add it all.
+- **One line for a meal:** type or say "2 eggs, toast with butter and an oat flat white" or "a large Big Mac meal", check the list, add it all.
 - **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
 - **Without opening the app:** a reminder when a meal isn't logged, and a home screen widget, both with your usual meal one tap away. The scanner and the microphone can sit in Quick Settings.
 - **What fits:** meals and foods that suit the energy and protein you have left, with room kept for later meals.
@@ -48,7 +48,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 ## How it treats numbers
 
 - Every food says whether its values are for the raw or the cooked weight, and shows the matching weight the other way.
-- Lab-measured values, pack labels, conversions and photo estimates are each labelled as what they are.
+- Lab-measured values, pack labels, typical recipes, conversions and photo estimates are each labelled as what they are.
 - Spoons, handfuls and chunks always show their weight in grams. Set your own once and it is used from then on.
 - Oil, butter, salt and sauces are added by weight when you say how a food was cooked, and are listed with it.
 - Diary entries are snapshots: correcting a food later doesn't change past days.
@@ -78,5 +78,6 @@ After a crash the app offers a problem report to share. [`tools/read_report.sh`]
 ## Data
 
 - Contains public sector information from [McCance and Widdowson's Composition of Foods Integrated Dataset 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), licensed under the Open Government Licence v3.0.
+- Typical recipes of some takeaway dishes and drinks from the [USDA Food and Nutrient Database for Dietary Studies](https://fdc.nal.usda.gov/download-datasets), which is in the public domain. Other dishes and drinks are worked out in [`tools/staples.txt`](tools/staples.txt).
 - Product data from [Open Food Facts](https://world.openfoodfacts.org), under the Open Database Licence.
 - Food of restaurant chains from A. O'Hagan (2025), [Dataset to support "Voluntary UK sugar, salt, and calorie reduction targets: Adherence within the highest-grossing restaurants"](https://doi.org/10.5287/ora-6raddkrg9), University of Oxford, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sizes of the same item were put together and some names shortened.

@@ -5,6 +5,7 @@ Sources
   * CoFID 2021 (McCance & Widdowson), Crown copyright, Open Government Licence v3.0
   * Open Food Facts product export, Open Database Licence (ODbL) 1.0
   * menus of UK restaurant chains, see read_menus.py, CC BY 4.0
+  * some dishes in staples.txt: USDA FoodData Central, survey foods (FNDDS) 2021-2023, public domain
 
 Usage: build_food_db.py --cofid cofid.xlsx --off en.openfoodfacts.org.products.csv.gz --out foods.db
 Requires: pip install openpyxl
@@ -22,11 +23,23 @@ from pathlib import Path
 import openpyxl
 
 from add_menus import add_menus
-from group_foods import group_foods
+from group_foods import group_foods, words
 
 SCHEMA_VERSION = 1
 SOURCE_COFID, SOURCE_OFF = 0, 1
-KIND_AS_EATEN, KIND_UNCOOKED, KIND_COOKED = 0, 1, 2
+KIND_AS_EATEN, KIND_UNCOOKED, KIND_COOKED, KIND_WITH_MILK = 0, 1, 2, 3
+RICHEST_SOFT_DRINK = 75
+LIGHTEST_FILLING_FOOD = 60
+
+# CoFID has one latte for every coffee with milk, at two thirds of what coffee shops publish, and one hot chocolate.
+# Its lagers and its average bitter have less energy than the labels of what people drink. staples.txt has better ones.
+REPLACED_BY_STAPLES = {"17-632", "17-790", "17-749", "17-751", "17-506"}
+
+# CoFID's groups of drinks, alcohol, cow's milk, other milk, milk drinks and fruit juice.
+DRINKS = ("P", "Q", "BA", "BC", "BH", "FC")
+POWDER = re.compile(r"\b(powder|dried)\b(?!.*made up)", re.I)
+
+MILKS = ("Semi-skimmed milk", "Whole milk", "Skimmed milk", "Oat milk", "Soya milk", "Almond milk", "Coconut milk")
 
 SCHEMA = """
 CREATE TABLE food(
@@ -37,7 +50,7 @@ CREATE TABLE food(
   code TEXT NOT NULL,               -- barcode, or a stable slug for CoFID foods and food from menus
   name TEXT NOT NULL,
   brand TEXT,
-  state_kind INTEGER NOT NULL,      -- 0 as eaten, 1 uncooked, 2 cooked
+  state_kind INTEGER NOT NULL,      -- 0 as eaten, 1 uncooked, 2 cooked, 3 with the milk of the label
   state_label TEXT,
   yield_factor REAL,                -- weight of this state per gram of the uncooked state
   category TEXT NOT NULL,           -- CoFID food group, or coarse product category
@@ -47,7 +60,8 @@ CREATE TABLE food(
   serving_g REAL,                   -- missing for food from a menu that doesn't say what it weighs
   serving_label TEXT, pack_g REAL,
   pieces TEXT,                      -- "Medium egg=50;Large egg=57"
-  rank REAL NOT NULL                -- 0..1 prior for search ranking
+  rank REAL NOT NULL,               -- 0..1 prior for search ranking
+  is_worked_out INTEGER NOT NULL DEFAULT 0  -- 1 when the values are added up from a typical recipe
 );
 """
 
@@ -88,6 +102,7 @@ class Row:
     saturates: float = None
     fibre: float = None
     salt: float = None
+    is_worked_out: bool = False
 
 
 def label_carbohydrate(carbs, starch, sugars, disaccharides):
@@ -146,6 +161,10 @@ class Group:
     states: list            # (label, kind, Row)
     pieces: str = None
     rank: float = 0.3
+    slug: str = field(default=None)
+
+    def __post_init__(self):
+        self.slug = self.slug or slug(self.name)
 
 
 def state_kind(label):
@@ -153,32 +172,73 @@ def state_kind(label):
         return KIND_UNCOOKED
     if label in ("As eaten", "Fresh", "Canned, drained", "Pickled"):
         return KIND_AS_EATEN
+    if label in MILKS:
+        return KIND_WITH_MILK
     return KIND_COOKED
 
 
-def read_staples(path, rows):
-    by_code, by_name = {}, {}
-    for row in rows:
-        by_code.setdefault(row.code, row)
-        by_name[row.name] = row
-    groups = []
-    for line in path.read_text().splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        name, aliases, states, pieces = (part.strip() for part in line.split("|"))
-        parsed = []
-        for state in states.split(";"):
-            label, ref = (s.strip() for s in state.split("=", 1))
-            if ref.startswith("~"):
-                row = by_name[ref[1:]]
-            elif ref.startswith("*"):
-                row = Row("", name, "WY", 0, *map(float, ref[1:].split(",")))
-            else:
-                row = by_code[ref]
-            parsed.append((label, state_kind(label), row))
-        pieces = ";".join(p.strip() for p in pieces.split(";") if p.strip()) or None
-        groups.append(Group(name, aliases, parsed[0][2].group, parsed, pieces, rank=1.0))
-    return groups
+NUTRIENTS = ("kcal", "protein", "carbs", "fat", "sugar", "saturates", "fibre", "salt")
+PART_OF_RECIPE = re.compile(r"(\d+) (\D+)")
+NAME_KEEPING_SLUG = re.compile(r"(.+) \(([a-z0-9-]+)\)")
+
+
+def add_up(name, category, parts):
+    """The food made of [parts], which are grams and rows. Nutrients that one of them doesn't tell count as none of it."""
+    total = sum(grams for grams, _ in parts)
+    amounts = [sum(grams * (getattr(row, nutrient) or 0) for grams, row in parts) / total for nutrient in NUTRIENTS]
+    return Row("", name, category, 0, *amounts, is_worked_out=True)
+
+
+class StaplesReader:
+    """Reads staples.txt, which says at its top how it is written."""
+
+    def __init__(self, rows):
+        self.by_code, self.by_name, self.ingredients = {}, {}, {}
+        for row in rows:
+            self.by_code.setdefault(row.code, row)
+            self.by_name[row.name] = row
+        self.category = None
+
+    def read(self, text):
+        groups = []
+        for line in text.splitlines():
+            if line.startswith("@"):
+                name, values = line[1:].split(" = ")
+                self.ingredients[name] = self.row(name, values)
+            elif line.startswith("["):
+                self.category = line.strip("[]")
+            elif line.strip() and not line.startswith("#"):
+                groups.append(self.group(*(part.strip() for part in line.split("|"))))
+        return groups
+
+    def row(self, name, values):
+        if values.startswith("~"):
+            return self.by_name[values[1:]]
+        if values[0] in "*?":
+            return Row("", name, self.category, 0, *map(float, values[1:].split(",")), is_worked_out=values[0] == "?")
+        if PART_OF_RECIPE.match(values):
+            return add_up(name, self.category, self.parts(values))
+        return self.by_code[values]
+
+    def parts(self, recipe):
+        found = (PART_OF_RECIPE.fullmatch(part).groups() for part in recipe.split(" + "))
+        return [(int(grams), self.ingredients[ingredient]) for grams, ingredient in found]
+
+    def group(self, name, aliases, states, pieces):
+        kept = NAME_KEEPING_SLUG.fullmatch(name)
+        name, slug = kept.groups() if kept else (name, None)
+        values = dict(state.strip().split("=", 1) for state in states.split(";"))
+        if "Milk" in values:
+            recipe = values.pop("Milk")
+            values = {milk: values.get(milk) or recipe.replace(" milk", f" {milk.lower()}") for milk in MILKS}
+        found = [(label, state_kind(label), self.row(name, value)) for label, value in values.items()]
+        category = next((row.group for _, _, row in found if not row.is_worked_out), self.category)
+        return Group(name, aliases, category, found, self.weigh(pieces, next(iter(values.values()))), rank=1.0, slug=slug)
+
+    def weigh(self, pieces, recipe):
+        """A piece without a weight is the whole of the recipe."""
+        named = [piece.strip() for piece in pieces.split(";") if piece.strip()]
+        return ";".join(piece if "=" in piece else f"{piece}={sum(grams for grams, _ in self.parts(recipe))}" for piece in named) or None
 
 
 def auto_group(rows, used):
@@ -377,7 +437,7 @@ def read_off(path):
         serving_g = num(serving_q)
         if serving_g is not None and not 0.5 <= serving_g <= 1500:
             serving_g = None
-        liquid = pack_liquid or bool(re.search(r"\d\s*(ml|cl)\b", serving or "", re.I))
+        liquid = pack_liquid or bool(re.search(r"\d\s*(ml|cl)\b", serving or "", re.I)) or category == "P" and kcal < RICHEST_SOFT_DRINK
         products[code] = dict(
             code=code, name=name, brand=brand, category=category, liquid=liquid, kcal=kcal, protein=protein,
             carbs=carbs, fat=fat,
@@ -403,10 +463,10 @@ def unique_by_slug(groups):
     """Slugs identify foods in the user's diary, so they must be unique. Staples come first and win."""
     seen, result = {}, []
     for group in groups:
-        if slug(group.name) in seen:
+        if group.slug in seen:
             print(f"Skipping duplicate {group.name!r} {[s[2].name for s in group.states]}")
             continue
-        seen[slug(group.name)] = group
+        seen[group.slug] = group
         result.append(group)
     return result
 
@@ -415,17 +475,31 @@ def rounded(value, digits=2):
     return None if value is None else round(value, digits)
 
 
+def filling_words(staples):
+    """What foods with calories are called, such as "bacon" and "bread"."""
+    kind = lambda group: words(group.name.split(",")[0])[-1]
+    light = {kind(g) for g in staples if min(r.kcal for _, _, r in g.states) < LIGHTEST_FILLING_FOOD}
+    return {kind(g) for g in staples} - light - {"sugar", "flake"}  # "zero sugar" and "sea salt flakes"
+
+
+def lacks_nutrition(product, filling):
+    """Water and tea have no calories, but for a loaf of bread that only means that nobody typed them in."""
+    said = words(product["name"])
+    return product["kcal"] == 0 and not product["liquid"] and product["category"] not in ("P", "Q") and bool(said) and said[-1] in filling
+
+
 def build(cofid_path, off_path, staples_path, out_path):
     rows = read_cofid(cofid_path)
-    staples = read_staples(staples_path, rows)
+    staples = StaplesReader(rows).read(staples_path.read_text())
     used = {(r.code, r.name) for g in staples for _, _, r in g.states}
-    groups = unique_by_slug(staples + auto_group(rows, used))
-    products = read_off(off_path) if off_path else []
+    groups = unique_by_slug(staples + auto_group([r for r in rows if r.code not in REPLACED_BY_STAPLES], used))
+    filling = filling_words(staples)
+    products = [p for p in read_off(off_path) if not lacks_nutrition(p, filling)] if off_path else []
 
     out_path.unlink(missing_ok=True)
     db = sqlite3.connect(out_path)
     db.executescript("PRAGMA page_size=4096; PRAGMA journal_mode=OFF;" + SCHEMA)
-    placeholders = ",".join("?" * 25)
+    placeholders = ",".join("?" * 26)
     insert = f"INSERT INTO food VALUES({placeholders})"
     next_id, search_rows = 1, []
 
@@ -436,10 +510,10 @@ def build(cofid_path, off_path, staples_path, out_path):
             factor = 1.0 if kind == KIND_UNCOOKED else (
                 yield_factor(uncooked, r, group.category) if uncooked and kind == KIND_COOKED else None)
             db.execute(insert, (
-                next_id, primary, int(index == 0), SOURCE_COFID, slug(group.name), group.name, None, kind,
-                None if label == "As eaten" else label, factor, group.category, int(r.group[0] in "PQ" or r.group.startswith("BA")),
+                next_id, primary, int(index == 0), SOURCE_COFID, group.slug, group.name, None, kind,
+                None if label == "As eaten" else label, factor, group.category, int(r.group.startswith(DRINKS) and not POWDER.search(group.name)),
                 rounded(r.kcal, 1), rounded(r.protein), rounded(r.carbs), rounded(r.fat), rounded(r.sugar),
-                rounded(r.saturates), rounded(r.fibre), rounded(r.salt), None, None, None, group.pieces, group.rank))
+                rounded(r.saturates), rounded(r.fibre), rounded(r.salt), None, None, None, group.pieces, group.rank, int(r.is_worked_out)))
             next_id += 1
         search_rows.append((primary, group.name, "", group.aliases))
 
@@ -450,7 +524,7 @@ def build(cofid_path, off_path, staples_path, out_path):
             next_id, next_id, 1, SOURCE_OFF, p["code"], p["name"], p["brand"], KIND_AS_EATEN, None, None,
             p["category"], int(p["liquid"]), rounded(p["kcal"], 1), rounded(p["protein"]), rounded(p["carbs"]),
             rounded(p["fat"]), rounded(p["sugar"]), rounded(p["saturates"]), rounded(p["fibre"]), rounded(p["salt"]),
-            p["serving_g"], p["serving_label"], p["pack_g"], None, round(rank, 3)))
+            p["serving_g"], p["serving_label"], p["pack_g"], None, round(rank, 3), 0))
         search_rows.append((next_id, p["name"], p["brand"] or "", ""))
         next_id += 1
 

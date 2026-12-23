@@ -42,6 +42,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE foodKey = :foodKey ORDER BY loggedAt DESC LIMIT 1")
     suspend fun lastUse(foodKey: String): DiaryEntryEntity?
 
+    @Query("SELECT stateLabel FROM diary_entry WHERE stateKind = 'WithMilk' ORDER BY loggedAt DESC LIMIT 1")
+    suspend fun lastMilk(): String?
+
     /** Foods eaten often, lately and in this meal come first. SQLite takes the other columns from the row that holds MAX(loggedAt). */
     @Query(
         """

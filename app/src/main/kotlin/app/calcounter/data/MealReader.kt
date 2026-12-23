@@ -16,6 +16,7 @@ import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Ingredient
 import app.calcounter.domain.IngredientText
+import app.calcounter.domain.MealOrder
 import app.calcounter.domain.MealText
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
@@ -61,14 +62,37 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
         val inFull = CommonNames.inFull(text)
-        for (mention in MealText.read(inFull.text)) {
-            for (words in splitIntoFoods(mention, inRecipe)) {
-                if (!inRecipe && addToCookingOfLastFood(items, words)) continue
-                val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
-                items += if (inRecipe && said.kcal == null) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
-            }
+        val asSaid = MealText.read(inFull.text).flatMap { splitIntoFoods(it, inRecipe) }
+        val (eaten, guessedDrinks) = if (inRecipe) asSaid to emptySet() else withFriesAndDrinks(asSaid)
+        for ((index, words) in eaten.withIndex()) {
+            if (!inRecipe && addToCookingOfLastFood(items, words)) continue
+            val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
+            val item = if (inRecipe && said.kcal == null) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
+            val isGuess = inFull.isGuess || index in guessedDrinks
+            items += if (isGuess && item is ReadItem.Found) item.copy(isSafeToLogUnseen = false) else item
         }
-        return if (inFull.isGuess) items.map { if (it is ReadItem.Found) it.copy(isSafeToLogUnseen = false) else it } else items
+        return items
+    }
+
+    /** @return the foods with every "Big Mac meal" as what comes with it, and which of them are drinks that nobody named. */
+    private suspend fun withFriesAndDrinks(said: List<SaidFood>): Pair<List<SaidFood>, Set<Int>> {
+        val eaten = mutableListOf<SaidFood>()
+        val guessedDrinks = mutableSetOf<Int>()
+        var index = 0
+        while (index < said.size) {
+            val food = said[index++]
+            val order = MealOrder.of(food)
+            val fries = order?.let { search(it.main.name) }?.takeIf { !it.hasOnlyNearMatches }?.foods?.firstOrNull()?.let(MealOrder::friesWith)
+            if (order == null || fries == null) {
+                eaten += food
+                continue
+            }
+            val drink = said.getOrNull(index)?.takeIf { it.kcal == null && search(it.name).foods.firstOrNull()?.let(MealOrder::isDrink) == true }
+            if (drink != null) index++
+            eaten += listOf(order.main, order.fries(fries), order.drink(drink))
+            if (drink == null) guessedDrinks += eaten.lastIndex
+        }
+        return eaten to guessedDrinks
     }
 
     suspend fun find(said: SaidFood): ReadItem = findAsEaten(said, before = null)
@@ -177,6 +201,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val words = SearchText.queryWords(name)
         if (CommonNames.likeliestKeys(words).isNotEmpty()) return true
         val found = search(name)
+        val isAskedWithMilk = found.foods.firstOrNull()?.let { found.askedStates[it.key] }?.kind == StateKind.WithMilk
+        if (isAskedWithMilk) return true
         val covering = found.foods.take(CONSIDERED).filter { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") }
         // "Cheese and onion crisps" are one thing, while "beer and crisps" are two.
         val isNameOfADish = CommonNames.isDish(words.last()) && SearchText.words(name).dropLast(1).lastOrNull() !in joiners
@@ -249,7 +275,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val last = foods.lastUse(food.key)
         val usual = last?.let { food.asLoggedIn(it) }?.takeUnless { usually -> said.cooking != null && CookingGuide.includesFat(usually.state) }
         val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
-            ?: usual?.state ?: food.usualState(settings.current().preferredState)
+            ?: usual?.state ?: foods.usualState(food, settings.current().preferredState)
         val measures = measures(food, state)
         SaidMeasure.find(food, state, amount, said.name, measures, last?.measureId)?.let { return it.of(food, state) }
         if (amount.isEmpty && before != null) {

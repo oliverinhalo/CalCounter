@@ -252,6 +252,6 @@ object MeasureCatalog {
     private fun suits(piece: Piece, kind: StateKind): Boolean = when (kind) {
         StateKind.Uncooked -> !cookedPiece.containsMatchIn(piece.name)
         StateKind.Cooked -> !rawPiece.containsMatchIn(piece.name) && !dryPiece.containsMatchIn(piece.name)
-        StateKind.AsEaten -> true
+        StateKind.AsEaten, StateKind.WithMilk -> true
     }
 }
