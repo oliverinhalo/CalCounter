@@ -207,6 +207,7 @@ object UsualHelping {
 
     /** @param said the words that the food was found by: "an egg" is one, while "eggs" are two. */
     fun of(food: Food, state: FoodState, measures: List<Measure>, said: String = food.name): Counted {
+        if (food.comesInOwnSizes) return Counted(ownSize(food, measures, SearchText.words(said)), 1.0)
         val weight = measures.first()
         weighed(food.key)?.let { usual -> return Counted(weight, usual.gramsIn(food, state)) }
         if (food.pieces.isNotEmpty()) inPieces(food, measures, said)?.let { return it }
@@ -218,11 +219,18 @@ object UsualHelping {
         return (serving ?: smallPack)?.let { Counted(it, 1.0) } ?: Counted(weight, usual)
     }
 
+    /** "Footlong meatball sub" says the size, but "mushroom arancini" isn't about one of them. */
+    private fun ownSize(food: Food, measures: List<Measure>, said: List<String>): Measure {
+        val name = SearchText.words(food.name).toSet()
+        return measures.find { measure -> measure.isPiece && (SearchText.words(measure.label) - name).let { it.isNotEmpty() && said.containsAll(it) } }
+            ?: MeasureCatalog.naturalPiece(food, measures) ?: measures.first()
+    }
+
     private fun Weighed.gramsIn(food: Food, state: FoodState): Double =
         food.convertGrams(grams, food.state(stateLabel), state)?.let { if (it < 20) Math.round(it).toDouble() else Math.round(it / 5) * 5.0 } ?: grams
 
     private fun inPieces(food: Food, measures: List<Measure>, said: String): Counted? {
-        val natural = MeasureCatalog.naturalPiece(measures)?.takeIf { it.isPiece } ?: return null
+        val natural = MeasureCatalog.naturalPiece(food, measures)?.takeIf { it.isPiece } ?: return null
         val usual = pieces[food.key.removePrefix(STAPLE)] ?: Pieces(1, label = null)
         measures.find { it.label == usual.label }?.let { return Counted(it, usual.count.toDouble()) }
         val words = SearchText.words(said)

@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.13.0
+
+Eating out: over 2,100 foods from 20 chains, with the calories the chains publish.
+
+- **McDonald's, Greggs, KFC, Subway, Costa, Burger King, Nando's, Domino's, Pret, Starbucks, Wagamama** and nine more: Caffè Nero, Harvester, Hungry Horse, Leon, Papa John's, Pizza Express, Pizza Hut, Prezzo and Toby Carvery. Type or say "Greggs steak bake", "Maccies cheeseburger" or "BK Whopper", without a signal too.
+- **In the sizes they sell.** Small, medium or large fries, a footlong or a 6-inch sub, a slice, half or a whole pizza, 6 nuggets. "Large McDonald's fries" and "footlong meatball marinara" pick the size for you.
+- **No made-up weights.** Many chains don't say what their food weighs. It then shows as "493 kcal per portion" and is counted in portions, not in grams.
+- **You see where it's from.** The figures were on the chains' own menus in 2024, collected by the University of Oxford, and each food says so. Drinks aren't among them yet.
+- **Saved meals** with something in them that has no weight are now measured in servings only, where they used to show the weight of the rest.
+
 ## 1.12.1
 
 - **Fixed: your own foods open again.** Tapping one of your foods under Meals opened an empty "New food" page. Now it shows the food, so that you can change or delete it.

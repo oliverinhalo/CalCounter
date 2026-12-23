@@ -20,6 +20,9 @@ data class Measure(val id: String, val label: String, val grams: Double, val pre
     }
 }
 
+/** A weight says nothing about a food that can only be counted, so that is one helping. */
+fun List<Measure>.weighing(grams: Double): Counted = first().let { if (it.isWeight) Counted(it, grams) else Counted(it, 1.0) }
+
 /** Decides how much of a food fits on a spoon, and which measures make sense for it. */
 enum class FoodForm(internal val density: Double) {
     Liquid(1.0),
@@ -176,6 +179,7 @@ object MeasureCatalog {
     private val roastPiece = Regex("\\broast\\b", RegexOption.IGNORE_CASE)
 
     fun forFood(food: Food, state: FoodState, ownGramsById: Map<String, Double> = emptyMap()): List<Measure> {
+        if (food.comesInOwnSizes) return ownSizes(food)
         val form = FoodForm.of(food, state)
         val result = mutableListOf(
             if (food.isLiquid) Measure(Measure.MILLILITRES, "ml", 1.0, MeasurePrecision.Exact)
@@ -200,6 +204,9 @@ object MeasureCatalog {
         }
     }
 
+    private fun ownSizes(food: Food): List<Measure> =
+        listOf(Measure(Measure.GRAMS, "g", 1.0, MeasurePrecision.Exact)).filter { food.isWeightKnown } + food.pieces.map { Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Exact) }
+
     /** A yule log of 470 g is a piece on its pack, but it's eaten by the slice. */
     private const val WHOLE_THING = 4
 
@@ -215,11 +222,15 @@ object MeasureCatalog {
         )
     }
 
-    fun utensilOutsideTheUsualOnes(id: String, food: Food, state: FoodState): Measure? = Utensil.entries.find { it.id == id }
-        ?.let { Measure(it.id, it.label, utensilGrams(it, FoodForm.of(food, state)), MeasurePrecision.Rough) } ?: chunks.find { it.id == id }
+    fun utensilOutsideTheUsualOnes(id: String, food: Food, state: FoodState): Measure? {
+        if (food.comesInOwnSizes) return null
+        val utensil = Utensil.entries.find { it.id == id } ?: return chunks.find { it.id == id }
+        return Measure(id, utensil.label, utensilGrams(utensil, FoodForm.of(food, state)), MeasurePrecision.Rough)
+    }
 
-    fun naturalPiece(measures: List<Measure>): Measure? {
+    fun naturalPiece(food: Food, measures: List<Measure>): Measure? {
         val pieces = measures.filter { it.isPiece }
+        if (food.comesInOwnSizes) return pieces.firstOrNull()
         return pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == Measure.SERVING }
     }
 

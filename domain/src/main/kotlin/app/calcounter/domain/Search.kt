@@ -12,10 +12,12 @@ object SearchText {
         Normalizer.normalize(text.lowercase().replace("'", "").replace("’", ""), Normalizer.Form.NFD)
             .replace(marks, "").replace("&", " and ").split(separators).filter { it.isNotEmpty() }
 
-    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for")
+    /** Pret A Manger's food is found by "Pret". */
+    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "manger")
+    private val initials = mapOf("bk" to listOf("burger", "king"))
 
     fun queryWords(query: String): List<String> {
-        val all = words(query)
+        val all = words(query).flatMap { initials[it] ?: listOf(it) }
         return all.filterNot { it in wordsWithoutMeaning }.ifEmpty { all }
     }
 }

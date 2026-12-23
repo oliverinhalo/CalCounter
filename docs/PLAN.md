@@ -15,7 +15,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 1. **Never hide a guess.** Measured, label, converted and estimated values are labelled as such.
 2. **As few taps as possible.** One tap for anything eaten before, one line for a whole meal. Amount, unit and state are remembered.
-3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated.
+3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated. Where a restaurant doesn't say what its food weighs, the food is counted in portions and no weight is made up.
 4. **Diary entries are snapshots.** Editing a food later never rewrites history.
 5. **Ask, don't assume.** Oil, salt and pepper are only added once a cooking method is chosen, and basting butter and sauces only when picked. Values measured on fried food never get the oil twice.
 
@@ -23,6 +23,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 - **Staples:** McCance & Widdowson's Composition of Foods 2021 (UK government, Open Government Licence). Raw and cooked rows are grouped into one food.
 - **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
+- **Restaurant chains:** what 20 UK chains published online in 2024, collected by the University of Oxford (CC BY). `tools/read_menus.py` turns the dataset into `tools/menus.tsv`, and `tools/add_menus.py` adds that to the database.
 - `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly.
 - `tools/group_foods.py` finds the 12,600 products that are just another brand or kind of an everyday food. They share its row in searches, and the food counts towards the higher end of them.
 
@@ -37,6 +38,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Offline search with ranking and spelling correction
 - [x] Whole meals from one typed or spoken line, with amounts, also by names such as "full English"
 - [x] A usual helping for every food that was never logged, where a serving printed on the pack only counts if it is believable
+- [x] Food of 20 restaurant chains with the chains' own figures, in the sizes they sell
 - [x] Anything counted by the piece, weighed by what its pack says about one, or else by the typical weight
 - [x] Food added by speaking to a second icon that any assistant can open, logged at once when it's clear and shown first when it isn't
 - [x] App functions for assistants on Android 16 and later: add food, water, weight and exercise, take the last thing back, today so far

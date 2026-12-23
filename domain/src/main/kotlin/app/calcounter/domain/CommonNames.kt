@@ -5,6 +5,7 @@ object Synonyms {
         "yogurt yoghurt yoghourt", "houmous hummus humous humus", "chilli chili chile", "doughnut donut", "mayonnaise mayo", "prawn shrimp", "aubergine eggplant", "courgette zucchini",
         "omelette omelet", "ketchup catsup", "barbecue bbq barbeque", "vegetable veg", "poppadom papadum papadom poppadum", "lasagne lasagna", "pitta pita", "whisky whiskey",
         "potato spud", "wholemeal wholewheat", "gram gm", "dal dahl daal dhal", "chickpea garbanzo", "mangetout snowpea", "banger sausage", "margarine marg", "pasty pastie",
+        "mcdonald mcd maccy macca macdonald", "caffe cafe",
     ).map { it.split(' ') }
 
     private val canonical = groups.flatMap { group -> group.map { it to group.first() } }.toMap()
@@ -279,6 +280,8 @@ object CommonNames {
 
     private fun Names.meals() {
         name("pizza", "pizza-cheese-and-tomato pizza-pepperoni-or-meat pizza-vegetable")
+        name("big mac", "${Food.MENU}mcdonalds-big-mac big-mac")
+        name("whopper", "${Food.MENU}burger-king-whopper burger-whopper-takeaway")
         name("stew, beef stew, casserole, beef casserole", "stew-beef-homemade")
         name("irish stew, lamb stew", "stew-irish-homemade")
         name("curry, chicken curry", "chicken-curry chicken-tikka-masala chicken-korma vegetable-curry")
@@ -366,9 +369,11 @@ object CommonNames {
 
     private fun key(words: List<String>): String = words.map(Synonyms::canonical).filterNot { it == "of" || it == "and" }.joinToString(" ")
 
-    fun likeliestKeys(words: List<String>): List<String> = slugs[key(words)].orEmpty().map { "cofid:$it" }
+    private fun asKey(slug: String): String = if (':' in slug) slug else "cofid:$slug"
 
-    fun likeliestKeysInRecipes(words: List<String>): List<String> = slugsInRecipes[key(words)].orEmpty().map { "cofid:$it" }
+    fun likeliestKeys(words: List<String>): List<String> = slugs[key(words)].orEmpty().map(::asKey)
+
+    fun likeliestKeysInRecipes(words: List<String>): List<String> = slugsInRecipes[key(words)].orEmpty().map(::asKey)
 
     /** "Chicken and bacon sandwich" ends in one of these, so it is one food. */
     private val dishes = (
@@ -417,5 +422,5 @@ object CommonNames {
         return InFull(all, isGuess = all != asSaid)
     }
 
-    val keys: Set<String> get() = (slugs.values + slugsInRecipes.values).flatten().map { "cofid:$it" }.toSet()
+    val keys: Set<String> get() = (slugs.values + slugsInRecipes.values).flatten().map(::asKey).toSet()
 }

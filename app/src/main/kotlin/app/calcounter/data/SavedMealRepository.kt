@@ -20,8 +20,11 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
     val total: Nutrients get() = items.map { it.nutrients.toDomain() }.total()
     val ingredientGrams: Double get() = items.sumOf { it.grams }
 
+    /** Neither quick calories nor many restaurants say what the food weighs. */
+    val isWeightKnown: Boolean get() = entity.cookedGrams != null || items.all { it.grams > 0 }
+
     /** Portions are measured against the cooked pot if it was weighed, or else the ingredients. */
-    val finishedGrams: Double get() = entity.cookedGrams ?: ingredientGrams.takeIf { it > 0 } ?: (SERVING_GRAMS_FOR_CALORIES_ALONE * entity.servings)
+    val finishedGrams: Double get() = entity.cookedGrams ?: ingredientGrams.takeIf { isWeightKnown } ?: (100 * entity.servings)
     val perServing: Nutrients get() = total * (1 / entity.servings)
     val key: String get() = SavedMealRepository.PREFIX + entity.id
 
@@ -40,13 +43,12 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
                 ),
             ),
             pieces = listOf(Piece(SERVING, finishedGrams / entity.servings)),
+            isWeightKnown = isWeightKnown,
         )
     }
 
     companion object {
         const val SERVING = "Serving"
-
-        private const val SERVING_GRAMS_FOR_CALORIES_ALONE = 100.0
     }
 }
 

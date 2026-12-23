@@ -89,6 +89,7 @@ import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.isQuick
+import app.calcounter.data.knownGrams
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Amounts
@@ -134,6 +135,7 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.value
+import app.calcounter.ui.weightText
 import java.time.LocalDate
 import java.util.Locale
 
@@ -512,7 +514,7 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
                     FoodPlate(pictureOf(entry.name), size = 38.dp)
                     Column {
                         Text(entry.name.substringBefore(','), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                        Text("${Amounts.grams(entry.grams)} ${if (entry.isLiquid) "ml" else "g"}, ${energy(entry.nutrients.kcal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(listOfNotNull(entry.knownGrams?.let { weightText(it, entry.isLiquid) }, energy(entry.nutrients.kcal)).joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

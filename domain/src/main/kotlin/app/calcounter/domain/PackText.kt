@@ -110,12 +110,13 @@ class ProductMatch(name: String, private val usual: Food?, brand: String, seenWo
 
     /** Diet cola is no cola unless its pack says so. */
     private fun hasUsualEnergy(product: Food): Boolean {
-        val kcal = usual?.defaultState?.per100?.kcal ?: return true
+        val kcal = usual?.takeIf { product.isWeightKnown }?.defaultState?.per100?.kcal ?: return true
         return product.defaultState.per100.kcal in kcal * 0.65..kcal * 1.35
     }
 
-    /** Hot chocolate is no chocolate, and Walkers sausage roll crisps are no sausage roll. */
+    /** Hot chocolate is no chocolate, and Walkers sausage roll crisps are no sausage roll. Nor is a cheese and onion bake, though both look like pies. */
     private fun isSameKind(product: Food): Boolean {
+        if (picture == FoodPicture.Pie) return FoodRanker.hasEveryWord(nameWords, "${product.brand.orEmpty()} ${product.name}") && FoodPicture.of(product.name) == picture
         // "Smooth Milk" is chocolate, which only its category tells.
         val pictures = setOf(FoodPicture.of(product.name, product.category), FoodPicture.of("", product.category)) - FoodPicture.Plate
         return if (picture == FoodPicture.Plate || pictures.isEmpty()) FoodRanker.isThatKind(nameWords, product.name) else picture in pictures
@@ -144,7 +145,7 @@ object PhotoSize {
     fun ofPack(food: Food, measures: List<Measure>, printedGrams: Double): Counted? {
         if (printedGrams > if (food.isLiquid) MOST_AT_ONCE_ML else MOST_AT_ONCE_G) return null
         return measures.firstOrNull { it.isOnPack && it.grams in printedGrams * 0.97..printedGrams * 1.03 }?.let { Counted(it, 1.0) }
-            ?: Counted(measures.first(), printedGrams)
+            ?: measures.weighing(printedGrams)
     }
 
     /** Foods come in sizes, so an estimate near one of them means that one: a sausage roll of "about 95 g" is a large one. */
@@ -153,7 +154,7 @@ object PhotoSize {
         val pieces = measures.filter { it.precision == MeasurePrecision.Typical }.flatMap { piece -> (1..MOST_PIECES).map { Counted(piece, it.toDouble()) } }
             .filter { it.differenceFrom(grams) <= NEAR_A_TYPICAL_SIZE }
         return (packs + pieces).minByOrNull { it.differenceFrom(grams) + 0.43 * ln(it.quantity) }
-            ?: Counted(measures.first(), if (grams < 20) Math.round(grams).coerceAtLeast(1).toDouble() else Math.round(grams / 5) * 5.0)
+            ?: measures.weighing(if (grams < 20) Math.round(grams).coerceAtLeast(1).toDouble() else Math.round(grams / 5) * 5.0)
     }
 
     /** A serving of 100 g mostly means that a database knows no serving. */

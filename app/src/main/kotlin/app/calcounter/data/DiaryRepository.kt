@@ -10,6 +10,7 @@ import app.calcounter.data.health.HealthLink
 import app.calcounter.data.health.HealthSync
 import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingGuide
+import app.calcounter.domain.Counted
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
@@ -18,6 +19,7 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.UsualHelping
 import app.calcounter.domain.UsualMeals
+import app.calcounter.domain.weighing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 
 data class Portion(val food: Food, val state: FoodState, val measure: Measure, val quantity: Double, val cooking: Cooking = Cooking()) {
     val grams: Double get() = quantity * measure.grams
+    val knownGrams: Double? get() = grams.takeIf { food.isWeightKnown }
     val rawGrams: Double get() = CookingGuide.uncookedGrams(state, grams)
     private val foodNutrients: Nutrients get() = state.per100.forGrams(grams)
     val nutrients: Nutrients get() = foodNutrients + cooking.nutrients
@@ -36,7 +39,7 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
     fun toEntry(date: LocalDate, mealId: Long, now: Long = System.currentTimeMillis()) = DiaryEntryEntity(
         date = date.toEpochDay(), mealId = mealId, foodKey = food.key, name = food.name, brand = food.brand,
         stateLabel = state.label, stateKind = state.kind, provenance = state.provenance, isLiquid = food.isLiquid,
-        grams = grams, quantity = quantity, measureId = measure.id, measureLabel = measure.label,
+        grams = knownGrams ?: 0.0, quantity = quantity, measureId = measure.id, measureLabel = measure.label,
         nutrients = nutrients.toColumns(), loggedAt = now, cooking = cookingRecord(),
     )
 
@@ -47,6 +50,12 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
         /** @param said the words that the food was found by. */
         fun initial(food: Food, state: FoodState, said: String = food.name): Portion =
             UsualHelping.of(food, state, MeasureCatalog.forFood(food, state), said).let { Portion(food, state, it.measure, it.quantity) }
+
+        /** As much as before. The [grams] are for when the food no longer has that measure, and 0 if nobody knew them. */
+        fun again(food: Food, state: FoodState, measures: List<Measure>, measureId: String, quantity: Double, grams: Double): Portion {
+            val counted = measures.find { it.id == measureId }?.let { Counted(it, quantity) } ?: measures.takeIf { grams > 0 }?.weighing(grams)
+            return if (counted != null) Portion(food, state, counted.measure, counted.quantity) else initial(food, state)
+        }
     }
 }
 

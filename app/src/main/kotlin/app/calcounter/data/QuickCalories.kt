@@ -28,6 +28,9 @@ object QuickCalories {
 
 val DiaryEntryEntity.isQuick: Boolean get() = QuickCalories.isQuick(foodKey)
 
+/** Neither quick calories nor many menus say what the food weighs. */
+val DiaryEntryEntity.knownGrams: Double? get() = grams.takeIf { it > 0 }
+
 /** Includes everything it was cooked in. Quick calories have no amount, only energy. */
 fun DiaryEntryEntity.scaled(factor: Double): DiaryEntryEntity {
     fun NutrientColumns.scaled() = (toDomain() * factor).toColumns()

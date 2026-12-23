@@ -205,6 +205,8 @@ class ScreenshotTest {
 
     private fun food(query: String): Food = runBlocking { catalog.search(SearchText.queryWords(query)).hits.map { it.food }.first { food -> query.split(' ').all { it in food.name.lowercase() } } }
 
+    private fun menu(slug: String): Food = runBlocking { catalog.get(Food.MENU + slug)!! }
+
     private var nextId = 1L
 
     private fun entry(query: String, meal: Long, quantity: Double, measure: String = "g", kind: StateKind? = null): DiaryEntryEntity {
@@ -387,11 +389,24 @@ class ScreenshotTest {
 
     private fun hit(food: Food, grams: Double) = Hit(food, Portion(food, food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams))
 
-    private fun portion(query: String, kind: StateKind?, measure: String, amount: String): PortionState {
-        val food = food(query)
+    private fun portion(query: String, kind: StateKind?, measure: String, amount: String) = portion(food(query), kind, measure, amount)
+
+    private fun portion(food: Food, kind: StateKind?, measure: String, amount: String): PortionState {
         val state = food.states.firstOrNull { it.kind == kind } ?: food.defaultState
         val measures = MeasureCatalog.forFood(food, state)
         return PortionState(food, state, measures, measures.first { it.isWeight && measure == "g" || it.label.contains(measure, true) && measure != "g" }, amount, Target(today.toEpochDay(), 2), slots, kcalLeftBefore = 1153.0)
+    }
+
+    @Test
+    fun portionFromMenu() = shoot("portion-menu") { PortionContent(portion(menu("mcdonalds-chicken-mcnuggets"), null, "mcnugget", "6"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun searchMenus() {
+        val results = listOf("greggs-sausage-roll", "greggs-steak-bake", "mcdonalds-big-mac", "mcdonalds-fries", "dominos-american-hot-pizza", "subway-meatball-marinara-pork-beef-sub")
+            .map { slug -> menu(slug).let { Hit(it, Portion.initial(it, it.defaultState)) } }
+        shoot("search-menu") {
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("lunch", "lunch", results = results), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+        }
     }
 
     @Test

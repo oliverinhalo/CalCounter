@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
+import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.isQuick
+import app.calcounter.data.knownGrams
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
@@ -50,16 +52,20 @@ fun LocalDate.labelInSentence(today: LocalDate = LocalDate.now()): String = labe
 
 fun LocalDate.labelWithoutWeekday(today: LocalDate = LocalDate.now()): String = if (abs(toEpochDay() - today.toEpochDay()) < 300) format(dayWithoutName) else label(today)
 
-fun amountText(quantity: Double, measureId: String, measureLabel: String, grams: Double, isLiquid: Boolean): String {
-    val unit = if (isLiquid) "ml" else "g"
-    if (measureId == Measure.GRAMS || measureId == Measure.MILLILITRES) return "${Amounts.grams(grams)} $unit"
-    val count = if (abs(quantity - 1) < 1e-6) measureLabel else "${Amounts.format(quantity)} × ${measureLabel.lowercaseFirst()}"
-    return "$count (${Amounts.grams(grams)} $unit)"
+fun weightText(grams: Double, isLiquid: Boolean): String = "${Amounts.grams(grams)} ${if (isLiquid) "ml" else "g"}"
+
+fun amountText(quantity: Double, measureId: String, measureLabel: String, knownGrams: Double?, isLiquid: Boolean): String {
+    val weight = knownGrams?.let { weightText(it, isLiquid) }
+    if (weight != null && (measureId == Measure.GRAMS || measureId == Measure.MILLILITRES)) return weight
+    val count = countText(quantity, measureLabel)
+    return if (weight == null) count else "$count ($weight)"
 }
 
-fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel, grams, isLiquid)
+fun countText(quantity: Double, measureLabel: String): String = if (abs(quantity - 1) < 1e-6) measureLabel else "${Amounts.format(quantity)} × ${measureLabel.lowercaseFirst()}"
 
-fun Portion.amountText() = amountText(quantity, measure.id, measure.label, grams, food.isLiquid)
+fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel, knownGrams, isLiquid)
+
+fun Portion.amountText() = amountText(quantity, measure.id, measure.label, knownGrams, food.isLiquid)
 
 fun Portion.stateIfItMatters(): String? = state.label?.takeIf { state.kind != StateKind.AsEaten }
 
@@ -73,10 +79,28 @@ fun DiaryEntryEntity.stateIfItMatters(): String? = stateLabel?.takeIf { stateKin
 
 @Composable
 @ReadOnlyComposable
-fun Food.per100Text(state: FoodState = defaultState): String {
+fun Food.energyText(state: FoodState = defaultState): String {
+    if (comesInOwnSizes) return energyOfUsualSizeText()
     val basis = if (isLiquid) "100 ml" else "100 g"
     val condition = state.label?.takeIf { hasCookingChoice }?.let { " " + it.lowercaseFirst() }.orEmpty()
     return "${energy(state.per100.kcal)} per $basis$condition"
+}
+
+@Composable
+@ReadOnlyComposable
+private fun Food.energyOfUsualSizeText(): String {
+    val usual = pieces.first()
+    val energy = energy(defaultState.per100.forGrams(usual.grams).kcal)
+    return if (usual.name in setOf("Portion", SavedMeal.SERVING)) "$energy per ${usual.name.lowercaseFirst()}" else "$energy, ${usual.name.lowercaseFirst()}"
+}
+
+/** How large a measure is, in energy where nobody knows its weight. */
+@Composable
+@ReadOnlyComposable
+fun Food.sizeText(measure: Measure): String? = when {
+    measure.isWeight -> null
+    isWeightKnown -> weightText(measure.grams, isLiquid)
+    else -> energy(defaultState.per100.forGrams(measure.grams).kcal)
 }
 
 fun Provenance.describe(): String = when (this) {
@@ -85,12 +109,13 @@ fun Provenance.describe(): String = when (this) {
     Provenance.Converted -> "Worked out from the label using a typical cooking yield"
     Provenance.Estimated -> "Estimated from a photo"
     Provenance.Personal -> "Your own values"
+    Provenance.Menu -> "From the chain's own menu of 2024"
 }
 
 @Composable
 @ReadOnlyComposable
 fun Food.sourceText(state: FoodState): String {
-    val source = state.provenance.describe()
+    val source = state.provenance.describe() + if (!isFromMenu || isWeightKnown) "" else ", which doesn't say what it weighs"
     val kinds = kcalOfLightAndRichKinds ?: return source
     val inThisState = state.per100.kcal / defaultState.per100.kcal
     val lowest = LocalEnergyUnit.current.number(kinds.start * inThisState)
@@ -111,7 +136,8 @@ fun MealOffer.foodNames(): String = entries.joinToString(", ") { it.name.shortNa
 
 fun String.shortName() = substringBefore(',').lowercaseFirst()
 
-fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.UK) }
+/** For the middle of a sentence. "McNugget" and "BBQ" stay as they are. */
+fun String.lowercaseFirst() = if (substringBefore(' ').drop(1).any { it.isUpperCase() }) this else replaceFirstChar { it.lowercase(Locale.UK) }
 
 fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 

@@ -68,6 +68,7 @@ import app.calcounter.ui.energy
 import app.calcounter.ui.food.FoodRow
 import app.calcounter.ui.foods
 import app.calcounter.ui.lowercaseFirst
+import app.calcounter.ui.sizeText
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.title
 import kotlinx.coroutines.launch
@@ -231,7 +232,7 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
                 val quantity = if (measure.isWeight) Math.round(portion.grams).toDouble() else 1.0
                 amount = Amounts.format(quantity)
                 change(portion.copy(measure = measure, quantity = quantity))
-            }, detail = if (measure.isWeight) null else "${Amounts.grams(measure.grams)} ${if (portion.food.isLiquid) "ml" else "g"}")
+            }, detail = portion.food.sizeText(measure))
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {

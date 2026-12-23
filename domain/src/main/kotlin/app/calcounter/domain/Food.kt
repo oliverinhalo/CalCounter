@@ -3,7 +3,7 @@ package app.calcounter.domain
 enum class StateKind { AsEaten, Uncooked, Cooked }
 
 /** Shown to the user, so an estimate is never mistaken for a fact. */
-enum class Provenance { Measured, Label, Converted, Estimated, Personal }
+enum class Provenance { Measured, Label, Converted, Estimated, Personal, Menu }
 
 /** A condition such as "Dry" or "Grilled" that a food is weighed in. One gram of it uncooked becomes [yieldFactor] grams. */
 data class FoodState(
@@ -20,8 +20,9 @@ data class Piece(val name: String, val grams: Double)
 internal const val MANUFACTURERS_DEFAULT = 100.0
 internal const val MOST_KCAL_AT_ONCE = 900.0
 
+/** @property isWeightKnown false for much of what restaurants sell. Then the grams of its [pieces] only tell their sizes apart. */
 data class Food(
-    /** `cofid:<slug>`, `off:<barcode>`, `own:<uuid>` or `meal:<id>`. */
+    /** `cofid:<slug>`, `off:<barcode>`, `menu:<slug>`, `own:<uuid>` or `meal:<id>`. */
     val key: String,
     val name: String,
     val brand: String? = null,
@@ -34,12 +35,18 @@ data class Food(
     val servingLabel: String? = null,
     val packGrams: Double? = null,
     val kcalOfLightAndRichKinds: ClosedFloatingPointRange<Double>? = null,
+    val isWeightKnown: Boolean = true,
 ) {
     init {
         require(states.isNotEmpty()) { "A food needs at least one state" }
     }
 
     val defaultState: FoodState get() = states.first()
+
+    val isFromMenu: Boolean get() = key.startsWith(MENU)
+
+    /** A typical slice or bowl says nothing about these. */
+    val comesInOwnSizes: Boolean get() = isFromMenu || !isWeightKnown
 
     val hasCookingChoice: Boolean
         get() = states.any { it.kind == StateKind.Uncooked } && states.any { it.kind == StateKind.Cooked }
@@ -62,5 +69,9 @@ data class Food(
         val fromYield = from.yieldFactor ?: return null
         val toYield = to.yieldFactor ?: return null
         return grams / fromYield * toYield
+    }
+
+    companion object {
+        const val MENU = "menu:"
     }
 }

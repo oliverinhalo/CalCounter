@@ -37,6 +37,10 @@ private val sections = listOf(
     "Products" to
         "Packaged foods come from Open Food Facts (openfoodfacts.org), made available under the Open Database Licence. Anyone can add to it, " +
         "so check the pack if a value looks wrong. You can correct any food from its pencil button.",
+    "Restaurant chains" to
+        "Their food comes from \"Dataset to support 'Voluntary UK sugar, salt, and calorie reduction targets: Adherence within the highest-grossing restaurants'\" by A. O'Hagan, " +
+        "University of Oxford 2025 (doi.org/10.5287/ora-6raddkrg9), licensed under CC BY 4.0. It holds what 20 chains published online in 2024. " +
+        "For CalCounter, sizes of the same item were put together and some names shortened. Menus change, so look at the chain's own site if it has to be exact.",
     "Estimates" to
         "Cooked weights worked out from a label use typical yields, and photo weights are estimates. Both are marked as such wherever they appear. " +
         "CalCounter isn't medical advice.",

@@ -3,6 +3,7 @@ package app.calcounter
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -35,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
@@ -83,6 +85,16 @@ abstract class AppTest {
     }
 
     protected fun tap(text: String) = tap(hasText(text))
+
+    /** For what happens without a screen. */
+    protected fun waitUntil(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 8_000_000_000
+        while (!condition()) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+            check(System.nanoTime() < end) { "Never came: $what" }
+        }
+    }
 
     protected fun awaitNo(text: String) = await("no $text") { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
 
