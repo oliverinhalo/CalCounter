@@ -30,10 +30,8 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -186,10 +184,7 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val navigator = viewModel { Navigator() }
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
-        app.messages.flow.collectLatest { message ->
-            val result = snackbars.showSnackbar(message.text, message.actionLabel, duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) app.scope.launch { message.action() }
-        }
+        app.messages.flow.collectLatest { snackbars.showSnackbar(it) }
     }
     val entry = nav.currentBackStackEntryAsState().value
     val destination = entry?.destination
@@ -220,7 +215,13 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
                 showTabs || isCamera || destination?.hasRoute<AddRoute>() == true -> 0.dp
                 else -> 74.dp
             }
-            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = heightOfBottomBar)) { Notice(it) }
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = heightOfBottomBar)) { shown ->
+                Notice(shown.visuals) {
+                    // Not left to showSnackbar's answer, which gets lost when the next message comes at the moment of the tap.
+                    app.scope.launch { (shown.visuals as Messages.Message).act() }
+                    shown.dismiss()
+                }
+            }
         }
         UpdateSheet(app)
         if (showTabs) TabBar(selected = tabs.indexOfFirst { destination?.hasRoute(it.route::class) == true }) { nav.switchTo(tabs[it]) } else Spacer(Modifier.windowInsetsBottomHeight(bottomInset))

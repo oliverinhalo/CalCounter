@@ -19,6 +19,7 @@ Ready for Christmas, for takeaways and for lunch: say "Christmas dinner with all
 - **Pasta with its sauce.** "Pasta with tomato sauce" used to be only the sauce. Pesto pasta, tuna pasta, carbonara and pasta bake are there as well.
 - **Meals said in one go.** "Ham, egg and chips" is no longer Eggs Benedict, and "boiled eggs and soldiers" comes with the buttered toast.
 - **The right number of pieces.** Two fingers of a KitKat are half a bar, and no longer two bars. Two rice cakes weigh 16 g, and a cookie is the size you'd buy in a bakery.
+- **"Undo" always works.** If the next message appeared at the moment you tapped "Undo" or "Details", the tap could get lost.
 
 Many of these are worked out from typical recipes or packs, and each one says so.
 
