@@ -172,7 +172,7 @@ def spread(staple, kinds):
 def group_foods(db, verbose=False):
     nutrients = "kcal, protein, carbs, fat"
     staples = [Staple(id, name, category, tuple(n)) for id, name, category, *n in db.execute(
-        f"SELECT id, name, category, {nutrients} FROM food WHERE source = 0 AND is_primary = 1 AND rank >= 1")]
+        f"SELECT id, name, category, {nutrients} FROM food WHERE source = 0 AND is_primary = 1 AND rank >= 1 AND NOT is_worked_out")]
     products = [(id, name, is_drink, tuple(n)) for id, name, is_drink, *n in db.execute(
         f"SELECT id, name, is_liquid OR category = 'P', {nutrients} FROM food WHERE source = 1")]
     table_words = {w for name, in db.execute("SELECT name FROM food WHERE source = 0") for w in words(name)}

@@ -2,6 +2,21 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.14.0
+
+Say it the way you'd order it: "a large Big Mac meal with a Diet Coke", "a grande oat latte", "a tesco meal deal".
+
+- **Chain meals.** "Big Mac meal", "2 Whopper meals" or "chicken nugget Happy Meal" become the burger, the fries and the drink, all in the size you said. If you don't name the drink, you see the list first, with a Coke in it that you can change.
+- **Coffee, tea and hot chocolate the way cafés make them.** Latte, cappuccino, flat white, mocha, chai, matcha, frappé, iced coffee and more, in small, medium, large or extra large. "Tall", "grande", "venti" and "massimo" are understood.
+- **Which milk?** Choose semi-skimmed, whole, skimmed, oat, soya, almond or coconut milk, or just say "oat latte". The milk you had last is used the next time.
+- **Drinks in the right size.** "A can of Coke" is 330 ml, "a bottle of wine" 750 ml and "a bottle of beer" 330 ml. "Large Coke" is the cup, and no longer a can.
+- **Over 60 new dishes and drinks:** burritos, tacos, ramen, pad thai, katsu curry, loaded fries, nachos, gyoza, bubble tea, mojito, Aperol spritz, espresso martini and others. Their calories are worked out from a typical recipe, and each one says so.
+- **Meal deals and carveries** become the foods in them, for you to check. "Half a chicken" and "quarter chicken" are Nando's.
+- **"Nuggets from McDonald's", "6-inch tuna sub" and "12-inch pizza"** find the right food in the right size. "Half a pizza" is now half of a large one, where it used to be half of a small one.
+- **What you chose is in view.** The row with raw, grilled, fried and so on now opens at your choice, which could start hidden at the right.
+- **Beer corrected.** A pint of lager is now about 190 kcal, where it used to be 140. The official food table is well below what the labels of today's lagers say, so the app follows the labels. A pint of bitter went from 170 to 200.
+- **Millilitres for everything you drink.** 1,800 more soft drinks, plain water, orange juice and soya milk were counted in grams. 49 products that claimed to have no calories at all, such as a loaf of bread, are gone.
+
 ## 1.13.1
 
 - **Fixed: the calories a day came out too high when you want to lose weight.** The goal was never allowed below what your body burns lying still. With "Mostly sitting" and "Lose 0.5 kg a week", that was often 150 to 250 kcal too much, and the faster paces gave the same number. Now it takes off what the pace needs, down to 1,200 kcal for women and 1,500 for men. If a pace would need less than that, the page says so, and how much you'd lose instead.

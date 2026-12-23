@@ -1,9 +1,9 @@
 package app.calcounter.domain
 
-enum class StateKind { AsEaten, Uncooked, Cooked }
+enum class StateKind { AsEaten, Uncooked, Cooked, WithMilk }
 
 /** Shown to the user, so an estimate is never mistaken for a fact. */
-enum class Provenance { Measured, Label, Converted, Estimated, Personal, Menu }
+enum class Provenance { Measured, Label, Converted, Estimated, Personal, Menu, TypicalRecipe }
 
 /** A condition such as "Dry" or "Grilled" that a food is weighed in. One gram of it uncooked becomes [yieldFactor] grams. */
 data class FoodState(

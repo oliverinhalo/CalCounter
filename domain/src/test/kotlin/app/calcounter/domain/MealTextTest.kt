@@ -41,6 +41,17 @@ class MealTextTest {
     )
 
     @Test
+    fun `the place can come last`() = check(
+        "6 nuggets from mcdonalds" to "6|mcdonalds nuggets", "bread from tesco" to "tesco bread", "a large latte from costa" to "1 large|costa latte", "eggs from my chickens" to "eggs from my chickens",
+    )
+
+    @Test
+    fun `coffee shops have their own sizes`() = check(
+        "a grande latte" to "1 large|latte", "venti mocha" to "extra large|mocha", "costa massimo cappuccino" to "large|costa cappuccino", "an extra large tea" to "1 extra large|tea", "double espresso" to "double|espresso",
+        "regular fries" to "regular fries", "half chicken" to "half chicken",
+    )
+
+    @Test
     fun `a list of foods becomes separate foods`() {
         assertEquals(listOf("2|eggs", "2 slice|toast", "10 g|butter", "1|flat white"), read("2 eggs, 2 slices of toast with 10g butter and a flat white"))
         assertEquals(listOf("150 g|chicken", "1 large spoon|rice", "peas"), read("I had 150g chicken + a large spoon of rice then peas"))

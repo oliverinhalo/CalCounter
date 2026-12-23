@@ -211,7 +211,7 @@ enum class CookedAs(
         fun byName(name: String): CookedAs? = name.lowercase().let { text -> rules.firstOrNull { it.matches(text) }?.type }
 
         fun of(food: Food): CookedAs? {
-            if (food.isLiquid || food.isFromMenu || food.key.startsWith("meal:") || food.key.startsWith("photo:")) return null
+            if (food.isLiquid || food.isFromMenu || food.defaultState.provenance == Provenance.TypicalRecipe || food.key.startsWith("meal:") || food.key.startsWith("photo:")) return null
             val name = food.name.lowercase()
             val type = byName(name)
             // Halloumi is filed under dairy and frozen chips under snacks.

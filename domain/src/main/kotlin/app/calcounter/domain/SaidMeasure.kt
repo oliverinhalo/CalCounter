@@ -24,8 +24,9 @@ object SaidMeasure {
     private val containers = setOf("tin", "pack", "pot", "bottle", "jar", "carton", "bar")
     private val servings = setOf("portion", "bowl", "scoop")
 
-    private val helpingsBySize = mapOf("small" to 0.7, "large" to 1.5)
+    private val helpingsBySize = mapOf("small" to 0.7, "large" to 1.5, EXTRA_LARGE to 1.8)
     private val fractions = Regex("^(half|quarter|small half) \\w", RegexOption.IGNORE_CASE)
+    private val severalPieces = Regex("^portion of \\d", RegexOption.IGNORE_CASE)
     private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double")
 
     fun helpingsIn(said: SaidAmount): Double = helpingsBySize[said.size] ?: 1.0
@@ -36,21 +37,24 @@ object SaidMeasure {
      */
     fun find(food: Food, state: FoodState, said: SaidAmount, name: String, weightsFirst: List<Measure>, usualId: String? = null): Counted? {
         val serving = weightsFirst.find { it.id == Measure.SERVING }
-        val pieces = weightsFirst.filter { it.isPiece }
         val number = said.number ?: 1.0
         val unit = said.unit
+        val isCounted = said.number != null && unit == null
+        val pieces = weightsFirst.filter { it.isPiece && !(isCounted && severalPieces.containsMatchIn(it.label)) }
         if (unit == null && said.grams != null) return weightsFirst.weighing(said.grams)
         if (said.isEmpty) return null
 
         val nameWords = SearchText.words(name).map(FoodRanker::singular).toSet()
-        fun List<Measure>.best() = maxByOrNull { score(it, said.size, nameWords, usualId, serving) }
+        val size = if (said.size == EXTRA_LARGE && pieces.none { it.ownSize == EXTRA_LARGE }) "large" else said.size
+        fun List<Measure>.best() = maxByOrNull { score(it, size, nameWords, usualId, serving, UsualHelping.labelOfOne(food)) }
         val piece = pieces.filter { unit == null || it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
         if (piece != null && unit != null) return Counted(piece, number)
         if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {
-            utensil(unit, said.size, food, state, weightsFirst)?.let { return Counted(it, number) }
+            utensil(unit, size, food, state, weightsFirst)?.let { return Counted(it, number) }
             val pack = weightsFirst.find { it.id == Measure.PACK }
             return when {
+                unit in containers && food.isLiquid && pack?.let { it.grams in sizesOfDrinks.getOrDefault(unit, ANY_SIZE) } != true -> roughly(unit, food)?.let { weightsFirst.weighing(number * it) } ?: pack?.let { Counted(it, number) }
                 unit in containers -> (pack ?: serving)?.let { Counted(it, number) } ?: roughly(unit, food)?.let { weightsFirst.weighing(number * it) }
                 unit in servings -> serving?.let { Counted(it, number * helpingsIn(said)) }
                 else -> {
@@ -61,6 +65,8 @@ object SaidMeasure {
                 }
             }
         }
+        val isPartOfAPizza = number < 1 && FoodPicture.of(food.name, food.category) == FoodPicture.Pizza
+        if (isPartOfAPizza && pieces.isEmpty()) weightsFirst.find { it.id == Measure.PACK }?.let { return Counted(it, number) }
         val whole = if (number < 1) pieces.filterNot { piece -> piece.words.any { it in slices } } else pieces
         val itself = (if (serving == null || serving in pieces) whole else listOf(serving) + whole).best()
             ?.let { best -> if (best == serving && !best.isPiece && !isBelievable(best.grams, number, state)) piece ?: best else best }
@@ -77,19 +83,40 @@ object SaidMeasure {
         "slice" -> if ("pizza" in food.wordsOnThePack) 80.0 else 40.0
         "rasher" -> 25.0
         "square" -> 9.0
-        "tin" -> if (food.isLiquid) 330.0 else 400.0
-        "bottle" -> 500.0.takeIf { food.isLiquid }
+        "tin" -> if (!food.isLiquid) 400.0 else if (FoodPicture.of(food.name, food.category) == FoodPicture.Beer) 440.0 else 330.0
+        "bottle" -> if (food.isLiquid) bottle(food) else null
         else -> null
     }
+
+    private fun bottle(food: Food): Double = when (FoodPicture.of(food.name, food.category)) {
+        FoodPicture.Wine -> 750.0
+        FoodPicture.Spirits -> 700.0
+        FoodPicture.Beer -> if (soldInLargeBottles.containsMatchIn(food.name)) 500.0 else 330.0
+        else -> 500.0
+    }
+
+    private val soldInLargeBottles = Regex("\\b(ale|bitter|ipa|stout|porter|cider)\\b", RegexOption.IGNORE_CASE)
+
+    /** A pack of eight cans isn't what somebody means by "a can". */
+    private val sizesOfDrinks = mapOf("tin" to 150.0..568.0, "bottle" to 180.0..1000.0)
+    private val ANY_SIZE = 0.0..Double.MAX_VALUE
 
     private fun isBelievable(serving: Double, number: Double, state: FoodState) = serving != MANUFACTURERS_DEFAULT && number * serving * state.per100.kcal / 100 <= MOST_KCAL_AT_ONCE
 
     private val Measure.words: List<String> get() = SearchText.words(label).map(FoodRanker::singular)
 
-    private fun score(piece: Measure, size: String?, nameWords: Set<String>, usualId: String?, serving: Measure?): Int {
+    private val Measure.ownSize: String? get() = words.let { words ->
+        when {
+            "extra" in words && "large" in words -> EXTRA_LARGE
+            "regular" in words -> "medium"
+            else -> words.firstOrNull { it in sizeWords } ?: "large".takeIf { "grab" in words }
+        }
+    }
+
+    private fun score(piece: Measure, size: String?, nameWords: Set<String>, usualId: String?, serving: Measure?, labelOfOne: String?): Int {
         val words = piece.words
-        val ownSize = words.firstOrNull { it in sizeWords } ?: "large".takeIf { "grab" in words }
-        val hasSaidSize = size != null && (size in words || size == ownSize)
+        val ownSize = piece.ownSize
+        val hasSaidSize = size != null && (size == ownSize || size in words && ownSize != EXTRA_LARGE)
         val hasOtherSize = size != null && ownSize != null && ownSize != size
         val partsOfTheName = words.count { it in nameWords }
         val isFractionOfAWhole = fractions.containsMatchIn(piece.label)
@@ -98,7 +125,8 @@ object SaidMeasure {
             if (hasOtherSize) -8 else 0,
             if (partsOfTheName > 0) 2 + 2 * partsOfTheName else 0,
             if (piece.id == usualId) 3 else 0,
-            when (ownSize) { "medium", "whole", "single" -> 2; null -> 1; else -> 0 },
+            when (ownSize) { "medium", "whole", "single" -> 2; null -> 1; "large" -> if ("whole" in words) 1 else 0; else -> 0 },
+            if (piece.label == labelOfOne) 2 else 0,
             if (isFractionOfAWhole) -6 else 0,
             if (words == listOf("handful")) -1 else 0,
             // "2 Dolmio" are two servings of it, not two jars.

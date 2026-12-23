@@ -144,7 +144,7 @@ class PortionViewModel(
 
     private suspend fun start(food: Food, amount: StartingAmount?, target: Target): PortionState {
         if (amount == null) {
-            val initial = Portion.initial(food, app.settings.current().preferredState)
+            val initial = Portion.initial(food, app.foods.usualState(food, app.settings.current().preferredState))
             return PortionState(food, initial.state, MeasureCatalog.forFood(food, initial.state), initial.measure, Amounts.format(initial.quantity), target)
         }
         val state = food.state(amount.state)

@@ -110,6 +110,7 @@ fun Provenance.describe(): String = when (this) {
     Provenance.Estimated -> "Estimated from a photo"
     Provenance.Personal -> "Your own values"
     Provenance.Menu -> "From the chain's own menu of 2024"
+    Provenance.TypicalRecipe -> "Worked out from a typical recipe"
 }
 
 @Composable

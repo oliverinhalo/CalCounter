@@ -4,12 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -174,35 +177,44 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
 
 @Composable
 private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: (FoodState) -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val rawFirst = states.sortedBy { it.kind != StateKind.Uncooked }
+    val isAboutMilk = states.first().kind == StateKind.WithMilk
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("How was it when you weighed it?", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
-        val fits = states.size <= 3
-        Row(
-            Modifier.fillMaxWidth().then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                .padding(horizontal = Gutter).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            states.sortedBy { it.kind != StateKind.Uncooked }.forEach { state ->
-                val isSelected = state.label == selected.label
-                val background by animateColorAsState(if (isSelected) colours.primary else colours.surfaceContainerHigh, label = "state")
-                Column(
-                    (if (fits) Modifier.weight(1f) else Modifier.widthIn(min = 104.dp))
-                        .clip(shape).background(background)
-                        .selectable(isSelected, role = Role.RadioButton) { onSelect(state) }
-                        .heightIn(min = 58.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    val ink = if (isSelected) colours.onPrimary else colours.onSurface
-                    Text(state.label ?: "As eaten", style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
-                    Text(
-                        when (state.kind) { StateKind.Uncooked -> "before cooking"; StateKind.Cooked -> "after cooking"; StateKind.AsEaten -> "as eaten" },
-                        style = MaterialTheme.typography.labelSmall, color = if (isSelected) ink else colours.onSurfaceVariant, maxLines = 1,
-                    )
-                }
+        Text(if (isAboutMilk) "Which milk is in it?" else "How was it when you weighed it?", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
+        if (states.size <= 3) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Gutter).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                rawFirst.forEach { StateChoice(it, it.label == selected.label, Modifier.weight(1f)) { onSelect(it) } }
+            }
+        } else {
+            val startingAtTheSelected = rememberLazyListState(rawFirst.indexOfFirst { it.label == selected.label }.coerceAtLeast(0))
+            LazyRow(Modifier.fillMaxWidth().selectableGroup(), startingAtTheSelected, PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(rawFirst) { StateChoice(it, it.label == selected.label, Modifier.widthIn(min = 104.dp)) { onSelect(it) } }
             }
         }
+    }
+}
+
+@Composable
+private fun StateChoice(state: FoodState, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val background by animateColorAsState(if (isSelected) colours.primary else colours.surfaceContainerHigh, label = "state")
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(background)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = 58.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val ink = if (isSelected) colours.onPrimary else colours.onSurface
+        Text(state.label ?: "As eaten", style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
+        Text(
+            when (state.kind) {
+                StateKind.Uncooked -> "before cooking"
+                StateKind.Cooked -> "after cooking"
+                StateKind.AsEaten -> "as eaten"
+                StateKind.WithMilk -> "${energy(state.per100.kcal)} per 100 ml"
+            },
+            style = MaterialTheme.typography.labelSmall, color = if (isSelected) ink else colours.onSurfaceVariant, maxLines = 1,
+        )
     }
 }
 

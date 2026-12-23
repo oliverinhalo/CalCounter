@@ -403,6 +403,13 @@ class ScreenshotTest {
     fun portionFromMenu() = shoot("portion-menu") { PortionContent(portion(menu("mcdonalds-chicken-mcnuggets"), null, "mcnugget", "6"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
+    fun portionWithMilk() {
+        val latte = runBlocking { catalog.get(FoodCatalog.STAPLE + "latte-or-cappuccino")!! }
+        val withOatMilk = portion(latte, null, "large cup", "1").let { it.copy(state = latte.state("Oat milk")) }
+        shoot("portion-milk") { PortionContent(withOatMilk, false, PortionNavigation({}, {}, {}), PortionActions()) }
+    }
+
+    @Test
     fun searchMenus() {
         val results = listOf("greggs-sausage-roll", "greggs-steak-bake", "mcdonalds-big-mac", "mcdonalds-fries", "dominos-american-hot-pizza", "subway-meatball-marinara-pork-beef-sub")
             .map { slug -> menu(slug).let { Hit(it, Portion.initial(it, it.defaultState)) } }

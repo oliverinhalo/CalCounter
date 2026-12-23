@@ -1,6 +1,6 @@
 package app.calcounter.domain
 
-/** Words that say how a food was when it was weighed or eaten: "raw", "cooked", "grilled", "toast". */
+/** Words that say how a food was when it was weighed or eaten: "raw", "cooked", "grilled", "toast", or with which milk. */
 object Condition {
     private class Word(val kind: StateKind?, val stateLabel: Regex?, val foodItself: String? = null)
 
@@ -24,8 +24,9 @@ object Condition {
         word("pickled", label = "pickle")
     }
 
-    /** @return the first such word and what is left to search for. */
+    /** @return the first such word, or the kind of milk, and what is left to search for. */
     fun split(query: List<String>): Pair<String, List<String>>? {
+        CoffeeShop.splitMilk(query)?.let { return it }
         val word = query.firstOrNull { it in words } ?: return null
         val rest = query.flatMap { if (it == word) listOfNotNull(words.getValue(it).foodItself) else listOf(it) }
         return if (rest.isEmpty()) null else word to rest
@@ -34,6 +35,7 @@ object Condition {
     fun isOnly(words: List<String>): Boolean = words.isNotEmpty() && words.all { it in this.words }
 
     fun stateOf(food: Food, word: String): FoodState? {
+        food.states.firstOrNull { it.kind == StateKind.WithMilk && it.label == word }?.let { return it }
         val meant = words[word] ?: return null
         return food.states.firstOrNull { state ->
             if (meant.kind != null) food.hasCookingChoice && state.kind == meant.kind else state.label != null && meant.stateLabel!!.containsMatchIn(state.label)

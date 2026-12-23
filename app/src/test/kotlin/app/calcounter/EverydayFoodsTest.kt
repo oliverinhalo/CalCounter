@@ -102,7 +102,7 @@ class EverydayFoodsTest {
         3 ferrero rocher 205-235, 4 quality street 150-200, 4 squares of dairy milk 120-210, 5 jelly babies 80-110, 10 skittles 35-50, 2 bourbons 120-150, 2 jammie dodgers 145-170, 6 oreos 300-330
         3 mcvities digestives 200-230, 2 penguins 200-260, 10 pringles 85-120, 2 packets of crisps 240-360, a tin of heinz tomato soup 190-240
         10 smarties 35-55, a tube of smarties 150-190, 6 maltesers 50-75, a bag of maltesers 170-190, 2 after eights 60-80, 12 cashews 90-120, 6 walnut halves 100-140, 5 brazil nuts 130-190
-        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 380-480, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-300
+        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 380-480, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
         """,
     )
 

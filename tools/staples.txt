@@ -1,11 +1,94 @@
 # Curated staple foods. One food per line:
-#   name | search aliases | state=CoFID code; ... | piece=grams; ...
-# A code can also be a name after ~, or values per 100 g after * (kcal, protein, carbohydrate, fat, sugars, saturates,
-# fibre, salt) for the rare food that CoFID leaves incomplete. Black pepper is from the USDA table CoFID cites for it;
-# mixed salad is half lettuce, a quarter tomato and a quarter cucumber; the buttered sandwiches are two slices of bread
-# (72 g), 10 g of butter and 40-80 g of filling, added up from the same tables.
-# States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. Anything else is a cooked state.
-# The first state listed is the default. Piece weights are for the edible part, typical UK sizes.
+#   name | search aliases | state=values; ... | piece=grams; ...
+# Values per 100 g are one of these:
+#   11-861            the food with that code in CoFID
+#   ~Name             the food with that name in CoFID, where the code isn't unique
+#   *131,2.8,...      kcal, protein, carbohydrate, fat, sugars, saturates, fibre, salt, for what CoFID leaves incomplete
+#   ?219,11.1,...     the same, but worked out from a typical recipe by somebody else
+#   308 milk + 42 espresso   the weights in one, worked out here from the @ingredients below
+# The app tells the user which foods were only worked out. Black pepper is from the USDA table that CoFID cites for it.
+# States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. "Milk" stands for every milk below,
+# except those listed by themselves. Anything else is a cooked state. The first state is the default.
+# Piece weights are for the edible part, typical UK sizes. A piece without a weight is the whole of the recipe.
+# "New name (old-name)" keeps the name that a food has in people's diaries. [Q] is the CoFID food group of what CoFID
+# doesn't have, from there on. P and Q are drinks, which are counted in ml.
+
+# What recipes are made of. The values after a * are the middle of such products in Open Food Facts, barista ones for plant
+# milks, except for Aperol, Campari and Pimm's, which are as shops list them.
+@semi-skimmed milk = 12-313
+@whole milk = 12-596
+@skimmed milk = 12-307
+@oat milk = *58,0.9,7.1,2.8,3.4,0.3,0.7,0.1
+@soya milk = *40,2.9,2.6,1.7,1.6,0.3,0.5,0.1
+@almond milk = *27,0.8,2.6,1.6,2.5,0.1,0.3,0.09
+@coconut milk = *38,1.0,3.5,2.0,3.0,1.4,0.4,0.1
+@espresso = 17-833
+@tea = 17-165
+@water = *0,0,0,0,0,0,0,0
+@foam = *0,0,0,0,0,0,0,0
+@ice = *0,0,0,0,0,0,0,0
+@syrup = *324,0,80.1,0,79,0,0,0.03
+@sugar = 17-063
+@chocolate powder = 17-498
+@white chocolate = 17-091
+@matcha = *329,29,28,4.7,2.3,1,30,0
+@whipped cream = 12-333
+@single cream = 12-332
+@spirit = 17-247
+@orange liqueur = 17-244
+@liqueur = 17-245
+@aperol = *159,0,24.8,0,24.8,0,0,0
+@campari = *235,0,25.9,0,25.9,0,0,0
+@pimms = *172,0,8.4,0,8.4,0,0,0
+@dry vermouth = 17-239
+@sweet vermouth = *137,0,11.3,0,11.3,0,0,0
+@red wine = 17-752
+@white wine = 17-755
+@prosecco = 17-757
+@lager = 17-749
+@lemonade = 17-179
+@cola = 17-175
+@soda = *0,0,0,0,0,0,0,0
+@energy drink = 17-672
+@ginger beer = *36,0,9,0,8.8,0,0,0
+@lime juice = 14-279
+@lemon juice = 14-277
+@orange juice = 14-329
+@pineapple juice = 14-286
+@cranberry juice = 17-744
+@tomato juice = 13-382
+@passion fruit = 14-178
+@strawberries = 14-324
+@toast = 11-1001
+@white bread = 11-980
+@white roll = 11-1006
+@muffin = 11-542
+@butter = 17-685
+@avocado = 14-386
+@oil = 17-045
+@flour = 11-886
+@chip shop chips = 13-485
+@cheddar = 12-346
+@parmesan = 12-526
+@fish fingers = 16-405
+@tartare sauce = 17-722
+@poached egg = 12-943
+@ham = 19-496
+@hollandaise = 17-800
+@fried sausage = 19-512
+@grilled sausage = 19-509
+@grilled streaky bacon = 19-018
+@chicken breast = 18-323
+@breaded chicken = 18-504
+@battered chicken = 18-500
+@lettuce = 13-520
+@caesar dressing = *417,2.3,6.6,43,3.3,3.7,0.5,1.2
+@boiled rice = 11-862
+@curry sauce = 15-751
+@pepper and onion = 13-525
+@peach = 14-299
+
+[MR]
 
 # Rice, pasta, grains
 White rice, long grain | rice plain boiled american | Dry=11-861; Boiled=11-862 | Microwave pouch=250
@@ -32,7 +115,7 @@ New potatoes | baby salad potato jersey royals | Raw=13-618; Boiled=13-495 | Bab
 Mashed potato | mash potatoes butter milk | As eaten=13-553 |
 Jacket potato | baked potato | As eaten=13-491 | Small=160; Medium=220; Large=350
 Oven chips | chips fries baked frozen | As eaten=13-487 |
-Fries, fast food | chips french mcdonalds | As eaten=13-486 | Medium fries=115
+Fries, fast food | chips french mcdonalds | As eaten=13-486 | Small fries=80; Medium fries=115; Large fries=150
 Chips, chip shop | fish and chips takeaway fried potato | As eaten=13-485 | Small portion=165; Medium portion=240; Large portion=330
 Microwave chips | micro chips | As eaten=13-557 | Box=100
 Potato wedges | wedges chips | As eaten=13-483 |
@@ -72,7 +155,7 @@ Asparagus | spears | Raw=13-157; Steamed=13-638; Grilled=13-639; Roasted in oil=
 Butternut squash | pumpkin | Raw=13-355; Boiled=13-643; Baked=13-644 | Half, peeled=400; Whole squash, peeled=800
 Cucumber | salad | As eaten=13-523 | Slice=6; Quarter=90; Whole=360
 Lettuce | iceberg romaine salad leaves | As eaten=13-520 | Leaf=10; Handful=25
-Mixed side salad, no dressing | green salad lettuce tomato cucumber leaf | As eaten=*12.5,0.97,1.75,0.23,1.75,0.02,1.18,0.01 | Small bowl=80; Medium bowl=120; Large bowl=200
+Mixed side salad, no dressing | green salad lettuce tomato cucumber leaf | As eaten=?12.5,0.97,1.75,0.23,1.75,0.02,1.18,0.01 | Small bowl=80; Medium bowl=120; Large bowl=200
 Watercress | salad | As eaten=~Watercress, raw | Handful=20
 Celery | stick | Raw=13-636; Boiled=13-637 | Stick=40
 Beetroot | beet | Raw=13-164; Boiled=13-633; Pickled=13-166 | Small beetroot=50
@@ -253,6 +336,7 @@ Tartare sauce | tartar fish | As eaten=~Tartare sauce |
 Tomato pasta sauce | bolognese napoletana dolmio | As eaten=17-618 | Quarter jar=125
 Korma or tikka masala sauce | curry cook in sauce jar | As eaten=17-626 | Quarter jar=125
 Salt | table sea flakes | As eaten=17-367 | Pinch=0.4
+[WY]
 Black pepper | ground peppercorns | As eaten=*251,10.4,38.7,3.3,0.6,1.4,25.3,0.05 | Pinch=0.1
 Potato crisps | ready salted walkers | As eaten=~Potato crisps, fried in sunflower oil | Small bag=25; Grab bag=40
 Digestive biscuits | mcvities biscuit | As eaten=~Biscuits, digestive, plain | Biscuit=15
@@ -262,15 +346,17 @@ Milk chocolate | dairy milk cadbury bar | As eaten=17-648 | Small bar=45; Square
 Dark chocolate | plain | As eaten=17-491 | Square=8
 
 # Drinks
-Tea with semi-skimmed milk | builders brew cup of tea | As eaten=17-169 | Mug=260; Cup=190
+Tea with milk (tea-with-semi-skimmed-milk) | builders brew cup of tea semi-skimmed | Semi-skimmed milk=17-169; Whole milk=17-168; Milk=221 tea + 39 milk | Mug=260; Cup=190
 Tea, black | cup of tea no milk | As eaten=17-165 | Mug=260
 Green tea | cup of tea herbal | As eaten=17-171 | Mug=260
-Coffee, black | americano filter instant | As eaten=17-833 | Mug=260; Espresso=30
+Coffee, black | americano filter instant long | As eaten=17-833 | Mug=260; Espresso=30
+Espresso | ristretto shot | As eaten=17-833 | Single espresso=30; Double espresso=60
+[P]
 Water | tap mineral still sparkling | As eaten=*0,0,0,0,0,0,0,0 | Glass=250; Bottle=500; Pint=568
-Coffee with semi-skimmed milk | white americano filter instant | As eaten=17-157 | Mug=260
+Coffee with milk (coffee-with-semi-skimmed-milk) | white americano filter instant semi-skimmed | Semi-skimmed milk=17-157; Whole milk=17-156; Milk=221 espresso + 39 milk | Mug=260
 Orange juice | oj fresh smooth | As eaten=14-329 | Small glass=150; Glass=200
-Cola | coke pepsi coca | As eaten=17-175 | Can=330; Bottle=500
-Cola, diet | coke zero pepsi max coca | As eaten=17-505 | Can=330; Bottle=500
+Cola | coke pepsi coca | As eaten=17-175 | Can=330; Bottle=500; Small cup=250; Medium cup=400; Large cup=500
+Cola, diet | coke zero pepsi max coca | As eaten=17-505 | Can=330; Bottle=500; Small cup=250; Medium cup=400; Large cup=500
 Red wine | merlot shiraz malbec | As eaten=17-752 | Small glass=125; Medium glass=175; Large glass=250
 White wine, dry | sauvignon blanc pinot grigio | As eaten=17-755 | Small glass=125; Medium glass=175; Large glass=250
 Sparkling white wine | prosecco champagne cava | As eaten=17-757 | Flute=125
@@ -365,12 +451,13 @@ Cheese and pickle sandwich | ploughmans | As eaten=11-963 | Sandwich=160
 Chicken salad sandwich | chicken mayo | As eaten=11-964 | Sandwich=190
 Egg mayonnaise sandwich | egg mayo | As eaten=11-966 | Sandwich=165
 Ham salad sandwich | ham | As eaten=11-965 | Sandwich=185
-Bacon sandwich, buttered white bread | butty sarnie bap roll | As eaten=*285,13.1,23,15.3,1.8,7.2,1.4,2 | Sandwich=130
-Ham sandwich, buttered white bread | sarnie butty | As eaten=*216,11.3,23.4,8.4,2.2,4.5,1.4,1.4 | Sandwich=130
-Cheese sandwich, buttered white bread | cheddar sarnie butty | As eaten=*330,13.5,23.9,19.8,1.9,12,1.4,1.35 | Sandwich=125
-Ham and cheese sandwich, buttered white bread | sarnie butty | As eaten=*263,13.6,20.3,13.9,1.9,8.1,1.2,1.5 | Sandwich=150
-Chicken mayonnaise sandwich, white bread | mayo sarnie butty | As eaten=*221,13.1,20.8,9.3,1.8,1,1.2,0.6 | Sandwich=147
-Sausage sandwich, buttered white bread | butty sarnie bap roll | As eaten=*288,10.7,23.2,16.7,2.2,7.3,2.3,1.35 | Sandwich=160
+[MR]
+Bacon sandwich, buttered white bread | butty sarnie bap roll | As eaten=?285,13.1,23,15.3,1.8,7.2,1.4,2 | Sandwich=130
+Ham sandwich, buttered white bread | sarnie butty | As eaten=?216,11.3,23.4,8.4,2.2,4.5,1.4,1.4 | Sandwich=130
+Cheese sandwich, buttered white bread | cheddar sarnie butty | As eaten=?330,13.5,23.9,19.8,1.9,12,1.4,1.35 | Sandwich=125
+Ham and cheese sandwich, buttered white bread | sarnie butty | As eaten=?263,13.6,20.3,13.9,1.9,8.1,1.2,1.5 | Sandwich=150
+Chicken mayonnaise sandwich, white bread | mayo sarnie butty | As eaten=?221,13.1,20.8,9.3,1.8,1,1.2,0.6 | Sandwich=147
+Sausage sandwich, buttered white bread | butty sarnie bap roll | As eaten=?288,10.7,23.2,16.7,2.2,7.3,2.3,1.35 | Sandwich=160
 Tuna mayonnaise sandwich | tuna mayo | As eaten=11-967 | Sandwich=175
 Potato croquettes | croquette | As eaten=13-038 | Croquette=28
 Poppadom, fried | papadum papadam papad indian poppadoms | As eaten=11-998 | Poppadom=13
@@ -383,6 +470,47 @@ Mushroom soup, cream of | tinned | As eaten=17-713 | Half tin=200; Whole tin=400
 Minestrone soup | italian | As eaten=17-810 | Medium bowl=300
 Potato and leek soup | leek vichyssoise | As eaten=17-831 | Medium bowl=300
 Carrot and coriander soup | carton | As eaten=17-634 | Half carton=300
+
+# Dishes nobody weighed for CoFID. The first ones are from the US survey tables, FNDDS 2021-2023, with UK sizes.
+Burrito | beef chicken pork mexican wrap | As eaten=?225,10.78,26.05,8.29,1.61,3.4,2,1.16 | Small burrito=220; Medium burrito=330; Large burrito=450
+Bean burrito | vegetarian vegan mexican wrap | As eaten=?202,6.89,32.2,4.87,1.59,2.05,3.2,1.07 | Small burrito=220; Medium burrito=330; Large burrito=450
+Burrito bowl | naked burrito chicken beef rice mexican | As eaten=?145,13.03,10.58,5.44,0.22,2.29,1,0.78 | Small bowl=270; Medium bowl=400; Large bowl=500
+Taco | beef pork mexican | As eaten=?249,15.47,15.3,13.94,0.34,4.49,2.1,0.94 | Taco=105; Small taco=50
+Fish taco | mexican prawn | As eaten=?275,11.62,22.99,15.29,0.43,2.38,2.5,1.12 | Taco=105; Small taco=50
+Fajita, chicken, in a wrap | mexican tortilla | As eaten=?206,11.33,17.99,9.8,2.44,2.14,1.5,1.13 | Fajita=140
+Quesadilla | cheese chicken mexican | As eaten=?316,13.36,28.62,16.21,2.41,8.45,2,1.69 | Quesadilla=140; Half quesadilla=70; Large quesadilla=220
+Chimichanga | fried burrito mexican | As eaten=?324,12.08,25.76,18.8,1.96,5.13,1.8,1.03 | Chimichanga=190
+Nachos with cheese | loaded mexican salsa guacamole tortilla chips sharing | As eaten=?265,7.6,23.85,15.85,0.39,3.48,1.7,1.22 | Small portion=125; Medium portion=250; Large portion=400
+Loaded fries | dirty fries cheese chilli bacon topped | As eaten=?221,4.66,24.87,11.42,0.59,2.25,2.7,0.91 | Small portion=230; Medium portion=350; Large portion=450
+Onion rings | battered fried | As eaten=?352,4.19,39.94,19.82,4.96,3.17,2.6,1.44 | Ring=14; Medium portion=100
+Mozzarella sticks | fried cheese breaded | As eaten=?325,14.75,25.14,18.33,2.36,6.85,2,2.15 | Stick=30
+Gyros in flatbread | shawarma chicken lamb greek kebab wrap souvlaki | As eaten=?184,11.24,18.78,6.76,1.74,2.52,1,0.81 | Wrap=300; Small wrap=200
+Pad thai | thai noodles chicken prawn takeaway | As eaten=?154,8.13,14.36,7.5,4.06,1.3,1.2,0.96 | Medium portion=400; Takeaway tub=450; Large portion=550
+Kung pao chicken | chinese peanuts takeaway kung po | As eaten=?129,9.76,6.87,6.98,3.03,1.35,1.5,1 | Medium portion=300; Takeaway tub=360
+Crispy chilli chicken or beef | general tso sweet chilli honey sesame orange lemon chinese takeaway | As eaten=?295,12.9,23.99,16.36,11.6,2.76,0.9,1.09 | Medium portion=300; Takeaway tub=350
+Ramen | japanese noodle soup bowl pork chicken miso tonkotsu | As eaten=?127,7.13,13.95,4.57,0.42,1.05,0.9,0.83 | Small bowl=450; Medium bowl=600; Large bowl=750
+Pho | vietnamese noodle soup bowl beef chicken | As eaten=?77,5.81,5.6,3.33,0.46,1.28,0.4,0.91 | Small bowl=450; Medium bowl=650; Large bowl=850
+Hot and sour soup | chinese tom yum thai takeaway | As eaten=?39,2.58,4.35,1.21,0.42,0.23,0.5,0.94 | Medium bowl=300
+Wonton soup | chinese dumpling takeaway | As eaten=?33,2.39,2.95,1.31,0.74,0.41,0.3,0.93 | Medium bowl=300
+Miso soup | japanese | As eaten=?24,2.21,2.3,0.85,0.77,0.15,0.6,1.17 | Cup=200; Medium bowl=250
+Sushi roll, vegetable or California | maki uramaki crab avocado cucumber japanese | As eaten=?94,2.92,18.39,0.67,2.13,0.13,1,1.07 | Piece=30; Small piece=20
+Sushi roll, salmon or tuna | maki uramaki japanese | As eaten=?103,6.88,15.3,1.28,0.92,0.23,0.7,0.88 | Piece=30; Small piece=20
+Bao bun, filled | pork chicken steamed chinese char siu | As eaten=?273,11.17,39.78,7.58,5.86,2.32,1.2,0.89 | Bao=100
+Paella | spanish rice seafood chicken chorizo | As eaten=?169,9.53,15.77,7.17,0.67,1.89,0.6,1.84 | Medium portion=350; Large portion=500
+Bibimbap | korean rice bowl | As eaten=?76,5.5,8.11,2.44,1.52,0.49,1.1,1.09 | Medium bowl=500
+Churros | spanish doughnut chocolate | As eaten=?419,6.05,48.87,22.21,23.38,9.25,2.6,0.77 | Churro=45
+Gyoza | dumplings japanese chinese dim sum potsticker | Fried=?192,8.76,14.05,11.13,2.92,2.53,1.5,1.17; Steamed=?113,6.9,11.07,4.6,2.3,1.44,1.2,0.92 | Piece=25
+Pigs in blankets | christmas sausage wrapped in bacon | As eaten=20 grilled sausage + 10 grilled streaky bacon | Piece=25
+Eggs Benedict | royale florentine poached muffin ham hollandaise brunch | As eaten=100 poached egg + 70 muffin + 50 ham + 60 hollandaise | Portion; Half portion=140
+Avocado on toast | smashed avocado toast sourdough brunch | As eaten=50 toast + 75 avocado + 4 oil | Slice
+Fish finger sandwich | butty sarnie | As eaten=80 white bread + 84 fish fingers + 10 butter + 15 tartare sauce | Sandwich
+Chip butty | sandwich sarnie barm cob chips roll | As eaten=80 white roll + 100 chip shop chips + 10 butter | Butty
+Chips with cheese | cheesy chips fries takeaway | As eaten=250 chip shop chips + 60 cheddar | Medium portion; Large portion=450
+Battered sausage | chip shop jumbo sausage | As eaten=95 fried sausage + 15 flour + 8 oil + 7 water | Sausage; Jumbo sausage=200
+Salt and pepper chicken | chinese takeaway chilli | As eaten=250 battered chicken + 60 pepper and onion + 10 oil | Medium portion; Takeaway tub=360
+Salt and pepper chips | chinese takeaway chilli | As eaten=250 chip shop chips + 60 pepper and onion + 10 oil | Medium portion; Takeaway tub=360
+Chicken katsu curry | japanese breaded rice | As eaten=150 breaded chicken + 200 boiled rice + 150 curry sauce | Medium portion; Large portion=650
+Chicken Caesar salad | cesar croutons parmesan | As eaten=120 lettuce + 100 chicken breast + 25 toast + 15 parmesan + 40 caesar dressing | Medium bowl
 
 # Bakery, puddings, sweets and snacks
 Croissant | pastry butter | As eaten=11-988 | Mini croissant=30; Medium croissant=60
@@ -458,25 +586,83 @@ Fruit yogurt, low fat | yoghurt strawberry | As eaten=12-380 | Small pot=125
 Fromage frais, fat free | quark skyr plain | As eaten=12-528 | Small pot=100
 
 # Drinks
-Latte or cappuccino | flat white coffee cortado macchiato milky costa starbucks | As eaten=17-632 | Small cup=240; Medium cup=350; Large cup=470; Flat white=180
-Hot chocolate | drinking cocoa | As eaten=17-790 | Mug=260
-Lager | beer pint carling fosters stella | As eaten=17-749 | Pint=568; Half pint=284; Can=440; Bottle=330
-Premium lager | beer pint peroni san miguel strong | As eaten=17-751 | Pint=568; Half pint=284; Can=440; Bottle=330
-Bitter | beer ale pint | As eaten=17-506 | Half pint=284; Can=440; Pint=568; Bottle=500
+
+[PA]
+# Coffee shop drinks. The recipes are for a medium cup and agree with what Starbucks and Costa publish for theirs.
+Latte (latte-or-cappuccino) | caffe latte milky coffee | Milk=308 milk + 42 espresso | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Cappuccino | frothy coffee | Milk=255 milk + 40 espresso + 55 foam | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Flat white | coffee | Milk=150 milk + 30 espresso | Cup=180; Large cup=270
+Cortado | piccolo coffee | Milk=100 milk + 50 espresso | Cup=150
+Espresso macchiato | coffee | Milk=15 milk + 45 espresso | Cup=60
+Latte with syrup | caramel vanilla hazelnut gingerbread pumpkin spice flavoured macchiato | Milk=289 milk + 42 espresso + 19 syrup | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Mocha | caffe mocha coffee chocolate | Milk=270 milk + 42 espresso + 25 chocolate powder + 13 foam | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+White mocha | white chocolate mocha coffee | Milk=265 milk + 42 espresso + 26 white chocolate + 17 foam | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Iced latte | iced coffee cold | Milk=180 milk + 42 espresso + 128 ice | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Iced latte with syrup | iced caramel vanilla latte coffee | Milk=180 milk + 42 espresso + 19 syrup + 109 ice | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Chai latte | spiced tea | Milk=220 milk + 105 tea + 25 syrup | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Matcha latte | green tea | Milk=290 milk + 2 matcha + 58 water | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Iced matcha latte | green tea | Milk=180 milk + 2 matcha + 48 water + 120 ice | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Frappé | frappuccino coffee blended iced | Milk=150 milk + 42 espresso + 36 sugar + 122 ice | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Frappé with cream | caramel mocha frappuccino blended iced | Milk=150 milk + 42 espresso + 30 sugar + 25 whipped cream + 103 ice | Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Hot chocolate | drinking cocoa | Milk=300 milk + 32 chocolate powder + 18 foam | Mug=260; Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Hot chocolate with cream | whipped marshmallows luxury | Milk=270 milk + 32 chocolate powder + 25 whipped cream + 23 foam | Mug=260; Small cup=240; Medium cup=350; Large cup=470; Extra large cup=590
+Bubble tea | boba pearl milk tea tapioca | As eaten=?55,0.39,10.35,1.39,3.5,0.84,0.1,0.02 | Medium cup=500; Large cup=700
+
+[QA]
+# Beer, spirits and cocktails. What melts off the ice isn't counted, so a glass weighs what was poured in.
+# CoFID finds no carbohydrate in lager. These are as Carling, Foster's, Stella Artois, Peroni and Doom Bar label theirs.
+Lager | beer pint carling fosters stella | As eaten=*33,0.3,2.6,0,0.1,0,0,0.01 | Pint=568; Half pint=284; Can=440; Bottle=330
+Premium lager | beer pint peroni san miguel strong | As eaten=*41,0.3,3.2,0,0.1,0,0,0.01 | Pint=568; Half pint=284; Can=440; Bottle=330
+Bitter | beer ale pint | As eaten=*36,0.3,2.6,0,0.4,0,0,0.01 | Half pint=284; Can=440; Pint=568; Bottle=500
 Ale, strong | beer ipa craft pint | As eaten=17-748 | Half pint=284; Can=440; Pint=568; Bottle=500
 Stout, Guinness | guinness beer pint | As eaten=17-767 | Half pint=284; Can=440; Pint=568
 Alcohol-free lager | beer zero 0% | As eaten=17-212 | Bottle=330; Can=330; Pint=568
 Cider, dry | strongbow pint apple | As eaten=17-222 | Half pint=284; Can=440; Pint=568; Bottle=500
 Cider, sweet | kopparberg magners pint fruit | As eaten=17-224 | Half pint=284; Can=440; Pint=568; Bottle=500
+[Q]
+Aperol spritz | aperitivo cocktail | As eaten=90 prosecco + 60 aperol + 30 soda | Glass
+Campari spritz | aperitivo cocktail | As eaten=90 prosecco + 60 campari + 30 soda | Glass
+Bellini | prosecco peach cocktail | As eaten=100 prosecco + 50 peach | Glass
+Buck's fizz | mimosa champagne orange juice cocktail | As eaten=75 prosecco + 75 orange juice | Glass
+White wine spritzer | soda | As eaten=125 white wine + 100 soda | Glass
+Sangria | red wine fruit punch | As eaten=?85,0.04,7.23,0.02,6.14,0,0,0.03 | Glass=230; Jug=1000
+Mulled wine | gluhwein christmas hot | As eaten=17-812 | Glass=175; Mug=250
+Pimm's and lemonade | pimms cup cocktail | As eaten=50 pimms + 150 lemonade | Glass; Pint=568
+Pornstar martini | passion fruit martini passionfruit cocktail | As eaten=50 spirit + 25 liqueur + 40 passion fruit + 10 syrup + 10 lime juice + 50 prosecco | Glass
+Espresso martini | vodka coffee cocktail | As eaten=50 spirit + 25 liqueur + 30 espresso + 10 syrup | Glass
+Dry martini | gin vodka vermouth cocktail | As eaten=60 spirit + 10 dry vermouth | Glass
+French martini | vodka raspberry pineapple cocktail | As eaten=50 spirit + 20 liqueur + 50 pineapple juice | Glass
+Mojito | rum mint lime cocktail | As eaten=50 spirit + 25 lime juice + 12 sugar + 75 soda | Glass
+Margarita, cocktail | tequila lime triple sec | As eaten=50 spirit + 25 orange liqueur + 25 lime juice + 5 syrup | Glass
+Daiquiri | rum lime cocktail | As eaten=50 spirit + 25 lime juice + 8 sugar | Glass
+Strawberry daiquiri | rum cocktail | As eaten=50 spirit + 60 strawberries + 25 lime juice + 12 sugar | Glass
+Piña colada | pina colada rum coconut pineapple cocktail | As eaten=?151,0.36,19.48,2.14,17.58,1.96,0.1,0.02 | Glass=225
+Caipirinha | cachaca lime cocktail | As eaten=50 spirit + 25 lime juice + 10 sugar | Glass
+Negroni | gin campari vermouth cocktail | As eaten=30 spirit + 30 campari + 30 sweet vermouth | Glass
+Old fashioned | whisky bourbon cocktail | As eaten=60 spirit + 5 sugar | Glass
+Whisky sour | bourbon lemon cocktail | As eaten=50 spirit + 25 lemon juice + 15 syrup | Glass
+Amaretto sour | disaronno lemon cocktail | As eaten=50 orange liqueur + 25 lemon juice + 10 syrup | Glass
+Cosmopolitan | cosmo vodka cranberry cocktail | As eaten=40 spirit + 15 orange liqueur + 30 cranberry juice + 15 lime juice | Glass
+Sex on the beach | vodka peach schnapps cranberry orange cocktail | As eaten=40 spirit + 20 liqueur + 40 orange juice + 40 cranberry juice | Glass
+Woo woo | vodka peach schnapps cranberry cocktail | As eaten=25 spirit + 25 liqueur + 100 cranberry juice | Glass
+Tequila sunrise | grenadine orange cocktail | As eaten=50 spirit + 100 orange juice + 15 syrup | Glass
+Long Island iced tea | vodka gin rum tequila cola cocktail | As eaten=60 spirit + 15 orange liqueur + 25 lemon juice + 20 syrup + 50 cola | Glass
+Moscow mule | vodka ginger beer cocktail | As eaten=50 spirit + 10 lime juice + 120 ginger beer | Glass
+Dark and stormy | rum ginger beer cocktail | As eaten=50 spirit + 10 lime juice + 120 ginger beer | Glass
+Mai tai | rum lime almond cocktail | As eaten=60 spirit + 15 orange liqueur + 30 lime juice + 15 syrup | Glass
+Bloody Mary | vodka tomato juice cocktail | As eaten=50 spirit + 120 tomato juice + 15 lemon juice | Glass
+White Russian | vodka kahlua cream cocktail | As eaten=50 spirit + 25 liqueur + 30 single cream | Glass
+Black Russian | vodka kahlua cocktail | As eaten=50 spirit + 25 liqueur | Glass
+Jägerbomb | jager bomb jagermeister energy drink red bull | As eaten=25 orange liqueur + 125 energy drink | Glass
 Spirits, 40% | gin vodka whisky whiskey rum brandy tequila shot | As eaten=17-247 | Single=25; Double=50
 Cream liqueur, Baileys type | baileys irish | As eaten=17-768 | Measure=50
 Port | fortified wine | As eaten=17-234 | Measure=50
 Apple juice | clear copella | As eaten=14-331 | Small glass=150; Glass=200
 Smoothie, fruit | innocent strawberry banana | As eaten=17-747 | Small glass=150; Bottle=250
-Lemonade | sprite 7up fizzy | As eaten=17-179 | Can=330; Glass=250; Bottle=500
+Lemonade | sprite 7up fizzy | As eaten=17-179 | Can=330; Glass=250; Bottle=500; Small cup=250; Medium cup=400; Large cup=500
 Energy drink | red bull monster relentless | As eaten=17-672 | Small can=250; Large can=500
 Squash, no added sugar | robinsons cordial dilute | As eaten=17-846 | Glass=250
 Squash | cordial robinsons ribena dilute | As eaten=17-847 | Glass=250
-Milkshake, thick | mcdonalds chocolate vanilla strawberry | As eaten=12-327 | Small cup=290; Medium cup=390
+Milkshake, thick | mcdonalds chocolate vanilla strawberry | As eaten=12-327 | Small cup=290; Medium cup=390; Large cup=510
 Soya milk, unsweetened | soy dairy free alternative | As eaten=12-524 | Splash in tea=30; Glass=200
 Soya milk, sweetened | soy dairy free alternative | As eaten=12-523 | Splash in tea=30; Glass=200

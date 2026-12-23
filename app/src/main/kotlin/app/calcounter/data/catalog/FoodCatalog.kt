@@ -164,7 +164,11 @@ class FoodCatalog(private val openFile: () -> File) {
                 kcal = s.getDouble(10), protein = s.getDouble(11), carbs = s.getDouble(12), fat = s.getDouble(13),
                 sugar = s.doubleOrNull(14), saturates = s.doubleOrNull(15), fibre = s.doubleOrNull(16), salt = s.doubleOrNull(17),
             ),
-            provenance = when (s.getLong(1)) { SOURCE_STAPLE -> Provenance.Measured; SOURCE_MENU -> Provenance.Menu; else -> Provenance.Label },
+            provenance = when (s.getLong(1)) {
+                SOURCE_STAPLE -> if (s.getLong(26) != 0L) Provenance.TypicalRecipe else Provenance.Measured
+                SOURCE_MENU -> Provenance.Menu
+                else -> Provenance.Label
+            },
         ),
         category = s.getText(8),
         isLiquid = s.getLong(9) != 0L,
@@ -185,7 +189,7 @@ class FoodCatalog(private val openFile: () -> File) {
         private const val SOURCE_MENU = 2L
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
             "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
-            "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high"
+            "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high, is_worked_out"
         private const val FOODS = "food LEFT JOIN kind ON kind.food_id = food.id LEFT JOIN spread ON spread.staple_id = food.group_id"
         private const val ASSET = "foods.db"
 
