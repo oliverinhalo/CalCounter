@@ -2,6 +2,22 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.12.0
+
+Type an everyday food and the right one is on top, with an amount that makes sense.
+
+- **Over 130 more everyday names.** "Crackers", "toastie", "hotpot", "Nutella", "Jaffa cakes", "pint of bitter" and many others now find the food itself, and no longer one shop's version of it.
+- **The usual amount for everything.** A food you haven't logged before now starts at what people normally have of it, a bit towards the larger side: 45 g of cereal and a 250 ml glass of juice, where it used to be 100 g of either. This covers all 150,000 products.
+- **Serving sizes that can't be right are ignored.** Some packs call the whole box one serving. If that would make a single helping of over 900 kcal, or many times the usual, you get the usual amount instead.
+- **Say how many you had.** "6 gyoza", "3 Ferrero Rocher", "10 Smarties" or "2 hash browns" are now that many pieces, and no longer that many servings of 100 g. About 16,000 packs print how many pieces a serving has, so the app knows what one weighs. For the others it uses the typical weight, marked with "≈". "Half a baguette", "a slice of yule log" and "3 roast potatoes" are weighed as what they are, too.
+- **One bar is called a bar,** and a bag, slice or can as well, wherever it used to say "Serving".
+- **Meals by their name.** "Full English", "Sunday roast", "bangers and mash" and "2 eggs on toast" become the foods they're made of. You see the list before it's logged whenever some of it is a guess.
+- **"And" is understood better.** "Walkers cheese and onion" is one food, while "beer and crisps" are two.
+- **Spelling.** Rare misspellings in product names are no longer taken for real words, and brands are no longer "corrected".
+- **Better pictures.** A pepperoni pizza is a pizza, and "zero sugar" is no longer a bowl of sugar.
+- **Fixed:** "peaches", "sandwiches" and other words ending in -es weren't always recognised as several of the same.
+- Before each release, a test now looks up over 250 everyday foods and meals and checks that each has the calories you'd expect.
+
 ## 1.11.0
 
 If something ever goes wrong again, you see what it was, and it can be fixed.

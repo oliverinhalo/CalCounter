@@ -59,14 +59,15 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
 
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
-        for (mention in MealText.read(CommonNames.expandPairs(text))) {
+        val inFull = CommonNames.inFull(text)
+        for (mention in MealText.read(inFull.text)) {
             for (words in splitIntoFoods(mention, inRecipe)) {
                 if (!inRecipe && addToCookingOfLastFood(items, words)) continue
                 val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
                 items += if (inRecipe && said.kcal == null) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
             }
         }
-        return items
+        return if (inFull.isGuess) items.map { if (it is ReadItem.Found) it.copy(isSafeToLogUnseen = false) else it } else items
     }
 
     suspend fun find(said: SaidFood): ReadItem = findAsEaten(said, before = null)
@@ -95,7 +96,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         // Plain butter by a shorter name is a better answer than one brand's "unsalted butter".
         val found = complete.firstOrNull { it.foods.first().key in it.everydayKeys } ?: complete.firstOrNull() ?: return ReadItem.Unknown(said, results.firstOrNull()?.foods.orEmpty().take(OTHERS))
         val food = found.foods.first()
-        val asked = found.askedStates[food.key] ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind == StateKind.Cooked }
+        val asked = found.askedStates[food.key] ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind != StateKind.Uncooked }
         return measured(food, said, asked).copy(othersLikeliestFirst = found.foods.drop(1).take(OTHERS))
     }
 
@@ -113,9 +114,9 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         words.size == 1 && food.key !in CommonNames.likeliestKeys(words) && !FoodRanker.isThatKind(words, food.name)
 
     private suspend fun measured(food: Food, said: SaidFood, asked: FoodState?): ReadItem.Found {
-        val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Uncooked && food.hasCookingChoice } ?: food.defaultState
+        val state = asked ?: food.usualState(StateKind.Uncooked)
         val measures = measures(food, state)
-        if (said.amount.isEmpty) return ReadItem.Found(said, Portion.initial(food, state), emptyList())
+        if (said.amount.isEmpty) return ReadItem.Found(said, Portion.initial(food, state, said.name), emptyList())
         val counted = SaidMeasure.find(food, state, said.amount, said.name, measures)
         return ReadItem.Found(said, (counted ?: Counted(measures.first(), 100.0)).of(food, state), emptyList(), isAmountGuessed = counted == null)
     }
@@ -176,7 +177,16 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         if (CommonNames.likeliestKeys(words).isNotEmpty()) return true
         val found = search(name)
         val covering = found.foods.take(CONSIDERED).filter { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") }
-        return covering.any { it.key in found.everydayKeys || CommonNames.isDish(words.last()) && FoodRanker.isThatKind(words, it.name) }
+        // "Cheese and onion crisps" are one thing, while "beer and crisps" are two.
+        val isNameOfADish = CommonNames.isDish(words.last()) && SearchText.words(name).dropLast(1).lastOrNull() !in joiners
+        return covering.any { it.key in found.everydayKeys || isNamedAfterItsBrand(name, it) || isNameOfADish && FoodRanker.isThatKind(words, it.name) }
+    }
+
+    /** "Walkers cheese and onion" is one food, while a Twix and coffee are two. */
+    private fun isNamedAfterItsBrand(name: String, food: Food): Boolean {
+        val brand = SearchText.words(food.brand.orEmpty())
+        val said = SearchText.words(name)
+        return brand.isNotEmpty() && said.take(brand.size) == brand && said.getOrNull(brand.size) !in joiners
     }
 
     private suspend fun findAsEaten(words: SaidFood, before: ReadItem?): ReadItem {
@@ -238,14 +248,14 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val last = foods.lastUse(food.key)
         val usual = last?.let { food.asLoggedIn(it) }?.takeUnless { usually -> said.cooking != null && CookingGuide.includesFat(usually.state) }
         val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
-            ?: usual?.state ?: Portion.initial(food, settings.current().preferredState).state
+            ?: usual?.state ?: food.usualState(settings.current().preferredState)
         val measures = measures(food, state)
         SaidMeasure.find(food, state, amount, said.name, measures, last?.measureId)?.let { return it.of(food, state) }
         if (amount.isEmpty && before != null) {
             SaidMeasure.alongside(food, state, measures, before.portion.food, Counted(before.portion.measure, before.portion.quantity))?.let { return it.of(food, state) }
         }
         // "A large plate" is more than most people have, not more than the plate that was logged last time.
-        val oneHelping = usual?.takeIf { it.state == state && amount.size == null } ?: Portion.initial(food, state)
+        val oneHelping = usual?.takeIf { it.state == state && amount.size == null } ?: Portion.initial(food, state, said.name)
         return oneHelping.copy(quantity = oneHelping.quantity * (amount.number ?: 1.0) * SaidMeasure.helpingsIn(amount))
     }
 
@@ -280,6 +290,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         const val CONSIDERED = 12
         const val OTHERS = 12
         const val MOST_WORDS_RUN_TOGETHER = 10
+        val joiners = setOf("and", "with")
         val namedByWhatIsInThem = setOf(
             FoodPicture.Sandwich, FoodPicture.Wrap, FoodPicture.Roll, FoodPicture.Bagel, FoodPicture.Burger, FoodPicture.Pizza, FoodPicture.Pie, FoodPicture.Soup, FoodPicture.Salad, FoodPicture.Curry,
         )

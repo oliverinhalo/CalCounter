@@ -269,7 +269,7 @@ def say_a_meal(diary: str) -> None:
     step("Type a whole meal in one line")
     tap("Add food")
     tap("Food, brand or meal")
-    type_text("2 eggs, toast and butter")
+    type_text("2 eggs on toast with butter")
     see("Add 3 foods")
     shot("7-meal")
     tap("Add 3 foods")

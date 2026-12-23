@@ -4,13 +4,13 @@ enum class FoodPicture(private val names: String, private val categories: String
     Chicken("chicken|turkey|poultry|drumstick|thigh|wing|poussin|duck|goose|kfc", "MC"),
     Breaded("nugget|goujon|kiev|breaded chicken|chicken dipper|popcorn chicken|chicken strip|chicken tender|schnitzel|scampi|croquette|falafel|hash brown|bhaji|pakora|onion ring"),
     Steak("steak|beef|lamb|pork|gammon|chop|brisket|veal|venison|joint|rib|liver|kidney|roast", "MA"),
-    Mince("mince|minced beef|quorn piece|bolognese sauce|chilli con carne|meatball|haggis"),
+    Mince("mince|minced beef|quorn piece|bolognese sauce|chilli con carne|beef chilli|meatball|haggis"),
     Burger("burger|big mac|whopper|cheeseburger|hamburger|quarter pounder"),
     Sausage("sausage|chorizo|salami|pepperoni|hot dog|hotdog|frankfurter|saveloy|black pudding|chipolata|pepperami|toad|pig in blanket", "MI"),
     Bacon("bacon|pancetta|rasher|lardon"),
     Salmon("salmon|trout"),
     Fish("fish|cod|haddock|sea bass|mackerel|tuna|sardine|plaice|pollock|halibut|tuna steak|fish finger|fish cake|anchovy|kipper|basa|tilapia|hake|herring", "J"),
-    Prawn("prawn|shrimp|crab|lobster|squid|calamari|mussel|langoustine|crayfish", "JK"),
+    Prawn("prawn|shrimp|crab|lobster|squid|calamari|mussel|langoustine|crayfish|prawn cocktail|seafood cocktail", "JK"),
     Egg("egg|egg white|egg yolk|omelette|frittata|shakshuka", "C"),
     Milk("milk|oat drink|almond drink|soya drink|kefir", "BA BC"),
     Yogurt("yogurt|fromage frais|skyr|quark|custard|creme fraiche|tzatziki|raita|rice pudding|mousse|angel delight", "BN BR"),
@@ -21,16 +21,16 @@ enum class FoodPicture(private val names: String, private val categories: String
     Wrap("wrap|tortilla|pitta|burrito|fajita|enchilada|taco|kebab|naan|chapati|roti|flatbread|poppadom|spring roll|gyros|quesadilla|samosa"),
     Roll("roll|bap|bun|baguette|panini|brioche|cob|scone|english muffin|hot cross bun|petit pain|sub"),
     Bagel("bagel|doughnut|pretzel"),
-    Croissant("croissant|pain au chocolat|danish pastry|danish|pastry|brioche swirl"),
+    Croissant("croissant|pain au chocolat|pain au chocolate|danish pastry|danish|pastry|brioche swirl"),
     Rice("rice|risotto|biryani|couscous|quinoa|bulgur|paella|pilau|grain|kedgeree|wheat", "AC"),
-    Pasta("pasta|spaghetti|penne|fusilli|macaroni|macaroni cheese|lasagne|ravioli|tortellini|tagliatelle|carbonara|cannelloni|gnocchi|spaghetti bolognese|linguine|moussaka", "AD"),
+    Pasta("pasta|spaghetti|penne|fusilli|macaroni|macaroni cheese|lasagne|mac and cheese|mac n cheese|mac cheese|pasta bake|orzo|rigatoni|fettuccine|pappardelle|farfalle|conchiglie|ravioli|tortellini|tagliatelle|carbonara|cannelloni|gnocchi|spaghetti bolognese|linguine|moussaka", "AD"),
     Noodles("noodle|chow mein|ramen|pad thai|pot noodle|udon|vermicelli|singapore noodle|instant noodle"),
     Oats("oat|porridge|porridge oat|overnight oat|flour|bran", "AA"),
     Cereal("cereal|cornflake|flake|granola|muesli|weetabix|biscuit weetabix|wheat biscuit|shreddie|hoop|crisped rice|shredded wheat|cheerio|krispie|coco pop|malted wheat|frostie|special k|crunchy nut", "AI"),
     Potato("potato|mash|jacket potato|mashed potato|gratin|dauphinoise|rosti|parsnip|swede|turnip|yam|cassava|plantain", "DA"),
     SweetPotato("sweet potato|butternut squash|pumpkin"),
     Chips("chip|fry|fries|wedge|waffle fry|potato waffle|curly fry", "DAP"),
-    Crisps("crisp|tortilla chip|dorito|pringle|popcorn|prawn cracker|quaver|wotsit|nacho|poppadom crisp|corn snack|hula hoop", "SN"),
+    Crisps("crisp|tortilla chip|dorito|pringle|popcorn|prawn cracker|quaver|wotsit|nacho|mini cheddar|poppadom crisp|corn snack|hula hoop", "SN"),
     Broccoli("broccoli|tenderstem|kale|pak choi|spring green"),
     Cauliflower("cauliflower"),
     Carrot("carrot|baby carrot"),
@@ -58,7 +58,7 @@ enum class FoodPicture(private val names: String, private val categories: String
     Blueberry("blueberry|blackberry|blackcurrant|berry"),
     Raspberry("raspberry"),
     Grapes("grape|raisin|sultana|olive|currant|cherry"),
-    Melon("melon|watermelon|papaya|kiwi|guava"),
+    Melon("melon|watermelon|fruit cocktail|papaya|kiwi|guava"),
     Pineapple("pineapple"),
     Mango("mango"),
     Peach("peach|nectarine|apricot"),
@@ -71,9 +71,9 @@ enum class FoodPicture(private val names: String, private val categories: String
     Ketchup("ketchup|chilli sauce|sriracha|hot sauce|barbecue sauce|brown sauce|sweet chilli sauce"),
     Sauce("sauce|gravy|dressing|pesto|soy sauce|marinade|curry sauce|pasta sauce|paste|stock|marmite|dip|cream|single cream|double cream|whipping cream", "W"),
     Mayo("mayonnaise|salad cream|tartare sauce|aioli|ranch|mustard|horseradish"),
-    Seasoning("salt|black pepper|white pepper|spice|seasoning|paprika|cumin|cinnamon|herb mix|curry powder|stock cube"),
+    Seasoning("salt|black pepper|white pepper|spice|seasoning|paprika|cumin|cinnamon|herb mix|curry powder|stock cube|onion salt|celery salt|garlic salt|garam masala|chilli flake"),
     Soup("soup|broth|chowder|miso", "WA"),
-    Curry("curry|korma|tikka masala|jalfrezi|madras|balti|rogan josh|bhuna|dal|dhansak|stew|casserole|tagine|goulash|hotpot|sweet and sour chicken|black bean sauce|stroganoff|chilli con carne with rice", "MR"),
+    Curry("curry|korma|masala|tikka masala|jalfrezi|madras|balti|rogan josh|bhuna|dal|dhansak|stew|casserole|tagine|goulash|hotpot|sweet and sour chicken|black bean sauce|stroganoff|chilli con carne with rice", "MR"),
     Pizza("pizza|calzone|garlic bread pizza", "AE"),
     Pie("pie|pasty|quiche|tart|sausage roll|apple crumble|crumble|vol au vent|wellington|strudel"),
     Sandwich("sandwich|toastie|butty|sarnie|panini toastie|club sandwich", "AB"),
@@ -85,11 +85,11 @@ enum class FoodPicture(private val names: String, private val categories: String
     Beer("beer|lager|ale|stout|bitter|cider|guinness|ipa|pilsner|shandy", "QA QC"),
     Wine("wine|prosecco|champagne|cava|port|sherry|vermouth", "QE"),
     Shake("shake|milkshake|protein shake|huel|slimfast|whey drink"),
-    Chocolate("chocolate|chocolate bar|chocolate caramel bar|kit kat|mars|twix|snickers|dairy milk|galaxy|maltesers|kinder|bounty|truffle|chocolate egg|creme egg|advent", "SEA"),
+    Chocolate("chocolate|chocolate bar|chocolate caramel bar|kit kat|mars|twix|snickers|dairy milk|galaxy|maltesers|kinder|bounty|truffle|chocolate egg|creme egg|advent|quality street|celebration|cadbury hero|cadbury rose|after eight|ferrero rocher|lindor|rolo|smartie", "SEA"),
     Biscuit("biscuit|cookie|digestive|shortbread|oatcake|cracker|flapjack|hobnob|custard cream|ginger nut|jaffa cake|rich tea|breadstick|wafer|bourbon|biscotti|rusk", "AM"),
-    Cake("cake|muffin|brownie|cheesecake|sponge|gateau|cupcake|swiss roll|panettone|blueberry muffin|chocolate muffin|trifle|tiramisu|profiterole|eclair|meringue|banana bread", "AN AS"),
-    IceCream("ice cream|sorbet|gelato|ice lolly|magnum|cornetto|frozen yogurt|ice cream bar|sundae", "BP"),
-    Sweets("sweet|gum|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig", "SEC"),
+    Cake("cake|muffin|brownie|cheesecake|sponge|gateau|cupcake|swiss roll|panettone|blueberry muffin|chocolate muffin|trifle|tiramisu|profiterole|eclair|meringue|banana bread|yule log|chocolate log|battenberg", "AN AS"),
+    IceCream("ice cream|ice cream sandwich|sorbet|gelato|ice lolly|magnum|cornetto|frozen yogurt|ice cream bar|sundae", "BP"),
+    Sweets("sweet|gum|gum jelly|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig", "SEC"),
     Bar("bar|protein bar|cereal bar|granola bar|nakd|graze|energy bar|fruit bar"),
     Tofu("tofu|tempeh|seitan|quorn"),
     Beans("bean|beanz|baked bean|kidney bean|butter bean|black bean", "DB"),
@@ -100,11 +100,20 @@ enum class FoodPicture(private val names: String, private val categories: String
     Pudding("pudding|christmas pudding|pancake|waffle|sticky toffee pudding|bread and butter pudding|sponge pudding|mince pie"),
     Spirits("spirit|vodka|gin|rum|whisky|tequila|brandy|liqueur|baileys|cocktail|bourbon whiskey|spirits", "QF QI QK Q"),
     Supplement("protein powder|whey|creatine|vitamin|supplement|collagen|pre workout"),
-    Plate(""),
+    Plate("gyoza|dumpling|dough ball|bao|bao bun|wonton|dim sum|pierogi"),
     ;
 
     companion object {
         private val joiners = Regex(",| with | in |\\(| on | - ")
+        private val list = Regex(",.*( and |&)")
+        private val dishesNamedAfterAList = setOf(Salad, Soup, Pie, Pasta, Curry, Noodles, Juice, Shake, Yogurt, Pudding, Cake)
+        private val withoutSugar = Regex("\\b(zero|no added|no|low|reduced|less|without|free from) (added )?sugars?\\b( added)?|\\bsugar[- ]free\\b")
+        private val flavouredWith = Regex("[\\w-]+( (and|&) [\\w-]+)? flavou?r(ed)?\\b")
+        private val sandwich = Regex("(?<!\\bice cream )\\bsandwich\\b(?! (biscuit|cookie|thin|filler|spread|pickle))|\\bon ([\\w-]+ ){0,3}(bread|baguette|ciabatta|roll|bloomer|bagel)\\b")
+        private val pizza = Regex("\\bpizza\\b(?! (sauce|topping|seasoning|cheese|mozzarella|flavour))")
+
+        /** "Olive oil & garlic" is an oil, and "Penguin mint" isn't a herb. */
+        private val flavours = setOf("salt", "sweet", "black pepper", "cinnamon", "paprika", "cumin", "chilli", "jalapeno", "garlic", "ginger", "mint", "basil", "parsley", "coriander", "herb")
 
         private val byMostSpecificCategory: List<Pair<String, FoodPicture>> =
             entries.flatMap { picture -> picture.categories.split(' ').filter { it.isNotEmpty() }.map { it to picture } }.sortedByDescending { it.first.length }
@@ -119,19 +128,23 @@ enum class FoodPicture(private val names: String, private val categories: String
 
         /** English says last what a thing is: a chicken pie is a pie. So the match nearest the end wins, and the longer of two there. */
         fun of(name: String, category: String = "X"): FoodPicture {
-            val text = " ${name.lowercase()} "
-            if (" sandwich" in text) return Sandwich
-            return lastMatch(text.split(joiners).first()) ?: lastMatch(text) ?: ofCategory(category) ?: Plate
+            val text = " ${name.lowercase().replace(withoutSugar, " ")} "
+            if (sandwich.containsMatchIn(text)) return Sandwich
+            if (pizza.containsMatchIn(text)) return Pizza
+            val dish = if (list.containsMatchIn(text)) lastMatch(text)?.takeIf { it in dishesNamedAfterAList } else null
+            val mainPart = text.split(joiners).first()
+            return dish ?: lastMatch(mainPart.replace(flavouredWith, " ")) ?: lastMatch(mainPart) ?: lastMatch(text) ?: ofCategory(category) ?: Plate
         }
 
         private fun lastMatch(part: String): FoodPicture? {
             val words = plain(part)
+            var flavour: FoodPicture? = null
             for (end in words.size downTo 1) {
-                for (start in (end - longestName).coerceAtLeast(0) until end) {
-                    byName[words.subList(start, end).joinToString(" ")]?.let { return it }
-                }
+                val name = (end - longestName).coerceAtLeast(0).until(end).asSequence().map { start -> words.subList(start, end).joinToString(" ") }.firstOrNull { it in byName } ?: continue
+                if (name !in flavours) return byName[name]
+                flavour = flavour ?: byName[name]
             }
-            return null
+            return flavour
         }
 
         private fun ofCategory(category: String): FoodPicture? = byMostSpecificCategory.firstOrNull { (prefix, _) -> category.startsWith(prefix) }?.second

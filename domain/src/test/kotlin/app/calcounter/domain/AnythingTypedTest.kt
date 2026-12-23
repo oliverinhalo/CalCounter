@@ -28,13 +28,18 @@ class AnythingTypedTest {
         return WebPage(said, said, listOf(said, recipe.toString()))
     }
 
+    private fun food(said: String) = Food(
+        key = "off:1", name = said, brand = said, category = listOf("X", "SEA", "AN", "MA").random(random), states = listOf(FoodState(null, StateKind.AsEaten, Nutrients(random.nextInt(900).toDouble(), 1.0, 1.0, 1.0))),
+        servingLabel = said, servingGrams = random.nextDouble(0.1, 500.0), packGrams = random.nextDouble(1.0, 2000.0),
+    )
+
     private val everyKey = (' '..'~').map { it.toString() } + ('\u00a0'..'\u024f').map { it.toString() }
     private val everyPair = everyKey.take(95).flatMap { first -> everyKey.take(95).map { first + it } }
 
     @Test
     fun `nothing that can be typed or said makes the readers fail`() {
         val readers = mapOf<String, (String) -> Any?>(
-            "meal" to { said -> MealText.read(CommonNames.expandPairs(said)).flatMap { mention -> (0 until mention.partCount).map { mention.food(it) } + mention.food() } },
+            "meal" to { said -> MealText.read(CommonNames.inFull(said).text).flatMap { mention -> (0 until mention.partCount).map { mention.food(it) } + mention.food() } },
             "request" to { said -> SpokenRequest.of(SpokenMeal.read(said, LocalDate.of(2026, 12, 22))) },
             "sum" to Amounts::sum,
             "ingredient" to { said -> IngredientText.read(said) },
@@ -44,6 +49,7 @@ class AnythingTypedTest {
             "label from a photo" to { said -> LabelParser.parseBoxes(said.split(' ').mapIndexed { i, word -> TextBox(word, i % 3 * 100f, i / 3 * 20f, i % 3 * 100f + 90, i / 3 * 20f + 15) }) },
             "shared link" to { said -> SharedLink.parse("https://www.ocado.com/products/$said", said)?.identity },
             "recipe" to RecipeTextParser::parse,
+            "pieces on a pack" to { said -> food(said).let { MeasureCatalog.forFood(it, it.defaultState).onEach { measure -> check(measure.grams > 0 && measure.grams.isFinite()) { measure } } } },
             "web page" to { said -> page(said).let { RecipePageParser.parse(it) to ProductPageParser.parse(it) } },
         )
         val typed = everyKey + everyPair + List(60_000) { text() }

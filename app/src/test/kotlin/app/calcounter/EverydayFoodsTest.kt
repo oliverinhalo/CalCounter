@@ -1,0 +1,117 @@
+package app.calcounter
+
+import app.calcounter.data.FoodRepository
+import app.calcounter.data.MealReader
+import app.calcounter.data.ReadItem
+import app.calcounter.data.SavedMealRepository
+import app.calcounter.data.catalog.FoodCatalog
+import app.calcounter.data.db.DiaryDatabase
+import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.settings.SettingsStore
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** What someone in the UK gets who only names a food. The ranges are what such a helping usually has, and don't come from the app. */
+@RunWith(RobolectricTestRunner::class)
+class EverydayFoodsTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
+    private val foods = FoodRepository(database, FoodCatalog { File("src/main/assets/foods.db") }, OpenFoodFacts(OkHttpClient()), SavedMealRepository(database.savedMeals()))
+    private val reader = MealReader(foods, SettingsStore(context))
+
+    @AfterTest
+    fun close() = database.close()
+
+    private fun check(kcalByFood: String) {
+        val wrong = kcalByFood.trim().split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { line ->
+            val name = line.substringBeforeLast(' ')
+            val (low, high) = line.substringAfterLast(' ').split('-').map { it.toDouble() }
+            val items = runBlocking { reader.read(name) }
+            val kcal = items.sumOf { if (it is ReadItem.Found) it.portion.nutrients.kcal else Double.NaN }
+            if (kcal in low..high) null
+            else "$name should have $low-$high kcal, not ${kcal.toInt()}: " + items.joinToString { if (it is ReadItem.Found) "${it.portion.grams.toInt()} g ${it.portion.food.brand.orEmpty()} ${it.portion.food.name}" else it.toString() }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test
+    fun `fruit and vegetables`() = check(
+        """
+        apple 60-110, banana 85-120, orange 50-90, satsuma 20-45, grapes 45-80, strawberries 20-40, melon 30-60, pineapple 30-60, mango 60-130, pear 60-100, plum 15-35
+        peach 35-60, nectarine 40-70, kiwi 25-45, cherries 35-80, a cherry 3-8, avocado 120-250, dates 80-160, raisins 70-110, dried apricots 40-90, prunes 40-90, 3 radishes 2-6, 2 peaches 70-120, lemon 5-20, fig 15-45
+        potato 130-200, baked potato 180-300, mash 180-280, roast potatoes 180-320, chips 230-420, french fries 250-400, sweet potato 130-220, carrots 20-40, peas 45-80, sweetcorn 50-80
+        broccoli 15-35, tomato 10-20, onion 20-40, red pepper 12-30, cauliflower cheese 150-300, coleslaw 70-150, side salad 10-40
+        baked beans 150-200, chickpeas 110-180, kidney beans 100-170, houmous 130-200, onion bhaji 80-180
+        """,
+    )
+
+    @Test
+    fun `meat fish and eggs`() = check(
+        """
+        chicken 160-270, chicken breast 160-270, roast chicken 150-280, chicken nuggets 220-350, chicken kiev 250-380, turkey 120-200, turkey mince 150-300, mince 130-300, steak 250-500
+        burger 230-400, lamb 180-300, pork chop 150-300, ham 25-60, bacon 120-220, sausages 280-420, sausage 140-210, pork pie 350-600, sausage roll 180-400, cornish pasty 380-700
+        scotch egg 230-320, hot dog 250-400, liver 150-300, duck 180-450, meatballs 130-350
+        salmon 220-320, smoked salmon 80-120, tuna 90-160, tinned tuna 90-160, cod 80-130, battered cod 350-600, fish fingers 150-240, prawns 60-110, kippers 220-400, scampi 220-400, mackerel 200-350
+        egg 65-90, eggs 130-180, fried egg 85-130, boiled egg 65-90, scrambled eggs 200-350, omelette 180-350
+        """,
+    )
+
+    @Test
+    fun `dairy bread and cereal`() = check(
+        """
+        milk 60-130, cheese 110-180, cheddar 110-180, stilton 100-150, greek yogurt 110-220, yogurt 80-160, butter 35-100, double cream 100-180, ice cream 80-200, custard 90-160
+        bread 75-110, toast 75-130, bagel 200-290, croissant 200-290, crumpet 80-120, naan 280-420, pitta 130-180, wrap 150-230, scone 180-350, pancakes 120-250, hot cross bun 170-230, garlic bread 180-300
+        cereal 130-190, weetabix 120-150, cornflakes 110-190, frosties 110-190, coco pops 110-190, porridge 140-220, granola 170-260, muesli 180-250
+        rice 200-330, pasta 270-400, noodles 200-350, couscous 180-300, macaroni 270-400
+        """,
+    )
+
+    @Test
+    fun meals() = check(
+        """
+        pizza 450-750, lasagne 500-800, spaghetti bolognese 450-750, chilli con carne 220-400, mac and cheese 350-600, cottage pie 330-500, fish pie 230-450, curry 350-600, chicken tikka masala 400-650
+        chow mein 400-700, sushi 200-350, kebab 500-800, big mac 480-560, whopper 580-700, beef stew 250-450, goulash 200-450, greek salad 120-300
+        sandwich 250-450, ham sandwich 250-400, 2 ham sandwiches 500-800, cheese sandwich 350-480, bacon sandwich 300-480, cheese toastie 330-480, soup 90-250, tomato soup 90-250
+        full english breakfast 750-1300, a fry up 750-1300, sunday roast 500-1000, roast beef dinner 450-1000, beans on toast 300-500, bangers and mash 450-750, fish and chips 800-1400
+        jacket potato with cheese 280-450, chicken and rice 350-600
+        """,
+    )
+
+    @Test
+    fun `snacks and sweet things`() = check(
+        """
+        crisps 120-180, nuts 140-200, popcorn 70-200, chocolate 200-280, mars bar 200-240, snickers 215-260, kit kat 200-225, maltesers 170-200, creme egg 165-185, bounty 260-285, dairy milk 130-280
+        biscuit 60-90, biscuits 120-180, digestive 60-170, jaffa cakes 80-100, a jaffa cake 38-50, shortbread 90-190, cookie 50-250, haribo 80-150, jelly 60-120
+        cake 230-450, chocolate cake 280-450, brownie 200-350, flapjack 150-350, doughnut 190-300, cheesecake 300-450, apple crumble 250-450, trifle 200-320, mince pie 200-260, bakewell tart 170-220
+        pavlova 180-350, treacle tart 280-420, rice pudding 130-250, fruit salad 60-130
+        """,
+    )
+
+    @Test
+    fun `counted by the piece`() = check(
+        """
+        2 hash browns 130-230, 2 potato waffles 180-240, 6 gyoza 180-330, 8 dough balls 220-350, 6 chicken nuggets 240-330, 3 birds eye fish fingers 150-210, 3 pigs in blankets 130-240
+        2 richmond sausages 250-320, 2 warburtons crumpets 130-220, 2 slices of hovis 170-240, 2 slices of warburtons toastie 180-240, 2 weetabix 120-140, 2 babybels 90-130, 4 stuffed olives 15-90
+        3 ferrero rocher 205-235, 4 quality street 150-200, 4 squares of dairy milk 120-210, 5 jelly babies 80-110, 10 skittles 35-50, 2 bourbons 120-150, 2 jammie dodgers 145-170, 6 oreos 300-330
+        3 mcvities digestives 200-230, 2 penguins 200-260, 10 pringles 85-120, 2 packets of crisps 240-360, a tin of heinz tomato soup 190-240
+        10 smarties 35-55, a tube of smarties 150-190, 6 maltesers 50-75, a bag of maltesers 170-190, 2 after eights 60-80, 12 cashews 90-120, 6 walnut halves 100-140, 5 brazil nuts 130-190
+        3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 380-480, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-300
+        """,
+    )
+
+    @Test
+    fun `drinks and what goes on top`() = check(
+        """
+        tea 10-35, coffee 10-35, black coffee 0-10, latte 80-200, flat white 40-130, hot chocolate 150-300, water 0-0, orange juice 60-120, coke 130-145, diet coke 0-5, lemonade 50-130, squash 0-80
+        beer 150-240, pint of lager 150-240, wine 120-160, prosecco 80-110, vodka 50-60, gin and tonic 80-150, cider 180-270, baileys 130-180
+        sugar 15-20, honey 40-70, jam 35-60, marmalade 35-60, peanut butter 85-130, nutella 75-120, mayonnaise 90-120, ketchup 10-25, olive oil 40-130, gravy 15-50, pesto 90-150, soy sauce 3-15
+        """,
+    )
+}

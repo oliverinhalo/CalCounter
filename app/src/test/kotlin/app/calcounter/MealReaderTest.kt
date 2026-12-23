@@ -62,6 +62,27 @@ class MealReaderTest {
     )
 
     @Test
+    fun `an and doesn't always mean two foods, nor one`() = check(
+        "walkers cheese and onion" to "1 serving of walkers cheese & onion crisps",
+        "a pint of beer and crisps" to "1 pint of lager; 1 small bag of potato crisps",
+        "coffee and cake" to "1 mug of coffee with semi-skimmed milk; 1 slice of victoria sponge",
+        "twix and coffee" to "1 bar of twix; 1 mug of coffee with semi-skimmed milk",
+        "cheese and biscuits" to "30 g cheddar cheese; 4 cracker of cream crackers",
+        "chicken rice and broccoli" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry); 60 g broccoli (raw)",
+        "3 sausages and mash" to "3 sausage, raw of pork sausages (raw); 200 g mashed potato",
+        "poached eggs on wholemeal toast" to "2 medium egg of egg (poached); 2 medium slice of wholemeal bread, sliced (toasted)",
+        "2 eggs on toast with butter" to "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter",
+        "egg on toast" to "1 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted)",
+    )
+
+    @Test
+    fun `a meal that was guessed is shown before it's logged`() {
+        assertEquals(listOf(false), read("full english breakfast").filterIsInstance<ReadItem.Found>().map { it.isSafeToLogUnseen }.distinct())
+        assertEquals(listOf(true), read("fish and chips").filterIsInstance<ReadItem.Found>().map { it.isSafeToLogUnseen }.distinct())
+        assertEquals(1, read("english breakfast tea").size)
+    }
+
+    @Test
     fun `whole meals are read in one go`() = check(
         "2 eggs, 2 slices of toast with butter and a flat white" to
             "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter; 1 flat white of latte or cappuccino",
@@ -121,9 +142,9 @@ class MealReaderTest {
     @Test
     fun `helpings are as big as they sound`() = check(
         "a large plate of chips" to "225 g oven chips",
-        "chicken stir fry with stir fried vegetables" to "300 g chicken stir fry; 100 g vegetables, mixed, stir-fry type, frozen",
+        "chicken stir fry with stir fried vegetables" to "350 g chicken stir fry; 150 g vegetables, mixed, stir-fry type, frozen",
         "a big bowl of porridge" to "60 g porridge oats (dry)",
-        "beef stew" to "300 g stew, beef, homemade",
+        "beef stew" to "350 g stew, beef, homemade",
     )
 
     @Test
@@ -172,12 +193,12 @@ class MealReaderTest {
         "1 large onion, finely chopped" to "1 large onion of onions (raw)",
         "2 garlic cloves, crushed" to "2 clove of garlic",
         "2 x 400g tins chopped tomatoes" to "800 g chopped tomatoes, canned",
-        "400g can red kidney beans, drained and rinsed" to "240 g kidney beans (boiled)",
+        "400g can red kidney beans, drained and rinsed" to "240 g kidney beans (canned, drained)",
         "1 red pepper, deseeded and diced" to "1 whole pepper of red pepper (raw)",
         "1 heaped tsp hot chilli powder" to "1 teaspoon of hot chilli powder",
         "1 tsp ground cumin" to "1 teaspoon of ground cumin",
         "2 tbsp tomato purée" to "2 tablespoon of tomato puree",
-        "1 beef stock cube" to "1 serving of beef stock cubes",
+        "1 beef stock cube" to "1 serving of beef stock cube",
         "300ml hot chicken stock" to "300 g stock, chicken, ready made, retail",
         "200g long grain rice" to "200 g white rice, long grain (dry)",
         "4 skinless, boneless chicken breasts (about 600g)" to "600 g chicken breast, skinless (raw)",
@@ -205,10 +226,10 @@ class MealReaderTest {
         "2 tbsp Thai green curry paste" to "2 tablespoon of thai green curry paste",
         "150g green beans, trimmed" to "150 g green beans (raw)",
         "200g dark chocolate, melted" to "200 g dark chocolate",
-        "1 tin chickpeas" to "240 g chickpeas (boiled)",
+        "1 tin chickpeas" to "240 g chickpeas (canned, drained)",
         "200g red lentils" to "200 g red lentils (dry)",
         "2 sweet potatoes" to "2 medium of sweet potato (raw)",
-        "3 spring onions" to "3 serving of spring onions",
+        "3 spring onions" to "3 spring onion of spring onions, bulbs and tops",
         "2 red chillies, deseeded" to "2 chilli of red chilli",
         "400g diced lamb" to "400 g lamb, stewing, lean and fat (raw)",
         "1 whole chicken (about 1.5kg)" to "1500 g roast chicken, meat only (raw)",
@@ -240,7 +261,7 @@ class MealReaderTest {
         "3 tbsp Greek yogurt" to "3 tablespoon of greek yogurt",
         "200g smoked haddock" to "200 g smoked haddock",
         "half a savoy cabbage" to "0.5 whole cabbage of cabbage (raw)",
-        "400g tin coconut milk" to "400 g coconut milk",
+        "400g tin coconut milk" to "400 g coconut milk, retail",
         "400g tin tomatoes" to "400 g chopped tomatoes, canned",
         "1 pack of tofu (about 280g), drained" to "280 g tofu",
         "250g pouch cooked puy lentils" to "250 g puy lentils (boiled)",
@@ -253,7 +274,7 @@ class MealReaderTest {
         val eaten = Portion.initial(rice, StateKind.Cooked).toEntry(LocalDate.of(2026, 12, 20), 3)
         runBlocking { repeat(3) { database.diary().insert(eaten) } }
         val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
-        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede", "? flurble"), read.items.map { it.short() })
+        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede, flesh only", "? flurble"), read.items.map { it.short() })
         assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
         assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
     }
