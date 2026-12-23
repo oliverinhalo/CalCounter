@@ -51,7 +51,7 @@ class LibraryViewModel(private val app: AppContainer) : ViewModel(app.screenScop
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun log(food: Food) {
-        viewModelScope.launch { TargetWriter(app).add(app.mealReader.portion(food, SaidFood(food.name), null), Target.today()) }
+        app.scope.launch { TargetWriter(app).add(app.mealReader.portion(food, SaidFood(food.name), null), Target.today()) }
     }
 
     fun newMeal(then: (Long) -> Unit) {

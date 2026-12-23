@@ -10,8 +10,10 @@ import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.calcounter.data.ReadItem
 import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookingMethod
@@ -37,6 +39,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
@@ -393,6 +396,16 @@ class VoiceTest : AppTest() {
         assertEquals(lunch.id, model.target.value.mealId)
         hear("and a banana for dinner", "2 eggs, toast, a banana")
         assertEquals("Dinner", runBlocking { app.diary.meals() }.first { it.id == model.target.value.mealId }.name)
+    }
+
+    @Test
+    fun `what was tapped is saved although the screen closes at once`() {
+        val lunch = runBlocking { app.diary.meals() }.first { it.name == "Lunch" }
+        val apple = assertNotNull(understand("cal add red apple")).items.single() as ReadItem.Found
+        val model = AddViewModel(app, Target(today.toEpochDay(), lunch.id), "apple")
+        model.log(apple.portion)
+        model.viewModelScope.cancel()
+        await("the apple is in the diary") { runBlocking { app.diary.entriesOf(today, lunch.id) }.any { it.name == "Apple" } }
     }
 
     private fun ActivityScenario<VoiceActivity>.closed(): Boolean {

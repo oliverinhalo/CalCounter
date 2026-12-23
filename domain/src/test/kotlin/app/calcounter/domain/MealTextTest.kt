@@ -28,6 +28,13 @@ class MealTextTest {
     )
 
     @Test
+    fun `what one of them weighs counts for each`() = check(
+        "a 330ml can of coke" to "330 g|coke", "2 330ml cans of coke" to "660 g|coke", "2x330ml coke" to "660 g|coke", "a couple of 125g burgers" to "250 g|burgers", "two 8oz steaks" to "454 g|steaks",
+        "half a 400g tin of beans" to "200 g|beans", "three quarters of a 500g pack of mince" to "375 g|mince", "2 half pints of lager" to "568 g|lager", "2 1/2 lb of mince" to "1134 g|mince",
+        "250g tub of houmous" to "250 g|houmous", "coke 330ml can" to "330 g|coke", "200g fillet steak" to "200 g|fillet steak", "90g pot noodle" to "90 g|pot noodle",
+    )
+
+    @Test
     fun `amounts behind`() = check(
         "chicken breast 200g" to "200 g|chicken breast", "chicken breast - 200 g" to "200 g|chicken breast", "chicken breast (200g)" to "200 g|chicken breast", "milk 200ml" to "200 g|milk", "eggs x2" to "2|eggs",
         "eggs x 2" to "2|eggs", "eggs 2" to "2|eggs", "toast 2 slices" to "2 slice|toast", "banana 1 large" to "1 large|banana", "rice 150" to "150 g|rice", "coke 1 can" to "1 tin|coke",
@@ -35,9 +42,9 @@ class MealTextTest {
 
     @Test
     fun `names that only look like amounts stay whole`() = check(
-        "whole milk" to "whole milk", "double cream" to "double cream", "half fat creme fraiche" to "half fat creme fraiche", "7up" to "7up", "7 up" to "7 up", "5% fat mince" to "5% fat mince",
+        "whole milk" to "whole milk", "double cream" to "double cream", "half fat creme fraiche" to "half fat creme fraiche", "7up" to "7up", "7 up" to "7 up", "2 7up" to "2|7up", "5% fat mince" to "5% fat mince",
         "fage total 0%" to "fage total 0%", "heinz 57" to "heinz 57", "pot noodle" to "pot noodle", "1 pot noodle" to "1|pot noodle", "big mac" to "big mac", "2 big macs" to "2|big macs", "50/50 bread" to "50/50 bread",
-        "quarter pounder" to "quarter pounder", "chicken breast" to "chicken breast", "200g 5% fat mince" to "200 g|5% fat mince", "a la carte" to "a la carte", "medium" to "medium", "2" to "",
+        "quarter pounder" to "quarter pounder", "a quarter pounder" to "1|quarter pounder", "2 quarter pounders" to "2|quarter pounders", "chicken breast" to "chicken breast", "200g 5% fat mince" to "200 g|5% fat mince", "a la carte" to "a la carte", "medium" to "medium", "2" to "",
     )
 
     @Test

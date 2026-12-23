@@ -270,7 +270,7 @@ class MealReaderTest {
         "150g caster sugar" to "150 g white sugar",
         "1 tsp baking powder" to "1 teaspoon of baking powder",
         "250ml semi-skimmed milk" to "250 g milk, semi-skimmed",
-        "juice of 1 lemon" to "35 g lemon juice",
+        "juice of 1 lemon" to "35 g lemon juice, fresh",
         "thumb-sized piece ginger, grated" to "15 g ginger",
         "300g dried spaghetti" to "300 g spaghetti (dry)",
         "75g parmesan, finely grated" to "75 g parmesan",
@@ -299,7 +299,7 @@ class MealReaderTest {
         "2 tbsp crème fraîche" to "2 tablespoon of crème fraîche",
         "100g light brown soft sugar" to "100 g brown sugar",
         "375g pack ready-rolled puff pastry" to "375 g pastry, flaky/puff, retail (raw)",
-        "1 egg yolk" to "1 from 1 egg of egg yolk (raw)",
+        "1 egg yolk" to "1 egg yolk of egg yolk (raw)",
         "2 corn on the cob" to "2 cob, kernels only of corn on the cob (raw)",
         "200g cooked prawns" to "200 g prawns, small, cooked",
         "300g egg noodles" to "300 g egg noodles (dry)",
@@ -315,7 +315,7 @@ class MealReaderTest {
         "150g icing sugar" to "150 g white sugar",
         "half a white cabbage" to "0.5 whole cabbage of cabbage (raw)",
         "1 cauliflower, cut into florets" to "1 whole head of cauliflower (raw)",
-        "1 lemon" to "35 g lemon juice",
+        "1 lemon" to "35 g lemon juice, fresh",
         "150ml soured cream" to "150 g soured cream",
         "100g breadcrumbs" to "100 g white bread, sliced",
         "200ml vegetable stock" to "200 g stock, chicken, ready made, retail",
@@ -336,7 +336,7 @@ class MealReaderTest {
         val eaten = Portion.initial(rice, StateKind.Cooked).toEntry(LocalDate.of(2026, 12, 20), 3)
         runBlocking { repeat(3) { database.diary().insert(eaten) } }
         val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
-        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede, flesh only", "? flurble"), read.items.map { it.short() })
+        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede, flesh only (raw)", "? flurble"), read.items.map { it.short() })
         assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
         assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
     }

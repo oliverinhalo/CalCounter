@@ -67,7 +67,7 @@ class EverydayFoodsTest {
     fun `dairy bread and cereal`() = check(
         """
         milk 60-130, cheese 110-180, cheddar 110-180, stilton 100-150, greek yogurt 110-220, yogurt 80-160, butter 35-100, double cream 100-180, ice cream 80-200, custard 90-160
-        bread 75-110, toast 75-130, bagel 200-290, croissant 200-290, crumpet 80-120, naan 280-420, pitta 130-180, wrap 150-230, scone 180-350, pancakes 120-250, hot cross bun 170-230, garlic bread 180-300
+        bread 75-110, toast 75-130, bagel 200-290, croissant 200-290, crumpet 80-120, naan 280-420, pitta 130-180, wrap 150-230, scone 180-350, pancakes 180-300, hot cross bun 170-230, garlic bread 180-300
         cereal 130-190, weetabix 120-150, cornflakes 110-190, frosties 110-190, coco pops 110-190, porridge 140-220, granola 170-260, muesli 180-250
         rice 200-330, pasta 270-400, noodles 200-350, couscous 180-300, macaroni 270-400
         """,
@@ -138,6 +138,24 @@ class EverydayFoodsTest {
         3 mcvities digestives 200-230, 2 penguins 200-260, 10 pringles 85-120, 2 packets of crisps 240-360, a tin of heinz tomato soup 190-240
         10 smarties 35-55, a tube of smarties 150-190, 6 maltesers 50-75, a bag of maltesers 170-190, 2 after eights 60-80, 12 cashews 90-120, 6 walnut halves 100-140, 5 brazil nuts 130-190
         3 roast potatoes 350-480, a slice of yule log 200-300, 2 slices of christmas cake 440-560, 3 slices of pepperoni pizza 600-750, half a baguette 300-370, half a chicago town pizza 200-600
+        """,
+    )
+
+    @Test
+    fun `packs jars and weights on the pack`() = check(
+        """
+        half a pack of digestives 850-1000, a pack of crumpets 550-750, half a tub of houmous 300-420, half a jar of pesto 350-500, a punnet of strawberries 100-150, half a loaf of bread 850-1100, half a pack of bacon 250-450
+        half a pack of mince 300-450, half a cheesecake 850-1200, half a quiche 450-700, a pack of ham 120-190, half a block of feta 230-320, a tub of cottage cheese 200-350, half a jar of pasta sauce 80-200
+        a 330ml can of coke 130-145, 2 330ml cans of coke 260-290, a 45g bag of crisps 220-260, a 100g bar of dairy milk 500-550, a 12oz steak 400-700, 2 150g chicken breasts 310-360, a 250ml glass of wine 170-230
+        """,
+    )
+
+    @Test
+    fun `small things`() = check(
+        """
+        a squirt of ketchup 10-30, a smear of butter 20-45, a pat of butter 60-90, a splash of milk 5-25, an egg white 10-25, an egg yolk 45-75, 3 pickled onions 5-25, maple syrup 40-80
+        a 99 with a flake 180-300, an ice cream cone 100-250, an ice lolly 40-90, a teacake 150-220, a potato scone 80-250, a kinder bueno 230-260, eton mess 250-500, a custard tart 200-350, spaghetti hoops 90-250
+        a fried egg sandwich 280-450, a bacon bagel 250-450, tuna salad 200-400, masala dosa 250-500, curry goat 300-600, a halloumi salad 300-600, a slice of melon 25-60
         """,
     )
 

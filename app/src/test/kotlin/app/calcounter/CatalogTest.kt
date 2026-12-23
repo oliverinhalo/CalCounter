@@ -16,6 +16,7 @@ import app.calcounter.domain.FoodGroup
 import app.calcounter.domain.KnownPieces
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.UsualHelping
+import app.calcounter.domain.WholePacks
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -145,6 +146,16 @@ class CatalogTest {
         assertTrue(milliseconds.values.max() < 250, milliseconds.toString())
     }
 
+    /** Whoever has typed one letter only sees what comes first here. */
+    @Test
+    fun `products are stored best known first and menus last`() {
+        fun count(where: String) = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
+            connection.prepare("SELECT count(*) FROM food JOIN food AS next ON next.id = food.id + 1 WHERE $where").use { it.step(); it.getLong(0) }
+        }
+        assertEquals(0, count("food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
+        assertEquals(0, count("next.source < food.source"))
+    }
+
     @Test
     fun `every key a search returns opens the same food`() = runBlocking {
         foods.search("chicken").foods.take(30).forEach { found -> assertEquals(found, foods.get(found.key)) }
@@ -167,7 +178,7 @@ class CatalogTest {
     @Test
     fun `everything the cooking guide and the suggestions refer to exists`() = runBlocking {
         val pairs = FoodGroup.entries.flatMap { it.sides.keys }.map(FoodGroup::key)
-        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.usualFat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + UsualHelping.keys + KnownPieces.keys).toSet().filter { foods.get(it) == null }
+        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.usualFat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + UsualHelping.keys + KnownPieces.keys + WholePacks.keys).toSet().filter { foods.get(it) == null }
         assertEquals(emptyList(), missing)
         UsualHelping.keys.forEach { key ->
             val state = UsualHelping.weighed(key)?.stateLabel ?: return@forEach

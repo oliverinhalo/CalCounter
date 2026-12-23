@@ -23,6 +23,7 @@ object KnownPieces {
         one("radish-red-flesh-and-skin", "Radish" to 8.0)
         one("spring-onions-bulbs-and-tops", "Spring onion" to 15.0)
 
+        one("sardines-canned-in-sunflower-oil-drained", "Sardine" to 25.0)
         one("kippers-flesh-only", "Kipper" to 130.0)
         one("plaice-flesh-only", "Fillet" to 130.0)
         one("scotch-eggs-retail", "Scotch egg" to 113.0, "Mini scotch egg" to 20.0)
@@ -39,6 +40,7 @@ object KnownPieces {
         one("jaffa-cakes", "Jaffa cake" to 12.0)
         one("fig-rolls", "Fig roll" to 18.0)
         one("tarts-bakewell-iced-retail", "Cherry bakewell" to 45.0)
+        one("jam-tarts-retail", "Tart" to 35.0)
         one("treacle-tart-homemade", "Slice" to 90.0)
         one("bread-pudding-homemade", "Slice" to 120.0)
         one("meringue-homemade", "Meringue nest" to 15.0)
