@@ -44,19 +44,7 @@ def nodes() -> list[ET.Element]:
     start, end = dump.find("<?xml"), dump.rfind("</hierarchy>")
     if start < 0 or end < 0:
         return []  # The screen was still moving.
-    screen = list(ET.fromstring(dump[start:end + len("</hierarchy>")]).iter("node"))
-    return [] if give_time_to_another_app(screen) else screen
-
-
-def give_time_to_another_app(screen: list[ET.Element]) -> bool:
-    """A new emulator is so busy that Android may ask whether to close its launcher, on top of the app that is being tested."""
-    question = next((words(n) for n in screen if "isn't responding" in words(n) and "CalCounter" not in words(n)), None)
-    wait = next((n for n in screen if words(n) == "Wait"), None)
-    if question is None or wait is None:
-        return False
-    print(f"  {question}. Waiting for it")
-    tap_on(wait)
-    return True
+    return list(ET.fromstring(dump[start:end + len("</hierarchy>")]).iter("node"))
 
 
 def words(node: ET.Element) -> str:
@@ -90,11 +78,7 @@ def see(text: str, seconds: int = 30) -> ET.Element:
 
 
 def tap(text: str, seconds: int = 30) -> None:
-    tap_on(see(text, seconds))
-
-
-def tap_on(node: ET.Element) -> None:
-    left, top, right, bottom = edges(node)
+    left, top, right, bottom = edges(see(text, seconds))
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(0.4)
 
@@ -167,10 +151,10 @@ def shot(name: str) -> None:
 
 
 def crashed() -> None:
-    log = adb("logcat", "-d", "-b", "crash")
+    log = adb("logcat", "-d", "-b", "crash") + adb("logcat", "-d", "-b", "events", "-s", "am_anr")
     if APP in log:
         (OUT / "crash.txt").write_text(log)
-        raise AssertionError(f"The app crashed:\n{log}")
+        raise AssertionError(f"The app crashed or stopped responding:\n{log}")
 
 
 # ---- What was stored ----

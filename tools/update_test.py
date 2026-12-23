@@ -27,7 +27,6 @@ def last_releases_test() -> ModuleType:
     spec = importlib.util.spec_from_file_location("previous_smoke_test", "build/previous/tools/smoke_test.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.nodes = phone.nodes
     return module
 
 

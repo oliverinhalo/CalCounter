@@ -31,6 +31,8 @@ nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot
 
 adb=$ANDROID_HOME/platform-tools/adb
 timeout 300 "$adb" wait-for-device
+# The launcher often hangs while the phone starts. Android would then keep asking about it, on top of the app.
+timeout 300 "$adb" shell 'until settings put global hide_error_dialogs 1; do sleep 1; done' > /dev/null
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do "$adb" shell settings put global "$scale" 0; done
 "$adb" shell input keyevent 82
