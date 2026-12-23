@@ -2,6 +2,15 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.13.1
+
+- **Fixed: the calories a day came out too high when you want to lose weight.** The goal was never allowed below what your body burns lying still. With "Mostly sitting" and "Lose 0.5 kg a week", that was often 150 to 250 kcal too much, and the faster paces gave the same number. Now it takes off what the pace needs, down to 1,200 kcal for women and 1,500 for men. If a pace would need less than that, the page says so, and how much you'd lose instead.
+- **To correct your own goal:** open Settings, Daily goals, tap "Work it out for me", check your answers and save.
+- **You can check the sum.** The page shows what you burn at rest, what you burn with how active you are, and what losing or gaining weight takes off or adds.
+- **Nothing is chosen for you.** "On my feet a bit" was selected from the start, which is about 300 kcal more than "Mostly sitting". Now you choose, and each answer says what it means.
+- **Exercise no longer counts twice unnoticed.** If it's added to your goal on the day, the page no longer offers "Exercise 3 to 5 days". If your goal already includes it, the switch "Add exercise to my goal" says so.
+- **Fixed: Undo after several quick changes** always belongs to the last one.
+
 ## 1.13.0
 
 Eating out: over 2,100 foods from 20 chains, with the calories the chains publish.

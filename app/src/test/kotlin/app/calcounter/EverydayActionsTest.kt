@@ -8,6 +8,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import app.calcounter.data.db.WeighInEntity
+import app.calcounter.domain.Activity
+import app.calcounter.domain.Sex
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -190,6 +192,37 @@ class EverydayActionsTest : AppTest() {
             tap(hasText("Yesterday") and hasClickAction())
             tap("Remove this weigh-in")
             await("no weight") { weight() == null }
+        }
+    }
+
+    @Test
+    fun `exercise is never both in the goal and added to it without a warning`() {
+        skipSetup()
+        runBlocking {
+            app.settings.update { it.copy(sex = Sex.Male, birthYear = LocalDate.now().year - 30, heightCm = 180.0, activity = Activity.Moderate) }
+            app.body.logWeight(LocalDate.now(), 80.0)
+        }
+        launch().use {
+            tap("Settings")
+            tap("Daily goals")
+            tap("Work it out for me")
+            see("You burn about 1,780 kcal a day at rest, and 2,759 kcal with how active you are.")
+            tap("Save goals")
+            see(hasText("2,760 kcal", substring = true))
+            scrollListTo(hasText("Add exercise to my goal"))
+            see("Leave this off, because your goal already includes your exercise.")
+            tap("Add exercise to my goal")
+            see(hasText("it now counts twice", substring = true))
+            scrollListTo(hasText("Daily goals"))
+            tap("Daily goals")
+            tap("Work it out for me")
+            see("Leave out your exercise, because that is added to your goal on the day.")
+            awaitNo("Exercise 3 to 5 days")
+            tap("On my feet a bit")
+            tap("Save goals")
+            see(hasText("2,450 kcal", substring = true))
+            scrollListTo(hasText("Add exercise to my goal"))
+            see(hasText("Burn 300 kcal and you can eat 300 kcal more that day.", substring = true))
         }
     }
 }

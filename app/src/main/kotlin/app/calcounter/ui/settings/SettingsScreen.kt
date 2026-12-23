@@ -64,6 +64,7 @@ import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
+import app.calcounter.ui.body.ExerciseCountsSwitch
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
@@ -427,10 +428,7 @@ private fun ColumnScope.Trackers(settings: Settings, change: ((Settings) -> Sett
     }
     if (Tracker.Exercise in settings.trackers) {
         RowLine()
-        SwitchRow(
-            "Add exercise to my goal", settings.exerciseCounts, { on -> change { it.copy(exerciseCounts = on) } }, icon = R.drawable.ic_exercise,
-            body = "Burn ${energy(300.0)} and you can eat ${energy(300.0)} more that day. Leave this off if your goal already counts how active you are.",
-        )
+        ExerciseCountsSwitch(settings, { on -> change { it.copy(exerciseCounts = on) } }, R.drawable.ic_exercise)
     }
 }
 

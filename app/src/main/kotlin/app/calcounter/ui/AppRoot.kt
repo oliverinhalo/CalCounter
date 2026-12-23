@@ -114,6 +114,7 @@ import app.calcounter.voice.PlacedFoods
 import app.calcounter.voice.VoiceActivity
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.time.LocalDate
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -185,13 +186,9 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val navigator = viewModel { Navigator() }
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
-        app.messages.flow.collect { message ->
-            // A newer message replaces the last one, so quick logging never builds up a queue.
-            snackbars.currentSnackbarData?.dismiss()
-            launch {
-                val result = snackbars.showSnackbar(message.text, message.actionLabel, duration = SnackbarDuration.Short)
-                if (result == SnackbarResult.ActionPerformed) app.scope.launch { message.action() }
-            }
+        app.messages.flow.collectLatest { message ->
+            val result = snackbars.showSnackbar(message.text, message.actionLabel, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) app.scope.launch { message.action() }
         }
     }
     val entry = nav.currentBackStackEntryAsState().value

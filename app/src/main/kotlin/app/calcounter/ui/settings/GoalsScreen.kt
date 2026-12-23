@@ -71,20 +71,51 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-private val Activity.label
-    get() = when (this) {
-        Activity.Sedentary -> "Mostly sitting"
-        Activity.Light -> "On my feet a bit"
-        Activity.Moderate -> "Exercise 3 to 5 days"
-        Activity.Active -> "Exercise most days"
-        Activity.VeryActive -> "Physical job or twice a day"
-    }
+/** How active somebody is besides the exercise that is added to the goal on the day. */
+private val activitiesWithoutExercise = listOf(Activity.Sedentary, Activity.Light, Activity.VeryActive)
 
-private fun Pace.label(unit: WeightUnit): String {
-    if (this == Pace.Maintain) return "Stay the same"
-    val change = if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.changeWithoutSign(kgPerWeek)
-    return "${if (kgPerWeek < 0) "Lose" else "Gain"} $change a week"
+private fun Activity.label(withExercise: Boolean) = when (this) {
+    Activity.Sedentary -> "Mostly sitting"
+    Activity.Light -> "On my feet a bit"
+    Activity.Moderate -> "Exercise 3 to 5 days"
+    Activity.Active -> "Exercise most days"
+    Activity.VeryActive -> if (withExercise) "Physical job or twice a day" else "Physical job"
 }
+
+private fun Activity.explained(withExercise: Boolean) = when (this) {
+    Activity.Sedentary -> "A desk job or quiet days at home${if (withExercise) ", with little or no exercise" else ""}."
+    Activity.Light -> "Walking or standing for a good part of the day${if (withExercise) ", or light exercise 1 to 3 days a week" else ""}."
+    Activity.Moderate -> "Proper exercise on 3 to 5 days a week, such as running, the gym or a sport."
+    Activity.Active -> "Hard exercise on 6 or 7 days a week."
+    Activity.VeryActive -> "Heavy work for most of the day${if (withExercise) ", or hard training twice a day" else ""}."
+}
+
+private fun Pace.amount(unit: WeightUnit): String =
+    if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.changeWithoutSign(kgPerWeek)
+
+private fun Pace.label(unit: WeightUnit): String =
+    if (this == Pace.Maintain) "Stay the same" else "${if (kgPerWeek < 0) "Lose" else "Gain"} ${amount(unit)} a week"
+
+/** How the goal follows from what somebody burns, so that it can be checked. */
+@Composable
+private fun PaceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit) {
+    val wanted = burned + pace.kcalADay
+    val change = GoalCalculator.kgPerWeek(goal.kcal.toDouble(), burned)
+    Hint(
+        when {
+            goal.kcal - wanted > ROUNDING_KCAL -> "Losing ${pace.amount(unit)} a week would leave you ${energy(wanted)}, which is too little. ${energy(goal.kcal.toDouble())} is the least CalCounter suggests, and " +
+                if (change < -LEAST_KG_WORTH_SAYING) "with that you lose about ${unit.changeWithoutSign(change)} a week." else "about what you burn. To lose weight, move more instead of eating less."
+            pace == Pace.Maintain -> "To stay the same weight, you eat what you burn."
+            else -> "${if (pace.kgPerWeek < 0) "Losing" else "Gaining"} ${pace.amount(unit)} a week ${if (pace.kgPerWeek < 0) "takes off" else "adds"} ${energy(abs(pace.kcalADay))} a day."
+        },
+    )
+}
+
+private const val ROUNDING_KCAL = 5
+private const val LEAST_KG_WORTH_SAYING = 0.05
+
+private fun profileOf(sex: Sex?, age: Int?, cm: Double?, kg: Double?, activity: Activity?, pace: Pace): BodyProfile? =
+    if (sex != null && age != null && cm != null && kg != null && activity != null) BodyProfile(sex, age, cm, kg, activity, pace) else null
 
 private val KCAL_RANGE = 800..10_000
 
@@ -101,12 +132,15 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     val thisYear = remember { LocalDate.now().year }
     var tab by rememberSaveable { mutableIntStateOf(if (workOut) 0 else 1) }
     var measured by rememberSaveable { mutableStateOf(start.need != null) }
-    var sex by rememberSaveable { mutableStateOf(before.sex ?: Sex.Female) }
+    val withExercise = !before.exerciseCounts
+    val activities = if (withExercise) Activity.entries else activitiesWithoutExercise
+    // Nothing is chosen in advance, because a wrong guess moves the goal by hundreds of calories.
+    var sex by rememberSaveable { mutableStateOf(before.sex) }
     var age by rememberSaveable { mutableStateOf(before.birthYear?.let { "${thisYear - it}" }.orEmpty()) }
     var unit by rememberSaveable { mutableStateOf(before.weightUnit) }
     val height = rememberHeightTyping(inFeet = unit != WeightUnit.Kilograms, before.heightCm)
     val weight = rememberWeightTyping(unit, start.weightKg)
-    var activity by rememberSaveable { mutableStateOf(before.activity) }
+    var activity by rememberSaveable { mutableStateOf(before.activity.takeIf { before.heightCm != null && it in activities }) }
     var pace by rememberSaveable { mutableStateOf(before.pace) }
     var kcal by rememberSaveable { mutableStateOf("${before.goalKcal}") }
     var protein by rememberSaveable { mutableStateOf("${before.goalProtein}") }
@@ -117,13 +151,11 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
 
     val years = Amounts.parse(age)?.toInt()?.takeIf { it in 18..100 }
     val kg = weight.kg
-    val profile = if (years != null && height.cm != null && kg != null) BodyProfile(sex, years, height.cm!!, kg, activity, pace) else null
+    val cm = height.cm
+    val profile = profileOf(sex, years, cm, kg, activity, pace)
     val need = start.need?.takeIf { measured }
-    val suggestion = when {
-        need == null -> profile?.let(GoalCalculator::suggest)
-        kg == null -> null
-        else -> GoalCalculator.suggest(need.kcal.toDouble(), kg, pace, leastKcal = profile?.let(GoalCalculator::restingEnergy) ?: 0.0)
-    }
+    val burned = if (need != null) need.kcal.toDouble() else profile?.let(GoalCalculator::burnedInADay)
+    val suggestion = if (burned != null && kg != null) GoalCalculator.suggest(burned, kg, pace, sex) else null
     // Remembered, so that turning the phone doesn't undo a change made to the suggested numbers.
     var used by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(suggestion, tab) {
@@ -143,11 +175,10 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
         if (goals == null) return@save
         fun Settings.withAll() = withGoals(goals).copy(otherDays = otherDays, otherDaysKcal = onOtherDays ?: goals.kcal)
         // The numbers of the form are only kept when the goal came from them.
-        val cm = height.cm
-        val change: (Settings) -> Settings = if (tab == 1) ({ it.withAll() }) else ({ now ->
+        val change: (Settings) -> Settings = if (tab == 1) ({ it.withAll().copy(goalIncludesExercise = false) }) else ({ now ->
             now.withAll().copy(
-                sex = if (profile != null) sex else now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit,
-                activity = if (need == null) activity else now.activity, pace = pace,
+                sex = sex ?: now.sex, birthYear = years?.let { thisYear - it } ?: now.birthYear, heightCm = cm ?: now.heightCm, weightUnit = unit,
+                activity = activity ?: now.activity, pace = pace, goalIncludesExercise = withExercise && (need != null || (activity ?: now.activity) >= Activity.Moderate),
             )
         })
         onSave(ChosenGoals(change, kg.takeIf { tab == 0 && it != null && (start.weightKg == null || abs(it - start.weightKg) >= 0.1) }))
@@ -174,7 +205,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         Hint(if (!measured) "What is average for someone of your age, height and weight." else "What you ate and weighed shows that you burn about ${energy(start.need.kcal.toDouble())} a day${if (before.exerciseCounts) ", besides the exercise that is added to your goal" else ""}.")
                     }
                     if (need == null) {
-                        Labelled("Sex", "The formula differs for women and men.") { Choice(listOf("Female", "Male"), sex.ordinal) { sex = Sex.entries[it] } }
+                        Labelled("Sex", "The formula differs for women and men.") { Choice(listOf("Female", "Male"), sex?.ordinal ?: -1) { sex = Sex.entries[it] } }
                         SideBySide(
                             { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
                             { NumberField(height.feetOrCm, { height.feetOrCm = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
@@ -195,17 +226,21 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
             if (tab == 0) {
                 FormCard {
                     if (need == null) {
-                        Options("How active are you?", Activity.entries.map { it.label }, activity.ordinal) { activity = Activity.entries[it] }
-                        if (before.exerciseCounts) Hint("Leave out exercise that you log, because that is added to your goal on the day.")
+                        Options("How active are you?", activities.map { it.label(withExercise) }, activities.indexOf(activity)) { activity = activities[it] }
+                        Hint(activity?.explained(withExercise) ?: "Choose the one that fits a normal week. Between two, take the lower one.")
+                        if (!withExercise) Hint("Leave out your exercise, because that is added to your goal on the day.")
                     }
                     Options("What do you want to do?", Pace.entries.map { it.label(unit) }, pace.ordinal) { pace = Pace.entries[it] }
-                    Hint(
-                        when {
-                            suggestion == null -> "What you enter stays on this phone."
-                            need != null -> "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
-                            else -> "This is an estimate from the Mifflin-St Jeor equation. After two or three weeks of logging food and weight, Trends can measure what you really burn."
-                        },
-                    )
+                    if (burned == null || suggestion == null) {
+                        Hint("What you enter stays on this phone.")
+                    } else {
+                        if (need == null && profile != null) Hint("You burn about ${energy(GoalCalculator.restingEnergy(profile))} a day at rest, and ${energy(burned)} with how active you are.")
+                        PaceSum(burned, pace, suggestion, unit)
+                        Hint(
+                            if (need != null) "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
+                            else "That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After two or three weeks of logging food and weight, Trends can measure what you really burn.",
+                        )
+                    }
                 }
             }
             if (tab == 1 || suggestion != null) {

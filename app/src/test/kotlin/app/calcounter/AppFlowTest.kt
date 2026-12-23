@@ -23,10 +23,7 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.AdditionRole
-import app.calcounter.domain.BodyProfile
 import app.calcounter.domain.Exercise
-import app.calcounter.domain.GoalCalculator
-import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.Target
@@ -472,6 +469,21 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `only the last thing done can be undone`() {
+        skipSetup()
+        val undone = mutableListOf<String>()
+        launch().use {
+            see("Add food")
+            listOf("First", "Second", "Third").forEach { app.messages.show(it, "Undo") { undone += it } }
+            see("Third")
+            tap("Undo")
+            awaitNo("Undo")
+            await("the undoing") { undone.isNotEmpty() }
+            assertEquals(listOf("Third"), undone)
+        }
+    }
+
+    @Test
     fun `water, weight and exercise are kept in the diary`() {
         skipSetup()
         launch().use {
@@ -560,14 +572,17 @@ class AppFlowTest : AppTest() {
                 get(0).performTextInput("10")
                 get(1).performTextInput("8")
             }
+            see("Choose the one that fits a normal week. Between two, take the lower one.")
+            tap("Male")
+            tap("Mostly sitting")
+            tap("Lose 1.1 lb a week")
             tap("Start tracking")
             see("Add food")
             val (settings, weight) = runBlocking { app.settings.current() to app.body.latestWeight() }
             assertEquals(WeightUnit.Stones to true, settings.weightUnit to settings.setupDone)
             assertEquals(177.8, settings.heightCm ?: 0.0, 0.01)
             assertEquals(79.83, weight?.kg ?: 0.0, 0.01)
-            val profile = BodyProfile(Sex.Female, 40, 177.8, 79.83, settings.activity, settings.pace)
-            assertEquals(GoalCalculator.suggest(profile).kcal, settings.goalKcal)
+            assertEquals(1510, settings.goalKcal)
         }
     }
 
