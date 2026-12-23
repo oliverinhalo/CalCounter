@@ -85,16 +85,19 @@ class FoodRepository(
             rankingWords.all { word -> text.any { it.startsWith(word) } }
         }
         val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + catalogue.hits.map { it.food to it.likelihood }
+        val wantedBrand = brandsIn(rankingWords, catalogue.hits)
+        val usualEnergy = FoodRanker.usualEnergy(catalogue.hits.map { it.food }.filter { it.barcode != null && FoodRanker.hasEveryWord(rankingWords, it.name) }.map { it.defaultState.per100.kcal })
         val ranked = candidates
             .distinctBy { it.first.key }
             .map { (food, likelihood) ->
                 val candidate = SearchCandidate(food.name, food.brand, likelihood, uses[food.key] ?: 0, common.indexOf(food.key).takeIf { it >= 0 })
-                food to FoodRanker.score(rankingWords, candidate)
+                val isOddOneOut = wantedBrand.isEmpty() && food.barcode != null && food.key !in uses && food.defaultState.per100.kcal !in usualEnergy
+                food to FoodRanker.score(rankingWords, candidate) - if (isOddOneOut) LESS_FOR_AN_ODD_ONE_OUT else 0.0
             }
             .sortedByDescending { it.second }
             .map { it.first }
             .distinctBy(::sameForCopiesOfAProduct)
-        val grouped = shareRows(ranked, catalogue.hits.filter { it.food.key !in uses }, wantedBrand = brandsIn(rankingWords, catalogue.hits))
+        val grouped = shareRows(ranked, catalogue.hits.filter { it.food.key !in uses }, wantedBrand)
         val foods = grouped.foods.take(RESULT_LIMIT)
         return SearchResults(
             foods = moveRegularToTop(foods, rankingWords, common, uses),
@@ -180,6 +183,7 @@ class FoodRepository(
 
     companion object {
         private const val LIKELIHOOD_OF_OWN_FOOD = 1.0
+        private const val LESS_FOR_AN_ODD_ONE_OUT = 2.0
         private const val FEWEST_TIMES_FOR_A_HABIT = 2
         private const val REMEMBERED_COOKING = 200
         private const val MIXED_DISH = "MR"

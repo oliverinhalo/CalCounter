@@ -102,6 +102,7 @@ class ProblemsTest : AppTest() {
         unseen()
         crash(IllegalStateException("first"))
         androidSays(ApplicationExitInfo.REASON_CRASH)
+        File(app.context.noBackupFilesDir, "problems/asked").writeText("${problems().single().at}")
         assertContains(unseen()!!.report, "first")
         assertEquals(1, problems().size)
     }

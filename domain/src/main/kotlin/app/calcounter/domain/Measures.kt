@@ -1,14 +1,22 @@
 package app.calcounter.domain
 
+import kotlin.math.abs
+
 enum class MeasurePrecision { Exact, Typical, Rough }
 
 /** The [id] stays the same between versions, because the last unit and the user's own weights are remembered by it. */
 data class Measure(val id: String, val label: String, val grams: Double, val precision: MeasurePrecision) {
     val isWeight: Boolean get() = id == GRAMS || id == MILLILITRES
+    val isPiece: Boolean get() = id.startsWith(PIECE) || id == SERVING && label != SERVING_LABEL || id == PACK && label != PACK_LABEL
 
     companion object {
         const val GRAMS = "g"
         const val MILLILITRES = "ml"
+        const val PIECE = "piece:"
+        const val SERVING = "serving"
+        const val SERVING_LABEL = "Serving"
+        const val PACK = "pack"
+        const val PACK_LABEL = "Whole pack"
     }
 }
 
@@ -163,8 +171,9 @@ object MeasureCatalog {
 
     private val chunkable = setOf(FoodForm.Solid, FoodForm.Cheese, FoodForm.Vegetables)
     private val rawPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
-    private val cookedPiece = Regex("\\b(cooked|pouch)\\b", RegexOption.IGNORE_CASE)
+    private val cookedPiece = Regex("\\b(cooked|pouch|tin)\\b", RegexOption.IGNORE_CASE)
     private val dryPiece = Regex("\\bdry\\b", RegexOption.IGNORE_CASE)
+    private val roastPiece = Regex("\\broast\\b", RegexOption.IGNORE_CASE)
 
     fun forFood(food: Food, state: FoodState, ownGramsById: Map<String, Double> = emptyMap()): List<Measure> {
         val form = FoodForm.of(food, state)
@@ -173,12 +182,13 @@ object MeasureCatalog {
             else Measure(Measure.GRAMS, "g", 1.0, MeasurePrecision.Exact),
         )
         food.pieces.filter { suitsState(it, state) }.mapTo(result) {
-            Measure("piece:${it.name}", it.name, it.grams, MeasurePrecision.Typical)
+            Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Typical)
         }
-        food.servingGrams?.let { result += Measure("serving", "Serving", it, MeasurePrecision.Exact) }
-        food.packGrams?.takeIf { it <= 1500 && it != food.servingGrams }?.let {
-            result += Measure("pack", "Whole pack", it, MeasurePrecision.Exact)
-        }
+        val printed = if (food.pieces.isEmpty()) KnownPieces.printedOn(food) else null
+        val servingAndPack = servingAndPack(food, printed)
+        printed?.takeIf { piece -> servingAndPack.none { it.label == piece.name } }?.let { result += Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Exact) }
+        if (food.pieces.isEmpty()) typicalPiece(food, printed)?.let { result += Measure(Measure.PIECE + it.name, it.name, it.grams, MeasurePrecision.Typical) }
+        result += servingAndPack
         utensils.getValue(form).mapTo(result) { utensil ->
             Measure(utensil.id, utensil.label, utensilGrams(utensil, form), MeasurePrecision.Rough)
         }
@@ -190,12 +200,27 @@ object MeasureCatalog {
         }
     }
 
+    /** A yule log of 470 g is a piece on its pack, but it's eaten by the slice. */
+    private const val WHOLE_THING = 4
+
+    private fun typicalPiece(food: Food, printed: Piece?): Piece? =
+        KnownPieces.typicalOf(food)?.takeIf { printed == null || KnownPieces.isContainer(printed) || printed.grams > WHOLE_THING * it.grams }
+
+    /** "1 bar (42 g)" is shown as a bar, which is clearer than a serving. */
+    private fun servingAndPack(food: Food, printed: Piece?): List<Measure> {
+        fun measure(id: String, label: String, grams: Double) = Measure(id, printed?.takeIf { abs(it.grams - grams) < 0.5 }?.name ?: label, grams, MeasurePrecision.Exact)
+        return listOfNotNull(
+            food.servingGrams?.let { measure(Measure.SERVING, Measure.SERVING_LABEL, it) },
+            food.packGrams?.takeIf { it <= 1500 && it != food.servingGrams }?.let { measure(Measure.PACK, Measure.PACK_LABEL, it) },
+        )
+    }
+
     fun utensilOutsideTheUsualOnes(id: String, food: Food, state: FoodState): Measure? = Utensil.entries.find { it.id == id }
         ?.let { Measure(it.id, it.label, utensilGrams(it, FoodForm.of(food, state)), MeasurePrecision.Rough) } ?: chunks.find { it.id == id }
 
     fun naturalPiece(measures: List<Measure>): Measure? {
-        val pieces = measures.filter { it.id.startsWith("piece:") }
-        return pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == "serving" }
+        val pieces = measures.filter { it.isPiece }
+        return pieces.firstOrNull { it.label.startsWith("Medium") } ?: pieces.firstOrNull() ?: measures.firstOrNull { it.id == Measure.SERVING }
     }
 
     private fun utensilGrams(utensil: Utensil, form: FoodForm): Double {
@@ -208,7 +233,12 @@ object MeasureCatalog {
         return if (grams < 10) Math.round(grams * 2) / 2.0 else Math.round(grams).toDouble()
     }
 
-    private fun suitsState(piece: Piece, state: FoodState): Boolean = when (state.kind) {
+    private fun suitsState(piece: Piece, state: FoodState): Boolean = when {
+        roastPiece.containsMatchIn(piece.name) -> state.label.orEmpty().contains("roast", ignoreCase = true)
+        else -> suits(piece, state.kind)
+    }
+
+    private fun suits(piece: Piece, kind: StateKind): Boolean = when (kind) {
         StateKind.Uncooked -> !cookedPiece.containsMatchIn(piece.name)
         StateKind.Cooked -> !rawPiece.containsMatchIn(piece.name) && !dryPiece.containsMatchIn(piece.name)
         StateKind.AsEaten -> true

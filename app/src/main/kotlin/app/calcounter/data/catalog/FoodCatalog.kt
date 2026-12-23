@@ -8,9 +8,11 @@ import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import app.calcounter.domain.CookingRules
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
+import app.calcounter.domain.KnownPieces
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Piece
 import app.calcounter.domain.Provenance
+import app.calcounter.domain.SearchText
 import app.calcounter.domain.SpellingCorrector
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.Synonyms
@@ -34,7 +36,8 @@ class FoodCatalog(private val openFile: () -> File) {
     }
 
     private val corrector: SpellingCorrector by lazy {
-        SpellingCorrector(connection.query("SELECT text, uses FROM word") { it.getText(0) to it.getLong(1).toInt() })
+        val rightlySpelt = connection.query("SELECT name FROM food WHERE source = $SOURCE_STAPLE") { it.getText(0) } + knownBrands()
+        SpellingCorrector(connection.query("SELECT text, uses FROM word") { it.getText(0) to it.getLong(1).toInt() }, trusted = rightlySpelt.flatMap(SearchText::words).toSet())
     }
 
     suspend fun warmUp() = withContext(dispatcher) {
@@ -76,10 +79,11 @@ class FoodCatalog(private val openFile: () -> File) {
             .firstOrNull()?.food
     }
 
+    suspend fun brands(): List<String> = withContext(dispatcher) { knownBrands() }
+
     /** Makers of one or two products are mostly misspelt ones. */
-    suspend fun brands(): List<String> = withContext(dispatcher) {
+    private fun knownBrands(): List<String> =
         connection.query("SELECT brand FROM food WHERE brand IS NOT NULL GROUP BY lower(brand) HAVING count(*) > 2") { it.getText(0) }
-    }
 
     suspend fun kindsBestKnownFirst(staple: Food, limit: Int): List<Food> = withContext(dispatcher) {
         select("kind.staple_id = (SELECT id FROM food WHERE source = $SOURCE_STAPLE AND is_primary = 1 AND code = ?) ORDER BY rank DESC", limit) {
@@ -131,13 +135,14 @@ class FoodCatalog(private val openFile: () -> File) {
     ) {
         fun toFood(variants: List<Row>): Food {
             val isProduct = source == SOURCE_PRODUCT
+            val key = (if (isProduct) PRODUCT else STAPLE) + code
             val food = Food(
-                key = (if (isProduct) PRODUCT else STAPLE) + code,
+                key = key,
                 name = name, brand = brand, barcode = code.takeIf { isProduct }, category = category, isLiquid = isLiquid,
                 states = listOf(state) + variants.map { it.state },
-                pieces = pieces?.split(';').orEmpty().mapNotNull { piece ->
+                pieces = pieces.orEmpty().split(';').mapNotNull { piece ->
                     piece.substringAfterLast('=').toDoubleOrNull()?.let { Piece(piece.substringBeforeLast('='), it) }
-                },
+                } + KnownPieces.of(key),
                 servingGrams = servingGrams, servingLabel = servingLabel, packGrams = packGrams,
             )
             return CookingRules.withCookedState(if (kcalOfLightAndRichKinds == null) food else food.withEnergyOfRichKinds(kcalOfLightAndRichKinds))

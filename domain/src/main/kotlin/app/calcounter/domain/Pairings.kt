@@ -267,39 +267,3 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
             entries.firstOrNull { it.pattern.containsMatchIn(text) && it.exception?.containsMatchIn(text) != true }
     }
 }
-
-object TypicalServings {
-    data class Serving(val grams: Double, val stateLabel: String? = null)
-
-    private val servings = mapOf(
-        "oven-chips" to Serving(150.0), "potato-wedges" to Serving(150.0), "white-rice-basmati" to Serving(180.0, "Boiled"),
-        "white-rice-long-grain" to Serving(180.0, "Boiled"), "brown-rice" to Serving(180.0, "Boiled"), "white-pasta" to Serving(200.0, "Boiled"), "spaghetti" to Serving(200.0, "Boiled"),
-        "wholewheat-pasta" to Serving(200.0, "Boiled"), "couscous" to Serving(150.0, "Cooked"), "potatoes-white" to Serving(200.0, "Boiled"), "new-potatoes" to Serving(180.0, "Boiled"),
-        "mashed-potato" to Serving(200.0), "peas-frozen" to Serving(80.0, "Boiled"), "peas-fresh" to Serving(80.0, "Boiled"), "broccoli" to Serving(80.0, "Boiled"), "cauliflower" to Serving(80.0, "Boiled"),
-        "carrots" to Serving(80.0, "Raw"), "green-beans" to Serving(80.0, "Boiled"), "mangetout" to Serving(80.0, "Boiled"), "spinach" to Serving(80.0, "Raw"), "mushrooms" to Serving(80.0, "Raw"),
-        "asparagus" to Serving(80.0, "Steamed"), "lettuce" to Serving(40.0), "cucumber" to Serving(60.0), "sweetcorn-canned" to Serving(80.0), "red-pepper" to Serving(80.0, "Raw"),
-        "onions" to Serving(80.0, "Raw"), "cabbage" to Serving(80.0, "Boiled"), "beef-mince-lean-5-fat" to Serving(125.0, "Raw"), "beef-mince-standard" to Serving(125.0, "Raw"),
-        "butter" to Serving(10.0), "mayonnaise" to Serving(15.0), "tomato-ketchup" to Serving(15.0), "soy-sauce" to Serving(10.0), "barbecue-sauce" to Serving(20.0), "brown-sauce" to Serving(15.0),
-        "chilli-sauce" to Serving(15.0), "tartare-sauce" to Serving(20.0), "mustard" to Serving(5.0), "gravy" to Serving(70.0), "curry-sauce" to Serving(100.0), "mint-sauce" to Serving(10.0),
-        "pesto-green" to Serving(25.0), "salad-cream" to Serving(15.0), "horseradish-sauce" to Serving(10.0), "olive-oil" to Serving(5.0), "honey" to Serving(15.0), "jam" to Serving(15.0),
-        "white-sugar" to Serving(4.0), "milk-semi-skimmed" to Serving(150.0), "milk-whole" to Serving(150.0), "milk-skimmed" to Serving(150.0), "greek-yogurt" to Serving(150.0),
-        "porridge-oats" to Serving(40.0, "Dry"), "parmesan" to Serving(10.0), "cheddar-cheese" to Serving(30.0), "feta" to Serving(40.0), "soft-cheese-full-fat" to Serving(30.0),
-        "korma-or-tikka-masala-sauce" to Serving(125.0), "tomato-pasta-sauce" to Serving(125.0), "kidney-beans" to Serving(80.0), "mushy-peas" to Serving(80.0), "king-prawns" to Serving(100.0, "Raw"),
-        "natural-yogurt-low-fat" to Serving(50.0), "egg-noodles" to Serving(150.0, "Boiled"), "garlic-bread" to Serving(60.0), "scrambled-egg-with-milk" to Serving(120.0), "chips-chip-shop" to Serving(240.0),
-        "poppadom-fried" to Serving(26.0), "olives-green" to Serving(30.0), "granola" to Serving(45.0), "roast-chicken-meat-only" to Serving(120.0, "Roasted"), "roast-beef-topside-lean" to Serving(90.0),
-        "roast-lamb-leg" to Serving(90.0), "roast-pork-leg" to Serving(90.0), "smoked-salmon" to Serving(50.0),
-        "strawberries" to Serving(80.0), "blueberries" to Serving(80.0), "raspberries" to Serving(80.0), "grapes-red" to Serving(80.0), "grapes-green" to Serving(80.0), "raisins" to Serving(30.0),
-        "almonds" to Serving(25.0), "cashew-nuts" to Serving(25.0), "walnuts" to Serving(25.0), "mixed-nuts" to Serving(25.0), "peanuts-roasted-and-salted" to Serving(25.0), "peanuts-plain" to Serving(25.0),
-    )
-
-    private val gramsOfWholeDishes = mapOf(
-        Regex("\\b(curry|casserole|stew|stir[- ]?fry)$", RegexOption.IGNORE_CASE) to 300.0,
-        Regex("\\b(wrap|burrito|sandwich|baguette|panini)$", RegexOption.IGNORE_CASE) to 200.0,
-    )
-
-    val keys: Set<String> get() = servings.keys.map(FoodGroup::key).toSet()
-
-    fun plateful(food: Food): Double? = gramsOfWholeDishes.entries.firstOrNull { (name) -> name.containsMatchIn(food.name.substringBefore(',')) }?.value
-
-    fun of(key: String): Serving? = if (key.startsWith("cofid:")) servings[key.removePrefix("cofid:")] else null
-}

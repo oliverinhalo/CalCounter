@@ -193,6 +193,7 @@ def update_by_itself(before: Content) -> None:
 def main() -> None:
     phone.OUT.mkdir(parents=True, exist_ok=True)
     phone.become_root()
+    phone.start_in_the_evening()
     adb("logcat", "-c")
     try:
         step("Fill the last release")

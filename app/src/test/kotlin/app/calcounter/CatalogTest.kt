@@ -12,8 +12,9 @@ import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.FoodGroup
+import app.calcounter.domain.KnownPieces
 import app.calcounter.domain.StateKind
-import app.calcounter.domain.TypicalServings
+import app.calcounter.domain.UsualHelping
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -158,10 +159,10 @@ class CatalogTest {
     @Test
     fun `everything the cooking guide and the suggestions refer to exists`() = runBlocking {
         val pairs = FoodGroup.entries.flatMap { it.sides.keys }.map(FoodGroup::key)
-        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.usualFat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + TypicalServings.keys).toSet().filter { foods.get(it) == null }
+        val missing = (CookingGuide.fats + CookingMethod.entries.map { it.usualFat } + CookingGuide.sauces + CookingGuide.SALT + CookingGuide.PEPPER + pairs + UsualHelping.keys + KnownPieces.keys).toSet().filter { foods.get(it) == null }
         assertEquals(emptyList(), missing)
-        TypicalServings.keys.forEach { key ->
-            val state = TypicalServings.of(key)!!.stateLabel ?: return@forEach
+        UsualHelping.keys.forEach { key ->
+            val state = UsualHelping.weighed(key)?.stateLabel ?: return@forEach
             assertTrue(foods.get(key)!!.states.any { it.label == state }, "$key has no state $state")
         }
     }

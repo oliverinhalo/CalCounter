@@ -4,7 +4,7 @@ object Synonyms {
     private val groups = listOf(
         "yogurt yoghurt yoghourt", "houmous hummus humous humus", "chilli chili chile", "doughnut donut", "mayonnaise mayo", "prawn shrimp", "aubergine eggplant", "courgette zucchini",
         "omelette omelet", "ketchup catsup", "barbecue bbq barbeque", "vegetable veg", "poppadom papadum papadom poppadum", "lasagne lasagna", "pitta pita", "whisky whiskey",
-        "potato spud", "wholemeal wholewheat", "gram gm", "dal dahl daal dhal", "chickpea garbanzo", "mangetout snowpea", "banger sausage", "margarine marg",
+        "potato spud", "wholemeal wholewheat", "gram gm", "dal dahl daal dhal", "chickpea garbanzo", "mangetout snowpea", "banger sausage", "margarine marg", "pasty pastie",
     ).map { it.split(' ') }
 
     private val canonical = groups.flatMap { group -> group.map { it to group.first() } }.toMap()
@@ -48,6 +48,15 @@ object CommonNames {
         name("squash, cordial", "squash-no-added-sugar squash butternut-squash")
         name("smoothie", "smoothie-fruit")
         name("red bull, monster", "energy-drink")
+        name("bitter", "bitter")
+        name("rose, rose wine", "wine-rose-medium")
+        name("sherry", "sherry-medium")
+        name("shandy", "shandy-50-lager-homemade")
+        name("baileys, irish cream", "cream-liqueur-baileys-type")
+        name("tonic, tonic water", "tonic-water")
+        name("cranberry juice", "cranberry-fruit-juice-drink")
+        name("lucozade", "lucozade")
+        name("coconut milk, tinned coconut milk", "coconut-milk-retail")
     }
 
     private fun Names.breadAndBreakfast() {
@@ -62,6 +71,21 @@ object CommonNames {
         name("porridge, oats, oatmeal", "porridge-oats")
         name("spread, margarine, flora", "reduced-fat-spread butter-spreadable")
         name("jam", "jam")
+        name("marmalade", "marmalade")
+        name("golden syrup, syrup", "syrup-golden")
+        name("lemon curd", "lemon-curd")
+        name("nutella, chocolate spread, hazelnut spread", "chocolate-hazelnut-spread-nutella-type")
+        name("pitta, pitta bread, white pitta", "pitta-bread-white")
+        name("breadcrumb, breadcrumbs", "white-bread-sliced")
+        name("breadstick", "breadsticks-plain")
+        name("cracker", "cream-crackers oatcakes")
+        name("crispbread, ryvita", "crispbread-rye")
+        name("frosties, frosted flakes", "frosted-flakes-frosties-type")
+        name("coco pops", "chocolate-crisped-rice-coco-pops-type")
+        name("rice krispies", "crisped-rice-rice-krispies-type")
+        name("special k", "malted-flakes-special-k-type")
+        name("shreddies", "malted-wheat-shreddies-type")
+        name("cheerios", "multigrain-hoops-cheerios-type")
     }
 
     private fun Names.dairy() {
@@ -72,6 +96,13 @@ object CommonNames {
         name("yogurt, plain yogurt, natural yogurt", "natural-yogurt-whole-milk greek-yogurt natural-yogurt-low-fat fruit-yogurt-low-fat")
         name("greek yogurt", "greek-yogurt")
         name("butter", "butter butter-spreadable")
+        name("ghee", "ghee-butter")
+        name("lard", "lard")
+        name("whipping cream, whipped cream", "cream-fresh-whipping")
+        name("stilton, blue cheese", "cheese-stilton-blue")
+        name("camembert", "cheese-camembert")
+        name("magnum", "chocolate-ice-cream-bar-magnum-type")
+        name("cornetto, ice cream cone", "cornetto-type-ice-cream-cone")
         name("ice cream", "vanilla-ice-cream chocolate-ice-cream-luxury")
     }
 
@@ -101,9 +132,24 @@ object CommonNames {
         name("salmon", "salmon-fillet smoked-salmon")
         name("chip shop chip", "chips-chip-shop")
         name("battered fish, chip shop fish, fish in batter, battered cod", "cod-in-batter-chip-shop")
-        name("tuna", "tuna-in-brine-drained tuna-in-oil-drained tuna-steak")
+        name("tuna, tinned tuna, canned tuna", "tuna-in-brine-drained tuna-in-oil-drained tuna-steak")
         name("prawn", "king-prawns prawns-small-cooked")
         name("egg", "egg")
+        name("scotch egg", "scotch-eggs-retail")
+        name("turkey mince, minced turkey", "turkey-mince")
+        name("venison", "venison-meat-only")
+        name("duck, roast duck", "duck-meat-only duck-meat-fat-and-skin crispy-duck")
+        name("haggis", "haggis")
+        name("spam, luncheon meat", "luncheon-meat-chinese")
+        name("liver", "liver-lamb liver-calf liver-chicken liver-pig")
+        name("frankfurter", "frankfurter")
+        name("hot dog, hotdog", "frankfurter-with-bun")
+        name("kipper", "kippers-flesh-only")
+        name("plaice", "plaice-flesh-only plaice-in-breadcrumbs")
+        name("mussel", "mussels-purchased-cooked mussels-in-white-wine-sauce")
+        name("meatball", "meatballs-pork-and-beef-in-tomato-sauce-homemade")
+        name("scampi", "scampi-coated-in-breadcrumbs")
+        name("whopper", "burger-whopper-takeaway")
     }
 
     private fun Names.vegetablesSidesAndSauces() {
@@ -135,6 +181,38 @@ object CommonNames {
         name("pasta sauce", "tomato-pasta-sauce")
         name("soup", "tomato-soup-cream-of vegetable-soup chicken-soup-cream-of")
         name("tomato soup", "tomato-soup-cream-of tomato-soup-fresh")
+        name("broad bean", "beans-broad-whole")
+        name("runner bean", "beans-runner")
+        name("pumpkin", "pumpkin-flesh-only")
+        name("swede", "swede-flesh-only")
+        name("kale, curly kale", "curly-kale")
+        name("spring onion", "spring-onions-bulbs-and-tops")
+        name("radish", "radish-red-flesh-and-skin")
+        name("bulgur, bulgur wheat, bulgar wheat", "wheat-bulgur")
+        name("polenta", "polenta-hydrated")
+        name("macaroni", "white-pasta")
+        name("basmati, basmati rice", "white-rice-basmati")
+        name("egg fried rice, fried rice", "egg-fried-rice-takeaway")
+        name("cauliflower cheese", "cauliflower-cheese-retail")
+        name("potato salad", "salad-potato-with-mayonnaise-retail")
+        name("greek salad", "salad-greek")
+        name("potato croquette, croquette", "potato-croquettes")
+        name("bubble and squeak", "bubble-and-squeak-homemade")
+        name("ratatouille", "ratatouille-homemade")
+        name("saag, saag aloo", "saag-homemade")
+        name("onion bhaji, bhaji", "pakora-bhajia-onion-homemade")
+        name("samosa", "vegetable-samosa meat-samosas-takeaway")
+        name("meat samosa, lamb samosa", "meat-samosas-takeaway")
+        name("raita", "raita-homemade")
+        name("hollandaise, hollandaise sauce", "hollandaise-sauce-homemade")
+        name("cheese sauce", "cheese-sauce-made-with-semi-skimmed-milk-homemade")
+        name("white sauce, bechamel", "white-sauce-savoury-made-with-semi-skimmed-milk-homemade")
+        name("bread sauce", "bread-sauce-made-with-semi-skimmed-milk-homemade")
+        name("carbonara sauce", "sauce-pasta-carbonara-type")
+        name("french dressing, vinaigrette, salad dressing", "dressing-french")
+        name("taramasalata", "taramasalata")
+        name("sesame oil", "oil-sesame")
+        name("tomato puree", "tomato-puree")
     }
 
     private fun Names.fruitSweetsAndSnacks() {
@@ -151,12 +229,52 @@ object CommonNames {
         name("crisp", "potato-crisps tortilla-chips")
         name("popcorn", "popcorn-salted popcorn-sweet")
         name("biscuit", "digestive-biscuits chocolate-digestive rich-tea-biscuits shortbread")
+        name("digestive", "digestive-biscuits chocolate-digestive")
         name("cookie", "chocolate-chip-cookies")
         name("cake, birthday cake", "victoria-sponge chocolate-cake carrot-cake fruit-cake")
         name("chocolate, chocolate bar", "milk-chocolate dark-chocolate white-chocolate")
         name("brownie", "chocolate-brownie")
         name("doughnut", "doughnut-jam doughnut-ring-iced")
         name("sugar", "white-sugar brown-sugar")
+        name("lemon", "lemons-peeled-flesh-only")
+        name("lime", "limes-flesh-only")
+        name("cherry", "cherries-flesh-and-skin")
+        name("nectarine", "nectarines-flesh-and-skin")
+        name("apricot, fresh apricot", "apricots-flesh-and-skin apricots-ready-to-eat-semi-dried")
+        name("dried apricot", "apricots-ready-to-eat-semi-dried")
+        name("fig, fresh fig", "figs-whole-green-fruit")
+        name("prune", "prunes-ready-to-eat-semi-dried")
+        name("pomegranate, pomegranate seed", "pomegranate-flesh-and-pips")
+        name("passion fruit, passionfruit", "passion-fruit-flesh-and-pips")
+        name("fruit salad", "fruit-salad-homemade")
+        name("pistachio, pistachio nut", "pistachio-nuts-kernel-only")
+        name("brazil nut", "brazil-nuts-kernel-only")
+        name("pecan, pecan nut", "pecan-nuts-kernel-only")
+        name("hazelnut", "hazelnuts-kernel-only")
+        name("cocoa, cocoa powder", "cocoa-powder")
+        name("desiccated coconut", "coconut-desiccated")
+        name("jaffa cake", "jaffa-cakes")
+        name("fig roll", "fig-rolls")
+        name("jelly", "jelly-made-with-water")
+        name("meringue", "meringue-homemade")
+        name("pavlova", "pavlova-with-fruit-and-cream")
+        name("bakewell, bakewell tart, cherry bakewell", "tarts-bakewell-iced-retail")
+        name("treacle tart", "treacle-tart-homemade")
+        name("bread pudding", "bread-pudding-homemade")
+        name("bread and butter pudding", "pudding-bread-and-butter-homemade")
+        name("spotted dick", "pudding-spotted-dick-homemade")
+        name("trifle", "trifle")
+        name("waffle", "waffle")
+        name("kit kat, kitkat", "chocolate-wafer-biscuit-kit-kat-type")
+        name("maltesers, malteser", "maltesers-and-similar-products")
+        name("bounty, bounty bar", "bounty-bar-and-own-brand-equivalents")
+        name("snickers, snickers bar", "topic-snickers-and-own-brand-equivalents")
+        name("milky way", "milky-way-and-own-brand-equivalents")
+        name("creme egg", "creme-egg")
+        name("smarties, smartie", "smartie-type-sweets")
+        name("mint, polo mint", "peppermints")
+        name("wine gum, fruit gum, jelly baby", "fruit-gums-jellies")
+        name("fruit pastille", "fruit-pastilles")
     }
 
     private fun Names.meals() {
@@ -180,6 +298,26 @@ object CommonNames {
         name("tuna sandwich", "tuna-mayonnaise-sandwich")
         name("egg sandwich", "egg-mayonnaise-sandwich")
         name("omelette", "omelette-plain omelette-cheese spanish-omelette")
+        name("cheese omelette, ham and cheese omelette", "omelette-cheese")
+        name("cheese toastie, toastie, cheese on toast", "cheese-sandwich-buttered-white-bread")
+        name("ham and cheese toastie, cheese and ham toastie", "ham-and-cheese-sandwich-buttered-white-bread")
+        name("sweet and sour chicken", "sweet-and-sour-chicken")
+        name("sweet and sour pork", "sweet-and-sour-pork-battered-takeaway")
+        name("sushi", "sushi-vegetable sushi-salmon-nigiri")
+        name("enchilada", "enchiladas-beef-homemade")
+        name("fajita, chicken fajita", "chicken-fajita-filling")
+        name("beef stroganoff, stroganoff", "beef-stroganoff-homemade")
+        name("goulash", "goulash-homemade")
+        name("chicken chasseur", "chicken-chasseur-homemade")
+        name("coq au vin", "coq-au-vin-homemade")
+        name("beef bourguignon, boeuf bourguignon", "beef-bourguignon-homemade")
+        name("beef wellington", "beef-wellington-homemade")
+        name("lancashire hotpot, hotpot, hot pot", "lancashire-hotpot-homemade")
+        name("beef stew and dumplings, stew and dumplings", "stew-beef-with-dumplings-homemade")
+        name("corned beef hash", "corned-beef-hash-homemade")
+        name("kedgeree", "kedgeree-homemade")
+        name("liver and onions", "liver-and-onions-homemade")
+        name("liver and bacon", "liver-and-bacon-homemade")
     }
 
     /** In a recipe a chilli isn't a bowl of it, and lamb hasn't been roasted. */
@@ -240,7 +378,15 @@ object CommonNames {
 
     fun isDish(word: String): Boolean = Synonyms.canonical(word) in dishes
 
-    private val pairsThatMeanSomethingElse = listOf(
+    private val dishesInFull = listOf(
+        Regex("\\b(?:bangers|sausages?) (?:and|&|n|'n'?) mash\\b") to "sausages, mash",
+        Regex("\\bcheese (?:and|&|n|'n'?) (?:biscuits|crackers)\\b") to "cheese, crackers",
+        Regex("\\bcookies (?:and|&|n|'n'?) cream\\b") to "cookies cream",
+        Regex("\\bbourbons\\b") to "bourbon biscuits",
+        Regex("(?<!\\b(?:spring|collard|mustard|salad) )\\bgreens\\b") to "spring greens",
+        Regex("\\bchicken rice\\b(?=$|,| and | with )") to "chicken, rice",
+        // One egg goes on one slice, and cheese on toast is measured as a dish of its own.
+        Regex("(?<!\\b(?:cheese|egg) )\\bon ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b") to ", 2 slices of $1toast",
         Regex("\\bfish (and|&|n|'n'?|with) chips\\b") to "chip shop fish, chip shop chips",
         Regex("\\bpie (and|&|n) mash\\b") to "steak and kidney pie, mash",
         Regex("\\bgin (and|&|n) tonic\\b|\\bg ?(&|and|n) ?t\\b") to "gin, 150ml tonic water",
@@ -249,7 +395,27 @@ object CommonNames {
         Regex("\\bpb ?(&|and) ?j\\b") to "peanut butter, jam",
     )
 
-    fun expandPairs(text: String): String = pairsThatMeanSomethingElse.fold(text.lowercase()) { all, (short, long) -> all.replace(short, long) }
+    private const val ONE = "\\b(?:(?:an?|the|my|one) )?"
+    private const val TRIMMINGS = "roast potatoes, yorkshire pudding, carrots, broccoli, gravy"
+
+    private val mealsAsMostPeopleHaveThem = listOf(
+        Regex("$ONE(?:(?:full|cooked) (?:english )?breakfast|(?:full )?english breakfast|full english|fry[- ]?up)\\b(?! tea)") to
+            "2 rashers of bacon, 2 sausages, 2 fried eggs, baked beans, mushrooms, tomato, 2 slices of toast",
+        Regex("${ONE}roast (chicken|beef|lamb|pork|turkey) dinner\\b") to "roast $1, $TRIMMINGS",
+        Regex("$ONE(?:sunday (?:roast|dinner)|roast dinner)\\b") to "roast chicken, $TRIMMINGS",
+        Regex("\\b(?:eggy bread|french toast)\\b") to "white bread, egg, butter",
+    )
+
+    /** @property isGuess when it lists what is usually on such a plate, and not what was said. */
+    data class InFull(val text: String, val isGuess: Boolean)
+
+    /** "Bangers and mash" as the foods it is made of. */
+    fun inFull(text: String): InFull {
+        fun String.with(replacements: List<Pair<Regex, String>>) = replacements.fold(this) { all, (short, long) -> all.replace(short, long) }
+        val asSaid = text.lowercase().with(dishesInFull)
+        val all = asSaid.with(mealsAsMostPeopleHaveThem)
+        return InFull(all, isGuess = all != asSaid)
+    }
 
     val keys: Set<String> get() = (slugs.values + slugsInRecipes.values).flatten().map { "cofid:$it" }.toSet()
 }

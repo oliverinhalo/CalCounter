@@ -16,6 +16,10 @@ data class FoodState(
 
 data class Piece(val name: String, val grams: Double)
 
+/** Many packs name a serving of 100 g only because their nutrition is per 100 g. */
+internal const val MANUFACTURERS_DEFAULT = 100.0
+internal const val MOST_KCAL_AT_ONCE = 900.0
+
 data class Food(
     /** `cofid:<slug>`, `off:<barcode>`, `own:<uuid>` or `meal:<id>`. */
     val key: String,
@@ -39,6 +43,10 @@ data class Food(
 
     val hasCookingChoice: Boolean
         get() = states.any { it.kind == StateKind.Uncooked } && states.any { it.kind == StateKind.Cooked }
+
+    /** Whoever weighs meat raw still opens a tin of beans. */
+    fun usualState(preferred: StateKind): FoodState =
+        states.takeIf { hasCookingChoice && defaultState.kind != StateKind.AsEaten }?.firstOrNull { it.kind == preferred } ?: defaultState
 
     fun state(label: String?): FoodState = states.firstOrNull { it.label == label } ?: defaultState
 

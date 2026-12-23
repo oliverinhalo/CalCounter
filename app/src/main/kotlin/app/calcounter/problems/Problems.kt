@@ -110,7 +110,7 @@ class Problems(private val context: Context) {
         lastAskedAndroid.write(System.currentTimeMillis())
         val isFirstTime = asked == 0L
         if (isFirstTime) return
-        val recorded = readAll().any { it.kind == Problem.Kind.Closed && it.at > asked }
+        val recorded = readAll().any { it.kind == Problem.Kind.Closed && it.at >= asked }
         activityManager.getHistoricalProcessExitReasons(null, 0, REPORTS_KEPT).filter { it.timestamp > asked }.forEach { end ->
             val kind = end.kindOfProblem() ?: return@forEach
             if (end.reason == ApplicationExitInfo.REASON_CRASH && recorded) return@forEach

@@ -151,10 +151,10 @@ def shot(name: str) -> None:
 
 
 def crashed() -> None:
-    log = adb("logcat", "-d", "-b", "crash")
+    log = adb("logcat", "-d", "-b", "crash") + adb("logcat", "-d", "-b", "events", "-s", "am_anr")
     if APP in log:
         (OUT / "crash.txt").write_text(log)
-        raise AssertionError(f"The app crashed:\n{log}")
+        raise AssertionError(f"The app crashed or stopped responding:\n{log}")
 
 
 # ---- What was stored ----
@@ -269,7 +269,7 @@ def say_a_meal(diary: str) -> None:
     step("Type a whole meal in one line")
     tap("Add food")
     tap("Food, brand or meal")
-    type_text("2 eggs, toast and butter")
+    type_text("2 eggs on toast with butter")
     see("Add 3 foods")
     shot("7-meal")
     tap("Add 3 foods")
@@ -506,10 +506,19 @@ def set_clock(day: date, hour: int, minute: int) -> None:
     shell(f"cmd alarm set-time {int(datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone).timestamp() * 1000)}")
 
 
+def today() -> date:
+    return date.fromisoformat(shell("date +%F").strip())
+
+
+def start_in_the_evening() -> None:
+    """At midnight the diary moves on to an empty day, which would be in the middle of a test that starts late."""
+    set_clock(today(), 19, 0)
+
+
 def be_reminded(diary: str) -> None:
     step("Be reminded of breakfast, and add it from the reminder")
-    today = date.fromisoformat(shell("date +%F").strip())
-    set_clock(today, 8, 0)
+    first_day = today()
+    set_clock(first_day, 8, 0)
     tap("Settings")
     scroll_to("Remind me to log")
     tap("Remind me to log")
@@ -526,7 +535,7 @@ def be_reminded(diary: str) -> None:
     back_to("Add food")
     shell("input keyevent HOME")
 
-    set_clock(today + timedelta(days=1), 9, 5)
+    set_clock(first_day + timedelta(days=1), 9, 5)
     time.sleep(3)
     shell("cmd statusbar expand-notifications")
     see("Nothing logged for breakfast yet", 60)
@@ -592,6 +601,7 @@ def become_root() -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     become_root()
+    start_in_the_evening()
     adb("install", "-r", sys.argv[1], timeout=300)
     health = ("WRITE_NUTRITION", "WRITE_WEIGHT", "WRITE_HYDRATION", "READ_WEIGHT")
     for permission in ("android.permission.CAMERA", *(f"android.permission.health.{name}" for name in health)):

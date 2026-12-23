@@ -286,7 +286,7 @@ object CookingGuide {
 
     fun Food.asAddition(role: AdditionRole, grams: Double) = Addition(role, key, name, defaultState.per100, grams)
 
-    fun usualHelping(sauce: Food): Double = TypicalServings.of(sauce.key)?.grams ?: sauce.servingGrams ?: SPOONFUL_OF_SAUCE
+    fun usualHelping(sauce: Food): Double = UsualHelping.weighed(sauce.key)?.grams ?: sauce.servingGrams ?: SPOONFUL_OF_SAUCE
 
     fun suggest(role: AdditionRole, type: CookedAs, method: CookingMethod?, state: FoodState, rawGrams: Double): Double = when (role) {
         AdditionRole.Fat -> when {
