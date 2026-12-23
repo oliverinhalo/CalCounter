@@ -44,7 +44,19 @@ def nodes() -> list[ET.Element]:
     start, end = dump.find("<?xml"), dump.rfind("</hierarchy>")
     if start < 0 or end < 0:
         return []  # The screen was still moving.
-    return list(ET.fromstring(dump[start:end + len("</hierarchy>")]).iter("node"))
+    screen = list(ET.fromstring(dump[start:end + len("</hierarchy>")]).iter("node"))
+    return [] if give_time_to_another_app(screen) else screen
+
+
+def give_time_to_another_app(screen: list[ET.Element]) -> bool:
+    """A new emulator is so busy that Android may ask whether to close its launcher, on top of the app that is being tested."""
+    question = next((words(n) for n in screen if "isn't responding" in words(n) and "CalCounter" not in words(n)), None)
+    wait = next((n for n in screen if words(n) == "Wait"), None)
+    if question is None or wait is None:
+        return False
+    print(f"  {question}. Waiting for it")
+    tap_on(wait)
+    return True
 
 
 def words(node: ET.Element) -> str:
@@ -78,7 +90,11 @@ def see(text: str, seconds: int = 30) -> ET.Element:
 
 
 def tap(text: str, seconds: int = 30) -> None:
-    left, top, right, bottom = edges(see(text, seconds))
+    tap_on(see(text, seconds))
+
+
+def tap_on(node: ET.Element) -> None:
+    left, top, right, bottom = edges(node)
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(0.4)
 
@@ -506,10 +522,19 @@ def set_clock(day: date, hour: int, minute: int) -> None:
     shell(f"cmd alarm set-time {int(datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone).timestamp() * 1000)}")
 
 
+def today() -> date:
+    return date.fromisoformat(shell("date +%F").strip())
+
+
+def start_in_the_evening() -> None:
+    """At midnight the diary moves on to an empty day, which would be in the middle of a test that starts late."""
+    set_clock(today(), 19, 0)
+
+
 def be_reminded(diary: str) -> None:
     step("Be reminded of breakfast, and add it from the reminder")
-    today = date.fromisoformat(shell("date +%F").strip())
-    set_clock(today, 8, 0)
+    first_day = today()
+    set_clock(first_day, 8, 0)
     tap("Settings")
     scroll_to("Remind me to log")
     tap("Remind me to log")
@@ -526,7 +551,7 @@ def be_reminded(diary: str) -> None:
     back_to("Add food")
     shell("input keyevent HOME")
 
-    set_clock(today + timedelta(days=1), 9, 5)
+    set_clock(first_day + timedelta(days=1), 9, 5)
     time.sleep(3)
     shell("cmd statusbar expand-notifications")
     see("Nothing logged for breakfast yet", 60)
@@ -592,6 +617,7 @@ def become_root() -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     become_root()
+    start_in_the_evening()
     adb("install", "-r", sys.argv[1], timeout=300)
     health = ("WRITE_NUTRITION", "WRITE_WEIGHT", "WRITE_HYDRATION", "READ_WEIGHT")
     for permission in ("android.permission.CAMERA", *(f"android.permission.health.{name}" for name in health)):

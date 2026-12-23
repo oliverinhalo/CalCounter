@@ -27,6 +27,7 @@ def last_releases_test() -> ModuleType:
     spec = importlib.util.spec_from_file_location("previous_smoke_test", "build/previous/tools/smoke_test.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    module.nodes = phone.nodes
     return module
 
 
@@ -193,6 +194,7 @@ def update_by_itself(before: Content) -> None:
 def main() -> None:
     phone.OUT.mkdir(parents=True, exist_ok=True)
     phone.become_root()
+    phone.start_in_the_evening()
     adb("logcat", "-c")
     try:
         step("Fill the last release")
