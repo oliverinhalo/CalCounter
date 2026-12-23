@@ -69,6 +69,7 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
+import app.calcounter.domain.Activity
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
@@ -84,6 +85,7 @@ import app.calcounter.domain.Pace
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.SeenFood
+import app.calcounter.domain.Sex
 import app.calcounter.domain.SharedLink
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.TextBox
@@ -447,7 +449,7 @@ class ScreenshotTest {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
             WeightForm("Weight", 78.4, WeightUnit.Kilograms, {}) {}
             WeightForm("Weight", 78.4, WeightUnit.Stones, {}, onDelete = {}) {}
-            RecordedExercise(run, counts = true) {}
+            RecordedExercise(run, Settings(exerciseCounts = true, goalIncludesExercise = true)) {}
         }
     }
 
@@ -455,7 +457,7 @@ class ScreenshotTest {
     fun waterAndExercise() = shoot("water-exercise") {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
             WaterForm("Water", WaterPlan(1250, 2000, 250)) {}
-            ExerciseForm(today, null, 78.4, counts = false, {}, null) {}
+            ExerciseForm(today, null, 78.4, Settings(), {}, null) {}
         }
     }
 
@@ -569,7 +571,7 @@ class ScreenshotTest {
 
     @Test
     fun goalsFormula() = shoot("goals-formula") {
-        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, birthYear = today.year - 34, heightCm = 178.0), 78.4), null, workOut = true) {}
+        GoalsScreen(GoalsStart(Settings(weightUnit = WeightUnit.Stones, sex = Sex.Male, birthYear = today.year - 34, heightCm = 178.0, pace = Pace.LoseFaster, activity = Activity.Sedentary), 78.4), null, workOut = true) {}
     }
 
     @Test

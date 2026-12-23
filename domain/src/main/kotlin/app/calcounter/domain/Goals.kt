@@ -24,7 +24,9 @@ enum class Activity(val factor: Double) {
 }
 
 enum class Pace(val kgPerWeek: Double) {
-    LoseFaster(-0.75), Lose(-0.5), LoseSlowly(-0.25), Maintain(0.0), GainSlowly(0.25), Gain(0.5)
+    LoseFaster(-0.75), Lose(-0.5), LoseSlowly(-0.25), Maintain(0.0), GainSlowly(0.25), Gain(0.5);
+
+    val kcalADay: Double get() = kgPerWeek * GoalCalculator.KCAL_PER_KG / 7
 }
 
 data class BodyProfile(
@@ -38,24 +40,27 @@ data class BodyProfile(
 
 object GoalCalculator {
     const val KCAL_PER_KG = 7700.0
-    private const val LEAST_KCAL = 1200.0
     private const val LARGEST_PROTEIN_SHARE = 0.35
 
     /** The Mifflin-St Jeor equation, the most accurate one published for healthy adults. */
     fun restingEnergy(p: BodyProfile): Double =
         10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + if (p.sex == Sex.Male) 5 else -161
 
-    fun suggest(p: BodyProfile): Goals {
-        val resting = restingEnergy(p)
-        return suggest(resting * p.activity.factor, p.weightKg, p.pace, leastKcal = resting)
-    }
+    fun burnedInADay(p: BodyProfile): Double = restingEnergy(p) * p.activity.factor
 
-    fun suggest(burnedInADay: Double, weightKg: Double, pace: Pace, leastKcal: Double = 0.0): Goals {
-        val target = burnedInADay + pace.kgPerWeek * KCAL_PER_KG / 7
-        val kcal = (maxOf(target, leastKcal, LEAST_KCAL) / 10).roundToInt() * 10
+    /** Nobody should go below this to lose weight without a doctor's advice. */
+    private fun leastKcal(sex: Sex?): Double = if (sex == Sex.Male) 1500.0 else 1200.0
+
+    fun suggest(p: BodyProfile): Goals = suggest(burnedInADay(p), p.weightKg, p.pace, p.sex)
+
+    fun suggest(burnedInADay: Double, weightKg: Double, pace: Pace, sex: Sex?): Goals {
+        val least = if (pace.kgPerWeek < 0) minOf(leastKcal(sex), burnedInADay) else 0.0
+        val kcal = (maxOf(burnedInADay + pace.kcalADay, least) / 10).roundToInt() * 10
         val protein = minOf(weightKg * if (pace == Pace.Maintain) 1.4 else 1.8, kcal * LARGEST_PROTEIN_SHARE / 4).roundToInt()
         val fat = (kcal * 0.30 / 9).roundToInt()
         val carbs = ((kcal - 4 * protein - 9 * fat) / 4.0).roundToInt().coerceAtLeast(0)
         return Goals(kcal, protein, carbs, fat)
     }
+
+    fun kgPerWeek(eatenInADay: Double, burnedInADay: Double): Double = (eatenInADay - burnedInADay) * 7 / KCAL_PER_KG
 }

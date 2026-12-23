@@ -103,10 +103,11 @@ class WeightAndExerciseTest {
 
     @Test
     fun `goals from a measured need`() {
-        val goals = GoalCalculator.suggest(burnedInADay = 2350.0, weightKg = 80.0, pace = Pace.Lose)
+        val goals = GoalCalculator.suggest(burnedInADay = 2350.0, weightKg = 80.0, pace = Pace.Lose, sex = Sex.Male)
         assertEquals(1800, goals.kcal)
         assertEquals(144, goals.protein)
-        assertEquals(1200, GoalCalculator.suggest(burnedInADay = 1500.0, weightKg = 50.0, pace = Pace.LoseFaster).kcal)
+        assertEquals(1200, GoalCalculator.suggest(burnedInADay = 1500.0, weightKg = 50.0, pace = Pace.LoseFaster, sex = null).kcal)
+        assertEquals(1500, GoalCalculator.suggest(burnedInADay = 1900.0, weightKg = 60.0, pace = Pace.LoseFaster, sex = Sex.Male).kcal)
     }
 
     @Test

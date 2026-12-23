@@ -137,7 +137,7 @@ class DiaryTest {
             energyUnit = EnergyUnit.Kj, theme = ThemeMode.Dark, view = ViewStyle.Minimal, wallpaperColours = true, showRemaining = false,
             extraNutrients = setOf(ExtraNutrient.Salt), preferredState = StateKind.Cooked, suggestFoods = false, remindAbout = setOf(2, 4), remindedUntil = 1,
             voiceReply = false, photoEngine = PhotoEngine.Claude, claudeModel = ClaudeModel.Haiku, plateCm = 25, trackers = setOf(Tracker.Water), waterGoalMl = 2500,
-            glassMl = 300, weightUnit = WeightUnit.Stones, goalWeightKg = 70.5, exerciseCounts = true, sex = Sex.Female, birthYear = 1990, heightCm = 171.5,
+            glassMl = 300, weightUnit = WeightUnit.Stones, goalWeightKg = 70.5, exerciseCounts = true, goalIncludesExercise = true, sex = Sex.Female, birthYear = 1990, heightCm = 171.5,
             activity = Activity.entries.last(), pace = Pace.entries.first(), healthSync = true, healthBody = true, healthExercise = true, lastHealthRead = 2,
             checkUpdates = false, lastUpdateCheck = 3, installUpdates = true, openedVersion = "1.0", backupFile = "content://drive/1", lastBackup = 4, backupFailed = true,
         )

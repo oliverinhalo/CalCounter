@@ -90,7 +90,7 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
     val close = { opened = null; changing = null }
     val ofDay = body.latestWeight?.takeIf { it.date == date.toEpochDay() }
     when {
-        changing != null || opened == Tracker.Exercise -> ExerciseSheet(date, changing, body.latestWeight?.kg, settings.exerciseCounts, actions, close)
+        changing != null || opened == Tracker.Exercise -> ExerciseSheet(date, changing, body.latestWeight?.kg, settings, actions, close)
         opened == Tracker.Water -> WaterSheet(
             if (date == today) "Water" else "Water, ${date.labelInSentence(today)}", WaterPlan(body.waterMl, settings.waterGoalMl, settings.glassMl), close,
         ) { close(); actions.saveWater(date, it) }

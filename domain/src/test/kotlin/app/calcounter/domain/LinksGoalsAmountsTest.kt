@@ -53,14 +53,22 @@ class LinksGoalsAmountsTest {
     }
 
     @Test
-    fun `goal suggestion follows Mifflin St Jeor and never drops below resting energy`() {
+    fun `goal suggestion follows Mifflin St Jeor`() {
         val profile = BodyProfile(Sex.Male, 30, 180.0, 80.0, Activity.Moderate, Pace.Maintain)
         assertEquals(1780.0, GoalCalculator.restingEnergy(profile), 0.01)
         val goals = GoalCalculator.suggest(profile)
         assertEquals(2760, goals.kcal)
         assertEquals(goals.kcal.toDouble(), goals.kcalFromMacros.toDouble(), 12.0)
-        val low = GoalCalculator.suggest(BodyProfile(Sex.Female, 60, 150.0, 48.0, Activity.Sedentary, Pace.LoseFaster))
-        assertEquals(1200, low.kcal)
+    }
+
+    @Test
+    fun `losing weight takes off what it needs, also below resting energy`() {
+        fun goal(sex: Sex, pace: Pace) = GoalCalculator.suggest(BodyProfile(sex, 30, 180.0, 85.0, Activity.Sedentary, pace)).kcal
+        assertEquals(listOf(2200, 1920, 1650, 1500), listOf(Pace.Maintain, Pace.LoseSlowly, Pace.Lose, Pace.LoseFaster).map { goal(Sex.Male, it) })
+        assertEquals(listOf(2000, 1720, 1450, 1200), listOf(Pace.Maintain, Pace.LoseSlowly, Pace.Lose, Pace.LoseFaster).map { goal(Sex.Female, it) })
+        val small = BodyProfile(Sex.Male, 80, 155.0, 50.0, Activity.Sedentary, Pace.Maintain)
+        assertEquals(listOf(1290, 1290), listOf(small, small.copy(pace = Pace.Lose)).map { GoalCalculator.suggest(it).kcal }, "Never more than somebody burns")
+        assertEquals(-0.5, GoalCalculator.kgPerWeek(eatenInADay = 1450.0, burnedInADay = 2000.0), 1e-9)
     }
 
     @Test

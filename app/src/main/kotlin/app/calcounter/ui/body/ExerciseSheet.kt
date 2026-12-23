@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.settings.EnergyUnit
+import app.calcounter.data.settings.Settings
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Exercise
 import app.calcounter.ui.components.BottomSheet
@@ -39,18 +40,18 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @Composable
-fun ExerciseSheet(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, counts: Boolean, actions: BodyActions, onDismiss: () -> Unit) = BottomSheet(onDismiss) {
+fun ExerciseSheet(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, settings: Settings, actions: BodyActions, onDismiss: () -> Unit) = BottomSheet(onDismiss) {
     if (exercise?.source != null) {
-        RecordedExercise(exercise, counts, actions.setExerciseCounts)
+        RecordedExercise(exercise, settings, actions.setExerciseCounts)
     } else {
         ExerciseForm(
-            date, exercise, weightKg, counts, actions.setExerciseCounts, onDelete = exercise?.let { { onDismiss(); actions.deleteExercise(it) } },
+            date, exercise, weightKg, settings, actions.setExerciseCounts, onDelete = exercise?.let { { onDismiss(); actions.deleteExercise(it) } },
         ) { onDismiss(); actions.saveExercise(it) }
     }
 }
 
 @Composable
-fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, counts: Boolean, onCounts: (Boolean) -> Unit, onDelete: (() -> Unit)?, onSave: (ExerciseEntity) -> Unit) {
+fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, settings: Settings, onCounts: (Boolean) -> Unit, onDelete: (() -> Unit)?, onSave: (ExerciseEntity) -> Unit) {
     val unit = LocalEnergyUnit.current
     var kind by rememberSaveable { mutableStateOf(exercise?.kind ?: Exercise.Walking) }
     var showsAll by rememberSaveable { mutableStateOf(!kind.isCommon) }
@@ -78,7 +79,7 @@ fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, 
                 "Worked out for ${if (weightKg == null) "someone of 75 kg. Log your weight to make it yours" else "your weight"}, without what you'd have burned at rest. Type over it if you know better.",
                 Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CountsSwitch(counts, onCounts)
+            ExerciseCountsSwitch(settings, onCounts)
         }
         PrimaryButton(
             if (exercise == null) "Add exercise" else "Save exercise", {
@@ -96,18 +97,24 @@ fun ExerciseForm(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, 
 private fun EnergyUnit.typed(kcal: Double) = "${value(kcal).roundToInt()}"
 
 @Composable
-fun RecordedExercise(exercise: ExerciseEntity, counts: Boolean, onCounts: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+fun RecordedExercise(exercise: ExerciseEntity, settings: Settings, onCounts: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     Text(exercise.kind.label, Modifier.padding(horizontal = Gutter).padding(top = 6.dp), style = MaterialTheme.typography.titleLarge)
     Text(
         "${exercise.minutes} minutes, ${energy(exercise.kcal)} on top of resting. Recorded by ${exercise.source}, so change it there if it isn't right.",
         Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    CountsSwitch(counts, onCounts)
+    ExerciseCountsSwitch(settings, onCounts)
 }
 
 @Composable
-private fun CountsSwitch(on: Boolean, onChange: (Boolean) -> Unit) =
-    SwitchRow("Add exercise to my goal", on, onChange, body = "Makes room for what you burn that day. Leave it off if your goal already counts how active you are.")
+fun ExerciseCountsSwitch(settings: Settings, onChange: (Boolean) -> Unit, icon: Int? = null) = SwitchRow(
+    "Add exercise to my goal", settings.exerciseCounts, onChange, icon = icon,
+    body = when {
+        !settings.goalIncludesExercise -> "Burn ${energy(300.0)} and you can eat ${energy(300.0)} more that day. Leave this off if your goal already counts how active you are."
+        settings.exerciseCounts -> "Your goal already includes your exercise, so it now counts twice. Work your goal out again under Daily goals."
+        else -> "Leave this off, because your goal already includes your exercise."
+    },
+)
 
 private const val MOST_MINUTES = 1_440.0
 private const val MOST_KCAL = 10_000

@@ -131,6 +131,7 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = colour.copy(alpha = if (enabled) 1f else 0.4f), textAlign = TextAlign.Center) }
 }
 
+/** @param selected -1 while nothing is chosen yet. */
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPanel: Boolean = false, onSelect: (Int) -> Unit) {
     val colours = MaterialTheme.colorScheme
@@ -143,7 +144,7 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(track).padding(3.dp).drawBehind {
             val width = size.width / options.size
-            drawRoundRect(tile, Offset(at * width, 0f), Size(width, size.height), CornerRadius(12.dp.toPx()))
+            if (at > -1f) drawRoundRect(tile, Offset(at * width, 0f), Size(width, size.height), CornerRadius(12.dp.toPx()))
         }.selectableGroup(),
     ) {
         options.forEachIndexed { index, option ->

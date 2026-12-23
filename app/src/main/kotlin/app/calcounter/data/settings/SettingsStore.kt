@@ -79,6 +79,8 @@ data class Settings(
     val goalWeightKg: Double? = null,
     /** Off at first, because a goal that includes activity already counts exercise. */
     val exerciseCounts: Boolean = false,
+    /** The goal was worked out with exercise in it, so [exerciseCounts] would count it twice. */
+    val goalIncludesExercise: Boolean = false,
     /** From here to [pace]: what the goal was last worked out from. */
     val sex: Sex? = null,
     val birthYear: Int? = null,
@@ -182,6 +184,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             choice("weight_unit", { it.weightUnit }) { copy(weightUnit = it) },
             Stored(doublePreferencesKey("goal_weight_kg"), { it.goalWeightKg }) { copy(goalWeightKg = it) },
             Stored(booleanPreferencesKey("exercise_counts"), { it.exerciseCounts }) { copy(exerciseCounts = it) },
+            Stored(booleanPreferencesKey("goal_includes_exercise"), { it.goalIncludesExercise }) { copy(goalIncludesExercise = it) },
             choice("sex", { it.sex }) { copy(sex = it) },
             Stored(intPreferencesKey("birth_year"), { it.birthYear }) { copy(birthYear = it) },
             Stored(doublePreferencesKey("height_cm"), { it.heightCm }) { copy(heightCm = it) },
