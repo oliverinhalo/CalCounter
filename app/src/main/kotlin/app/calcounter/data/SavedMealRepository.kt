@@ -75,6 +75,14 @@ class SavedMealRepository(private val dao: SavedMealDao) {
         save(meal.entity, meal.items + items)
     }
 
+    /** Unlike the diary, a saved meal says what will be eaten, so it takes over corrected figures. */
+    suspend fun correct(food: Food) {
+        for (item in dao.itemsWith(food.key)) {
+            val state = food.states.find { it.label == item.stateLabel } ?: continue
+            if (item.grams > 0) dao.update(item.copy(name = food.name, brand = food.brand, nutrients = state.per100.forGrams(item.grams).toColumns()))
+        }
+    }
+
     suspend fun delete(id: Long) = dao.remove(id)
 
     companion object {

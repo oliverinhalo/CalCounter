@@ -16,7 +16,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 1. **Never hide a guess.** Measured, label, converted and estimated values are labelled as such.
 2. **As few taps as possible.** One tap for anything eaten before, one line for a whole meal. Amount, unit and state are remembered.
 3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated. Where a restaurant doesn't say what its food weighs, the food is counted in portions and no weight is made up.
-4. **Diary entries are snapshots.** Editing a food later never rewrites history.
+4. **Diary entries are snapshots.** Correcting a food only changes past days when that's asked for. What is logged again always takes the current figures.
 5. **Ask, don't assume.** Oil, salt and pepper are only added once a cooking method is chosen, and basting butter and sauces only when picked. Values measured on fried food never get the oil twice.
 
 ## Data
@@ -74,6 +74,8 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Several barcodes in a row
 - [x] What still fits a meal, from past meals, saved meals and regular foods, by energy and missing protein
 - [x] A different energy goal on chosen days of the week
+- [x] A better goal offered in the diary, with the reason, once weight or measured energy use call for one. Past days keep the goal they had
+- [x] Corrections to a food reach saved meals and everything logged again, and past days on request
 - [x] The app's own code compiled ahead of time by the phone, from a profile in the APK
 
 ## Releases

@@ -1,5 +1,6 @@
 package app.calcounter.data
 
+import app.calcounter.data.FoodRepository.Companion.asLoggedIn
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.AdditionRole
@@ -273,7 +274,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     private suspend fun amount(food: Food, said: SaidFood, asked: FoodState?, before: ReadItem.Found?): Portion {
         val amount = said.amount
         val last = foods.lastUse(food.key)
-        val usual = last?.let { food.asLoggedIn(it) }?.takeUnless { usually -> said.cooking != null && CookingGuide.includesFat(usually.state) }
+        val usual = last?.let { food.asLoggedIn(it, foods.calibrations(food.key)) }?.takeUnless { usually -> said.cooking != null && CookingGuide.includesFat(usually.state) }
         val state = asked ?: food.states.firstOrNull { it.kind == StateKind.Cooked && SaidMeasure.meansCooked(amount.unit, food) }
             ?: usual?.state ?: foods.usualState(food, settings.current().preferredState)
         val measures = measures(food, state)
@@ -321,11 +322,5 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val namedByWhatIsInThem = setOf(
             FoodPicture.Sandwich, FoodPicture.Wrap, FoodPicture.Roll, FoodPicture.Bagel, FoodPicture.Burger, FoodPicture.Pizza, FoodPicture.Pie, FoodPicture.Soup, FoodPicture.Salad, FoodPicture.Curry,
         )
-
-        fun Food.asLoggedIn(entry: DiaryEntryEntity): Portion {
-            val state = state(entry.stateLabel)
-            val measures = MeasureCatalog.forFood(this, state).map { if (it.id == entry.measureId && entry.grams > 0) it.copy(grams = entry.grams / entry.quantity) else it }
-            return Portion.again(this, state, measures, entry.measureId, entry.quantity, entry.grams).copy(cooking = entry.cooking?.toPlan()?.cooking ?: Cooking())
-        }
     }
 }

@@ -63,7 +63,11 @@ data class MealOffer(val mealId: Long, val isUsual: Boolean, val date: LocalDate
     val kcal: Double = entries.sumOf { it.nutrients.kcal }
 }
 
-class DiaryRepository(private val database: DiaryDatabase, private val health: HealthSync, private val onChanged: suspend () -> Unit) {
+/** @property asTheyAreNow gives entries that are logged once more the figures their food has by now. */
+class DiaryRepository(
+    private val database: DiaryDatabase, private val health: HealthSync, private val asTheyAreNow: suspend (List<DiaryEntryEntity>) -> List<DiaryEntryEntity>,
+    private val onChanged: suspend () -> Unit,
+) {
     private val diary = database.diary()
 
     fun observeDay(date: LocalDate): Flow<List<DiaryEntryEntity>> = diary.observeDay(date.toEpochDay())
@@ -86,7 +90,13 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
     }
 
     suspend fun logAgain(entry: DiaryEntryEntity, date: LocalDate, mealId: Long): Long =
-        add(entry.copy(id = 0, date = date.toEpochDay(), mealId = mealId, loggedAt = System.currentTimeMillis()))
+        copy(listOf(entry.copy(date = date.toEpochDay(), mealId = mealId))).single()
+
+    /** @param placed with the day and meal that the copies go to. */
+    suspend fun copy(placed: List<DiaryEntryEntity>): List<Long> {
+        val now = System.currentTimeMillis()
+        return addAll(asTheyAreNow(placed).mapIndexed { index, entry -> entry.copy(id = 0, loggedAt = now + index) })
+    }
 
     suspend fun update(entry: DiaryEntryEntity) {
         val before = diary.entry(entry.id)
@@ -114,8 +124,11 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
         val meals = diary.pastMeals(mealId, date.toEpochDay() - REMEMBERED_MEALS_DAYS, date.toEpochDay()).groupBy { it.date }.values.toList()
         val usual = UsualMeals.mostTypical(meals.map { meal -> meal.map { it.foodKey }.toSet() })?.let { meals[it] }
         val chosen = usual ?: meals.firstOrNull()?.takeIf { it.first().date == date.toEpochDay() - 1 } ?: return null
-        return MealOffer(mealId, usual != null, LocalDate.ofEpochDay(chosen.first().date), chosen)
+        return MealOffer(mealId, usual != null, LocalDate.ofEpochDay(chosen.first().date), asTheyAreNow(chosen))
     }
+
+    suspend fun mealOf(date: LocalDate, mealId: Long): MealOffer? =
+        entriesOf(date, mealId).takeIf { it.isNotEmpty() }?.let { MealOffer(mealId, isUsual = false, date, asTheyAreNow(it)) }
 
     /** In minutes after midnight. Days that were filled in later say nothing about when a meal gets logged. */
     suspend fun minutesLoggedAt(mealId: Long, before: LocalDate): List<Int> =
@@ -125,11 +138,16 @@ class DiaryRepository(private val database: DiaryDatabase, private val health: H
             if (wasLoggedThatDay) moment.toLocalTime().toSecondOfDay() / 60 else null
         }
 
-    suspend fun copyDay(from: LocalDate, to: LocalDate, onlyMealId: Long? = null): List<Long> {
-        val now = System.currentTimeMillis()
-        val copies = diary.day(from.toEpochDay()).filter { onlyMealId == null || it.mealId == onlyMealId }
-            .mapIndexed { index, entry -> entry.copy(id = 0, date = to.toEpochDay(), loggedAt = now + index) }
-        return addAll(copies)
+    suspend fun copyDay(from: LocalDate, to: LocalDate, onlyMealId: Long? = null): List<Long> =
+        copy(diary.day(from.toEpochDay()).filter { onlyMealId == null || it.mealId == onlyMealId }.map { it.copy(date = to.toEpochDay()) })
+
+    suspend fun timesLogged(foodKey: String): Int = diary.timesLogged(foodKey)
+
+    /** @return the entries as they were before, for an undo with [updateAll]. */
+    suspend fun correctAllOf(foodKey: String): List<DiaryEntryEntity> {
+        val before = diary.entriesWith(foodKey)
+        updateAll(asTheyAreNow(before))
+        return before
     }
 
     suspend fun entriesOf(date: LocalDate, mealId: Long): List<DiaryEntryEntity> = diary.day(date.toEpochDay()).filter { it.mealId == mealId }

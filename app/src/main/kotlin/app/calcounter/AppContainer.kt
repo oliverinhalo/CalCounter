@@ -9,6 +9,7 @@ import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FitFinder
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
+import app.calcounter.data.GoalCheck
 import app.calcounter.data.MealReader
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
@@ -74,11 +75,12 @@ class AppContainer(
     val voiceLog by lazy { VoiceLog(this) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
     val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }
-    val diary = DiaryRepository(database, healthSync, onChanged = {
+    val diary = DiaryRepository(database, healthSync, asTheyAreNow = { foods.asTheyAreNow(it) }, onChanged = {
         TodayWidget.refresh(context)
         reminders.removeThoseAboutLoggedMeals()
     })
     val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
+    val goalCheck = GoalCheck(settings, body)
     val oneTapMeals by lazy { OneTapMeals(this, onExpired = { TodayWidget.refresh(context) }) }
     val reminders by lazy { MealReminders(this) }
     val backup by lazy { Backup(database, settings, context.contentResolver) }

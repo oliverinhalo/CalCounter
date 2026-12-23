@@ -90,7 +90,7 @@ class VoiceLog(private val app: AppContainer) {
                 val meal = meals.called(request.meal) ?: return null
                 val day = request.day ?: dayUnlessSaid
                 val from = request.copyOf
-                val offer = if (from == null) app.diary.usualMealOrYesterdays(meal.id, day) else MealOffer(meal.id, isUsual = false, from, app.diary.entriesOf(from, meal.id)).takeIf { it.entries.isNotEmpty() }
+                val offer = if (from == null) app.diary.usualMealOrYesterdays(meal.id, day) else app.diary.mealOf(from, meal.id)
                 if (offer == null) return NothingToRepeat(meal, from)
                 val mealHasFood = app.diary.entriesOf(day, meal.id).isNotEmpty()
                 Asked(said, Change.Meal(offer, meal, day, mealHasFood), !mealHasFood && (from != null || offer.isUsual))

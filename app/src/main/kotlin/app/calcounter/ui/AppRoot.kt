@@ -309,6 +309,7 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
                     photo = { go { scan(ScanMode.Photo, Target(it.toEpochDay())) } },
                     edit = { go { portion(it.foodKey, Target(it.date, it.mealId), it.id) } },
                     speak = { context.startActivity(Intent(context, VoiceActivity::class.java).putExtra(MainActivity.EXTRA_DAY, it.toEpochDay())) },
+                    goals = { go { openOnce(GoalsRoute(workOut = true)) } },
                 ),
             )
         }

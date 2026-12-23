@@ -14,13 +14,24 @@ data class Goals(val kcal: Int, val protein: Int, val carbs: Int, val fat: Int) 
 
     companion object {
         val UkReferenceIntake = Goals(kcal = 2000, protein = 75, carbs = 240, fat = 70)
+        val KcalRange = 800..10_000
     }
+}
+
+fun List<Goals>.average(): Goals? = takeIf { it.isNotEmpty() }?.let {
+    fun mean(of: (Goals) -> Int) = map(of).average().roundToInt()
+    Goals(mean { it.kcal }, mean { it.protein }, mean { it.carbs }, mean { it.fat })
 }
 
 enum class Sex { Female, Male }
 
 enum class Activity(val factor: Double) {
-    Sedentary(1.2), Light(1.375), Moderate(1.55), Active(1.725), VeryActive(1.9)
+    Sedentary(1.2), Light(1.375), Moderate(1.55), Active(1.725), VeryActive(1.9);
+
+    companion object {
+        /** How active somebody is besides the exercise that is added to the goal on the day. */
+        val BesidesExercise = listOf(Sedentary, Light, VeryActive)
+    }
 }
 
 enum class Pace(val kgPerWeek: Double) {
@@ -36,7 +47,15 @@ data class BodyProfile(
     val weightKg: Double,
     val activity: Activity,
     val pace: Pace,
-)
+) {
+    companion object {
+        /** The formula was made for adults. */
+        val Ages = 18..100
+
+        fun of(sex: Sex?, age: Int?, heightCm: Double?, weightKg: Double?, activity: Activity?, pace: Pace): BodyProfile? =
+            if (sex != null && age != null && age in Ages && heightCm != null && weightKg != null && activity != null) BodyProfile(sex, age, heightCm, weightKg, activity, pace) else null
+    }
+}
 
 object GoalCalculator {
     const val KCAL_PER_KG = 7700.0

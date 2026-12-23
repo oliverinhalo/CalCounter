@@ -19,6 +19,7 @@ import app.calcounter.domain.CookingRules
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
+import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchCandidate
 import app.calcounter.domain.SearchText
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /**
  * @property askedStates by food key, such as "grilled" for salmon after a search for "grilled salmon".
@@ -131,7 +133,8 @@ class FoodRepository(
 
     suspend fun brands(): Brands = knownBrands ?: Brands(catalog.brands()).also { knownBrands = it }
 
-    suspend fun searchOnline(query: String): List<Food> = online.search(query)
+    /** What the user corrected counts for more than what is online. */
+    suspend fun searchOnline(query: String): List<Food> = online.search(query).map { get(it.key) ?: it }
 
     suspend fun get(key: String): Food? = when {
         key.startsWith(SavedMealRepository.PREFIX) -> savedMeals.asFood(key)
@@ -139,6 +142,16 @@ class FoodRepository(
     }
 
     suspend fun getAll(keys: Collection<String>): Map<String, Food> = keys.mapNotNull { get(it) }.associateBy { it.key }
+
+    /** For logging it once more: the amount from back then, with the figures the food has by now. An entry whose food is gone stays as it was. */
+    suspend fun asTheyAreNow(entries: List<DiaryEntryEntity>): List<DiaryEntryEntity> = withContext(Dispatchers.Default) {
+        val foods = getAll(entries.map { it.foodKey }.distinct())
+        val ownSizes = database.foods().allCalibrations().groupBy { it.foodKey }.mapValues { (_, sizes) -> sizes.associate { it.measureId to it.grams } }
+        entries.map { entry ->
+            val portion = foods[entry.foodKey]?.asLoggedIn(entry, ownSizes[entry.foodKey].orEmpty()) ?: return@map entry
+            portion.toEntry(LocalDate.ofEpochDay(entry.date), entry.mealId, entry.loggedAt).copy(id = entry.id)
+        }
+    }
 
     /** @throws java.io.IOException when it isn't on the phone and there is no connection. */
     suspend fun byBarcode(raw: String): Food? {
@@ -149,10 +162,13 @@ class FoodRepository(
     }
 
     suspend fun keepOffline(food: Food) {
-        if (food.key.startsWith(FoodCatalog.PRODUCT) && catalog.get(food.key) == null) save(food)
+        if (food.key.startsWith(FoodCatalog.PRODUCT) && get(food.key) == null) save(food)
     }
 
-    suspend fun save(food: Food) = database.foods().upsert(food.toEntity())
+    suspend fun save(food: Food) {
+        database.foods().upsert(food.toEntity())
+        savedMeals.correct(food)
+    }
 
     suspend fun deleteOwn(key: String) = database.foods().deleteOwn(key)
 
@@ -198,6 +214,16 @@ class FoodRepository(
         internal fun barcodeForms(raw: String): List<String> {
             val digits = raw.filter(Char::isDigit)
             return listOf(digits, digits.padStart(13, '0'), digits.trimStart('0')).filter { it.isNotEmpty() }.distinct()
+        }
+
+        /** Null if the food no longer comes in that state or size. */
+        fun Food.asLoggedIn(entry: DiaryEntryEntity, ownGramsById: Map<String, Double>): Portion? {
+            val state = states.find { it.label == entry.stateLabel } ?: return null
+            val measures = MeasureCatalog.forFood(this, state, ownGramsById)
+            if (entry.knownGrams == null && measures.none { it.id == entry.measureId }) return null
+            val portion = Portion.again(this, state, measures, entry.measureId, entry.quantity, entry.grams)
+            val plan = entry.cooking?.toPlan() ?: return portion
+            return portion.copy(cooking = if (portion.rawGrams == plan.rawGrams) plan.cooking else plan.at(portion.rawGrams))
         }
 
         fun OwnFoodEntity.toFood(): Food = CookingRules.withCookedState(

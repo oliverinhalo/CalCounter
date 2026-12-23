@@ -127,7 +127,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             app.savedMeals.observe(),
             app.foods.observeOwn(),
         ) { usual, favourites, saved, own ->
-            ShelfState(usual, favourites.mapNotNull { app.foods.get(it) }, saved.mapNotNull { it.toFood() } + own, ready = true)
+            ShelfState(app.foods.asTheyAreNow(usual), favourites.mapNotNull { app.foods.get(it) }, saved.mapNotNull { it.toFood() } + own, ready = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfState())
 
