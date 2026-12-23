@@ -72,6 +72,8 @@
 @parmesan = 12-526
 @fish fingers = 16-405
 @tartare sauce = 17-722
+@halloumi = 12-496
+@breaded haddock = 16-063
 @poached egg = 12-943
 @ham = 19-496
 @hollandaise = 17-800
@@ -109,6 +111,27 @@
 @boiled swede = 13-650
 @honey = 17-050
 @double cream = 12-334
+@mayonnaise = 17-654
+@peanut butter = 14-892
+@jam = 17-073
+@tomato = 13-517
+@tinned tuna = 16-416
+@grilled bacon = 19-500
+@burger in bun = 19-556
+@grilled steak = 18-474
+@vegetable burger = 15-656
+@boiled pasta = 11-1129
+@tomato pasta sauce = 17-619
+@carbonara sauce = 17-625
+@pesto = 17-622
+@sweetcorn = 13-529
+@french dressing = 17-701
+@casseroled chicken = 18-307
+@boiled potato = 13-490
+@casserole sauce = 17-330
+@stir-fried vegetables = 15-364
+@stir fry sauce = 17-629
+@stir-fried chicken = 18-326
 
 [MR]
 
@@ -137,6 +160,8 @@ New potatoes | baby salad potato jersey royals | Raw=13-618; Boiled=13-495 | Bab
 Mashed potato | mash potatoes butter milk | As eaten=13-553 |
 Jacket potato | baked potato | As eaten=13-491 | Small=160; Medium=220; Large=350
 Oven chips | chips fries baked frozen | As eaten=13-487 |
+Sweet potato fries | sweet potato chips wedges | As eaten=?186,2,23.9,7.3,11,0.7,3.8,0.45 | Medium portion=150
+Halloumi fries | cheese fries chips | As eaten=?328,15.9,19.5,21.4,2.2,9.5,1.4,2.23 | Medium portion=120
 Fries, fast food | chips french mcdonalds | As eaten=13-486 | Small fries=80; Medium fries=115; Large fries=150
 Chips, chip shop | fish and chips takeaway fried potato | As eaten=13-485 | Small portion=165; Medium portion=240; Large portion=330
 Microwave chips | micro chips | As eaten=13-557 | Box=100
@@ -467,6 +492,12 @@ Shish kebab in pitta with salad (shish-kebab-in-pitta-bread-with-salad) | chicke
 Hamburger, takeaway | burger bun mcdonalds | As eaten=19-544 | Burger=110
 Cheeseburger, takeaway | burger bun mcdonalds | As eaten=19-545 | Burger=119; Double burger=165
 Quarter pounder with cheese | burger mcdonalds takeaway | As eaten=19-487 | Burger=195
+Burger in a bun (burger-beef-with-bun-homemade) | beef burger beefburger hamburger homemade pub bbq barbecue roll | Grilled=19-556; Fried in oil=19-554 | Burger=180
+Cheeseburger, homemade or pub | beef burger cheese bun bbq barbecue | As eaten=180 burger in bun + 25 cheddar | Burger
+Bacon cheeseburger | beef burger bacon cheese bun pub | As eaten=180 burger in bun + 25 cheddar + 20 grilled bacon | Burger
+Veggie burger in a bun | vegetable bean burger vegetarian vegan pub | As eaten=100 vegetable burger + 60 white roll + 15 mayonnaise + 20 lettuce | Burger
+Fish burger | breaded fish in a bun haddock cod pub | As eaten=70 white roll + 120 breaded haddock + 20 tartare sauce + 20 lettuce | Burger
+Halloumi burger | grilled halloumi in a bun vegetarian pub | As eaten=70 white roll + 100 halloumi + 15 mayonnaise + 20 lettuce + 20 tomato | Burger
 Big Mac | burger mcdonalds takeaway | As eaten=19-493 | Burger=215
 Chicken burger, takeaway | sandwich mcdonalds kfc mayo | As eaten=19-315 | Burger=180
 Chicken fajita filling | mexican peppers | As eaten=19-464 | Medium portion=170
@@ -519,6 +550,24 @@ Sausage sandwich, buttered white bread | butty sarnie bap roll | As eaten=?288,1
 Tuna mayonnaise sandwich | tuna mayo | As eaten=11-967 | Sandwich=175
 Turkey sandwich, buttered white bread | sarnie butty christmas leftover | As eaten=75 white bread + 60 roast turkey + 10 butter | Sandwich
 Turkey and stuffing sandwich | christmas dinner cranberry sausage lunch | As eaten=80 white bread + 60 roast turkey + 35 stuffing + 15 cranberry sauce + 10 butter | Sandwich
+Prawn mayonnaise sandwich | prawn mayo marie rose | As eaten=?192,9.3,22,6.2,1.9,0.8,2.1,0.99 | Sandwich=195
+Chicken and bacon sandwich | mayo lunch | As eaten=?234,13.4,23,9.2,1.9,1.8,2.1,0.86 | Sandwich=190
+Club sandwich | chicken bacon toasted triple | As eaten=?234,16,18.4,10.6,2.5,4.4,0.8,2 | Sandwich=260
+Bacon and egg sandwich | butty roll bap breakfast | As eaten=?235,12.1,23,10,1.9,2.6,2,0.98 | Sandwich=200
+Pulled pork sandwich | bbq barbecue bun roll burger | As eaten=?243,15,24.9,8.8,9.1,2.9,0.8,1.42 | Sandwich=200
+Steak sandwich | ciabatta baguette onion roll sub | As eaten=100 white roll + 110 grilled steak + 30 pepper and onion + 10 mayonnaise | Sandwich
+Philly cheesesteak | cheese steak sub hoagie | As eaten=?270,18.4,21.5,12,2.8,5.6,1,1.32 | Sandwich=250
+Cheese and tomato sandwich | cheddar sarnie | As eaten=72 white bread + 40 cheddar + 40 tomato + 10 butter | Sandwich
+Peanut butter sandwich | pb sarnie | As eaten=72 white bread + 32 peanut butter | Sandwich
+Peanut butter and jam sandwich | pbj jelly | As eaten=72 white bread + 32 peanut butter + 20 jam | Sandwich
+Jam sandwich | butty butter piece | As eaten=72 white bread + 10 butter + 30 jam | Sandwich
+Cheese toastie | toasted grilled cheese sandwich panini | As eaten=80 white bread + 50 cheddar + 10 butter | Toastie
+Ham and cheese toastie | toasted sandwich panini croque monsieur | As eaten=80 white bread + 30 ham + 40 cheddar + 10 butter | Toastie
+Tuna melt | toasted tuna cheese toastie panini sandwich | As eaten=80 white bread + 60 tinned tuna + 20 mayonnaise + 35 cheddar | Sandwich
+Cheese on toast | grilled cheese toast | As eaten=36 toast + 30 cheddar | Slice
+Chicken wrap | chicken salad mayo tortilla lunch | As eaten=?215,10.6,25.5,7.8,3.1,2.1,1.7,0.75 | Wrap=200
+Chicken Caesar wrap | cesar tortilla lunch | As eaten=?259,11.3,24.1,12.4,2,2.7,1.4,0.75 | Wrap=200
+Tuna mayonnaise | tuna mayo filling jacket potato | As eaten=75 tinned tuna + 25 mayonnaise | Medium portion
 Potato croquettes | croquette | As eaten=13-038 | Croquette=28
 Poppadom, fried | papadum papadam papad indian poppadoms | As eaten=11-998 | Poppadom=13
 Tomato soup, cream of | heinz tinned canned | As eaten=17-652 | Half tin=200; Whole tin=400
@@ -576,6 +625,20 @@ Salt and pepper chicken | chinese takeaway chilli | As eaten=250 battered chicke
 Salt and pepper chips | chinese takeaway chilli | As eaten=250 chip shop chips + 60 pepper and onion + 10 oil | Medium portion; Takeaway tub=360
 Chicken katsu curry | japanese breaded rice | As eaten=150 breaded chicken + 200 boiled rice + 150 curry sauce | Medium portion; Large portion=650
 Chicken Caesar salad | cesar croutons parmesan | As eaten=120 lettuce + 100 chicken breast + 25 toast + 15 parmesan + 40 caesar dressing | Medium bowl
+Chicken salad | grilled chicken lettuce tomato cucumber dressing | As eaten=120 chicken breast + 80 lettuce + 60 tomato + 50 cucumber + 25 french dressing | Medium bowl
+Chicken stir fry | wok vegetables | As eaten=120 stir-fried chicken + 190 stir-fried vegetables + 35 stir fry sauce + 5 oil | Medium portion
+Prawn stir fry | noodles vegetables king prawns | As eaten=100 prawns + 200 stir-fried vegetables + 50 stir fry sauce | Medium portion
+Vegetable stir fry | veg wok vegetarian vegan | As eaten=300 stir-fried vegetables + 40 stir fry sauce | Medium portion
+Pasta with tomato sauce | napoletana pomodoro arrabbiata marinara penne spaghetti | As eaten=220 boiled pasta + 130 tomato pasta sauce | Medium portion
+Pasta with pesto | green basil penne spaghetti | As eaten=220 boiled pasta + 35 pesto | Medium portion
+Tuna pasta | mayo sweetcorn pasta salad | As eaten=200 boiled pasta + 75 tinned tuna + 35 mayonnaise + 30 sweetcorn | Medium portion
+Chicken pasta | creamy tomato chicken penne | As eaten=?141,8,16.5,3.3,2.5,1,1.5,0.46 | Medium portion=350
+Pasta bake | cheesy tomato chicken tuna penne | As eaten=?137,6.7,15.1,5.2,2.6,1.8,1.3,0.53 | Medium portion=400
+Spaghetti carbonara | pasta bacon cream | As eaten=220 boiled pasta + 120 carbonara sauce + 20 grilled bacon + 10 parmesan | Medium portion
+Chicken casserole | chicken stew | As eaten=120 casseroled chicken + 100 boiled carrots + 80 boiled potato + 100 casserole sauce | Medium portion
+Sausage casserole (casserole-sausage-homemade) | sausage stew | As eaten=19-484 | Medium portion=350
+Pulled pork | bbq barbecue shredded | As eaten=?190,15.7,12.8,8.3,6.3,2.7,1,0.6 | Medium portion=150
+Hunter's chicken | bbq chicken bacon cheese pub | As eaten=?141,14,12.5,3.7,4.2,1.9,1.2,0.59 | Medium portion=350
 Paneer tikka masala | curry indian takeaway vegetarian butter paneer makhani | As eaten=?163,5.35,15.56,7.56,2.9,3.78,1.6,0.49 | Medium portion=300; Takeaway tub=350
 Saag paneer | sag palak paneer spinach curry indian takeaway vegetarian | As eaten=?174,7.2,4.6,14.1,3.2,3.45,2.25,0.91 | Medium portion=250; Takeaway tub=350
 Seekh kebab | sheekh sheek kofta lamb indian takeaway starter | As eaten=?204,15.43,7.3,11.52,2.1,4.18,1.8,0.84 | Kebab=60
@@ -611,6 +674,7 @@ Cereal bar | granola nature valley | As eaten=11-819 | Bar=33
 Carrot cake | iced | As eaten=11-836 | Slice=75
 Chocolate cake | fudge gateau birthday | As eaten=11-830 | Slice=75
 Victoria sponge | jam cream cake birthday | As eaten=11-831 | Slice=70
+Lemon drizzle cake | loaf | As eaten=?381,4.7,53.1,15.5,28.4,4.6,2.8,0.43 | Slice=75
 Fruit cake | genoa | As eaten=11-829 | Slice=70
 Cheesecake | strawberry vanilla | As eaten=12-562 | Slice=110
 Apple pie | pastry | As eaten=11-921 | Slice=110; Individual pie=55
@@ -630,6 +694,7 @@ Sorbet | fruit lemon mango | As eaten=12-393 | Scoop=60
 Chocolate digestive | mcvities biscuit | As eaten=11-807 | Biscuit=17
 Oat biscuits | hobnobs | As eaten=11-803 | Biscuit=15
 Chocolate chip cookies | maryland cookie biscuit | As eaten=11-815 | Small cookie=11; Large cookie=60
+Cookie, large and soft (biscuits-cookies-chocolate-chip-american-style) | bakery cafe chocolate chip american cookies | As eaten=11-816 | Cookie=40; Large cookie=75
 Rich tea biscuits | semi-sweet biscuit marie | As eaten=11-797 | Biscuit=8
 Shortbread | biscuit butter finger | As eaten=11-802 | Finger=16; Round=20
 Ginger nuts | gingernut ginger biscuit | As eaten=11-798 | Biscuit=10
@@ -642,8 +707,9 @@ Popcorn, salted | cinema | As eaten=17-692 | Small bag=17; Large handful=10; Cin
 Popcorn, sweet | toffee caramel cinema butterkist | As eaten=17-691 | Small bag=25; Cinema medium=110
 Tortilla chips | nachos doritos | As eaten=17-644 | Chip=3; Handful=20; Small bag=30
 White chocolate | milkybar buttons | As eaten=17-091 | Small bar=45; Square=5
-Chocolate wafer biscuit, Kit Kat type | kit kat kitkat blue riband | As eaten=11-812 | Two fingers=21; Four fingers=42
+Chocolate wafer biscuit, Kit Kat type | kit kat kitkat blue riband | As eaten=11-812 | Finger=10.5; Two fingers=21; Four fingers=42
 Chocolate caramel bar, Mars type | mars bar | As eaten=17-668 | Fun size=18; Bar=51
+Caramel biscuit fingers, Twix type (chocolate-covered-caramel-and-biscuit-fingers) | twix | As eaten=17-657 | Finger=25; Bar=50
 Toffees | sweets chewy | As eaten=17-646 | Toffee=8
 Marshmallows | sweets | As eaten=17-114 | Marshmallow=7
 Chocolate hazelnut spread, Nutella type | nutella | As eaten=17-687 | Spread per slice=15
@@ -665,6 +731,8 @@ Crème fraîche | creme fraiche full fat | As eaten=12-335 |
 Fruit yogurt, low fat | yoghurt strawberry | As eaten=12-380 | Small pot=125
 Fromage frais, fat free | quark skyr plain | As eaten=12-528 | Small pot=100
 
+[AM]
+Rice cakes | kallo corn cakes puffed snack | As eaten=?388,7.9,78,3.2,1.3,0.7,3.4,0.3 | Rice cake=8
 [AN]
 Panettone | italian christmas pandoro | As eaten=?367,6.5,51.1,14.2,25,8.7,2,0.45 | Slice=100
 Stollen | german christmas marzipan fruit | As eaten=?399,5.5,55.5,17,36,7.1,2.7,0.29 | Slice=60; Stollen bite=20

@@ -2,6 +2,19 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.17.0
+
+Everyday lunches and pub meals: say "burger and chips" or "a cheese toastie", and it's the whole thing.
+
+- **A burger comes in a bun.** "Burger" used to be only the meat. Say "burger patty" or "burger without the bun" if that's all you had. There are now cheeseburgers, bacon cheeseburgers, and veggie, fish and halloumi burgers too.
+- **Sandwiches.** BLT, club, prawn mayo, chicken and bacon, bacon and egg, steak, pulled pork, cheese and tomato, peanut butter and jam. Cheese toasties, tuna melts and cheese on toast are no longer counted as a plain cheese sandwich.
+- **Wraps, salads and stir-fries.** A chicken salad is no longer a chicken Caesar salad, and "stir fry" is a plate of food.
+- **Pasta with its sauce.** "Pasta with tomato sauce" used to be only the sauce. Pesto pasta, tuna pasta, carbonara and pasta bake are there as well.
+- **Meals said in one go.** "Ham, egg and chips" is no longer Eggs Benedict, and "boiled eggs and soldiers" comes with the buttered toast.
+- **The right number of pieces.** Two fingers of a KitKat are half a bar, and no longer two bars. Two rice cakes weigh 16 g, and a cookie is the size you'd buy in a bakery.
+
+Many of these are worked out from typical recipes or packs, and each one says so.
+
 ## 1.16.0
 
 Ready for Christmas and for takeaways: "Christmas dinner with all the trimmings", "chicken madras, pilau rice and a garlic naan", "4 duck pancakes".

@@ -36,6 +36,8 @@ object SaidMeasure {
 
     private val helpingsBySize = mapOf("small" to 0.7, "large" to 1.5, EXTRA_LARGE to 1.8)
     private val fractions = Regex("^(half|quarter|small half) \\w", RegexOption.IGNORE_CASE)
+    /** A finger of a Kit Kat isn't "Four fingers". */
+    private val startsWithNumber = Regex("^(two|three|four) ", RegexOption.IGNORE_CASE)
     private val severalPieces = Regex("^portion of \\d", RegexOption.IGNORE_CASE)
     private val sizeWords = setOf("small", "medium", "large", "mini", "thin", "thick", "whole", "single", "double")
 
@@ -57,7 +59,7 @@ object SaidMeasure {
         val nameWords = SearchText.words(name).map(FoodRanker::singular).toSet()
         val size = if (said.size == EXTRA_LARGE && pieces.none { it.ownSize == EXTRA_LARGE }) "large" else said.size
         fun List<Measure>.best() = maxByOrNull { score(it, size, nameWords, usualId, serving, UsualHelping.labelOfOne(food)) }
-        val piece = pieces.filter { unit == null || it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
+        val piece = pieces.filter { unit == null || !startsWithNumber.containsMatchIn(it.label) && it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
         if (piece != null && unit != null) return Counted(piece, number)
         if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {

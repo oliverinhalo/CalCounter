@@ -74,6 +74,7 @@ object UsualHelping {
         several(2, "crumpets scotch-pancakes pancake-sweet shredded-wheat wheat-biscuits-weetabix-type yorkshire-pudding stuffing stuffing-sage-and-onion-homemade plum chicken-slices")
         several(2, "seekh-kebab brandy-butter chutney-mango-sweet")
         several(2, "digestive-biscuits chocolate-digestive custard-creams jam-sandwich-biscuits oat-biscuits shortbread jaffa-cakes fig-rolls crispbread-rye")
+        several(2, "rice-cakes cheese-on-toast fajita-chicken-in-a-wrap")
         several(3, "chocolate-chip-cookies rich-tea-biscuits ginger-nuts oatcakes dates-dried toffees")
         several(3, "streaky-bacon back-bacon-fat-trimmed ham fish-fingers halloumi vegetable-pakora sesame-prawn-toast")
         several(4, "cream-crackers marshmallows breadsticks-plain radish-red-flesh-and-skin sushi-salmon-nigiri sushi-tuna-nigiri")
@@ -94,6 +95,8 @@ object UsualHelping {
         one("Individual pie", "pork-pie")
         one("Bar", "chocolate-caramel-bar-mars-type")
         one("Four fingers", "chocolate-wafer-biscuit-kit-kat-type")
+        one("Bar", "chocolate-covered-caramel-and-biscuit-fingers")
+        one("Slice", "apple-pie")
         one("Pint", "bitter ale-strong stout-guinness cider-dry cider-sweet")
     }
 

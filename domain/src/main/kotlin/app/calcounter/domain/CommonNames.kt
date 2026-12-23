@@ -143,7 +143,11 @@ object CommonNames {
         name("roast beef", "roast-beef-topside-lean")
         name("steak, beef steak", "sirloin-steak-lean rump-steak-lean fillet-steak-lean")
         name("mince, beef mince, minced beef, ground beef", "beef-mince-lean-5-fat beef-mince-standard")
-        name("burger, beefburger", "beef-burger cheeseburger-takeaway hamburger-takeaway")
+        name("burger, beef burger in a bun, homemade burger, pub burger, gourmet burger", "burger-beef-with-bun-homemade cheeseburger-homemade-or-pub cheeseburger-takeaway beef-burger")
+        name("beefburger, burger patty, beef patty", "beef-burger burger-beef-with-bun-homemade")
+        name("cheeseburger, cheese burger, smash burger, smashburger", "cheeseburger-homemade-or-pub cheeseburger-takeaway")
+        name("bacon cheeseburger, bacon burger, cheese and bacon burger, bacon and cheese burger", "bacon-cheeseburger")
+        name("veggie burger, vegetable burger, vegetarian burger, bean burger, vegan burger", "veggie-burger-in-a-bun vegetable-burger")
         name("pork", "pork-loin-steak-lean roast-pork-leg pork-fillet pork-belly")
         name("pork chop", "pork-loin-steak-lean")
         name("roast pork", "roast-pork-leg")
@@ -205,7 +209,7 @@ object CommonNames {
         name("oil, cooking oil", "olive-oil vegetable-oil sunflower-oil")
         name("mayonnaise", "mayonnaise mayonnaise-reduced-fat")
         name("ketchup, tomato sauce, red sauce", "tomato-ketchup")
-        name("pasta sauce", "tomato-pasta-sauce")
+        name("pasta sauce, tomato pasta sauce", "tomato-pasta-sauce")
         name("soup", "tomato-soup-cream-of vegetable-soup chicken-soup-cream-of")
         name("tomato soup", "tomato-soup-cream-of tomato-soup-fresh")
         name("broad bean", "beans-broad-whole")
@@ -233,6 +237,7 @@ object CommonNames {
         name("stuffing, stuffing ball, sage and onion stuffing, sage and onion stuffing ball", "stuffing-sage-and-onion-homemade stuffing")
         name("braised red cabbage, spiced red cabbage, red cabbage with apple", "cabbage-red")
         name("chutney", "chutney-mango-sweet")
+        name("carrot stick, carrot baton", "carrots")
         name("carrot and swede, swede and carrot, swede and carrot mash", "carrot-and-swede-mash")
         name("onion bhaji, bhaji", "pakora-bhajia-onion-homemade")
         name("samosa", "vegetable-samosa meat-samosas-takeaway")
@@ -264,7 +269,11 @@ object CommonNames {
         name("popcorn", "popcorn-salted popcorn-sweet")
         name("biscuit", "digestive-biscuits chocolate-digestive rich-tea-biscuits shortbread")
         name("digestive", "digestive-biscuits chocolate-digestive")
-        name("cookie", "chocolate-chip-cookies")
+        name("lemon drizzle, lemon drizzle cake, lemon cake", "lemon-drizzle-cake")
+        name("cookie, chocolate chip cookie, choc chip cookie", "biscuits-cookies-chocolate-chip-american-style chocolate-chip-cookies")
+        name("muffin", "blueberry-muffin chocolate-muffin english-muffin")
+        name("rice cake", "rice-cakes")
+        name("twix", "chocolate-covered-caramel-and-biscuit-fingers")
         name("cake, birthday cake", "victoria-sponge chocolate-cake carrot-cake fruit-cake")
         name("chocolate, chocolate bar", "milk-chocolate dark-chocolate white-chocolate")
         name("brownie", "chocolate-brownie")
@@ -342,7 +351,7 @@ object CommonNames {
         name("burrito bowl", "burrito-bowl")
         name("fish taco, prawn taco", "fish-taco taco")
         name("cheese quesadilla", "quesadilla")
-        name("fajita wrap, chicken fajita wrap, beef fajita", "fajita-chicken-in-a-wrap")
+        name("fajita, chicken fajita, fajita wrap, chicken fajita wrap, beef fajita", "fajita-chicken-in-a-wrap")
         name("nachos, nachos with cheese, cheesy nachos, loaded nachos, nachos with salsa and guacamole", "nachos-with-cheese")
         name("cheesy chips, chips and cheese, chips with cheese, cheesy fries, cheese fries", "chips-with-cheese loaded-fries")
         name("loaded fries, loaded chips, dirty fries", "loaded-fries")
@@ -415,18 +424,33 @@ object CommonNames {
         name("cheese sandwich", "cheese-sandwich-buttered-white-bread cheese-and-pickle-sandwich")
         name("ham and cheese sandwich, cheese and ham sandwich", "ham-and-cheese-sandwich-buttered-white-bread")
         name("chicken sandwich, chicken mayonnaise sandwich", "chicken-mayonnaise-sandwich-white-bread chicken-salad-sandwich")
-        name("sausage sandwich, sausage butty", "sausage-sandwich-buttered-white-bread")
+        name("sausage sandwich, sausage butty, sausage bap, sausage bun, sausage cob", "sausage-sandwich-buttered-white-bread")
         name("tuna sandwich", "tuna-mayonnaise-sandwich")
         name("turkey sandwich", "turkey-sandwich-buttered-white-bread turkey-and-stuffing-sandwich")
         name("turkey and stuffing sandwich, turkey and cranberry sandwich, turkey stuffing and cranberry sandwich, turkey dinner sandwich, christmas dinner sandwich, christmas sandwich", "turkey-and-stuffing-sandwich")
         name("egg sandwich", "egg-mayonnaise-sandwich")
         name("omelette", "omelette-plain omelette-cheese spanish-omelette")
         name("cheese omelette, ham and cheese omelette", "omelette-cheese")
-        name("cheese toastie, toastie, cheese on toast", "cheese-sandwich-buttered-white-bread")
-        name("ham and cheese toastie, cheese and ham toastie", "ham-and-cheese-sandwich-buttered-white-bread")
+        name("cheese toastie, toastie, toasted cheese sandwich, grilled cheese, grilled cheese sandwich, cheese panini", "cheese-toastie")
+        name("ham and cheese toastie, cheese and ham toastie, ham and cheese panini, cheese and ham panini, croque monsieur", "ham-and-cheese-toastie")
+        name("cheese on toast", "cheese-on-toast")
+        name("tuna melt, tuna and cheese toastie, tuna cheese melt, tuna melt panini", "tuna-melt")
+        name("blt, blt sandwich", "bacon-lettuce-and-tomato-sandwich")
+        name("prawn sandwich, prawn mayo sandwich, prawn mayonnaise sandwich", "prawn-mayonnaise-sandwich")
+        name("chicken and bacon sandwich, bacon and chicken sandwich", "chicken-and-bacon-sandwich")
+        name("bacon and egg sandwich, egg and bacon sandwich, bacon and egg roll, egg and bacon roll, bacon and egg bap, bacon and egg butty", "bacon-and-egg-sandwich")
+        name("pulled pork sandwich, pulled pork burger, pulled pork bun, pulled pork roll", "pulled-pork-sandwich")
+        name("philly cheesesteak, cheesesteak, philly cheese steak", "philly-cheesesteak")
+        name("cheese and tomato sandwich, tomato and cheese sandwich, cheese salad sandwich", "cheese-and-tomato-sandwich")
+        name("peanut butter sandwich, pb sandwich", "peanut-butter-sandwich")
+        name("peanut butter and jam sandwich, peanut butter and jelly sandwich, peanut butter jam sandwich", "peanut-butter-and-jam-sandwich")
+        name("jam sandwich, jam butty", "jam-sandwich")
+        name("chicken wrap, chicken salad wrap, chicken mayo wrap, chicken and avocado wrap, chicken and bacon wrap", "chicken-wrap")
+        name("chicken caesar wrap, caesar wrap, chicken and caesar wrap", "chicken-caesar-wrap")
+        name("tuna mayo, tuna mayonnaise", "tuna-mayonnaise")
         name("sweet and sour chicken, sweet and sour chicken ball", "sweet-and-sour-chicken")
         name("sweet and sour pork", "sweet-and-sour-pork-battered-takeaway")
-        name("sushi", "sushi-vegetable sushi-salmon-nigiri")
+        name("sushi, sushi box, sushi set, sushi platter", "sushi-vegetable sushi-salmon-nigiri")
         name("nigiri, salmon nigiri, prawn nigiri", "sushi-salmon-nigiri sushi-tuna-nigiri")
         name("tuna nigiri", "sushi-tuna-nigiri")
         name("prawn cocktail, prawn cocktail starter", "prawn-cocktail")
@@ -435,7 +459,6 @@ object CommonNames {
         name("vol au vent, mushroom vol au vent, chicken vol au vent, prawn vol au vent", "vol-au-vent-filled")
         name("canape", "vol-au-vent-filled blini-with-smoked-salmon")
         name("enchilada", "enchiladas-beef-homemade")
-        name("fajita, chicken fajita", "chicken-fajita-filling")
         name("beef stroganoff, stroganoff", "beef-stroganoff-homemade")
         name("goulash", "goulash-homemade")
         name("chicken chasseur", "chicken-chasseur-homemade")
@@ -448,6 +471,22 @@ object CommonNames {
         name("kedgeree", "kedgeree-homemade")
         name("liver and onions", "liver-and-onions-homemade")
         name("liver and bacon", "liver-and-bacon-homemade")
+        name("mushroom risotto, cheese risotto", "risotto")
+        name("tomato pasta, pasta with tomato sauce, pasta and tomato sauce, pasta in tomato sauce, spaghetti with tomato sauce, pasta pomodoro, pasta arrabbiata", "pasta-with-tomato-sauce")
+        name("pesto pasta, pasta with pesto, pasta and pesto, pasta pesto", "pasta-with-pesto")
+        name("tuna pasta, tuna mayo pasta, pasta with tuna, tuna and sweetcorn pasta", "tuna-pasta")
+        name("pasta bake, tuna pasta bake, chicken pasta bake, cheese and tomato pasta bake", "pasta-bake")
+        name("hunters chicken, hunter chicken, bbq chicken melt", "hunter-s-chicken")
+        name("carbonara, pasta carbonara, spaghetti carbonara", "spaghetti-carbonara")
+        name("chicken casserole, chicken stew", "chicken-casserole")
+        name("sausage casserole, sausage stew", "casserole-sausage-homemade")
+        name("stir fry, chicken stir fry, chicken and vegetable stir fry, chicken and veg stir fry", "chicken-stir-fry prawn-stir-fry vegetable-stir-fry")
+        name("prawn stir fry, king prawn stir fry", "prawn-stir-fry")
+        name("vegetable stir fry, veg stir fry, veggie stir fry", "vegetable-stir-fry")
+        name("chicken salad, grilled chicken salad, salad with chicken", "chicken-salad")
+        name("pulled pork, bbq pulled pork", "pulled-pork")
+        name("sweet potato fry, sweet potato chip", "sweet-potato-fries")
+        name("steak sandwich, steak baguette, steak ciabatta, steak roll, steak and onion sandwich, steak and onion baguette", "steak-sandwich")
     }
 
     /** In a recipe a chilli isn't a bowl of it, and lamb hasn't been roasted. */
@@ -525,11 +564,23 @@ object CommonNames {
         Regex("\\b(?:bangers|sausages?) (?:and|&|n|'n'?) mash\\b") to "sausages, mash",
         Regex("\\bcheese (?:and|&|n|'n'?) (?:biscuits|crackers)\\b") to "cheese, crackers",
         Regex("\\bcookies (?:and|&|n|'n'?) cream\\b") to "cookies cream",
+        Regex("\\bspaghetti (?:(?:and|&|with) )?meatballs\\b") to "spaghetti, meatballs",
+        Regex("\\bham,? eggs? (?:and|&|n|'n'?) chips\\b") to "ham, 2 fried eggs, chips",
+        Regex("\\bdippy (?=eggs?\\b)") to "boiled ",
+        Regex("\\bburger (?:with )?(?:no|without)(?: an?| the)? bun\\b") to "burger patty",
+        Regex("\\bpb ?(?:&|and|n)? ?j\\b(?: (?:sandwich|sarnie))?(?! on\\b)") to "peanut butter and jam sandwich",
+        Regex("\\b(?:(?:toast|toasted|buttered) )?soldiers\\b") to "toast with butter",
+        Regex("\\b(?:beans and cheese|cheese and beans|cheesy beans) on\\b") to "cheese, beans on",
         Regex("\\bbourbons\\b") to "bourbon biscuits",
         Regex("(?<!\\b(?:spring|collard|mustard|salad) )\\bgreens\\b") to "spring greens",
         Regex("\\bchicken rice\\b(?=$|,| and | with )") to "chicken, rice",
+        Regex("(?<=^|, |and )(jam|marmalade|honey|(?:peanut )?butter|marmite|vegemite|nutella|chocolate spread|lemon curd|cream cheese) on ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b")
+            to "2 slices of $2toast with $1",
+        Regex("\\bnoodles (?:with|and) (?=(?:an? |\\d )?(?:(?:fried|boiled|poached|scrambled) )?eggs?\\b)") to "noodles, ",
+        Regex("\\bleft ?over (?=(?:$MEATS)(?:$|,| and | with ))") to "roast ",
+        Regex("\\bleft ?over (?=\\w)") to "",
         // One egg goes on one slice, and cheese or avocado on toast is a dish of its own.
-        Regex("(?<!\\b(?:cheese|egg|avocado|avo) )\\bon ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b") to ", 2 slices of $1toast",
+        Regex("(?<!\\b(?:cheese|egg|avocado|avo)) on ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b") to ", 2 slices of $1toast",
         Regex("\\bfish (?:(?:and|&|n|'n'?|with) chips|supper)\\b|\\bchippy tea\\b") to "chip shop fish, chip shop chips",
         Regex("\\b(doner|donner|kebab|shish|kebab meat|doner meat|donner meat|saveloy|battered sausage) (?:and|&|n|with) chips\\b") to "$1, chip shop chips",
         Regex("\\bpie (and|&|n) mash\\b") to "steak and kidney pie, mash",

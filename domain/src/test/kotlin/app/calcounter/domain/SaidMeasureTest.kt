@@ -43,6 +43,13 @@ class SaidMeasureTest {
     }
 
     @Test
+    fun `a finger is one, although a bar has four of them`() {
+        val wafer = food("Chocolate wafer biscuit, Kit Kat type", pieces = "Finger=10.5; Two fingers=21; Four fingers=42")
+        assertEquals("2 Finger, 21 g", wafer.having("2 fingers of kit kat"))
+        assertEquals("4 Finger, 42 g", wafer.having("4 finger kit kat"))
+    }
+
+    @Test
     fun `cups have the size that was said, and extra large is the largest there is`() {
         val latte = food("Latte", "P", isLiquid = true, pieces = "Small cup=240; Large cup=470; Extra large cup=590")
         assertEquals("1 Extra large cup, 590 g", latte.having("a venti latte"))

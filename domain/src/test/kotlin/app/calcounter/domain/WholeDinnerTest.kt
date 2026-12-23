@@ -43,6 +43,18 @@ class WholeDinnerTest {
     )
 
     @Test
+    fun `lunches are what everybody means by them`() = check(
+        "ham, egg and chips" to "ham, 2 fried eggs, chips", "dippy eggs and soldiers" to "boiled eggs and toast with butter", "pb&j" to "peanut butter and jam sandwich",
+        "burger without the bun" to "burger patty", "jam on brown toast" to "2 slices of brown toast with jam", "2 tbsp of jam on toast" to "2 tbsp of jam, 2 slices of toast",
+        "beans and cheese on toast" to "cheese, beans, 2 slices of toast", "noodles with an egg" to "noodles, an egg",
+    )
+
+    @Test
+    fun `leftovers of a roast are cooked already`() = check(
+        "leftover turkey" to "roast turkey", "leftover turkey sandwich" to "turkey sandwich", "leftover curry" to "curry",
+    )
+
+    @Test
     fun `chips with a kebab come from the same shop`() = check(
         "kebab and chips" to "kebab, chip shop chips", "large doner meat and chips" to "large doner meat, chip shop chips", "fish supper" to "chip shop fish, chip shop chips",
     )

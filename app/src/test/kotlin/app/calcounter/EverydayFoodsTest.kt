@@ -56,7 +56,7 @@ class EverydayFoodsTest {
     fun `meat fish and eggs`() = check(
         """
         chicken 160-270, chicken breast 160-270, roast chicken 150-280, chicken nuggets 220-350, chicken kiev 250-380, turkey 120-200, turkey mince 150-300, mince 130-300, steak 250-500
-        burger 230-400, lamb 180-300, pork chop 150-300, ham 25-60, bacon 120-220, sausages 280-420, sausage 140-210, pork pie 350-600, sausage roll 180-400, cornish pasty 380-700
+        burger patty 230-400, beefburger 230-400, lamb 180-300, pork chop 150-300, ham 25-60, bacon 120-220, sausages 280-420, sausage 140-210, pork pie 350-600, sausage roll 180-400, cornish pasty 380-700
         scotch egg 230-320, hot dog 250-400, liver 150-300, duck 180-450, meatballs 130-350
         salmon 220-320, smoked salmon 80-120, tuna 90-160, tinned tuna 90-160, cod 80-130, battered cod 350-600, fish fingers 150-240, prawns 60-110, kippers 220-400, scampi 220-400, mackerel 200-350
         egg 65-90, eggs 130-180, fried egg 85-130, boiled egg 65-90, scrambled eggs 200-350, omelette 180-350
@@ -81,6 +81,19 @@ class EverydayFoodsTest {
         sandwich 250-450, ham sandwich 250-400, 2 ham sandwiches 500-800, cheese sandwich 350-480, bacon sandwich 300-480, cheese toastie 330-480, soup 90-250, tomato soup 90-250
         full english breakfast 750-1300, a fry up 750-1300, sunday roast 500-1000, roast beef dinner 450-1000, beans on toast 300-500, bangers and mash 450-750, fish and chips 800-1400
         jacket potato with cheese 280-450, chicken and rice 350-600
+        """,
+    )
+
+    @Test
+    fun `lunches and pub meals`() = check(
+        """
+        burger 430-600, 2 burgers 900-1200, burger and chips 650-950, burger without the bun 230-400, cheeseburger 500-700, bacon cheeseburger 580-780, veggie burger 350-500, fish burger 380-600
+        blt 330-480, prawn sandwich 300-450, chicken and bacon sandwich 380-520, club sandwich 500-700, bacon and egg sandwich 400-550, jam sandwich 250-370, peanut butter sandwich 300-430
+        cheese and tomato sandwich 330-480, cheese toastie 400-520, ham and cheese toastie 380-520, tuna melt 450-600, 2 slices of cheese on toast 380-500, steak sandwich 430-620, pulled pork sandwich 420-560
+        chicken wrap 380-500, chicken caesar wrap 450-580, 2 chicken fajitas 480-680, chicken salad 220-380, chicken caesar salad 380-550, jacket potato with tuna mayo 400-600
+        pasta with tomato sauce 380-540, pesto pasta 430-620, tuna pasta 550-780, spaghetti carbonara 550-780, pasta bake 450-650, chicken stir fry 300-450, prawn stir fry 180-300, vegetable stir fry 150-280
+        ham egg and chips 450-650, hunters chicken 400-600, sausage casserole 480-680, chicken casserole 260-400, sweet potato fries 230-340, halloumi fries 330-450, boiled eggs and soldiers 260-380
+        kit kat 200-225, 2 fingers of kit kat 95-115, a twix 230-260, 2 rice cakes 50-75, a cookie 150-210, a slice of apple pie 230-320, a muffin 300-380
         """,
     )
 

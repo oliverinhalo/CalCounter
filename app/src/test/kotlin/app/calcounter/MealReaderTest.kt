@@ -66,11 +66,14 @@ class MealReaderTest {
         "walkers cheese and onion" to "1 serving of walkers cheese & onion crisps",
         "a pint of beer and crisps" to "1 pint of lager; 1 small bag of potato crisps",
         "coffee and cake" to "1 mug of coffee with milk; 1 slice of victoria sponge",
-        "twix and coffee" to "1 bar of twix; 1 mug of coffee with milk",
+        "twix and coffee" to "1 bar of caramel biscuit fingers, twix type; 1 mug of coffee with milk",
         "cheese and biscuits" to "30 g cheddar cheese; 4 cracker of cream crackers",
         "chicken and rice" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
         "chicken rice and broccoli" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry); 60 g broccoli (raw)",
         "3 sausages and mash" to "3 sausage, raw of pork sausages (raw); 200 g mashed potato",
+        "jam on wholemeal toast" to "2 medium slice of wholemeal bread, sliced (toasted); 2 spread per slice of jam",
+        "ham egg and chips" to "3 wafer-thin slice of ham; 2 medium egg of egg (fried in oil); 150 g oven chips",
+        "king prawn stir fry with noodles" to "1 medium portion of prawn stir fry; 70 g egg noodles (dry)",
         "poached eggs on wholemeal toast" to "2 medium egg of egg (poached); 2 medium slice of wholemeal bread, sliced (toasted)",
         "2 eggs on toast with butter" to "2 medium egg of egg (raw); 2 medium slice of white bread, sliced (toasted); 2 thin spread per slice of butter",
         "egg on toast" to "1 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted)",
@@ -145,7 +148,7 @@ class MealReaderTest {
     @Test
     fun `helpings are as big as they sound`() = check(
         "a large plate of chips" to "225 g oven chips",
-        "chicken stir fry with stir fried vegetables" to "350 g chicken stir fry; 150 g vegetables, mixed, stir-fry type, frozen",
+        "chicken stir fry with stir fried vegetables" to "1 medium portion of chicken stir fry; 150 g vegetables, mixed, stir-fry type, frozen",
         "a big bowl of porridge" to "60 g porridge oats (dry)",
         "beef stew" to "350 g stew, beef, homemade",
     )

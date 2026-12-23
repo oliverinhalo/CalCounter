@@ -598,10 +598,22 @@ def become_root() -> None:
     raise RuntimeError("The emulator doesn't give root access")
 
 
+def let_the_phone_settle() -> None:
+    """An app that is opened while the phone is still starting up can stay black and take no taps."""
+    adb("shell", "am wait-for-broadcast-idle", check=False, timeout=180)
+    shell("input keyevent HOME")
+    deadline, seconds_at_home = time.time() + 60, 0
+    while seconds_at_home < 5 and time.time() < deadline:
+        time.sleep(1)
+        is_at_home = "launcher" in shell("dumpsys window | grep mCurrentFocus", check=False).lower()
+        seconds_at_home = seconds_at_home + 1 if is_at_home else 0
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     become_root()
     start_in_the_evening()
+    let_the_phone_settle()
     adb("install", "-r", sys.argv[1], timeout=300)
     health = ("WRITE_NUTRITION", "WRITE_WEIGHT", "WRITE_HYDRATION", "READ_WEIGHT")
     for permission in ("android.permission.CAMERA", *(f"android.permission.health.{name}" for name in health)):
