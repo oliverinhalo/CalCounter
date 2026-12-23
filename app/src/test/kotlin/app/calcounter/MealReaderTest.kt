@@ -68,6 +68,7 @@ class MealReaderTest {
         "coffee and cake" to "1 mug of coffee with milk; 1 slice of victoria sponge",
         "twix and coffee" to "1 bar of twix; 1 mug of coffee with milk",
         "cheese and biscuits" to "30 g cheddar cheese; 4 cracker of cream crackers",
+        "chicken and rice" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
         "chicken rice and broccoli" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry); 60 g broccoli (raw)",
         "3 sausages and mash" to "3 sausage, raw of pork sausages (raw); 200 g mashed potato",
         "poached eggs on wholemeal toast" to "2 medium egg of egg (poached); 2 medium slice of wholemeal bread, sliced (toasted)",

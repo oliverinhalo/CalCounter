@@ -207,8 +207,15 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val covering = found.foods.take(CONSIDERED).filter { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") }
         // "Cheese and onion crisps" are one thing, while "beer and crisps" are two.
         val isNameOfADish = CommonNames.isDish(words.last()) && SearchText.words(name).dropLast(1).lastOrNull() !in joiners
-        return covering.any { it.key in found.everydayKeys || isNamedAfterItsBrand(name, it) || isNameOfADish && FoodRanker.isThatKind(words, it.name) }
+        val saysAnd = SearchText.words(name).any { it in joiners }
+        return covering.any { food ->
+            val isEveryday = food.key in found.everydayKeys && (!saysAnd || hasNoOtherWords(food, words))
+            isEveryday || isNamedAfterItsBrand(name, food) || isNameOfADish && FoodRanker.isThatKind(words, food.name)
+        }
     }
+
+    /** "Macaroni and cheese" is macaroni cheese, while "chicken and rice" isn't chicken fried rice. */
+    private fun hasNoOtherWords(food: Food, words: List<String>): Boolean = SearchText.queryWords(food.name).all { it in words }
 
     /** "Walkers cheese and onion" is one food, while a Twix and coffee are two. */
     private fun isNamedAfterItsBrand(name: String, food: Food): Boolean {
