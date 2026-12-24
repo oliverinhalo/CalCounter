@@ -309,6 +309,9 @@ interface BodyDao {
     @Query("SELECT * FROM exercise WHERE date BETWEEN :from AND :to ORDER BY startedAt, id")
     fun observeExercise(from: Long, to: Long): Flow<List<ExerciseEntity>>
 
+    @Query("SELECT * FROM exercise WHERE source IS NULL ORDER BY startedAt DESC, id DESC LIMIT :most")
+    fun observeLastOwnExercise(most: Int): Flow<List<ExerciseEntity>>
+
     @Query("SELECT * FROM exercise WHERE date >= :from AND source IS NOT NULL ORDER BY startedAt, id")
     suspend fun readExercise(from: Long): List<ExerciseEntity>
 

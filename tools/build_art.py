@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the food drawings in art/food into Android vector drawables, and the Kotlin that finds them.
+"""Turns the drawings in art into Android vector drawables, and writes the Kotlin that finds those of foods.
 
 Usage: python3 tools/build_art.py
 """
@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "art/food"
+WATER = ROOT / "art/water"
 DRAWABLES = ROOT / "app/src/main/res/drawable"
 KOTLIN = ROOT / "app/src/main/kotlin/app/calcounter/ui/components/FoodArt.kt"
 SVG = "{http://www.w3.org/2000/svg}"
@@ -87,6 +88,15 @@ def entries_of(enum, file):
     return {name.lower(): f"{enum}.{name}" for name in re.findall(r"^    ([A-Z]\w+)\(", source, re.M)}
 
 
+def draw(source, prefix):
+    for old in DRAWABLES.glob(f"{prefix}_*.xml"):
+        old.unlink()
+    drawings = sorted(source.glob("*.svg"))
+    for drawing in drawings:
+        (DRAWABLES / f"{prefix}_{drawing.stem}.xml").write_text(convert(drawing))
+    return [drawing.stem for drawing in drawings]
+
+
 def main():
     names = sorted(p.stem for p in SOURCE.glob("*.svg"))
     kinds, own = entries_of("FoodKind", "FoodKind.kt"), entries_of("OwnPicture", "FoodPicture.kt")
@@ -94,10 +104,8 @@ def main():
         raise SystemExit(f"Both a kind and a picture of its own: {sorted(twice)}")
     if missing := set(kinds | own) ^ set(names):
         raise SystemExit(f"Drawings and FoodPicture differ: {sorted(missing)}")
-    for old in DRAWABLES.glob("food_*.xml"):
-        old.unlink()
-    for name in names:
-        (DRAWABLES / f"food_{name}.xml").write_text(convert(SOURCE / f"{name}.svg"))
+    draw(SOURCE, "food")
+    drinks = draw(WATER, "water")
     KOTLIN.write_text(
         "package app.calcounter.ui.components\n\nimport app.calcounter.R\nimport app.calcounter.domain.FoodKind\nimport app.calcounter.domain.FoodPicture\nimport app.calcounter.domain.OwnPicture\n\n"
         "// Written by tools/build_art.py.\n"
@@ -106,7 +114,7 @@ def main():
             f"\n@Suppress(\"CyclomaticComplexMethod\")\nprivate fun drawingOf(food: {enum}): Int = when (food) {{\n"
             + "".join(f"    {entries[n]} -> R.drawable.food_{n}\n" for n in names if n in entries) + "}\n"
             for enum, entries in (("FoodKind", kinds), ("OwnPicture", own))))
-    print(f"{len(names)} drawings")
+    print(f"{len(names)} foods and {len(drinks)} drinks of water")
 
 
 if __name__ == "__main__":

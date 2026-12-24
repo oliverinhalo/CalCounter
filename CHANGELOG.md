@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.31.0
+
+Water and exercise go into your diary with fewer taps, and you choose by picture.
+
+- **Tap what you drank:** a small cup, mug, glass, can, bottle or large bottle. It's added at once, with "Undo" if you slipped. The total, the goal and what "+" adds are folded away below.
+- **Your last three different workouts are one tap away** when you add exercise. "Something else" opens the full list.
+- **Every kind of exercise has an icon,** in the list and in your diary. Pick one from the full list and the list folds away again, so you can type how long it took.
+- **With large text, the boxes for time and energy fit the screen again.** They ran off its edge.
+
 ## 1.30.0
 
 A food's own screen shows the food, with everything you tap near your thumb.

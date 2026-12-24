@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -597,10 +599,24 @@ class ScreenshotTest {
     @Test
     fun waterAndExercise() = shoot("water-exercise") {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
-            WaterForm("Water", WaterPlan(1250, 2000, 250)) {}
-            ExerciseForm(today, null, 78.4, null) {}
+            WaterForm("Water", WaterPlan(1250, 2000, 250), {}) {}
+            ExerciseForm(today, null, 78.4, listOf(run, weights).map { it.copy(source = null) }, null) {}
         }
     }
+
+    @Test
+    fun waterNumbers() = shoot("water-numbers", first = { tap("Change total or goal") }) {
+        InSheet { Column(Modifier.verticalScroll(rememberScrollState())) { WaterForm("Water", WaterPlan(1250, 2000, 250), {}) {} } }
+    }
+
+    @Test
+    fun exercise() = shoot("exercise") { InSheet { ExerciseForm(today, null, 78.4, emptyList(), null) {} } }
+
+    @Test
+    fun uncommonExercise() = shoot("exercise-uncommon") { InSheet { ExerciseForm(today, run.copy(kind = Exercise.Tennis, source = null), 78.4, emptyList(), {}) {} } }
+
+    @Test
+    fun allExercise() = shoot("exercise-all", first = { tap("More") }) { InSheet { ExerciseForm(today, null, 78.4, emptyList(), null) {} } }
 
     @Test
     fun exercises() = shoot("exercises") {

@@ -31,7 +31,7 @@ fun Change.asWords(settings: Settings): String = when (this) {
     is Change.Water -> "${Amounts.wholeNumber(ml.toDouble())} ml of water"
     is Change.Weight -> settings.weightUnit.text(kg)
     is Change.Workout -> {
-        val name = if (kind == Exercise.Hiit) kind.label else kind.label.lowercase()
+        val name = kind.inSentence
         when {
             minutes == null -> name
             kind == Exercise.Other -> "$minutes minute $name"
