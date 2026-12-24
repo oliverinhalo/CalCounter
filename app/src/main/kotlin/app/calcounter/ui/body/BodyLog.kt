@@ -11,11 +11,10 @@ import kotlinx.coroutines.launch
 class BodyLog(private val app: AppContainer, private val scope: CoroutineScope) {
     private val body = app.body
 
-    fun addGlass(date: LocalDate) {
+    fun addWater(date: LocalDate, ml: Int) {
         scope.launch {
-            val glass = app.settings.current().glassMl
-            body.changeWater(date, glass)
-            app.messages.show("Added $glass ml of water", "Undo") { body.changeWater(date, -glass) }
+            body.changeWater(date, ml)
+            app.messages.show("Added $ml ml of water", "Undo") { body.changeWater(date, -ml) }
         }
     }
 
@@ -41,13 +40,16 @@ class BodyLog(private val app: AppContainer, private val scope: CoroutineScope) 
     }
 
     fun saveExercise(exercise: ExerciseEntity) {
-        scope.launch { body.saveExercise(exercise) }
+        scope.launch {
+            val id = body.saveExercise(exercise)
+            if (exercise.id == 0L) app.messages.show("Added ${exercise.kind.inSentence}, ${exercise.minutes} min", "Undo") { body.deleteExercise(id) }
+        }
     }
 
     fun deleteExercise(exercise: ExerciseEntity) {
         scope.launch {
             body.deleteExercise(exercise.id)
-            app.messages.show("Removed ${exercise.kind.label.lowercase()}", "Undo") { body.saveExercise(exercise) }
+            app.messages.show("Removed ${exercise.kind.inSentence}", "Undo") { body.saveExercise(exercise) }
         }
     }
 
@@ -63,11 +65,11 @@ class BodyLog(private val app: AppContainer, private val scope: CoroutineScope) 
         scope.launch { app.settings.update { it.copy(goalWeightKg = kg) } }
     }
 
-    fun actions() = BodyActions(::addGlass, ::saveWater, ::saveWeight, ::deleteWeight, ::saveExercise, ::deleteExercise, ::setExerciseCounts, ::setWeightUnit, ::setGoalWeight)
+    fun actions() = BodyActions(::addWater, ::saveWater, ::saveWeight, ::deleteWeight, ::saveExercise, ::deleteExercise, ::setExerciseCounts, ::setWeightUnit, ::setGoalWeight)
 }
 
 data class BodyActions(
-    val addGlass: (LocalDate) -> Unit = {},
+    val addWater: (LocalDate, Int) -> Unit = { _, _ -> },
     val saveWater: (LocalDate, WaterPlan) -> Unit = { _, _ -> },
     val saveWeight: (LocalDate, Double) -> Unit = { _, _ -> },
     val deleteWeight: (WeighInEntity) -> Unit = {},

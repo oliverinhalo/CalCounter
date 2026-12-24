@@ -45,6 +45,8 @@ enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = 
     Other("Workout", 5.0),
     ;
 
+    val inSentence: String get() = if (this == Hiit) label else label.lowercase()
+
     /** Leaves out resting, which a daily goal already covers around the clock. */
     fun extraKcal(minutes: Double, kg: Double): Double = (met - 1) * restingKcal(minutes, kg)
 

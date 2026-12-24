@@ -14,7 +14,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-data class BodyDay(val waterMl: Int = 0, val exercise: List<ExerciseEntity> = emptyList(), val latestWeight: WeighInEntity? = null) {
+/** @property earlierExercise what was typed in last, on any day, to do again. */
+data class BodyDay(
+    val waterMl: Int = 0, val exercise: List<ExerciseEntity> = emptyList(), val latestWeight: WeighInEntity? = null, val earlierExercise: List<ExerciseEntity> = emptyList(),
+) {
     val exerciseKcal: Double get() = exercise.sumOf { it.kcal }
 }
 
@@ -30,7 +33,9 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
     private val diary = database.diary()
 
     fun observeDay(date: LocalDate): Flow<BodyDay> = date.toEpochDay().let { day ->
-        combine(body.observeWater(day, day), body.observeExercise(day, day), body.observeLatestWeightUpTo(day)) { water, exercise, weight -> BodyDay(water.firstOrNull()?.ml ?: 0, exercise, weight) }
+        combine(body.observeWater(day, day), body.observeExercise(day, day), body.observeLatestWeightUpTo(day), body.observeLastOwnExercise(LOOKED_BACK_AT)) { water, exercise, weight, earlier ->
+            BodyDay(water.firstOrNull()?.ml ?: 0, exercise, weight, earlier.distinctBy { it.kind to it.minutes }.take(TO_DO_AGAIN))
+        }
     }
 
     fun observeWeighIns(from: LocalDate, to: LocalDate): Flow<List<WeighInEntity>> = body.observeWeighIns(from.toEpochDay(), to.toEpochDay())
@@ -92,4 +97,9 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
     }
 
     private suspend fun changed(date: Long) = health.onDaysChanged(HealthLink.Body, listOf(date))
+
+    private companion object {
+        const val LOOKED_BACK_AT = 40
+        const val TO_DO_AGAIN = 3
+    }
 }

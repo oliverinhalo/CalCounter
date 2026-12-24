@@ -107,6 +107,16 @@ class BodyTest {
     }
 
     @Test
+    fun `the last different workouts that were typed in are offered again`() = runBlocking {
+        fun workout(kind: Exercise, minutes: Int, at: Long, source: String? = null) = ExerciseEntity(date = at, kind = kind, minutes = minutes, kcal = 100.0 + at, startedAt = at, source = source)
+        listOf(
+            workout(Exercise.Yoga, 20, 1), workout(Exercise.Swimming, 30, 2), workout(Exercise.Running, 30, 3), workout(Exercise.Running, 45, 4), workout(Exercise.Running, 30, 5),
+            workout(Exercise.Walking, 60, 6, "Samsung Health"),
+        ).forEach { body.saveExercise(it) }
+        assertEquals(listOf(Triple(Exercise.Running, 30, 105.0), Triple(Exercise.Running, 45, 104.0), Triple(Exercise.Swimming, 30, 102.0)), day().earlierExercise.map { Triple(it.kind, it.minutes, it.kcal) })
+    }
+
+    @Test
     fun `exercise that is added on the day is taken out of the measured need`() = runBlocking {
         for (back in 0L..28L) weigh(80.0, today.minusDays(back))
         for (back in 1L..28L) {

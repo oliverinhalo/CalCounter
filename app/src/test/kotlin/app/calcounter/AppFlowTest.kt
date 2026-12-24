@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import app.calcounter.data.Portion
+import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Activity as HowActive
 import app.calcounter.domain.AdditionRole
@@ -582,6 +585,58 @@ class AppFlowTest : AppTest() {
         }
     }
 
+    private fun doubleTap(what: SemanticsMatcher) {
+        see(what)
+        compose.onNode(what).performTouchInput {
+            down(center); up()
+            advanceEventTime(40)
+            down(center); up()
+        }
+    }
+
+    @Test
+    fun `one tap adds a bottle of water, or the last run again`() {
+        skipSetup()
+        val today = LocalDate.now()
+        fun day() = runBlocking { app.body.observeDay(today).first() }
+        runBlocking {
+            for (daysAgo in 1L..5L) app.body.saveExercise(
+                ExerciseEntity(date = today.minusDays(daysAgo).toEpochDay(), kind = if (daysAgo == 3L) Exercise.Hiit else Exercise.Running, minutes = 40, kcal = 300.0 + daysAgo, startedAt = -daysAgo),
+            )
+        }
+        launch().use {
+            scrollListTo(hasContentDescription("Log weight"))
+            tap("Water")
+            doubleTap(hasText("Bottle") and hasClickAction())
+            see("Added 500 ml of water")
+            assertEquals(500, day().waterMl)
+
+            tap("Water")
+            tap("Change total or goal")
+            type("1200", "Drunk so far")
+            tap("Save water")
+            await("the total") { day().waterMl == 1200 }
+
+            tap(hasContentDescription("Add exercise"))
+            see("HIIT")
+            doubleTap(hasText("Running") and hasClickAction())
+            see("Added running, 40 min")
+            assertEquals(listOf(Exercise.Running to 301.0), day().exercise.map { it.kind to it.kcal })
+            tap("Undo")
+            await("the undoing") { day().exercise.isEmpty() }
+
+            tap(hasContentDescription("Add exercise"))
+            tap("Something else")
+            tap("More")
+            see("Tennis")
+            compose.onNode(hasText("Tennis")).performScrollTo().performClick()
+            await("the list to fold away") { compose.onAllNodes(hasText("Golf")).fetchSemanticsNodes().isEmpty() }
+            compose.onNode(hasText("Tennis") and hasClickAction()).assertIsSelected()
+            tap(hasText("Add exercise") and hasClickAction())
+            see("Added tennis, 30 min")
+        }
+    }
+
     @Test
     fun `water, weight and exercise are kept in the diary`() {
         skipSetup()
@@ -602,11 +657,7 @@ class AppFlowTest : AppTest() {
             tap(hasContentDescription("Add exercise"))
             tap("Running")
             type("40", "How long")
-            compose.onNode(hasText("Add exercise") and hasClickAction()).performTouchInput {
-                down(center); up()
-                advanceEventTime(40)
-                down(center); up()
-            }
+            doubleTap(hasText("Add exercise") and hasClickAction())
             await("the run") { runBlocking { app.body.observeDay(LocalDate.now()).first() }.exercise.isNotEmpty() }
             val day = runBlocking { app.body.observeDay(LocalDate.now()).first() }
             assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.latestWeight?.kg, day.exercise.size))

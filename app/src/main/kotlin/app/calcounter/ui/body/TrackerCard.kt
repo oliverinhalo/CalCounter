@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,13 +39,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.calcounter.R
 import app.calcounter.data.BodyDay
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.Tracker
-import app.calcounter.domain.Amounts
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
@@ -56,6 +57,7 @@ import app.calcounter.ui.components.Plate
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.softShadow
+import app.calcounter.ui.components.usualPlateSize
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
@@ -71,15 +73,16 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
     val ofDay = body.latestWeight?.takeIf { it.date == date.toEpochDay() }
     val exercise = if (body.exercise.isEmpty()) "None yet" else energy(body.exerciseKcal)
     val weight = body.latestWeight?.let { settings.weightUnit.text(it.kg) } ?: "None yet"
+    val water = WaterPlan(body.waterMl, settings.waterGoalMl, settings.glassMl)
     val trackers = Tracker.entries.filter { it in settings.trackers }.map { tracker ->
         when (tracker) {
             Tracker.Water -> TrackerLook(
                 "Water", "${ml(body.waterMl)} ml", "${ml(body.waterMl)} of ${ml(settings.waterGoalMl)} ml",
-                { WaterGlass(body.waterMl.toFloat() / settings.waterGoalMl.coerceAtLeast(1)) }, { sheet = Sheet.Water },
-            ) { LogButton("Add ${settings.glassMl} ml of water") { actions.addGlass(date) } }
+                { WaterGlass(water.share) }, { sheet = Sheet.Water },
+            ) { LogButton("Add ${settings.glassMl} ml of water") { actions.addWater(date, settings.glassMl) } }
             Tracker.Exercise -> TrackerLook(
                 "Exercise", exercise, if (settings.exerciseCounts && body.exercise.isNotEmpty()) "$exercise, added to your goal" else exercise,
-                { PlateIcon(R.drawable.ic_exercise) }, { sheet = if (body.exercise.isEmpty()) Sheet.NewExercise else Sheet.Exercises },
+                { PlateIcon(body.exercise.lastOrNull()?.kind?.icon ?: R.drawable.ic_exercise) }, { sheet = if (body.exercise.isEmpty()) Sheet.NewExercise else Sheet.Exercises },
             ) { Add(R.drawable.ic_add, "Add exercise") { sheet = Sheet.NewExercise } }
             Tracker.Weight -> TrackerLook(
                 "Weight", weight, if (body.latestWeight == null || ofDay != null) weight else "$weight, ${LocalDate.ofEpochDay(body.latestWeight.date).labelInSentence(today)}",
@@ -98,9 +101,9 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
     val close = { sheet = null; changing = null }
     fun title(name: String) = if (date == today) name else "$name, ${date.labelInSentence(today)}"
     when {
-        changing != null || sheet == Sheet.NewExercise -> ExerciseSheet(date, changing, body.latestWeight?.kg, actions, close)
+        changing != null || sheet == Sheet.NewExercise -> ExerciseSheet(date, changing, body, actions, close)
         sheet == Sheet.Exercises -> ExercisesSheet(title("Exercise"), body.exercise, settings, actions.setExerciseCounts, { changing = it }, { sheet = Sheet.NewExercise }, close)
-        sheet == Sheet.Water -> WaterSheet(title("Water"), WaterPlan(body.waterMl, settings.waterGoalMl, settings.glassMl), close) { close(); actions.saveWater(date, it) }
+        sheet == Sheet.Water -> WaterSheet(title("Water"), water, close, { close(); actions.addWater(date, it) }) { close(); actions.saveWater(date, it) }
         sheet == Sheet.Weight -> WeightSheet(
             title("Weight"), body.latestWeight?.kg, settings.weightUnit, actions.setWeightUnit, close,
             note = ofDay?.source?.let { "Read from $it. Saving here replaces it in CalCounter." },
@@ -108,8 +111,6 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
         ) { close(); actions.saveWeight(date, it) }
     }
 }
-
-private fun ml(amount: Int) = Amounts.wholeNumber(amount.toDouble())
 
 private class TrackerLook(val name: String, val value: String, val inFull: String, val picture: @Composable () -> Unit, val onOpen: () -> Unit, val action: @Composable () -> Unit)
 
@@ -156,16 +157,17 @@ private fun Add(@DrawableRes icon: Int, description: String, onClick: () -> Unit
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { IconAction(icon, description, onClick) }
 
 @Composable
-private fun PlateIcon(@DrawableRes icon: Int) = Plate {
+internal fun PlateIcon(@DrawableRes icon: Int) = Plate {
     AppIcon(icon, null, Modifier.size(23.dp), tint = if (LocalLook.current.isDark) LocalLook.current.panel else MaterialTheme.colorScheme.primary)
 }
 
 @Composable
-fun WaterGlass(share: Float, modifier: Modifier = Modifier) {
+fun WaterGlass(share: Float, modifier: Modifier = Modifier, size: Dp = usualPlateSize()) {
     val level by animateFloatAsState(share.coerceIn(0f, 1f), spring(dampingRatio = 0.6f, stiffness = 180f), label = "water")
-    Plate(modifier) {
-        Canvas(Modifier.size(32.dp)) {
-            val unit = size.width / 64
+    Plate(modifier, size) {
+        Canvas(Modifier.fillMaxSize(0.7f)) {
+            val (width, height) = this.size
+            val unit = width / 64
             val glass = Path().apply {
                 moveTo(17 * unit, 12 * unit)
                 lineTo(47 * unit, 12 * unit)
@@ -179,8 +181,8 @@ fun WaterGlass(share: Float, modifier: Modifier = Modifier) {
             val top = (54 - 37 * level) * unit
             clipPath(glass) {
                 if (level > 0.01f) {
-                    drawRect(Color(0xFF5B9DF0), Offset(0f, top), Size(size.width, size.height - top))
-                    drawRect(Color(0xFF3F7FDB), Offset(39 * unit, top), Size(size.width, size.height - top))
+                    drawRect(Color(0xFF5B9DF0), Offset(0f, top), Size(width, height - top))
+                    drawRect(Color(0xFF3F7FDB), Offset(39 * unit, top), Size(width, height - top))
                 }
             }
             drawLine(Color.White.copy(alpha = 0.7f), Offset(24 * unit, 22 * unit), Offset(26 * unit, 45 * unit), 2.8f * unit, StrokeCap.Round)
