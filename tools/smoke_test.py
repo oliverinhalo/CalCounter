@@ -114,10 +114,9 @@ def tap_in_diary(text: str) -> None:
     """Looks for the row from the top, and scrolls until it is clear of the bar along the bottom and of any message above that."""
     see("Add food")
     gone("Undo")
-    if find(text) is None:
-        for _ in range(4):
-            shell("input swipe 540 900 540 1900 200")
-        time.sleep(0.5)
+    for _ in range(4):  # even a row that is on the screen can be half under the title bar
+        shell("input swipe 540 900 540 1900 200")
+    time.sleep(0.5)
     for _ in range(12):
         row, bar = find(text), find("Add food")
         if row is not None and bar is not None and edges(row)[3] < edges(bar)[1] - 40:

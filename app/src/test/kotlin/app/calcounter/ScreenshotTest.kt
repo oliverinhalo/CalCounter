@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -37,8 +39,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -80,7 +86,6 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
-import app.calcounter.data.withoutCopies
 import app.calcounter.domain.Activity
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -205,6 +210,7 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -253,7 +259,7 @@ class ScreenshotTest {
     }
 
     /** Each screen in both views and both themes, with its list scrolled as far as [scrollTo]. */
-    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, previews: List<String> = emptyList(), content: @Composable () -> Unit) {
+    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, first: () -> Unit = {}, content: @Composable () -> Unit) {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
         var textSize by mutableFloatStateOf(1f)
@@ -264,12 +270,13 @@ class ScreenshotTest {
             }
         }
         if (typing) compose.onNode(hasSetTextAction()).requestFocus()
+        first()
         fun picture(suffix: String) {
             if (scrollTo != null) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(scrollTo))
             compose.waitForIdle()
             // The handles of the text cursor are roots of their own.
             (if (typing) compose.onAllNodes(isRoot()).onFirst() else compose.onRoot()).captureRoboImage("build/screens/$name-$suffix.png")
-            assertEquals(emptyList(), textsCutShort() - previews.toSet(), "$name-$suffix")
+            assertEquals(emptyList(), textsCutShort(), "$name-$suffix")
         }
         for (style in ViewStyle.entries) {
             val minimal = if (style == ViewStyle.Minimal) "minimal-" else ""
@@ -300,7 +307,16 @@ class ScreenshotTest {
     private val body = BodyDay(1250, listOf(run, weights), weighIn)
 
     @Test
-    fun diary() = shoot("diary") {
+    fun diary() = shoot("diary") { DiaryToday() }
+
+    /** The numbers at the top are halfway under the bar. */
+    @Test
+    fun diaryScrolled() = shoot("diary-scrolled", first = { page().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 560f) } }) { DiaryToday() }
+
+    private fun page() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+
+    @Composable
+    private fun DiaryToday() {
         Column {
             Box(Modifier.weight(1f)) {
                 DiaryContent(
@@ -454,9 +470,13 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.withoutCopies().take(9) }
+        val said = SaidFood("sausages")
+        val hits = runBlocking {
+            val found = app.mealReader.search(said.name)
+            found.foods.take(12).map { Hit(it, app.mealReader.portion(it, said, asked = null), found.kindsByStaple[it.key].orEmpty()) }
+        }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState(said.name, said.name, results = hits), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
     }
 
@@ -680,9 +700,12 @@ class ScreenshotTest {
     @Test
     fun updateFailed() = shootUpdate("update-failed", UpdateStep.Failed)
 
-    private fun shootUpdate(name: String, step: UpdateStep) = shoot(name) {
-        val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.9.0").substringBefore("\n## ")
-        InSheet { UpdateContent(AppUpdate("1.9.0", notes, "", "", 41_600_000, null), step) {} }
+    @Test
+    fun updateInFull() = shootUpdate("update-in-full", UpdateStep.Offered) { compose.onNodeWithText("Read more").performClick() }
+
+    private fun shootUpdate(name: String, step: UpdateStep, first: () -> Unit = {}) = shoot(name, first = first) {
+        val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.25.0").substringBefore("\n## ")
+        InSheet { UpdateContent(AppUpdate("1.25.0", notes, "", "", 41_600_000, null), step) {} }
     }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
@@ -735,7 +758,9 @@ class ScreenshotTest {
 
     /** A real one opens in a window of its own, which isn't in the picture. */
     @Composable
-    private fun InSheet(content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
+    private fun InSheet(behind: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+        behind()
+        Spacer(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp),
             content = content,
@@ -787,10 +812,18 @@ class ScreenshotTest {
     fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
 
     @Test
+    fun voiceHelpOpen() = shoot("voice-help-open", first = { listOf("More to say", "Hi Bixby").forEach(::tap) }) { VoiceHelpScreen({}, {}) }
+
+    @Test
     fun about() = shoot("about") { AboutScreen {} }
 
+    @Test
+    fun aboutOpen() = shoot("about-open", first = { tap("Health Connect") }) { AboutScreen {} }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
     private val problem = Problem(
-        1, Problem.Kind.Closed,
+        today.minusDays(2).atTime(23, 4).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), Problem.Kind.Closed,
         """
         CalCounter closed by itself, Tue 22 Dec 2026 23:04:12
         CalCounter 1.10.0, Android 16, samsung SM-S948B
@@ -811,7 +844,9 @@ class ScreenshotTest {
     fun afterAProblem() = shoot("after-a-problem") { AfterAProblem(problem, AppUpdate("1.10.1", "", "", "", 41_600_000, null), {}, {}) }
 
     @Test
-    fun problemReports() = listOf(problem, problem.copy(at = 2)).let { problems -> shoot("problems", previews = problems.map { it.report }) { ProblemsContent(problems) {} } }
+    fun problemReports() = shoot("problems", first = { compose.onNodeWithText("CalCounter closed by itself").performClick() }) {
+        ProblemsContent(listOf(problem, problem.copy(at = problem.at - 100_000_000, kind = Problem.Kind.Failed))) {}
+    }
 
     @Test
     fun noProblems() = shoot("problems-none") { ProblemsContent(emptyList()) {} }
@@ -884,7 +919,7 @@ class ScreenshotTest {
         val eaten = listOf(1620.0, 2080.0, 1890.0, 2310.0, 1750.0, 2010.0, 0.0, 1930.0, 1840.0)
         val days = (0L..40L).associate { today.minusDays(it) to DayEnergy(if (it == 0L) 1074.0 else eaten[(it % eaten.size).toInt()]) }
         shoot("month") {
-            Column(Modifier.padding(top = 20.dp)) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
+            InSheet({ DiaryToday() }) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
         }
     }
 

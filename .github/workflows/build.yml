@@ -1,4 +1,4 @@
-# Tests every push. On main, a new version in version.properties is also signed and published as a release.
+# Tests every push, except a merge of exactly what its branch already passed with. On main, a new version in version.properties is also signed and published as a release.
 name: Build and release
 
 on:
@@ -13,8 +13,31 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 jobs:
+  before:
+    name: Tested already?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Starting the workflow by hand always runs the tests.
+      - id: look
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/already_tested.sh | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: Tests and lint
+    needs: before
+    if: needs.before.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,6 +59,8 @@ jobs:
 
   phone:
     name: Try it on a phone
+    needs: before
+    if: needs.before.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -71,6 +96,8 @@ jobs:
 
   update:
     name: Update from the last version
+    needs: before
+    if: needs.before.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -104,8 +131,8 @@ jobs:
 
   release:
     name: Release
-    needs: [check, phone, update]
-    if: github.ref == 'refs/heads/main'
+    needs: [before, check, phone, update]
+    if: github.ref == 'refs/heads/main' && !failure() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency: release

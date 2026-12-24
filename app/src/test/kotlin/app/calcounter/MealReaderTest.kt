@@ -13,6 +13,7 @@ import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.amountText
 import java.io.File
 import java.time.LocalDate
 import kotlin.test.AfterTest
@@ -60,6 +61,12 @@ class MealReaderTest {
         "2 eggs toast butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
         "cheese and onion crisps" to "1 serving of cheese & onion crisps",
     )
+
+    @Test
+    fun `raw or cooked is said beside an amount and not in it`() {
+        val (sausages) = read("2 pork sausages").filterIsInstance<ReadItem.Found>()
+        assertEquals("2 × sausage (114 g)" to "Raw", sausages.portion.amountText() to sausages.portion.state.label)
+    }
 
     @Test
     fun `an and doesn't always mean two foods, nor one`() = check(

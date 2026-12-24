@@ -67,7 +67,7 @@ class FoodRepository(
         val foods = if (whole.beginWithEverydayFoodNamed(words)) whole.foods.take(1) + inState + whole.foods else inState + whole.foods
         SearchResults(
             foods.distinctBy { it.key }, whole.correctedQuery.takeIf { inState.isEmpty() }, states, whole.everydayKeys,
-            whole.kindsByStaple + withoutCondition.kindsByStaple, whole.hasOnlyNearMatches && inState.isEmpty(),
+            whole.kindsByStaple.withKindsOf(withoutCondition.kindsByStaple), whole.hasOnlyNearMatches && inState.isEmpty(),
         )
     }
 
@@ -87,7 +87,8 @@ class FoodRepository(
             rankingWords.all { word -> text.any { it.startsWith(word) } }
         }
         val hasEveryday = common.isNotEmpty() || catalogue.hits.any { it.likelihood >= 1.0 && FoodRanker.hasEveryWord(rankingWords, it.food.name) }
-        val hits = if (hasEveryday) catalogue.hits.filterNot { it.food.key !in uses && it.food.saysNoMoreThan(rankingWords) } else catalogue.hits
+        // Somebody's "Cheese" without a brand helps nobody who can have the everyday one. It's still found by its barcode.
+        val hits = if (hasEveryday) catalogue.hits.filterNot { it.food.barcode != null && it.food.brand.isNullOrBlank() && it.food.key !in uses && it.food.saysNoMoreThan(rankingWords) } else catalogue.hits
         val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + hits.map { it.food to it.likelihood }
         val wantedBrand = brandsIn(rankingWords, catalogue.hits)
         val usualEnergy = FoodRanker.usualEnergy(catalogue.hits.map { it.food }.filter { it.barcode != null && FoodRanker.hasEveryWord(rankingWords, it.name) }.map { it.defaultState.per100.kcal })
@@ -101,21 +102,27 @@ class FoodRepository(
             .sortedByDescending { it.second }
             .map { it.first }
             .withoutCopies()
-        val grouped = shareRows(ranked, catalogue.hits.filter { it.food.key !in uses }, wantedBrand)
+        val everydayKeys = candidates.filter { it.second >= 1.0 }.map { it.first.key }.toSet()
+        val own = uses.keys + personal.map { it.key }
+        val everyday = ranked.firstOrNull { it.key in common || it.key in everydayKeys && FoodRanker.hasEveryWord(rankingWords, it.name) && FoodRanker.isThatKind(rankingWords, it.name) }
+        val stapleOf = staplesOf(catalogue.hits, wantedBrand)
+        val grouped = ranked.sharingRows { food ->
+            if (food.key in own) null else stapleOf[food.key] ?: everyday?.takeIf { wantedBrand.isEmpty() && food.isJustABrandOf(it, rankingWords) }
+        }
         val foods = grouped.foods.take(RESULT_LIMIT)
         return SearchResults(
             foods = moveRegularToTop(foods, rankingWords, common, uses),
             correctedQuery = catalogue.corrected?.joinToString(" "),
-            everydayKeys = candidates.filter { it.second >= 1.0 }.map { it.first.key }.toSet() + grouped.kindsByStaple.keys,
+            everydayKeys = everydayKeys + grouped.kindsByStaple.keys,
             kindsByStaple = grouped.kindsByStaple,
             hasOnlyNearMatches = catalogue.hasOnlyNearMatches && common.isEmpty() && personal.isEmpty(),
         )
     }
 
-    private suspend fun shareRows(ranked: List<Food>, hits: List<CatalogHit>, wantedBrand: List<String>): GroupedFoods {
+    /** The everyday food that a brand or variety hardly differs from, by the key of that variety. */
+    private suspend fun staplesOf(hits: List<CatalogHit>, wantedBrand: List<String>): Map<String, Food> {
         val staples = hits.mapNotNull { it.stapleKey }.distinct().mapNotNull { catalog.get(it) }.filter { FoodRanker.hasEveryWord(wantedBrand, it.name) }.associateBy { it.key }
-        val stapleOf = hits.mapNotNull { hit -> staples[hit.stapleKey]?.let { hit.food.key to it } }.toMap()
-        return ranked.sharingRows { stapleOf[it.key] }
+        return hits.mapNotNull { hit -> staples[hit.stapleKey]?.let { hit.food.key to it } }.toMap()
     }
 
     private fun moveRegularToTop(ranked: List<Food>, words: List<String>, common: List<String>, uses: Map<String, Int>): List<Food> {
@@ -126,8 +133,9 @@ class FoodRepository(
         return if (isRegular) listOf(regular) + (ranked - regular) else ranked
     }
 
+    /** What shops sell comes before what restaurants serve. */
     suspend fun kindsOf(staple: Food, foundFirst: List<Food>): List<Food> =
-        (foundFirst + catalog.kindsBestKnownFirst(staple, KINDS_LIMIT)).distinctBy { it.key }.withoutCopies().take(KINDS_LIMIT)
+        (foundFirst.sortedBy { it.isFromMenu } + catalog.kindsBestKnownFirst(staple, KINDS_LIMIT)).distinctBy { it.key }.withoutCopies().take(KINDS_LIMIT)
 
     suspend fun brands(): Brands = knownBrands ?: Brands(catalog.brands()).also { knownBrands = it }
 

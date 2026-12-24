@@ -9,6 +9,7 @@ import app.calcounter.data.Backup
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.Updates
 import app.calcounter.data.settings.SettingsStore
+import app.calcounter.ui.settings.inShort
 import app.calcounter.ui.settings.withBold
 import app.calcounter.update.AppUpdater
 import app.calcounter.update.UpdateStep
@@ -81,6 +82,7 @@ class UpdateTest {
         assertEquals("99.0.0", update.version)
         assertEquals("Better.\n\n- **One.** More", update.notes)
         assertEquals("One. More", withBold("**One.** More").text)
+        assertEquals(listOf("- One", "- Two", "Summary."), listOf("- **One.** More", "- **Two,** and more", "Summary.").map(::inShort))
         for (nothing in listOf("", release(tag = "v0.9"), release(tag = "v99/../../etc"), release(tag = "signing-key"), release(apk = "notes.txt"))) {
             release = nothing
             assertNull(updates.newerVersion(), nothing)

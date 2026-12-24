@@ -9,6 +9,7 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.saysNoMoreThan
 import app.calcounter.data.withoutCopies
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
@@ -127,6 +128,27 @@ class CatalogTest {
     }
 
     @Test
+    fun `brands that only repeat what was typed are behind the everyday food`() = runBlocking {
+        for (query in listOf("chicken breast", "hummus", "bacon", "ham", "milk")) {
+            val found = foods.search(query)
+            val repeating = found.foods.filter { it.brand != null && it.saysNoMoreThan(SearchText.queryWords(query)) }
+            assertEquals(emptyList(), repeating.map { "${it.brand} ${it.name}" }, query)
+        }
+        val chicken = foods.search("chicken breast")
+        assertTrue(chicken.kindsByStaple.getValue("cofid:chicken-breast-skinless").any { it.brand == "Aldi" && it.name == "Chicken Breast" })
+        val offered = foods.kindsOf(chicken.foods.first(), chicken.kindsByStaple.getValue("cofid:chicken-breast-skinless"))
+        assertTrue(offered.indexOfFirst { it.brand == "Aldi" } < offered.indexOfFirst { it.isFromMenu }, offered.map { it.brand }.toString())
+        assertTrue(foods.search("aldi chicken breast").foods.take(3).any { it.brand == "Aldi" })
+        assertTrue(foods.search("roasted salted peanuts").kindsByStaple.getValue("cofid:peanuts-roasted-and-salted").any { it.brand == "Aldi" && it.name == "Roasted salted peanuts" })
+    }
+
+    @Test
+    fun `a soup that doesn't say which is not put behind tomato soup`() = runBlocking {
+        val soups = foods.search("soup")
+        assertTrue(soups.kindsByStaple.getValue(soups.foods.first().key).all { "tomato" in it.name.lowercase() })
+    }
+
+    @Test
     fun `asking for a brand still lists its products`() = runBlocking {
         for ((query, brand) in mapOf("heinz baked beans" to "heinz", "tesco apples" to "tesco", "innocent orange juice" to "innocent", "pink lady" to "pink lady")) {
             val found = foods.search(query)
@@ -186,14 +208,23 @@ class CatalogTest {
         assertTrue(milliseconds.values.max() < 250, milliseconds.toString())
     }
 
+    private fun count(rows: String): Long = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
+        connection.prepare("SELECT count(*) FROM $rows").use { it.step(); it.getLong(0) }
+    }
+
     /** Whoever has typed one letter only sees what comes first here. */
     @Test
     fun `products are stored best known first and menus last`() {
-        fun count(where: String) = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
-            connection.prepare("SELECT count(*) FROM food JOIN food AS next ON next.id = food.id + 1 WHERE $where").use { it.step(); it.getLong(0) }
-        }
-        assertEquals(0, count("food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
-        assertEquals(0, count("next.source < food.source"))
+        val neighbours = "food JOIN food AS next ON next.id = food.id + 1"
+        assertEquals(0, count("$neighbours WHERE food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
+        assertEquals(0, count("$neighbours WHERE next.source < food.source"))
+    }
+
+    @Test
+    fun `search sorts by what the foods themselves say`() {
+        val same = "abs(food.rank * 1000 - search_order.rank) <= 0.5 AND letters = length(name) AND letters_with_brand = length(name) + length(ifnull(brand, ''))"
+        assertEquals(count("food"), count("search_order"))
+        assertEquals(count("food"), count("food JOIN search_order ON food_id = id WHERE $same"))
     }
 
     @Test

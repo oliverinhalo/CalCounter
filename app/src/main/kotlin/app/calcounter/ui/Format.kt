@@ -63,9 +63,16 @@ fun amountText(quantity: Double, measureId: String, measureLabel: String, knownG
 
 fun countText(quantity: Double, measureLabel: String): String = if (abs(quantity - 1) < 1e-6) measureLabel else "${Amounts.format(quantity)} × ${measureLabel.lowercaseFirst()}"
 
-fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel, knownGrams, isLiquid)
+fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel.withoutState(stateKind), knownGrams, isLiquid)
 
-fun Portion.amountText() = amountText(quantity, measure.id, measure.label, knownGrams, food.isLiquid)
+fun Portion.amountText() = amountText(quantity, measure.id, measure.label.withoutState(state.kind), knownGrams, food.isLiquid)
+
+/** "Sausage, raw" is a measure, but the state is shown next to every amount anyway. */
+private fun String.withoutState(kind: StateKind): String = when (kind) {
+    StateKind.Uncooked -> removeSuffix(", raw").removeSuffix(", dry")
+    StateKind.Cooked -> removeSuffix(", cooked")
+    else -> this
+}
 
 fun Portion.stateIfItMatters(): String? = state.label?.takeIf { state.kind != StateKind.AsEaten }
 

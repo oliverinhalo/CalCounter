@@ -1,6 +1,5 @@
 package app.calcounter.ui.add
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -70,6 +68,7 @@ import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
+import app.calcounter.ui.components.Chevron
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
@@ -404,8 +403,8 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
     val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isListedUnderItsFood = true) } }.distinctBy { it.hit.food.key }
     itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isListedUnderItsFood) ->
         CardPiece(index, rows.size) {
-            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isListedUnderItsFood) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log)
-            if (hit.kinds.isNotEmpty()) KindsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) }
+            val brands: (@Composable () -> Unit)? = if (hit.kinds.isEmpty()) null else ({ BrandsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) } })
+            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isListedUnderItsFood) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log, besideAmount = brands)
         }
     }
     if (search.online.isNotEmpty()) {
@@ -426,21 +425,14 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
 }
 
 @Composable
-private fun KindsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
-    Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" }
-            .heightIn(min = 40.dp).padding(start = if (LocalLook.current.isMinimal) Gutter else PLATE_AND_GAP, end = Gutter),
-        Arrangement.spacedBy(4.dp), Alignment.Top,
-    ) {
-        Text(if (isOpen) "Hide brands and kinds" else "Choose a brand or kind", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = MaterialTheme.colorScheme.primary)
-    }
+private fun BrandsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
+        .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" },
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text("Brands", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Chevron(isOpen, tint = MaterialTheme.colorScheme.primary)
 }
-
-/** Lines text up with the names in [FoodLine]. */
-private val PLATE_AND_GAP = 70.dp
 
 @Composable
 private fun OnlineRow(search: SearchState, onSearch: () -> Unit) = when (search.onlineStatus) {

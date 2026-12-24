@@ -2,7 +2,9 @@ package app.calcounter.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -151,18 +156,39 @@ fun ActionRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
+/** Points down while there is more to see. */
+@Composable
+fun Chevron(isOpen: Boolean, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
+    AppIcon(R.drawable.ic_expand_more, null, modifier.size(20.dp).rotate(turn), tint)
+}
+
+/** A row of a card that opens to show what belongs to it. */
+@Composable
+fun FoldedRow(title: String, body: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Show less" else "Show more", role = Role.Button) { isOpen = !isOpen }.heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 10.dp),
+            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+        ) {
+            Words(title, body)
+            Chevron(isOpen)
+        }
+        if (isOpen) Column(Modifier.padding(horizontal = Gutter).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
 /** A line that shows more or less of what belongs to it. */
 @Composable
 fun Expander(text: String, isOpen: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, start: @Composable () -> Unit = {}) {
-    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Show less" else "Show more", role = Role.Button, onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = Gutter, vertical = 6.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         start()
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = muted)
-        AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = muted)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Chevron(isOpen)
     }
 }
 

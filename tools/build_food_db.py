@@ -593,7 +593,7 @@ def build(cofid_path, off_path, staples_path, out_path):
       CREATE INDEX food_group ON food(group_id) WHERE is_primary = 0;
       CREATE VIRTUAL TABLE food_search USING fts5(
         name, brand, aliases, content='', columnsize=1, detail=column,
-        tokenize="unicode61 remove_diacritics 2", prefix='2 3');
+        tokenize="unicode61 remove_diacritics 2", prefix='1 2 3');
       CREATE TABLE doubt(food_id INTEGER PRIMARY KEY, usual_kcal REAL NOT NULL);
       CREATE TABLE word(text TEXT PRIMARY KEY, uses INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;

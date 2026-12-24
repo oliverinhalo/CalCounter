@@ -1,6 +1,7 @@
 package app.calcounter.domain
 
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.ln
 
@@ -12,7 +13,15 @@ object SearchText {
     /** Written in every way on packs, and typed in every way too. tools/add_menus.py stores them just as they're read here. */
     private val shops = Regex("(?:\\bco[- ]?op(?:erative)?|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?))\\b(?: food\\b)?")
 
-    fun words(text: String): List<String> =
+    /** Every letter that is typed compares the names of the same few hundred foods again. */
+    private val wordsRead = ConcurrentHashMap<String, List<String>>()
+
+    fun words(text: String): List<String> = wordsRead[text] ?: read(text).also {
+        if (wordsRead.size >= MOST_TEXTS_KEPT) wordsRead.clear()
+        wordsRead[text] = it
+    }
+
+    private fun read(text: String): List<String> =
         Normalizer.normalize(text.lowercase().replace(apostrophes, ""), Normalizer.Form.NFD)
             .replace(marks, "").replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
             .replace("&", " and ").split(separators).filter { it.isNotEmpty() }
@@ -20,6 +29,7 @@ object SearchText {
     /** Pret A Manger's food is found by "Pret". */
     private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "by", "manger")
     private val initials = mapOf("bk" to listOf("burger", "king"))
+    private const val MOST_TEXTS_KEPT = 4000
 
     fun queryWords(query: String): List<String> {
         val all = words(query).flatMap { initials[it] ?: listOf(it) }
@@ -145,7 +155,7 @@ object FoodRanker {
 
     private val irregular = mapOf("chillies" to "chilli", "chilies" to "chili", "loaves" to "loaf", "halves" to "half", "leaves" to "leaf", "quiches" to "quiche", "brioches" to "brioche", "mousses" to "mousse")
     private const val VOWELS = "aeiou"
-    private val hissing = Regex("(sh|ch|ss|x)es$")
+    private val hissing = listOf("shes", "ches", "sses", "xes")
 
     private val irregularPlurals = irregular.entries.associate { (many, one) -> one to many }
 
@@ -159,7 +169,7 @@ object FoodRanker {
         word in endInS -> word
         word in endInIes -> word.dropLast(1)
         word.length > 4 && word.endsWith("ies") -> word.dropLast(3) + "y"
-        word.length > 4 && (word.endsWith("oes") || hissing.containsMatchIn(word)) -> word.dropLast(2)
+        word.length > 4 && (word.endsWith("oes") || hissing.any(word::endsWith)) -> word.dropLast(2)
         word.length > 3 && word.endsWith("s") && !word.endsWith("ss") -> word.dropLast(1)
         else -> word
     }
