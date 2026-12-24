@@ -1,33 +1,22 @@
 package app.calcounter.ui.food
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,8 +51,11 @@ import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.ChipRow
+import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.ExtraNutrients
 import app.calcounter.ui.components.FigureField
 import app.calcounter.ui.components.FoodPlate
@@ -76,7 +68,6 @@ import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PanelScreen
 import app.calcounter.ui.components.PrimaryButton
-import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RulerDial
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SumField
@@ -91,10 +82,10 @@ import app.calcounter.ui.components.resultOfSumOrNull
 import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
 import app.calcounter.ui.energyText
+import app.calcounter.ui.inShort
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
-import app.calcounter.ui.number
 import app.calcounter.ui.sizeText
 import app.calcounter.ui.sourceText
 import app.calcounter.ui.text
@@ -102,7 +93,6 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
-import app.calcounter.ui.weightText
 
 data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val editFood: (Food) -> Unit)
 
@@ -151,12 +141,11 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
             Card {
                 Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
                     if (state.food.states.size > 1) StateSwitch(state.food.states, state.state, actions.setState)
-                    Amount(state, actions)
+                    Amount(state, actions) { calibrating = state.measure }
                     Measures(state, actions.setMeasure)
-                    if (!state.measure.isWeight && !state.food.comesInOwnSizes) MeasureNote(state.measure, state.food.isLiquid) { calibrating = state.measure }
                 }
             }
-            if (state.cooking != null) Card { Box(Modifier.padding(vertical = 14.dp)) { CookingSection(state, actions.cooking) } }
+            if (state.cooking != null) Card { CookingSection(state, actions.cooking) }
             Card { Nutrition(state) }
         }
     }
@@ -187,7 +176,7 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
             Text(food.title(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(food.energyText(state.state), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
         }
-        if (!look.isMinimal) FoodPlate(pictureOf(food), size = 92.dp)
+        if (!look.isMinimal) FoodPlate(pictureOf(food), size = 76.dp)
     }
 }
 
@@ -195,47 +184,19 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
 private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: (FoodState) -> Unit) {
     val rawFirst = states.sortedBy { it.kind != StateKind.Uncooked }
     val isAboutMilk = states.first().kind == StateKind.WithMilk
+    fun name(state: FoodState) = state.label ?: "As eaten"
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (isAboutMilk) "Which milk is in it?" else "How was it when you weighed it?", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
         if (states.size <= 3) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = Gutter).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                rawFirst.forEach { StateChoice(it, it.label == selected.label, Modifier.weight(1f).fillMaxHeight()) { onSelect(it) } }
-            }
+            Choice(rawFirst.map(::name), rawFirst.indexOfFirst { it.label == selected.label }, Modifier.padding(horizontal = Gutter)) { onSelect(rawFirst[it]) }
         } else {
-            val startingAtTheSelected = rememberLazyListState(rawFirst.indexOfFirst { it.label == selected.label }.coerceAtLeast(0))
-            LazyRow(Modifier.fillMaxWidth().selectableGroup(), startingAtTheSelected, PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rawFirst) { StateChoice(it, it.label == selected.label, Modifier.widthIn(min = 104.dp)) { onSelect(it) } }
-            }
+            ChipRow(rawFirst, rawFirst.find { it.label == selected.label }) { state -> ChoiceChip(name(state), state.label == selected.label, { onSelect(state) }) }
         }
     }
 }
 
 @Composable
-private fun StateChoice(state: FoodState, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    val background by animateColorAsState(if (isSelected) colours.primary else colours.surfaceContainerHigh, label = "state")
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(background)
-            .selectable(isSelected, role = Role.RadioButton, onClick = onSelect)
-            .heightIn(min = 58.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val ink = if (isSelected) colours.onPrimary else colours.onSurface
-        Text(state.label ?: "As eaten", style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
-        Text(
-            when (state.kind) {
-                StateKind.Uncooked -> "before cooking"
-                StateKind.Cooked -> "after cooking"
-                StateKind.AsEaten -> "as eaten"
-                StateKind.WithMilk -> "${energy(state.per100.kcal)} per 100 ml"
-            },
-            style = MaterialTheme.typography.labelSmall, color = if (isSelected) ink else colours.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun Amount(state: PortionState, actions: PortionActions) {
+private fun Amount(state: PortionState, actions: PortionActions, onSetWeight: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val weight = state.measure.isWeight
     val unit = if (state.food.isLiquid) "ml" else "g"
@@ -251,13 +212,16 @@ private fun Amount(state: PortionState, actions: PortionActions) {
         }
         val sum = resultOfSumOrNull(state.amount, unit.takeIf { weight })
         val weighs = if (weight || grams == null) null else "${if (state.measure.precision == MeasurePrecision.Exact) "" else "≈ "}${Amounts.grams(grams)} $unit"
-        if (sum != null || weighs != null) Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
+        if (sum != null || weighs != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
+            if (weighs != null && !state.food.comesInOwnSizes) TextAction("Set weight", onSetWeight)
+        }
         AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
         val typedGrams = state.probablyGrams
         val equivalent = state.equivalent
         if (typedGrams != null) {
             AmountCorrection("Meant the weight?", "Use ${Amounts.grams(typedGrams)} $unit", actions.countInGrams)
-        } else if (equivalent != null) {
+        } else if (equivalent != null && weight) {
             val (other, otherGrams) = equivalent
             AmountCorrection("Same as about", "${Amounts.grams(otherGrams)} $unit ${other.label.orEmpty().lowercaseFirst()}", actions.convertToOtherState)
         }
@@ -282,32 +246,11 @@ private fun AmountCorrection(question: String, answer: String, onUse: () -> Unit
 }
 
 @Composable
-private fun Measures(state: PortionState, onSelect: (Measure) -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = Gutter).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        state.measures.forEach { measure ->
-            ChoiceChip(
-                if (measure.isWeight) (if (state.food.isLiquid) "Millilitres" else "Grams") else measure.label, measure.id == state.measure.id, { onSelect(measure) },
-                state.food.sizeText(measure),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MeasureNote(measure: Measure, isLiquid: Boolean, onCalibrate: () -> Unit) {
-    val weight = weightText(measure.grams, isLiquid)
-    val text = when (measure.precision) {
-        MeasurePrecision.Exact -> "Counted as exactly $weight each."
-        MeasurePrecision.Typical -> "$weight is a typical weight. Yours may differ a little."
-        MeasurePrecision.Rough -> "$weight is a rough guide. Weigh yours once and it will be right from then on."
-    }
-    Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextAction("Set weight", onCalibrate)
-    }
+private fun Measures(state: PortionState, onSelect: (Measure) -> Unit) = ChipRow(state.measures, state.measures.find { it.id == state.measure.id }) { measure ->
+    ChoiceChip(
+        if (measure.isWeight) (if (state.food.isLiquid) "Millilitres" else "Grams") else measure.label, measure.id == state.measure.id, { onSelect(measure) },
+        state.food.sizeText(measure),
+    )
 }
 
 @Composable
@@ -321,21 +264,20 @@ private fun CalibrationDialog(measure: Measure, isLiquid: Boolean, isCalibrated:
     }
 }
 
+/** The energy is on the button below, so it isn't said here again. */
 @Composable
 private fun Nutrition(state: PortionState) {
-    val unit = LocalEnergyUnit.current
     val nutrients = state.portion?.nutrients ?: Nutrients.Zero
-    Column(Modifier.padding(horizontal = Gutter, vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.semantics(mergeDescendants = true) {}) {
-            RollingFigure(unit.number(nutrients.kcal), Figures.Large, Modifier.alignByBaseline())
-            Text(unit.label, Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val isSure = state.food.kcalOfMostOthers == null && state.state.provenance in setOf(Provenance.Measured, Provenance.Label, Provenance.Menu)
+    Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
+        MacroLine(nutrients, Modifier.padding(horizontal = Gutter).padding(top = 16.dp, bottom = 4.dp))
+        Expander(state.state.provenance.inShort(), showsAll, { showsAll = !showsAll }) {
+            AppIcon(if (isSure) R.drawable.ic_check else R.drawable.ic_info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        MacroLine(nutrients)
-        ExtraNutrients(nutrients)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val sure = state.food.kcalOfMostOthers == null && state.state.provenance in setOf(Provenance.Measured, Provenance.Label, Provenance.Menu)
-            AppIcon(if (sure) R.drawable.ic_check else R.drawable.ic_info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.food.sourceText(state.state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (showsAll) {
+            ExtraNutrients(nutrients, Modifier.padding(horizontal = Gutter))
+            Note(state.food.sourceText(state.state), Modifier.padding(horizontal = Gutter, vertical = 12.dp))
         }
     }
 }

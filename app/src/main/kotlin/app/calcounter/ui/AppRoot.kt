@@ -101,6 +101,8 @@ import app.calcounter.ui.settings.AboutScreen
 import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsViewModel
 import app.calcounter.ui.settings.ProblemsScreen
+import app.calcounter.ui.settings.SettingsNavigation
+import app.calcounter.ui.settings.SettingsPage
 import app.calcounter.ui.settings.SettingsScreen
 import app.calcounter.ui.settings.SettingsViewModel
 import app.calcounter.ui.settings.UpdateSheet
@@ -132,6 +134,7 @@ sealed interface LaunchRequest {
 @Serializable internal data object LibraryRoute
 @Serializable internal data object TrendsRoute
 @Serializable internal data object SettingsRoute
+@Serializable internal data class SettingsPageRoute(val page: SettingsPage)
 /** @property workOut opens on working the goal out. */
 @Serializable internal data class GoalsRoute(val workOut: Boolean = false)
 @Serializable internal data object AboutRoute
@@ -342,12 +345,12 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
             )
         }
         composable<TrendsRoute> { TrendsScreen(viewModel { TrendsViewModel(app) }, onDay = { go { showDay(it) } }, onGoals = { go { openOnce(GoalsRoute(workOut = true)) } }) }
-        composable<SettingsRoute> {
-            SettingsScreen(
-                viewModel { SettingsViewModel(app) },
-                onGoals = { go { openOnce(GoalsRoute()) } }, onVoice = { go { openOnce(VoiceHelpRoute) } }, onProblems = { go { openOnce(ProblemsRoute) } }, onAbout = { go { openOnce(AboutRoute) } },
-            )
-        }
+        val settings = SettingsNavigation(
+            back = back, page = { go { openOnce(SettingsPageRoute(it)) } }, goals = { go { openOnce(GoalsRoute()) } }, voice = { go { openOnce(VoiceHelpRoute) } },
+            problems = { go { openOnce(ProblemsRoute) } }, about = { go { openOnce(AboutRoute) } },
+        )
+        composable<SettingsRoute> { SettingsScreen(viewModel { SettingsViewModel(app) }, page = null, settings) }
+        composable<SettingsPageRoute> { entry -> SettingsScreen(viewModel { SettingsViewModel(app) }, entry.toRoute<SettingsPageRoute>().page, settings) }
         composable<GoalsRoute> { entry ->
             GoalsScreen(viewModel { GoalsViewModel(app) }, back, workOut = entry.toRoute<GoalsRoute>().workOut)
         }
@@ -434,7 +437,7 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
             val load = rememberPhotoLoader()
             PhotoScreen(
                 viewModel { PhotoViewModel(app, route.uri.toUri(), load, route.words, Target(route.date, route.mealId)) },
-                onBack = back, onLogged = { go { leave(entry) } }, onSettings = { go { openOnce(SettingsRoute) } },
+                onBack = back, onLogged = { go { leave(entry) } }, onSettings = { go { openOnce(SettingsPageRoute(SettingsPage.Adding)) } },
             )
         }
         composable<LinkRoute> { entry ->

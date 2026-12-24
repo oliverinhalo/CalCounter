@@ -14,7 +14,7 @@ from pathlib import Path
 from types import ModuleType
 
 import smoke_test as phone
-from smoke_test import APP, adb, eventually, rows, scroll_to, see, shell, shot, step, tap
+from smoke_test import APP, adb, eventually, rows, see, shell, shot, step, tap
 
 BUILT = Path("build/update")
 DIARY = f"/data/data/{APP}/databases/diary.db"
@@ -161,7 +161,7 @@ def update_in_the_app(before: Content) -> None:
     step("Update from inside the app")
     open_app()
     tap("Settings")
-    scroll_to("Check for updates")
+    tap("Updates and about")
     tap("Check for updates")
     see(f"Version {LATER} is ready")
     see("Better. In every way")
@@ -179,7 +179,7 @@ def update_by_itself(before: Content) -> None:
     adb("install", "-r", "-d", str(BUILT / "this.apk"), timeout=300)
     open_app()
     tap("Settings")
-    scroll_to("Install updates by itself")
+    tap("Updates and about")
     tap("Install updates by itself")
     time.sleep(2)
     shot("32-by-itself")

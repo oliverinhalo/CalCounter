@@ -77,7 +77,7 @@ data class Settings(
     val view: ViewStyle = ViewStyle.Full,
     val wallpaperColours: Boolean = false,
     val showRemaining: Boolean = true,
-    val extraNutrients: Set<ExtraNutrient> = setOf(ExtraNutrient.Fibre),
+    val extraNutrients: Set<ExtraNutrient> = emptySet(),
     /** For food that hasn't been logged before. */
     val preferredState: StateKind = StateKind.Uncooked,
     val suggestFoods: Boolean = true,

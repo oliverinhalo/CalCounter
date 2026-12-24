@@ -1,23 +1,16 @@
 package app.calcounter.ui.add
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -73,7 +66,6 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.Nutrients
 import app.calcounter.ui.Target
 import app.calcounter.ui.amountText
-import app.calcounter.ui.components.ActionName
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
@@ -93,11 +85,8 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.TextAction
-import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.pictureOf
-import app.calcounter.ui.components.pressScale
 import app.calcounter.ui.components.rememberTyping
-import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.diary.OfferRow
 import app.calcounter.ui.diary.PastMealRow
@@ -111,7 +100,9 @@ import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.shortName
 import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
+import app.calcounter.ui.value
 import app.calcounter.voice.rememberSpeechInputOrNull
 import java.time.LocalDate
 import kotlin.math.floor
@@ -180,6 +171,7 @@ fun AddContent(
 ) {
     var shelf by rememberSaveable { mutableStateOf(startOn) }
     var calories by remember { mutableStateOf<QuickCaloriesStart?>(null) }
+    val energyUnit = LocalEnergyUnit.current
     val list = rememberLazyListState()
     LaunchedEffect(search.answeredQuery) { list.scrollToItem(0) }
     // Whoever looks through a list needs the room more than the keyboard.
@@ -187,10 +179,15 @@ fun AddContent(
     LaunchedEffect(list, keyboard) { list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { keyboard?.hide() } }
     val meal = search.meal
     PanelScreen(
-        panel = { TargetBar(target, meals, mealKcal, navigation.back, actions.setMeal) },
+        panel = {
+            TargetBar(target, meals, navigation.back, actions.setMeal) {
+                if (mealKcal > 0) RollingFigure(energy(mealKcal), Figures.Tiny)
+                MoreWays(target, onCalories = { calories = QuickCaloriesStart() }, onNewFood = { navigation.newFood(target, "") })
+            }
+        },
         Modifier.imePadding(),
         bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
-        staying = { SearchField(search.query, actions.query, actions.hear, focusSearch) },
+        staying = { SearchField(search.query, actions.query, actions.hear, focusSearch, onScan = { navigation.scan(target) }, onPhoto = { navigation.photo(target) }.takeIf { target.isDiary }) },
     ) {
         if (meal != null) {
             ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
@@ -198,7 +195,6 @@ fun AddContent(
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             if (search.isBlank) {
-                item(key = "shortcuts") { Shortcuts(target, navigation) { calories = QuickCaloriesStart() } }
                 if (offer != null) usualMeal(offer, meals.find { it.id == offer.mealId }?.name.orEmpty(), actions.take)
                 val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickCaloriesStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
@@ -214,6 +210,11 @@ fun AddContent(
                     if (fits != null) whatFits(fits, actions, open)
                 } else if (shelves.ready) shelf(shelf, shelves, actions, open, target)
             } else {
+                val number = search.food.toIntOrNull()?.takeIf { target.isDiary && it in LIKELY_CALORIES }
+                if (number != null) justCalories("$number ${energyUnit.label}") {
+                    actions.logCalories("", Nutrients(number / energyUnit.value(1.0), 0.0, 0.0, 0.0))
+                    actions.query("")
+                }
                 results(search, actions) { navigation.newFood(target, search.food) }
             }
         }
@@ -228,18 +229,17 @@ fun AddContent(
 
 private data class QuickCaloriesStart(val name: String = "", val nutrients: Nutrients? = null)
 
+private val LIKELY_CALORIES = 20..5000
+
 @Composable
-internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, mealKcal: Double, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit, onDone: (() -> Unit)? = onBack) {
+internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, onBack: () -> Unit, onMeal: (MealSlotEntity) -> Unit, end: @Composable () -> Unit = {}) {
     val look = LocalLook.current
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(R.drawable.ic_arrow_back, "Back", onBack)
         if (!target.isDiary) {
             Text("Add ingredients", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
-            if (onDone != null) TextAction("Done", onDone, colour = look.onPanel)
-            return@Row
-        }
-        Box(Modifier.weight(1f)) {
+        } else Box(Modifier.weight(1f)) {
             Row(
                 Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Change meal", role = Role.Button) { menu = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -250,15 +250,22 @@ internal fun TargetBar(target: Target, meals: List<MealSlotEntity>, mealKcal: Do
             }
             Menu(menu, { menu = false }) { meals.forEach { meal -> MenuItem(meal.name, { menu = false; onMeal(meal) }) } }
         }
-        if (mealKcal > 0) {
-            RollingFigure(energy(mealKcal), Figures.Tiny)
-            if (onDone != null) TextAction("Done", onDone, colour = look.onPanel)
-        }
+        end()
     }
 }
 
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (String) -> Unit, focus: Boolean) {
+private fun MoreWays(target: Target, onCalories: () -> Unit, onNewFood: () -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    IconAction(R.drawable.ic_more_vert, "More", { open = true })
+    Menu(open, { open = false }) {
+        if (target.isDiary) MenuItem("Quick calories", { open = false; onCalories() }, R.drawable.ic_bolt)
+        MenuItem("New food", { open = false; onNewFood() }, R.drawable.ic_edit)
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (String) -> Unit, focus: Boolean, onScan: () -> Unit, onPhoto: (() -> Unit)?) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by rememberSaveable { mutableStateOf(false) }
@@ -276,11 +283,11 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (Stri
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(18.dp)).background(if (minimal) colours.surfaceContainerHigh else colours.surface)
                 .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AppIcon(R.drawable.ic_search, null, tint = colours.primary)
             BasicTextField(
-                typing.box, Modifier.weight(1f).focusRequester(requester), inputTransformation = typing.filter, textStyle = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface),
+                typing.box, Modifier.weight(1f).padding(start = 10.dp).focusRequester(requester), inputTransformation = typing.filter, textStyle = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search), onKeyboardAction = { keyboard?.hide() },
                 lineLimits = TextFieldLineLimits.MultiLine(1, 4), cursorBrush = SolidColor(colours.primary),
                 decorator = { inner ->
@@ -291,45 +298,25 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onHeard: (Stri
                 },
             )
             CompositionLocalProvider(LocalContentColor provides colours.onSurfaceVariant) {
-                if (query.isNotEmpty()) IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() })
-                else if (listen != null) IconAction(R.drawable.ic_mic, "Say what you ate", listen)
+                if (query.isNotEmpty()) {
+                    IconAction(R.drawable.ic_close, "Clear", { onQuery(""); requester.requestFocus() })
+                } else {
+                    if (listen != null) IconAction(R.drawable.ic_mic, "Say what you ate", listen)
+                    IconAction(R.drawable.ic_barcode_scanner, "Scan a barcode or label", onScan)
+                    if (onPhoto != null) IconAction(R.drawable.ic_photo_camera, "Estimate from a photo", onPhoto)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun Shortcuts(target: Target, navigation: AddNavigation, onCalories: () -> Unit) {
-    val shortcuts = listOfNotNull(
-        Triple("Scan", R.drawable.ic_barcode_scanner) { navigation.scan(target) },
-        Triple("Photo", R.drawable.ic_photo_camera) { navigation.photo(target) }.takeIf { target.isDiary },
-        Triple("Quick calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
-        Triple("New food", R.drawable.ic_edit) { navigation.newFood(target, "") },
-    )
-    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin).then(if (isRoomTight()) Modifier.height(IntrinsicSize.Max) else Modifier), Arrangement.spacedBy(8.dp)) {
-        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f).then(if (isRoomTight()) Modifier.fillMaxHeight() else Modifier)) }
-    }
-}
-
-@Composable
-private fun Shortcut(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier) {
-    val colours = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(18.dp)
-    val minimal = LocalLook.current.isMinimal
-    val surface = if (minimal) Modifier.border(1.dp, colours.outlineVariant, shape) else Modifier.background(colours.surface)
-    Column(
-        modifier.pressScale(interaction).softShadow(shape, if (minimal) 0f else 1f).clip(shape).then(surface)
-            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = if (minimal) 12.dp else 11.dp),
-        Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
-    ) {
-        if (!minimal) AppIcon(icon, null, tint = colours.primary)
-        if (isRoomTight()) ActionName(text) else ActionName(text, lines = 1)
-    }
+/** For somebody who types just a number. */
+private fun LazyListScope.justCalories(energy: String, onAdd: () -> Unit) = item(key = "just-calories") {
+    Column(Modifier.padding(bottom = 12.dp)) { Card { ActionRow("Add $energy", onAdd, body = "Just the calories, without a food", icon = R.drawable.ic_bolt) } }
 }
 
 private fun LazyListScope.usualMeal(offer: MealOffer, meal: String, onTake: (MealOffer) -> Unit) = item(key = "usual-meal") {
-    Column(Modifier.padding(top = 12.dp)) { Card { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } } }
+    Card { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } }
 }
 
 private fun LazyListScope.goesWith(suggestions: Suggestions, onOpen: (DiaryEntryEntity) -> Unit, onAdd: (DiaryEntryEntity) -> Unit) {

@@ -44,13 +44,13 @@ import kotlinx.coroutines.launch
 
 /** Past the goal, the scale stretches and the overshoot changes colour, so that going over is never hidden. */
 @Composable
-fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: Modifier = Modifier) {
+fun DayBar(parts: List<Double>, goal: Double, description: String, modifier: Modifier = Modifier) {
     val eaten = parts.sum()
     val look = LocalLook.current
     val scale by animateFloatAsState(maxOf(goal, eaten * 1.04, 1.0).toFloat(), spring(stiffness = 220f), label = "scale")
     val fill by animateFloatAsState(eaten.toFloat(), spring(stiffness = 220f), label = "fill")
-    Canvas(modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = description }) {
-        val bar = 18.dp.toPx()
+    Canvas(modifier.fillMaxWidth().height(16.dp).semantics { contentDescription = description }) {
+        val bar = size.height
         val corner = CornerRadius(6.dp.toPx())
         val gap = 2.dp.toPx()
         fun x(value: Float) = value / scale * size.width
@@ -71,16 +71,7 @@ fun DayRuler(parts: List<Double>, goal: Double, description: String, modifier: M
             start = end
         }
 
-        val major = majorStep(scale)
-        var tick = 0
-        while (tick * major / 5 <= scale) {
-            val at = x(tick * major / 5).coerceIn(0.5f, size.width - 0.5f)
-            val length = if (tick % 5 == 0) 10.dp.toPx() else 5.dp.toPx()
-            drawLine(look.onPanelMuted.copy(alpha = if (tick % 5 == 0) 0.9f else 0.5f), Offset(at, bar + 6.dp.toPx()), Offset(at, bar + 6.dp.toPx() + length), 1.dp.toPx())
-            tick++
-        }
-        val mark = x(goal.toFloat()).coerceAtMost(size.width - 1.dp.toPx())
-        drawLine(look.onPanel, Offset(mark, -3.dp.toPx()), Offset(mark, size.height), 2.dp.toPx(), StrokeCap.Round)
+        if (eaten > goal) x(goal.toFloat()).let { mark -> drawLine(look.onPanel, Offset(mark, -4.dp.toPx()), Offset(mark, bar + 4.dp.toPx()), 2.dp.toPx(), StrokeCap.Round) }
     }
 }
 

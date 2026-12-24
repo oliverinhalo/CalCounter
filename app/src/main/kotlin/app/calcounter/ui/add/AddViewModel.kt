@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 
 enum class Shelf(val label: String) { Usual("Usual"), Fits("What fits"), Favourites("Favourites"), Mine("My foods") }
 

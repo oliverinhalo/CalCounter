@@ -472,7 +472,7 @@ private fun Looking(state: ScanState, basket: ReadMeal, actions: BarcodeActions)
 @Composable
 fun BasketReview(
     target: Target, meals: List<MealSlotEntity>, basket: ReadMeal, actions: ReadActions, onMeal: (MealSlotEntity) -> Unit, onBack: () -> Unit, onLog: () -> Unit,
-) = PanelScreen({ TargetBar(target, meals, 0.0, onBack, onMeal, onDone = null) }, bottom = { LogMealButton(basket, onLog) }) { ReadMealList(basket, actions, Modifier.weight(1f)) }
+) = PanelScreen({ TargetBar(target, meals, onBack, onMeal) }, bottom = { LogMealButton(basket, onLog) }) { ReadMealList(basket, actions, Modifier.weight(1f)) }
 
 @Composable
 private fun LabelPanel(reading: LabelReading, onUse: () -> Unit) {

@@ -112,6 +112,14 @@ fun Provenance.describe(): String = when (this) {
     Provenance.TypicalRecipe -> "Worked out from typical recipes or packs"
 }
 
+fun Provenance.inShort(): String = when (this) {
+    Provenance.Measured -> "Lab measured"
+    Provenance.Converted -> "Worked out from the label"
+    Provenance.Menu -> "From the chain's own menu"
+    Provenance.TypicalRecipe -> "Typical recipe or pack"
+    else -> describe()
+}
+
 @Composable
 @ReadOnlyComposable
 fun Food.sourceText(state: FoodState): String {

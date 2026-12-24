@@ -135,7 +135,7 @@ class EverydayActionsTest : AppTest() {
             tap("Delete")
             await("one food less") { diary().map { it.name } == listOf("Banana") }
 
-            tap(hasContentDescription("Previous day"))
+            tap(hasContentDescription(" ${LocalDate.now().minusDays(1).dayOfMonth}, ", substring = true))
             see("Yesterday")
             hold("Banana")
             tap("Log again today")
@@ -152,8 +152,8 @@ class EverydayActionsTest : AppTest() {
         val before = names()
         launch().use {
             tap("Settings")
-            scrollListTo(hasContentDescription("Add a meal"))
-            tap(hasContentDescription("Add a meal"))
+            tap("Meals and reminders")
+            tap("Add a meal")
             type("Second breakfast", "Name")
             tap("Save meal")
             await("the meal") { "Second breakfast" in names() }
@@ -169,6 +169,7 @@ class EverydayActionsTest : AppTest() {
             tap("Delete meal and move its food")
             await("no meal") { names() == before }
             assertEquals("Banana", diary().single().name)
+            tap(hasContentDescription("Back"))
             tap("Diary")
             see("Banana")
         }
@@ -184,7 +185,7 @@ class EverydayActionsTest : AppTest() {
             tap("Set weight")
             type("60/4", "Weight")
             tap("Save weight")
-            see("Counted as exactly 15 g each.")
+            see("15 g")
             tap(hasContentDescription("Add to favourites"))
             see(hasContentDescription("Remove from favourites"))
             tap(addButton)
@@ -193,10 +194,10 @@ class EverydayActionsTest : AppTest() {
 
             tap(hasContentDescription("Back"))
             tap("Porridge oats")
-            see("Counted as exactly 15 g each.")
+            see("15 g")
             tap("Set weight")
             tap("Go back to the typical weight")
-            awaitNo("Counted as exactly 15 g each.")
+            see("≈ 11 g")
             tap(hasContentDescription("Remove from diary"))
             await("diary change") { diary().isEmpty() }
 
@@ -249,14 +250,15 @@ class EverydayActionsTest : AppTest() {
             tap("Settings")
             tap("Daily goals")
             tap("Work it out for me")
-            see("You burn about 1,780 kcal a day at rest, and 2,759 kcal with how active you are.")
+            tap("You burn about 2,759 kcal a day")
+            see("At rest it's 1,780 kcal, and the rest comes from how active you are.")
             tap("Save goals")
             see(hasText("2,760 kcal", substring = true))
-            scrollListTo(hasText("Add exercise to my goal"))
-            see("Leave this off, because your goal already includes your exercise.")
+            tap("Water, exercise and weight")
+            see("Leave this off: your goal already includes your exercise.")
             tap("Add exercise to my goal")
             see(hasText("it now counts twice", substring = true))
-            scrollListTo(hasText("Daily goals"))
+            tap(hasContentDescription("Back"))
             tap("Daily goals")
             tap("Work it out for me")
             see("Leave out your exercise, because that is added to your goal on the day.")
@@ -264,8 +266,8 @@ class EverydayActionsTest : AppTest() {
             tap("On my feet a bit")
             tap("Save goals")
             see(hasText("2,450 kcal", substring = true))
-            scrollListTo(hasText("Add exercise to my goal"))
-            see(hasText("Burn 300 kcal and you can eat 300 kcal more that day.", substring = true))
+            tap("Water, exercise and weight")
+            see(hasText("Burn 300 kcal, eat 300 kcal more that day.", substring = true))
         }
     }
 }

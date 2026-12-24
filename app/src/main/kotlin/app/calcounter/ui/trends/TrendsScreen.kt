@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,8 +74,10 @@ import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
+import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.MacroGoals
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.TextCard
@@ -159,6 +164,7 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
     "Trends", header = { Choice(Span.entries.map { it.label }, state.span.ordinal, Modifier.padding(horizontal = CardMargin).padding(bottom = 12.dp), onPanel = true) { onSpan(Span.entries[it]) } },
 ) {
     val tracksWeight = Tracker.Weight in state.settings.trackers
+    var showsAllDays by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.days.isEmpty()) {
             item { EmptyState("No food logged in this time", "Your daily energy and averages appear here once you've logged some.") }
@@ -167,6 +173,9 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
                 Card {
                     Average(state)
                     EnergyChart(state, Modifier.padding(horizontal = Gutter, vertical = 16.dp))
+                    MacroGoals(state.average, state.goals, Modifier.padding(horizontal = Gutter))
+                    OtherAverages(state, Modifier.padding(horizontal = Gutter).padding(top = 12.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -177,48 +186,43 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
         }
         if (state.days.isNotEmpty()) {
             item {
-                TextCard("Daily averages") {
-                    MacroGoals(state.average, state.goals)
-                    OtherAverages(state)
-                }
-            }
-            item {
                 Card {
                     Text("Days", Modifier.padding(start = Gutter, top = 14.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                    state.days.asReversed().forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
-                    Spacer(Modifier.height(6.dp))
+                    val shown = if (showsAllDays) state.days.size else DAYS_SHOWN
+                    state.days.asReversed().take(shown).forEach { day -> key(day.date) { DayRow(day, state, onDay) } }
+                    if (state.days.size > DAYS_SHOWN) Expander(if (showsAllDays) "Show fewer days" else "Show all ${state.days.size} days", showsAllDays, { showsAllDays = !showsAllDays })
+                    else Spacer(Modifier.height(6.dp))
                 }
             }
         }
     }
 }
 
+private const val DAYS_SHOWN = 7
+
 @Composable
 private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = TextCard("This week") {
-    val days = if (week.finishedDays == 1) "one day" else "${week.finishedDays} days"
     val perDay = week.kcalPerDayLeft
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(if (week.isEven) "On your goal so far" else "${energy(abs(week.kcalUnderGoal))} ${if (week.kcalUnderGoal > 0) "under" else "over"} your goal so far", style = MaterialTheme.typography.bodyLarge)
-        Text(
+        if (!week.isEven) Note(
             when {
-                week.isEven -> "Counted over $days."
-                perDay == null -> "Counted over $days. That's not worth making up for, so keep to your usual goal."
-                isLastDay -> "Counted over $days. About ${energy(perDay.toDouble())} today evens it out."
-                else -> "Counted over $days. About ${energy(perDay.toDouble())} a day until Sunday evens it out."
+                perDay == null -> "That's not worth making up for, so keep to your usual goal."
+                isLastDay -> "About ${energy(perDay.toDouble())} today evens it out."
+                else -> "About ${energy(perDay.toDouble())} a day until Sunday evens it out."
             },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 /** Exercise is averaged over all days, because a day without any is a real zero. Water only over the days it was kept. */
 @Composable
-private fun OtherAverages(state: TrendsState) {
+private fun OtherAverages(state: TrendsState, modifier: Modifier) {
     val said = listOfNotNull(
         state.water.filter { it.ml > 0 }.takeIf { it.isNotEmpty() && Tracker.Water in state.settings.trackers }?.let { days -> "Water ${Amounts.wholeNumber(days.sumOf { it.ml }.toDouble() / days.size)} ml" },
         state.exerciseKcal.takeIf { it > 0 && Tracker.Exercise in state.settings.trackers }?.let { "Exercise ${energy(it / state.span.days)}" },
     )
-    if (said.isNotEmpty()) Text(said.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (said.isNotEmpty()) Text(said.joinToString("   "), modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -231,7 +235,7 @@ private fun Average(state: TrendsState) {
             Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
         }
         Text(
-            "Over ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"}. ${state.onTarget} of them came within 10% of your goal.",
+            "${state.onTarget} of ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"} near your goal",
             style = MaterialTheme.typography.bodyMedium, color = muted,
         )
     }
@@ -271,6 +275,28 @@ internal fun DrawScope.dayLabels(state: TrendsState, measurer: TextMeasurer, sty
     }
 }
 
+internal enum class ChartMark { Dashes, Dot, Line }
+
+/** Each mark looks as it does in the chart. */
+@Composable
+internal fun Legend(vararg marks: Pair<ChartMark, String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    val colours = MaterialTheme.colorScheme
+    marks.forEach { (mark, text) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(if (mark == ChartMark.Dot) 8.dp else 18.dp, 8.dp)) {
+                val start = Offset(0f, center.y)
+                val end = Offset(size.width, center.y)
+                when (mark) {
+                    ChartMark.Dashes -> drawLine(colours.onSurfaceVariant, start, end, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx())))
+                    ChartMark.Dot -> drawCircle(colours.outline.copy(alpha = 0.75f))
+                    ChartMark.Line -> drawLine(colours.primary, start, end, 2.5.dp.toPx(), StrokeCap.Round)
+                }
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
+        }
+    }
+}
+
 /** The space that the labels under a chart take up. */
 @Composable
 internal fun TextMeasurer.dayLabelsHeight(style: TextStyle): Dp = with(LocalDensity.current) { maxOf(22.dp, measure("0", style).size.height.toDp() + 5.dp) }
@@ -295,10 +321,8 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
             val day = LocalDate.ofEpochDay(first + index).label(state.today)
             values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} ${unit.label}" } ?: "$day, nothing logged"
         }
-        Text(
-            reading ?: "Dashed line: goal, ${goals.distinct().sorted().map { Amounts.wholeNumber(it.toDouble()) }.let { if (it.size > 2) "${it.first()} to ${it.last()}" else it.joinToString(" or ") }} ${unit.label}",
-            style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant,
-        )
+        if (reading != null) Text(reading, style = MaterialTheme.typography.bodyMedium)
+        else Legend(ChartMark.Dashes to "Goal ${goals.distinct().sorted().map { Amounts.wholeNumber(it.toDouble()) }.let { if (it.size > 2) "${it.first()} to ${it.last()}" else it.joinToString(" or ") }} ${unit.label}")
         Canvas(
             Modifier.fillMaxWidth().height(200.dp)
                 .semantics { contentDescription = "Bar chart of energy per day. The same figures are listed below." }

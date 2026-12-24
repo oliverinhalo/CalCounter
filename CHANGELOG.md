@@ -2,6 +2,18 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.23.0
+
+Calmer screens and shorter ways to do things: each page shows what you need first, and the rest is one tap away.
+
+- **A food's page fits on one screen.** Sizes, raw or cooked, and cooking methods are single lines that you swipe through. The weight of a spoon or slice stands beside it, with "Set weight" to put in your own. Fibre, salt and where the figures come from open with a tap.
+- **Cooking is shorter.** Pick a pan and the oil, salt and pepper are filled in as before. Tap the oil to choose another fat, tap "Salt, Black pepper" to change them, and add butter for basting or a sauce with one tap. Tips open when you want them.
+- **The diary starts with your food.** The strip shows the last days up to tomorrow, and a swipe goes further back. Tap a meal's name to copy or save it. Water, exercise and weight are three small tiles. "Fibre" is no longer shown under the day's total unless you choose it in Settings, How it looks.
+- **Type just a number.** Type 640 where you'd type a food, and "Add 640 kcal" is the first thing in the list. The scanner and the camera are now in the search box.
+- **Settings are a short list.** Nine lines, each with its own small page, instead of one long page.
+- **Trends say it once.** Protein, carbs and fat are in the first card, the charts say on the spot what their dots and lines mean, and the list of days starts with the last seven.
+- **Your saved meals first.** On the Meals page, "New meal", "Meal from a recipe" and "New food" moved behind the "+" once you have some.
+
 ## 1.22.0
 
 The app works on its side, in half of a split screen, in a pop-up window, and with everything on the phone made larger.

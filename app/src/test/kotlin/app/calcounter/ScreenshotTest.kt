@@ -117,6 +117,7 @@ import app.calcounter.ui.add.Shelf
 import app.calcounter.ui.add.ShelfState
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.ExerciseForm
+import app.calcounter.ui.body.ExerciseList
 import app.calcounter.ui.body.RecordedExercise
 import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
@@ -135,9 +136,9 @@ import app.calcounter.ui.diary.WeekDay
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
-import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.food.CorrectionCard
 import app.calcounter.ui.food.DiaryCorrection
+import app.calcounter.ui.food.FoodDraft
 import app.calcounter.ui.food.FoodEditorContent
 import app.calcounter.ui.food.PortionActions
 import app.calcounter.ui.food.PortionContent
@@ -169,7 +170,10 @@ import app.calcounter.ui.settings.GoalsScreen
 import app.calcounter.ui.settings.GoalsStart
 import app.calcounter.ui.settings.ProblemsContent
 import app.calcounter.ui.settings.SettingsActions
-import app.calcounter.ui.settings.SettingsContent
+import app.calcounter.ui.settings.SettingsList
+import app.calcounter.ui.settings.SettingsNavigation
+import app.calcounter.ui.settings.SettingsPage
+import app.calcounter.ui.settings.SettingsPageContent
 import app.calcounter.ui.settings.SettingsState
 import app.calcounter.ui.settings.UpdateContent
 import app.calcounter.ui.settings.VoiceHelpScreen
@@ -502,6 +506,9 @@ class ScreenshotTest {
     }
 
     @Test
+    fun libraryEmpty() = shoot("library-empty") { LibraryContent(LibraryState(emptyList(), emptyList()), LibraryNavigation({}, {}, {}), {}) {} }
+
+    @Test
     fun savedMeal() = shoot("saved-meal") {
         SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toIngredients() }.mapIndexed { i, item -> item.copy(id = i.toLong()) }), SavedMealActions())
     }
@@ -520,7 +527,7 @@ class ScreenshotTest {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
             WeightForm("Weight", 78.4, WeightUnit.Kilograms, {}) {}
             WeightForm("Weight", 78.4, WeightUnit.Stones, {}, onDelete = {}) {}
-            RecordedExercise(run, Settings(exerciseCounts = true, goalIncludesExercise = true)) {}
+            RecordedExercise(run)
         }
     }
 
@@ -528,8 +535,13 @@ class ScreenshotTest {
     fun waterAndExercise() = shoot("water-exercise") {
         Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(30.dp)) {
             WaterForm("Water", WaterPlan(1250, 2000, 250)) {}
-            ExerciseForm(today, null, 78.4, Settings(), {}, null) {}
+            ExerciseForm(today, null, 78.4, null) {}
         }
+    }
+
+    @Test
+    fun exercises() = shoot("exercises") {
+        Column(Modifier.padding(top = 20.dp)) { ExerciseList("Exercise", listOf(run, weights), Settings(exerciseCounts = true, goalIncludesExercise = true), {}, {}, {}) }
     }
 
     /** Four weeks of slowly losing weight, seen through a kilogram of noise. */
@@ -569,35 +581,41 @@ class ScreenshotTest {
 
     private val health = HealthState(isAvailable = true, allowed = setOf(HealthLink.Meals, HealthLink.Body))
 
-    @Test
-    fun settings() = shoot("settings") { SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true), slots, health, false), SettingsActions()) }
-
-    @Test
-    fun settingsHealth() = shoot("settings-health", scrollTo = "Show my workouts here") {
-        SettingsContent(SettingsState(Settings(healthSync = true, healthBody = true, exerciseCounts = true), slots, health, false), SettingsActions())
+    private fun shootSettings(name: String, page: SettingsPage, settings: Settings = Settings(), hasClaudeKey: Boolean = false) = shoot("settings-$name") {
+        SettingsPageContent(page, SettingsState(settings, slots, health, hasClaudeKey, canRemind = true, canInstallUpdates = true), SettingsActions(), SettingsNavigation())
     }
 
     @Test
-    fun settingsReminders() = shoot("settings-reminders", scrollTo = "Remind me to log") {
-        SettingsContent(SettingsState(Settings(remindAbout = setOf(1, 2, 3)), slots, health, false, canRemind = true), SettingsActions())
+    fun settings() = shoot("settings") {
+        SettingsList(SettingsState(Settings(healthSync = true, healthBody = true, remindAbout = setOf(1, 2, 3)), slots, health, false, canRemind = true), {}, SettingsNavigation())
     }
 
     @Test
-    fun settingsPhotos() = shoot("settings-photos", scrollTo = "Remove Claude key") {
-        SettingsContent(SettingsState(Settings(photoEngine = PhotoEngine.Claude), slots, health, true), SettingsActions())
-    }
+    fun settingsLooks() = shootSettings("looks", SettingsPage.Look)
 
     @Test
-    fun settingsData() = shoot("settings-data", scrollTo = "Privacy and data sources") {
-        val settings = Settings(backupFile = "content://com.google.android.apps.docs.storage/1", lastBackup = System.currentTimeMillis(), installUpdates = true)
-        SettingsContent(SettingsState(settings, slots, health, false, canInstallUpdates = true), SettingsActions())
-    }
+    fun settingsMeals() = shootSettings("meals", SettingsPage.Meals, Settings(remindAbout = setOf(1, 2, 3)))
 
     @Test
-    fun settingsBackupFailed() = shoot("settings-backup-failed", scrollTo = "Save a copy now") {
-        val settings = Settings(backupFile = "content://com.google.android.apps.docs.storage/1", lastBackup = System.currentTimeMillis() - 3 * 86_400_000L, backupFailed = true)
-        SettingsContent(SettingsState(settings, slots, health, false), SettingsActions())
-    }
+    fun settingsAdding() = shootSettings("adding", SettingsPage.Adding, Settings(photoEngine = PhotoEngine.Claude), hasClaudeKey = true)
+
+    @Test
+    fun settingsTrackers() = shootSettings("trackers", SettingsPage.Trackers)
+
+    @Test
+    fun settingsVoice() = shootSettings("voice", SettingsPage.Voice)
+
+    @Test
+    fun settingsHealth() = shootSettings("health", SettingsPage.Health, Settings(healthSync = true, healthBody = true))
+
+    @Test
+    fun settingsBackup() = shootSettings("backup", SettingsPage.Backup, Settings(backupFile = CLOUD_FILE, lastBackup = System.currentTimeMillis()))
+
+    @Test
+    fun settingsBackupFailed() = shootSettings("backup-failed", SettingsPage.Backup, Settings(backupFile = CLOUD_FILE, lastBackup = System.currentTimeMillis() - 3 * 86_400_000L, backupFailed = true))
+
+    @Test
+    fun settingsAbout() = shootSettings("about", SettingsPage.About, Settings(installUpdates = true))
 
     @Test
     fun update() = shootUpdate("update", UpdateStep.Offered)
@@ -713,9 +731,6 @@ class ScreenshotTest {
 
     @Test
     fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
-
-    @Test
-    fun settingsVoice() = shoot("settings-voice", scrollTo = "Answer out loud") { SettingsContent(SettingsState(Settings(), slots, health, false), SettingsActions()) }
 
     @Test
     fun about() = shoot("about") { AboutScreen {} }
@@ -842,3 +857,5 @@ class ScreenshotTest {
 
 /** On a Galaxy S26 Ultra, where the window is then 320 dp wide. */
 private const val LARGEST_SCREEN_ZOOM = 412f / 320
+
+private const val CLOUD_FILE = "content://com.google.android.apps.docs.storage/1"

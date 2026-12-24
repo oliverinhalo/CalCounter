@@ -56,7 +56,9 @@ import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
+import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.FormCard
+import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.Labelled
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PageGutter
@@ -108,6 +110,7 @@ fun paceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit): String {
 
 private const val ROUNDING_KCAL = 5
 private const val LEAST_KG_WORTH_SAYING = 0.05
+private const val MACROS_OFF_WORTH_SAYING = 0.05
 
 /** @property need what this person was measured to burn, less the exercise that is added to the goal on the day. */
 data class GoalsStart(val settings: Settings, val weightKg: Double? = null, val need: EnergyNeed.Measured? = null)
@@ -146,6 +149,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     val need = start.need?.takeIf { measured }
     val burned = if (need != null) need.kcal.toDouble() else profile?.let(GoalCalculator::burnedInADay)
     val suggestion = if (burned != null && kg != null) GoalCalculator.suggest(burned, kg, pace, sex) else null
+    var explains by rememberSaveable { mutableStateOf(false) }
     // Remembered, so that turning the phone doesn't undo a change made to the suggested numbers.
     var used by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(suggestion, tab) {
@@ -191,14 +195,12 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
             }
             FormCard {
                 Choice(listOf("Work it out for me", "I'll type it in"), tab) { tab = it }
-                Hint(if (tab == 0) "Fill this in to get a goal that suits you." else "For when you already know how much you want to eat.")
                 if (tab == 0) {
                     if (start.need != null) {
                         Options("Work it out from", listOf("My own diary", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
-                        Hint(if (!measured) "What is average for someone of your age, height and weight." else "What you ate and weighed shows that you burn about ${energy(start.need.kcal.toDouble())} a day${if (before.exerciseCounts) ", besides the exercise that is added to your goal" else ""}.")
                     }
                     if (need == null) {
-                        Labelled("Sex", "The formula differs for women and men.") { Choice(listOf("Female", "Male"), sex?.ordinal ?: -1) { sex = Sex.entries[it] } }
+                        Labelled("Sex") { Choice(listOf("Female", "Male"), sex?.ordinal ?: -1) { sex = Sex.entries[it] } }
                         SideBySide(
                             { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
                             { NumberField(height.feetOrCm, { height.feetOrCm = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
@@ -227,12 +229,18 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                     if (burned == null || suggestion == null) {
                         Hint("What you enter stays on this phone.")
                     } else {
-                        if (need == null && profile != null) Hint("You burn about ${energy(GoalCalculator.restingEnergy(profile))} a day at rest, and ${energy(burned)} with how active you are.")
                         Hint(paceSum(burned, pace, suggestion, unit))
-                        Hint(
-                            if (need != null) "Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed."
-                            else "That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After two or three weeks of logging food and weight, Trends can measure what you really burn.",
-                        )
+                    }
+                }
+                if (burned != null && suggestion != null) Card {
+                    Expander("You burn about ${energy(burned)} a day${if (before.exerciseCounts) ", plus your exercise" else ""}", explains, { explains = !explains })
+                    if (explains) Column(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(10.dp)) {
+                        if (need != null) {
+                            Hint("Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed.")
+                        } else if (profile != null) {
+                            Hint("At rest it's ${energy(GoalCalculator.restingEnergy(profile))}, and the rest comes from how active you are.")
+                            Hint("That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After two or three weeks of logging food and weight, Trends can measure what you really burn.")
+                        }
                     }
                 }
             }
@@ -248,7 +256,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         { NumberField(carbs, { carbs = it }, "Carbs", it, "g") },
                         { NumberField(fat, { fat = it }, "Fat", it, "g", imeAction = ImeAction.Done) },
                     )
-                    if (goals != null) Hint("Protein, carbs and fat add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.${if (isFirstRun) "" else " A new goal counts from today. Earlier days keep the one they had."}")
+                    if (goals != null && abs(goals.kcalFromMacros - goals.kcal) > goals.kcal * MACROS_OFF_WORTH_SAYING) Hint("Protein, carbs and fat add up to ${Amounts.wholeNumber(goals.kcalFromMacros.toDouble())} kcal.")
                 }
             }
             if (!isFirstRun && goals != null) {
@@ -259,7 +267,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         if (otherKcal.isBlank()) otherKcal = "${goals.kcal}"
                     }
                     if (otherDays.isEmpty()) {
-                        Hint("Choose the days when you eat more or less than usual, such as the weekend or when you train.")
+                        Hint("Such as the weekend, or when you train.")
                     } else {
                         NumberField(
                             otherKcal, { otherKcal = it }, "Calories on ${if (otherDays.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
@@ -268,7 +276,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         if (onOtherDays != null) {
                             val (_, _, moreCarbs, moreFat) = goals.withEnergy(onOtherDays)
                             val average = (goals.kcal * (7 - otherDays.size) + onOtherDays * otherDays.size) / 7.0
-                            Hint("With $moreCarbs g carbs, $moreFat g fat and the same protein. Over the whole week that makes ${Amounts.wholeNumber(average)} kcal a day on average.")
+                            Hint("With $moreCarbs g carbs and $moreFat g fat. ${Amounts.wholeNumber(average)} kcal a day on average over the week.")
                         }
                     }
                 }
