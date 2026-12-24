@@ -99,7 +99,7 @@ object UsualHelping {
         several(8, "sushi-vegetable")
         several(5, "gyoza mozzarella-sticks")
         several(6, "sushi-roll-salmon-or-tuna sushi-roll-vegetable-or-california")
-        several(3, "taco fish-taco churros pigs-in-blankets vol-au-vent-filled blini-with-smoked-salmon cheese-straws-twists-retail")
+        several(3, "taco fish-taco churros pigs-in-blankets devils-on-horseback vol-au-vent-filled blini-with-smoked-salmon cheese-straws-twists-retail")
         one("Half large pizza", "pizza-cheese-and-tomato pizza-ham-and-pineapple pizza-pepperoni-or-meat pizza-vegetable")
         one("Naan", "naan bread-naan-peshwari-naan-takeaway-and-retail garlic-naan keema-naan")
         one("Samosa", "vegetable-samosa")
@@ -239,12 +239,13 @@ object UsualHelping {
 
     fun weighed(key: String): Weighed? = weighed[key.removePrefix(STAPLE)]
 
-    /** @param said the words that the food was found by: "an egg" is one, while "eggs" are two. */
-    fun of(food: Food, state: FoodState, measures: List<Measure>, said: String = food.name): Counted {
+    /** @param saidAs the words that the food was found by, if any: "an egg" is one, while "eggs" are two. */
+    fun of(food: Food, state: FoodState, measures: List<Measure>, saidAs: String? = null): Counted {
+        val said = saidAs ?: food.name
         if (food.comesInOwnSizes) return Counted(ownSize(food, measures, SearchText.words(said)), 1.0)
         val weight = measures.first()
         weighed(food.key)?.let { usual -> return Counted(weight, usual.gramsIn(food, state)) }
-        if (food.pieces.isNotEmpty()) inPieces(food, measures, said)?.let { return it }
+        if (food.pieces.isNotEmpty()) inPieces(food, measures, said, isSaid = saidAs != null)?.let { return it }
 
         val usual = ofItsKind(food, state)
         fun Measure.kcal() = grams * state.per100.kcal / 100
@@ -271,21 +272,42 @@ object UsualHelping {
     private fun Weighed.gramsIn(food: Food, state: FoodState): Double =
         food.convertGrams(grams, food.state(stateLabel), state)?.let { if (it < 20) Math.round(it).toDouble() else Math.round(it / 5) * 5.0 } ?: grams
 
-    private fun inPieces(food: Food, measures: List<Measure>, said: String): Counted? {
+    private fun inPieces(food: Food, measures: List<Measure>, said: String, isSaid: Boolean): Counted? {
         val natural = MeasureCatalog.naturalPiece(food, measures)?.takeIf { it.isPiece } ?: return null
         val usual = pieces[food.key.removePrefix(STAPLE)] ?: Pieces(1, label = null)
-        measures.find { it.label == usual.label }?.let { return Counted(it, usual.count.toDouble()) }
         val words = SearchText.words(said)
+        fun fewestOf(piece: Measure) = severalOf(piece, words).takeIf { isSaid && usual.count == 1 && piece.grams <= LARGEST_OF_SEVERAL } ?: 1
+        measures.find { it.label == usual.label }?.let { return Counted(it, usual.count.coerceAtLeast(fewestOf(it)).toDouble()) }
         val named = measures.filter { it.isPiece && it.isNamedIn(words) }.let { all -> natural.takeIf { it in all } ?: all.firstOrNull() }
             ?: return Counted(natural, usual.count.toDouble())
-        val count = if (named.isOneIn(words)) 1 else Math.round(usual.count * natural.grams / named.grams).toInt().coerceAtLeast(1)
+        val count = if (named.isOneIn(words)) 1 else Math.round(usual.count * natural.grams / named.grams).toInt().coerceAtLeast(fewestOf(named))
         return if (count > MOST_COUNTED) Counted(natural, usual.count.toDouble()) else Counted(named, count.toDouble())
     }
+
+    /** @return as many as make up a handful, but two at least, if [said] has them in the plural as in "mini sausage rolls". */
+    internal fun severalOf(piece: Measure, said: List<String>): Int? {
+        val name = piece.nameOfPiece.lastOrNull()?.takeUnless { isSeveral(piece) } ?: return null
+        val isPlural = said.any { FoodRanker.singular(it) != it && Synonyms.canonical(FoodRanker.singular(it)) == name }
+        return if (isPlural) Math.round(HANDFUL / piece.grams).toInt().coerceIn(2, MOST_IN_A_HANDFUL) else null
+    }
+
+    private const val HANDFUL = 50.0
+    private const val MOST_IN_A_HANDFUL = 6
+
+    /** Whoever types "bananas" may just be looking for them. */
+    private const val LARGEST_OF_SEVERAL = 75.0
 
     /** Nobody thinks of a bag of Maltesers as 19 of them. */
     private const val MOST_COUNTED = 12
 
     private val Measure.nameOfPiece: List<String> get() = SearchText.words(label.substringBefore(',')).map(Synonyms::canonical) - wordsOnAnyPiece
+
+    /** "A walnut" is one of the walnuts too, though its piece is a half. */
+    internal fun isNamed(piece: Measure, food: Food, said: List<String>): Boolean =
+        piece.isNamedIn(said) || SearchText.words(food.name).any { it != FoodRanker.singular(it) && FoodRanker.singular(it) in said }
+
+    /** Such as "Large fries". */
+    internal fun isSeveral(piece: Measure): Boolean = SearchText.words(piece.label.substringBefore(',')).last().let { it != FoodRanker.singular(it) }
 
     private fun Measure.isNamedIn(said: List<String>): Boolean = nameOfPiece.let { it.isNotEmpty() && said.map(Synonyms::canonical).containsAll(it) }
 

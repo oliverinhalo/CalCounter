@@ -200,6 +200,43 @@ class MealReaderTest {
     )
 
     @Test
+    fun `second helpings, last slices and ice are read as people mean them`() = check(
+        "baileys on ice" to "1 measure of cream liqueur, baileys type",
+        "vodka and coke with ice" to "1 single of spirits, 40%; 150 g cola",
+        "second helping of roast potatoes" to "145 g potatoes, white (roasted in oil)",
+        "leftover turkey and stuffing sandwich" to "1 sandwich of turkey and stuffing sandwich",
+        "glass of gin and tonic" to "1 double of spirits, 40%; 150 g tonic water",
+        "one more mince pie" to "1 mince pie of mince pie",
+        "mince pies" to "2 mince pie of mince pie",
+        "mini sausage rolls" to "3 mini roll of sausage roll",
+        "last slice of pizza" to "1 slice of pizza, cheese and tomato",
+        "a few more chips" to "4 chip of oven chips",
+        "a few nuts" to "13 g mixed nuts",
+        "large chips" to "225 g oven chips",
+        "biscuits" to "2 biscuit of digestive biscuits",
+        "cheese and crackers" to "30 g cheddar cheese; 4 cracker of cream crackers",
+        "devils on horseback" to "3 piece of devils on horseback",
+        "baked camembert" to "1 half of camembert, baked",
+        "jug of pimms" to "1 jug of pimm's and lemonade",
+    )
+
+    @Test
+    fun `a large or small one goes by the usual amount, unless the food comes in that size`() = check(
+        "large bacon" to "3 rasher, raw of back bacon (raw)",
+        "a large bacon sandwich" to "1 sandwich of bacon sandwich, buttered white bread",
+        "a small korma" to "0.7 medium portion of chicken korma",
+        "a large cornish pasty" to "1 large pasty of cornish pasty",
+        "a large popcorn" to "1.5 cinema medium of popcorn, salted",
+        "a small fillet steak" to "1 steak, raw of fillet steak, lean (raw)",
+        "a chocolate digestive" to "1 biscuit of chocolate digestive",
+        "a garlic baguette" to "60 g garlic bread",
+        "a whole chicken" to "500 g roast chicken, meat only (roasted)",
+        "half a roast chicken" to "250 g roast chicken, meat only (roasted)",
+        "a fillet steak" to "1 steak, raw of fillet steak, lean (raw)",
+        "cold meats" to "3 wafer-thin slice of ham",
+    )
+
+    @Test
     fun `a takeaway is what the shop would hand over`() = check(
         "4 chicken balls" to "4 ball of chicken balls, battered",
         "6 sweet and sour chicken balls" to "6 ball in sauce of sweet and sour chicken",
@@ -217,7 +254,7 @@ class MealReaderTest {
             dinner.map { it.portion.food.name },
         )
         assertEquals(listOf(false), dinner.map { it.isSafeToLogUnseen }.distinct())
-        check("a glass of port" to "1 glass of port", "a slice of christmas cake" to "1 slice of christmas cake", "half a baked camembert" to "0.5 whole of camembert")
+        check("a glass of port" to "1 glass of port", "a slice of christmas cake" to "1 slice of christmas cake", "half a baked camembert" to "0.5 whole of camembert, baked")
     }
 
     @Test

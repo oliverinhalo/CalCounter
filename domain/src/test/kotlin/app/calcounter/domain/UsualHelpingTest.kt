@@ -57,6 +57,19 @@ class UsualHelpingTest {
     }
 
     @Test
+    fun `small things in the plural are two at least, unless somebody may just be looking for them`() {
+        fun of(name: String, vararg pieces: Pair<String, Double>) = food(name, 200.0, pieces = pieces.map { (label, grams) -> Piece(label, grams) })
+        val mincePie = of("Mince pie", "Mince pie" to 55.0)
+        assertEquals("2 Mince pie", mincePie.helping("mince pies"))
+        assertEquals("1 Mince pie", mincePie.helping("a mince pie"))
+        assertEquals("1 Mince pies", of("Mince pies", "Mince pies" to 55.0).helping("mince pies"), "the piece is a pack of them")
+        assertEquals("5 Canape", of("Canape", "Canape" to 10.0).helping("canapes"))
+        assertEquals("1 Medium banana", of("Banana", "Medium banana" to 100.0).helping("bananas"))
+        val scanned = of("Mini Rolls", "Roll" to 26.0)
+        assertEquals("1 Roll", UsualHelping.of(scanned, scanned.defaultState, MeasureCatalog.forFood(scanned, scanned.defaultState)).let { "${Amounts.format(it.quantity)} ${it.measure.label}" })
+    }
+
+    @Test
     fun `the piece that was named is meant`() {
         val chicken = food("Breaded chicken", 250.0, key = "cofid:breaded-chicken", pieces = listOf(Piece("Nugget", 18.0), Piece("Goujon", 30.0)))
         assertEquals("6 Nugget", chicken.helping("chicken"))

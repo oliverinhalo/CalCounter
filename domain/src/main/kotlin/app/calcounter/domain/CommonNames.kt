@@ -41,7 +41,7 @@ object CommonNames {
         name("cider", "cider-dry cider-sweet")
         name("wine", "red-wine white-wine-dry sparkling-white-wine wine-rose-medium")
         name("mulled wine, gluhwein", "mulled-wine")
-        name("prosecco, champagne, cava, fizz", "sparkling-white-wine")
+        name("prosecco, champagne, cava, fizz, babycham", "sparkling-white-wine")
         name("vodka, gin, rum, whisky, brandy, tequila, spirit, bourbon, shot", "spirits-40")
         name("juice, fruit juice", "orange-juice apple-juice pineapple-juice-unsweetened cranberry-fruit-juice-drink tomato-juice")
         name("protein shake, whey shake", "protein-shake protein-shake-made-with-milk protein-shake-made-with-water")
@@ -194,7 +194,7 @@ object CommonNames {
         name("chip shop chip", "chips-chip-shop")
         name("battered fish, chip shop fish, fish in batter, battered cod", "cod-in-batter-chip-shop")
         name("sardine, tinned sardine, sardine in oil, sardine in sunflower oil", "sardines-canned-in-sunflower-oil-drained")
-        name("cold cut, sliced ham, ham slice", "ham")
+        name("cold cut, cold meat, sliced ham, ham slice", "ham")
         name("garlic baguette, garlic ciabatta, garlic bread slice", "garlic-bread")
         name("tuna, tinned tuna, canned tuna, tuna in brine, tuna in spring water, tuna in water", "tuna-in-brine-drained tuna-in-oil-drained tuna-steak")
         name("prawn", "king-prawns prawns-small-cooked")
@@ -661,6 +661,7 @@ object CommonNames {
     private const val WITH_TRIMMINGS = "(?: (?:with|and) (?:all )?(?:(?:of )?the )?trimmings)"
     private const val NOT_PART_OF_A_NAME = "\\b(?! (?!(?:and|with|for|at|on|plus|then|but) )[a-z])"
     private const val MEATS = "chicken|beef|lamb|pork|turkey|gammon|ham|duck|goose"
+    private const val DISHES = "sandwich|sarnie|toastie|baguette|wrap|roll|bap|pie|pasta|curry|soup|salad|stew|casserole|risotto|stir fry|pizza"
     private const val CHRISTMAS_DINNER = "(?:christmas|xmas) (?:dinner|lunch|roast)(?: leftovers)?"
     private const val SUNDAY_ROAST = "(?:sunday (?:roast|dinner|lunch)|roast dinner|(?:sunday |toby )?carvery(?: (?:roast|dinner|lunch|meal))?)"
     private const val LISTED_DINNER =
@@ -721,10 +722,11 @@ object CommonNames {
         Regex("\\bbourbons\\b") to "bourbon biscuits",
         Regex("(?<!\\b(?:spring|collard|mustard|salad) )\\bgreens\\b") to "spring greens",
         Regex("\\bchicken rice\\b(?=$|,| and | with )") to "chicken, rice",
+        Regex("\\bwhole (?:rotisserie )?chicken(?=$|,| and | with )") to "whole roast chicken",
         Regex("(?<=^|, |and )(jam|marmalade|honey|(?:peanut )?butter|marmite|vegemite|nutella|chocolate spread|lemon curd|cream cheese) on ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b")
             to "2 slices of $2toast with $1",
         Regex("\\bnoodles (?:with|and) (?=(?:an? |\\d )?(?:(?:fried|boiled|poached|scrambled) )?eggs?\\b)") to "noodles, ",
-        Regex("\\bleft ?over (?=(?:$MEATS)(?:$|,| and | with ))|\\bcold (?=(?:chicken|turkey|beef|lamb|pork)(?:$|,| and | with ))") to "roast ",
+        Regex("\\b(?:left ?over|last night['’]?s|yesterday['’]?s) (?=(?:$MEATS)(?:$|,| and | with )(?![^,]*\\b(?:$DISHES)\\b))|\\bcold (?=(?:chicken|turkey|beef|lamb|pork)(?:$|,| and | with ))") to "roast ",
         Regex("\\b(?:cold (?!(?:brew|press|pressed|coffee|drink|water|cuts?|meats?|smoked)\\b)|warm )(?=\\w)") to "",
         Regex("\\b(?:irish|scottish) breakfast tea\\b") to "tea",
         Regex("\\bleft ?over (?=\\w)") to "",

@@ -81,6 +81,7 @@
 @fried sausage = 19-512
 @grilled sausage = 19-509
 @grilled streaky bacon = 19-018
+@prunes = 14-391
 @chicken breast = 18-323
 @breaded chicken = 18-504
 @battered chicken = 18-500
@@ -363,7 +364,8 @@ Feta | greek salad cheese | As eaten=12-525 | Quarter block=50
 Halloumi | grilling cheese | As eaten=12-496 | Slice=30; Half block=115
 Parmesan | parmigiano grana padano | As eaten=12-526 | Grated tablespoon=5
 Brie | camembert cheese | As eaten=12-344 | Wedge=30
-Camembert (cheese-camembert) | baked | As eaten=12-345 | Wedge=30; Half=125; Whole=250
+Camembert (cheese-camembert) | | As eaten=12-345 | Wedge=30; Half=125; Whole=250
+Camembert, baked | sharing starter party christmas | As eaten=12-345 | Half=125; Whole=250
 Edam | cheese | As eaten=12-355 | Slice=20
 Cottage cheese | plain | As eaten=12-539 | Half tub=150
 Soft cheese, full fat | philadelphia cream cheese spread | As eaten=12-551 |
@@ -648,6 +650,7 @@ Bibimbap | korean rice bowl | As eaten=?76,5.5,8.11,2.44,1.52,0.49,1.1,1.09 | Me
 Churros | spanish doughnut chocolate | As eaten=?419,6.05,48.87,22.21,23.38,9.25,2.6,0.77 | Churro=45
 Gyoza | dumplings japanese chinese dim sum potsticker | Fried=?192,8.76,14.05,11.13,2.92,2.53,1.5,1.17; Steamed=?113,6.9,11.07,4.6,2.3,1.44,1.2,0.92 | Piece=25
 Pigs in blankets | christmas sausage wrapped in bacon | As eaten=20 grilled sausage + 10 grilled streaky bacon | Piece=25
+Devils on horseback | christmas canape party prunes wrapped in bacon | As eaten=10 prunes + 9 grilled streaky bacon | Piece
 Cocktail sausages | party buffet sausage | As eaten=?260,12.7,12,17.3,1.5,6.1,1.4,1.3 | Sausage=10
 Prawn cocktail | starter marie rose sauce | As eaten=80 prawns + 40 seafood sauce + 40 lettuce | Starter
 Blini with smoked salmon | canape party cream cheese | As eaten=8 blini + 8 smoked salmon + 7 soft cheese | Blini
@@ -774,7 +777,7 @@ Jam sandwich biscuits | jammie dodger | As eaten=11-804 | Biscuit=19
 Cream crackers | jacobs cracker | As eaten=11-820 | Cracker=8
 Cheese straws (cheese-straws-twists-retail) | twists party | As eaten=11-824 | Straw=10
 Oatcakes | nairns cracker | As eaten=11-823 | Oatcake=10
-Popcorn, salted | cinema | As eaten=17-692 | Small bag=17; Large handful=10; Cinema medium=90; Sharing bag=80
+Popcorn, salted | cinema | As eaten=17-692 | Small bag=17; Handful=10; Cinema medium=90; Sharing bag=80
 Popcorn, sweet | toffee caramel cinema butterkist | As eaten=17-691 | Small bag=25; Cinema medium=110; Sharing bag=110
 Tortilla chips | nachos doritos | As eaten=17-644 | Chip=3; Handful=20; Small bag=30; Sharing bag=180
 White chocolate | milkybar buttons | As eaten=17-091 | Small bar=45; Square=5
@@ -903,7 +906,7 @@ Eggnog | egg nog christmas advocaat | As eaten=?113,3.74,6.62,3.45,6.62,2.13,0,0
 Snowball, advocaat cocktail | christmas lemonade | As eaten=50 liqueur + 100 lemonade + 10 lime juice | Glass
 Hot toddy | whisky honey lemon | As eaten=50 spirit + 10 lemon juice + 15 honey + 150 water | Glass
 Irish coffee | whiskey cream | As eaten=50 spirit + 150 espresso + 8 sugar + 30 double cream | Glass
-Pimm's and lemonade | pimms cup cocktail | As eaten=50 pimms + 150 lemonade | Glass; Pint=568
+Pimm's and lemonade | pimms cup cocktail | As eaten=50 pimms + 150 lemonade | Glass; Pint=568; Jug=1000
 Pornstar martini | passion fruit martini passionfruit cocktail | As eaten=50 spirit + 25 liqueur + 40 passion fruit + 10 syrup + 10 lime juice + 50 prosecco | Glass
 Espresso martini | vodka coffee cocktail | As eaten=50 spirit + 25 liqueur + 30 espresso + 10 syrup | Glass
 Dry martini | gin vodka vermouth cocktail | As eaten=60 spirit + 10 dry vermouth | Glass

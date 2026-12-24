@@ -7,7 +7,7 @@ enum class FoodPicture(private val names: String, private val categories: String
     Mince("mince|minced beef|quorn piece|bolognese sauce|chilli con carne|beef chilli|meatball|haggis|faggot"),
     Burger("burger|big mac|whopper|cheeseburger|hamburger|quarter pounder|royale|mccrispy|mcspicy|mcplant|big tasty|mayo chicken|bacon king|stacker|zinger"),
     Sausage("sausage|chorizo|salami|pepperoni|hot dog|hotdog|frankfurter|saveloy|black pudding|chipolata|pepperami|toad|pig in blanket", "MI"),
-    Bacon("bacon|pancetta|rasher|lardon"),
+    Bacon("devils on horseback|bacon|pancetta|rasher|lardon"),
     Salmon("salmon|trout"),
     Fish("fish|cod|haddock|sea bass|mackerel|tuna|sardine|plaice|pollock|halibut|tuna steak|fish finger|fish cake|anchovy|kipper|basa|tilapia|hake|herring", "J"),
     Prawn("prawn|shrimp|crab|lobster|squid|calamari|mussel|langoustine|crayfish|prawn cocktail|seafood cocktail", "JK"),

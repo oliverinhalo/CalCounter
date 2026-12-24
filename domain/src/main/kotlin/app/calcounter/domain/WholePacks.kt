@@ -43,15 +43,16 @@ object WholePacks {
         pieces(8, "tortilla-wrap")
     }
 
-    private val cakes: Map<String, Double> = mapOf(
+    private val eatenInParts: Map<String, Double> = mapOf(
         "victoria-sponge" to 500.0, "chocolate-cake" to 500.0, "carrot-cake" to 500.0, "lemon-drizzle-cake" to 450.0, "fruit-cake" to 500.0,
         "cake-fruit-rich-iced-homemade" to 900.0, "cheesecake" to 600.0, "apple-pie" to 550.0,
+        "whole-roast-chicken-with-skin" to 600.0, "roast-chicken-meat-only" to 500.0,
     ).mapKeys { (slug, _) -> "cofid:$slug" }
 
     private val largePots = setOf("cofid:greek-yogurt", "cofid:natural-yogurt-whole-milk", "cofid:natural-yogurt-low-fat").associateWith { 500.0 } +
         setOf("cofid:skyr", "cofid:skyr-with-fruit", "cofid:protein-yogurt").associateWith { 450.0 }
 
-    val keys: Set<String> get() = packs.keys + piecesInPacks.keys + cakes.keys + largePots.keys
+    val keys: Set<String> get() = packs.keys + piecesInPacks.keys + eatenInParts.keys + largePots.keys
 
     fun grams(food: Food): Double? = packs[food.key]
 
@@ -59,5 +60,6 @@ object WholePacks {
 
     fun gramsOfLargePot(food: Food): Double? = largePots[food.key]
 
-    fun gramsOfCake(food: Food): Double? = cakes[food.key]
+    /** "Half a cheesecake" is half of all of it, not of a slice. */
+    fun gramsOfAllOfIt(food: Food): Double? = eatenInParts[food.key]
 }

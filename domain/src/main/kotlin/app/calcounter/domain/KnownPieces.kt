@@ -10,6 +10,10 @@ object KnownPieces {
         fun one(slug: String, vararg pieces: Pair<String, Double>) = put("cofid:$slug", pieces.map { (name, grams) -> Piece(name, grams) })
 
         one("potatoes-white", "Roast potato" to 85.0)
+        one("oven-chips", "Chip" to 8.0)
+        one("microwave-chips", "Chip" to 8.0)
+        one("chips-chip-shop", "Chip" to 12.0)
+        one("potato-wedges", "Wedge" to 25.0)
         one("nectarines-flesh-and-skin", "Nectarine" to 130.0)
         one("apricots-flesh-and-skin", "Apricot" to 40.0)
         one("apricots-ready-to-eat-semi-dried", "Apricot" to 8.0)
@@ -113,7 +117,7 @@ object KnownPieces {
 
     private val neverSliced = setOf("grated", "cottage", "soft", "cream", "spreadable", "spread", "ricotta", "mascarpone", "breadcrumb", "crumb", "twist", "stick")
     private const val SMALL_ANYWAY = 20.0
-    private const val MINI = 0.4
+    internal const val MINI = 0.4
 
     fun typicalOf(food: Food): Piece? {
         val words = food.wordsOnThePack
