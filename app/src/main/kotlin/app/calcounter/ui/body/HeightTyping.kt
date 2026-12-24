@@ -21,6 +21,7 @@ class HeightTyping(val inFeet: Boolean, feetOrCm: String, inches: String) {
         val inchesTyped = if (!inFeet || inches.isBlank() || inches.trim() == "0") 0.0 else Amounts.parse(inches)?.takeIf { it < INCHES_PER_FOOT } ?: return null
         return (if (inFeet) (whole * INCHES_PER_FOOT + inchesTyped) * CM_PER_INCH else whole).takeIf { it in POSSIBLE_CM }
     }
+    val text: String get() = if (inFeet) "$feetOrCm ft ${inches.ifBlank { "0" }} in" else "$feetOrCm cm"
     val isWrong: Boolean get() = cm == null && feetOrCm.length >= if (inFeet) 1 else 3
 
     companion object {

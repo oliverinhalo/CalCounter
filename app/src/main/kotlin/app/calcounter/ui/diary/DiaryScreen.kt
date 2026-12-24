@@ -3,7 +3,6 @@ package app.calcounter.ui.diary
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,9 +10,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +19,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,31 +27,22 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,25 +50,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -108,6 +85,7 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.DayBar
 import app.calcounter.ui.components.FoodLine
@@ -115,7 +93,8 @@ import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
-import app.calcounter.ui.components.MacroGoals
+import app.calcounter.ui.components.MacroColumns
+import app.calcounter.ui.components.MacroText
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.PageGutter
@@ -145,8 +124,9 @@ import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.value
 import app.calcounter.ui.weightText
 import java.time.LocalDate
-import java.util.Locale
-import kotlin.math.abs
+import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 data class DiaryNavigation(
     val add: (date: LocalDate, mealId: Long?, search: Boolean) -> Unit,
@@ -170,6 +150,7 @@ fun DiaryScreen(viewModel: DiaryViewModel, navigation: DiaryNavigation) {
 
 data class DiaryActions(
     val show: (LocalDate) -> Unit = {},
+    val month: (YearMonth) -> Flow<Map<LocalDate, DayEnergy>> = { emptyFlow() },
     val delete: (DiaryEntryEntity) -> Unit = {},
     val repeatToday: (DiaryEntryEntity) -> Unit = {},
     val move: (DiaryEntryEntity, MealSlotEntity) -> Unit = { _, _ -> },
@@ -188,7 +169,7 @@ data class DiaryActions(
 )
 
 private fun DiaryViewModel.actions() =
-    DiaryActions(::show, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, ::answer, body.actions())
+    DiaryActions(::show, ::month, ::delete, ::repeatToday, ::move, ::copyFrom, ::saveAsMeal, ::toggleRemaining, ::add, ::take, ::changeCalories, ::setView, ::deleteAll, ::place, ::scale, ::answer, body.actions())
 
 /** @param initiallyChosen for pictures of the screen. */
 @Composable
@@ -277,22 +258,8 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
             }
         }
     }
-    if (picking) DayPicker(state.date, "Show day", { picking = false }) { picking = false; actions.show(it) }
+    if (picking) BottomSheet({ picking = false }) { MonthView(state.date, state, actions.month) { picking = false; actions.show(it) } }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DayPicker(date: LocalDate, confirm: String, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
-    val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * DAY_MS)
-    val colours = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-    DatePickerDialog(
-        onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge, tonalElevation = 0.dp, colors = colours,
-        confirmButton = { TextAction(confirm, { picker.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(it / DAY_MS)) } }) },
-        dismissButton = { TextAction("Cancel", onDismiss, colour = MaterialTheme.colorScheme.onSurfaceVariant) },
-    ) { DatePicker(picker, colors = colours) }
-}
-
-private const val DAY_MS = 86_400_000L
 
 private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
     val left = goalKcal - total.kcal
@@ -332,57 +299,29 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                     description = "${unit.number(state.total.kcal)} of ${unit.number(goal)} ${unit.label} eaten",
                 )
             }
-            MacroGoals(state.total, state.goals, onPanel = true)
-            if (state.settings.extraNutrients.isNotEmpty() && !state.isEmpty) {
-                Text(
-                    state.settings.extraNutrients.sorted().joinToString("   ") { which ->
-                        "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted,
-                )
-            }
+            NutrientTotals(state)
         }
     }
 }
 
-/** A swipe goes to the seven days before or after. */
+/** The numbers open to show the foods behind them. */
 @Composable
-private fun DayStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
+private fun NutrientTotals(state: DiaryState) {
     val look = LocalLook.current
-    var dragged by remember { mutableFloatStateOf(0f) }
-    val enough = with(LocalDensity.current) { 56.dp.toPx() }
-    val swipe = Modifier.draggable(
-        rememberDraggableState { dragged += it }, Orientation.Horizontal, onDragStarted = { dragged = 0f },
-        onDragStopped = { if (abs(dragged) > enough) onShow(state.date.plusDays(if (dragged < 0) DAYS_IN_STRIP else -DAYS_IN_STRIP)) },
-    )
-    Row(Modifier.fillMaxWidth().then(swipe).selectableGroup(), Arrangement.SpaceBetween) {
-        firstDayInStrip(state.date, state.today).let { first -> (0 until DAYS_IN_STRIP).map(first::plusDays) }.forEach { day ->
-            val chosen = day == state.date
-            val week = state.week[day] ?: WeekDay()
-            val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(day, week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
-            val description = "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${day.dayOfMonth}, ${energy(week.eatenKcal)}"
-            Column(
-                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(14.dp)).selectable(chosen, role = Role.Tab) { onShow(day) }.clearAndSetSemantics { contentDescription = description; this.selected = chosen }
-                    .padding(horizontal = 3.dp, vertical = 2.dp),
-                Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally,
-            ) {
-                Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.UK), style = MaterialTheme.typography.labelSmall, color = look.onPanelMuted)
-                Box(
-                    Modifier.widthIn(max = 38.dp).fillMaxWidth().aspectRatio(1f).drawBehind {
-                        val line = 3.5.dp.toPx()
-                        val stroke = Stroke(line, cap = StrokeCap.Round)
-                        val inset = Offset(line / 2, line / 2)
-                        val ring = Size(size.width - line, size.height - line)
-                        if (chosen) drawCircle(look.panelFill, size.minDimension / 2 - line * 1.5f)
-                        drawArc(look.panelTrack, 0f, 360f, false, inset, ring, style = stroke)
-                        if (share > 0.01f) drawArc(if (share > 1.1f) look.panelOver else look.panelFill, -90f, 360f * share.coerceAtMost(1f), false, inset, ring, style = stroke)
-                    },
-                    Alignment.Center,
-                ) {
-                    val ink = if (chosen) look.panel else if (day > state.today) look.onPanelMuted else look.onPanel
-                    Text("${day.dayOfMonth}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
-                }
-            }
+    var opened by remember { mutableStateOf<DayNutrient?>(null) }
+    fun opens(which: DayNutrient) = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show the foods", role = Role.Button) { opened = which }
+    if (look.isMinimal) MacroText(state.total, state.goals, opens(DayNutrient.Protein).padding(vertical = 4.dp))
+    else MacroColumns(state.total, state.goals, onPanel = true) { opens(DayNutrient.entries[it]) }
+    val extras = state.settings.extraNutrients.sorted()
+    if (extras.isNotEmpty() && !state.isEmpty) {
+        Text(
+            extras.joinToString("   ") { which -> "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}" },
+            opens(DayNutrient.entries.first { it.label == extras.first().label }), look.onPanelMuted, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    opened?.let { which ->
+        BottomSheet({ opened = null }) {
+            DayNutrients(if (state.date == state.today) "Nutrients" else "Nutrients, ${state.date.labelInSentence(state.today)}", state.meals.flatMap { it.entries }, state.goals, which)
         }
     }
 }

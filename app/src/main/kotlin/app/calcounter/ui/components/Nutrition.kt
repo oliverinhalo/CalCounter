@@ -34,25 +34,26 @@ import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.theme.LocalMacroColours
 
 @Composable
-fun MacroGoals(total: Nutrients, goals: Goals, modifier: Modifier = Modifier, onPanel: Boolean = false) {
+fun MacroGoals(total: Nutrients, goals: Goals, modifier: Modifier = Modifier) {
+    if (LocalLook.current.isMinimal) MacroText(total, goals, modifier) else MacroColumns(total, goals, modifier, onPanel = false) { Modifier }
+}
+
+/** @param macro makes the column of each macro, from protein to fat, do something. */
+@Composable
+fun MacroColumns(total: Nutrients, goals: Goals, modifier: Modifier = Modifier, onPanel: Boolean, macro: (Int) -> Modifier) {
     val look = LocalLook.current
-    if (look.isMinimal) {
-        MacroText(total, goals, modifier)
-        return
-    }
     val macros = if (onPanel) look.panelMacros else LocalMacroColours.current
     val track = if (onPanel) look.panelTrack else MaterialTheme.colorScheme.surfaceContainerHighest
     val muted = if (onPanel) look.onPanelMuted else MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        MacroGoal("Protein", total.protein, goals.protein, macros.protein, track, muted, Modifier.weight(1f))
-        MacroGoal("Carbs", total.carbs, goals.carbs, macros.carbs, track, muted, Modifier.weight(1f))
-        MacroGoal("Fat", total.fat, goals.fat, macros.fat, track, muted, Modifier.weight(1f))
+        MacroGoal("Protein", total.protein, goals.protein, macros.protein, track, muted, Modifier.weight(1f).then(macro(0)))
+        MacroGoal("Carbs", total.carbs, goals.carbs, macros.carbs, track, muted, Modifier.weight(1f).then(macro(1)))
+        MacroGoal("Fat", total.fat, goals.fat, macros.fat, track, muted, Modifier.weight(1f).then(macro(2)))
     }
 }
 
 @Composable
 private fun MacroGoal(label: String, grams: Double, goal: Int, colour: Color, track: Color, muted: Color, modifier: Modifier) {
-    val share by animateFloatAsState((grams / goal.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f), spring(stiffness = 220f), label = label)
     Column(
         modifier.clearAndSetSemantics { contentDescription = "$label ${Amounts.nutrient(grams)} of $goal grams" },
         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -65,18 +66,24 @@ private fun MacroGoal(label: String, grams: Double, goal: Int, colour: Color, tr
             Text(Amounts.wholeNumber(grams), Modifier.alignByBaseline(), style = Figures.Small)
             Text(" / $goal g", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
         }
-        Box(
-            Modifier.fillMaxWidth().height(7.dp).drawBehind {
-                val corner = CornerRadius(size.height / 2)
-                drawRoundRect(track, cornerRadius = corner)
-                if (share > 0f) drawRoundRect(colour, size = Size(maxOf(size.width * share, size.height), size.height), cornerRadius = corner)
-            },
-        )
+        GoalBar(grams / goal.coerceAtLeast(1), colour, track)
     }
 }
 
 @Composable
-private fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
+fun GoalBar(share: Double, colour: Color, track: Color) {
+    val filled by animateFloatAsState(share.toFloat().coerceIn(0f, 1f), spring(stiffness = 220f), label = "share")
+    Box(
+        Modifier.fillMaxWidth().height(7.dp).drawBehind {
+            val corner = CornerRadius(size.height / 2)
+            drawRoundRect(track, cornerRadius = corner)
+            if (filled > 0f) drawRoundRect(colour, size = Size(maxOf(size.width * filled, size.height), size.height), cornerRadius = corner)
+        },
+    )
+}
+
+@Composable
+fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
     val said = "Protein ${Amounts.wholeNumber(total.protein)} of ${goals.protein} grams, carbs ${Amounts.wholeNumber(total.carbs)} of ${goals.carbs}, fat ${Amounts.wholeNumber(total.fat)} of ${goals.fat}"
     FlowRow(modifier.clearAndSetSemantics { contentDescription = said }, Arrangement.spacedBy(12.dp)) {
         listOf(

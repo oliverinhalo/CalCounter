@@ -1,5 +1,6 @@
 package app.calcounter.ui.diary
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,9 @@ import app.calcounter.ui.foods
 import app.calcounter.ui.label
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
 
 class Selection(val entries: List<DiaryEntryEntity>, private val onChange: (List<Long>?) -> Unit) {
     val kcal: Double get() = entries.sumOf { it.nutrients.kcal }
@@ -99,7 +103,7 @@ internal fun SelectionActions(selection: Selection, state: DiaryState, actions: 
         }
     }
     if (placing) BottomSheet({ placing = false }) {
-        PlaceSheet(selection.entries.size, state) { place ->
+        PlaceSheet(selection.entries.size, state, actions.month) { place ->
             placing = false
             actions.place(selection.entries, place)
             selection.end()
@@ -151,7 +155,7 @@ fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
 }
 
 @Composable
-fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, onPlace: (Place) -> Unit) {
+fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, daysOf: (YearMonth) -> Flow<Map<LocalDate, DayEnergy>>, onPlace: (Place) -> Unit) {
     var day by rememberSaveable { mutableStateOf(state.date) }
     var mealId by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -161,6 +165,14 @@ fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, onPlace: (Place) -> Un
     val place = { copy: Boolean ->
         if (!placed) onPlace(Place(day, state.meals.find { it.slot.id == mealId }?.slot, copy))
         placed = true
+    }
+    BackHandler(enabled = picking) { picking = false }
+    if (picking) {
+        MonthView(day, state, daysOf) {
+            picking = false
+            day = it
+        }
+        return
     }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
         Text("Move or copy ${foods(count)}", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -176,9 +188,5 @@ fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, onPlace: (Place) -> Un
             SecondaryButton("Copy", { place(true) }, Modifier.weight(1f).asTallAsPrimary())
             PrimaryButton("Move", { place(false) }, Modifier.weight(1f), enabled = day != state.date || mealId != null)
         }
-    }
-    if (picking) DayPicker(day, "Choose day", { picking = false }) {
-        picking = false
-        day = it
     }
 }

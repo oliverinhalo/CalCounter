@@ -41,7 +41,9 @@ Turn on **Back up every day** under Settings, **Backup**, too, and choose Google
 - **A photo with a word of help:** say "crisps, chocolate, sausage roll", and the photo adds the brands and sizes that it shows. Without help it tries by itself.
 - **Scan** a barcode or label, or **share** a product from a shop's app.
 - **Just calories** when that's all you know: type the number where you'd type a food.
+- **Where it came from:** tap protein, carbs or fat to see which foods gave you how much, with fibre, sugars, saturates and salt below.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
+- **A month at a glance:** tap the date to see how much of your goal you ate on each day, and tap a day to open it.
 - **Different goals on some days**, such as the weekend.
 - **A goal that keeps up:** when your weight or your diary call for another one, the app says why and you decide.
 - **Just numbers** instead of pictures, with one plain line for each food: diary menu, or Settings.
@@ -53,7 +55,7 @@ Turn on **Back up every day** under Settings, **Backup**, too, and choose Google
 - Spoons, handfuls and chunks always show their weight in grams. Set your own once and it is used from then on.
 - Oil, butter, salt and sauces are added by weight when you say how a food was cooked, and are listed with it.
 - Diary entries are snapshots: correcting a food later only changes past days if you say so.
-- What your body burns in a day is measured from your own food and weight once there are two or three weeks of both, with its margin. Until then it is an estimate from an equation, and says so.
+- What your body burns in a day is measured from your own food and weight once there are about three weeks of both, with its margin. Until then it is an estimate from an equation, and says so. The first week of a new diary is left out, because it's mostly water that comes or goes at first.
 - Exercise counts only what it takes on top of resting, and only makes room in the goal when you ask for that.
 
 Your diary stays on the phone. What is stored and sent is described in the app under Settings, **Updates and about**, **Privacy and data sources**.

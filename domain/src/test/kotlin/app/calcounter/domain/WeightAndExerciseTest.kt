@@ -1,6 +1,7 @@
 package app.calcounter.domain
 
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,8 @@ class WeightAndExerciseTest {
     private fun weighIns(perDay: Double, noise: Double, days: IntRange = 0..28, random: Random = Random(7)) =
         days.map { WeighIn(today - 28 + it, 80 + perDay * it + noise * (random.nextDouble() * 2 - 1)) }
 
-    private fun eaten(kcal: Double, days: IntRange = 0..27) = days.associate { today - 28 + it to kcal }
+    /** From before the weigh-ins, so that nothing has just begun. */
+    private fun eaten(kcal: Double, days: IntRange = -7..27) = days.associate { today - 28 + it to kcal }
 
     @Test
     fun `weight reads the way scales show it`() {
@@ -88,11 +90,38 @@ class WeightAndExerciseTest {
 
     @Test
     fun `too little to go on says how much is missing`() {
-        assertEquals(EnergyNeed.NotYet(moreWeighIns = 8, moreLoggedDays = 14), EnergyNeed.measure(emptyList(), emptyMap(), today))
-        val week = EnergyNeed.measure(weighIns(0.0, 0.0, 21..28), eaten(2000.0, 21..28), today)
+        assertEquals(EnergyNeed.NotYet(moreWeighIns = 8, moreLoggedDays = 21, isSettling = true), EnergyNeed.measure(emptyList(), emptyMap(), today))
+        val week = EnergyNeed.measure(weighIns(0.0, 0.0, 21..28), eaten(2000.0, 14..28), today)
         assertEquals(EnergyNeed.NotYet(moreWeighIns = 1, moreLoggedDays = 7), week)
-        val unlogged = EnergyNeed.measure(weighIns(0.0, 0.0), eaten(2000.0, 0..9), today)
+        val unlogged = EnergyNeed.measure(weighIns(0.0, 0.0), eaten(2000.0, -7..9), today)
         assertEquals(EnergyNeed.NotYet(moreWeighIns = 0, moreLoggedDays = 11), unlogged)
+        val begunYesterday = EnergyNeed.measure(weighIns(0.0, 0.0), eaten(2000.0, 27..28), today)
+        assertEquals(EnergyNeed.NotYet(moreWeighIns = 8, moreLoggedDays = 20, isSettling = true), begunYesterday)
+    }
+
+    @Test
+    fun `water lost at the start of a diet isn't taken for energy burned`() {
+        val burned = 2350.0
+        for (begun in listOf(0, 7)) {
+            val onDiet = (begun..28).map { day ->
+                val water = 1.8 * (1 - exp(-(day - begun) / 3.0))
+                WeighIn(today - 28 + day, 80 - 0.5 / 7 * (day - begun) - water)
+            }
+            val need = assertIs<EnergyNeed.Measured>(EnergyNeed.measure(onDiet, eaten(1800.0, begun..27), today))
+            assertEquals(burned, need.kcal.toDouble(), 100.0, "begun ${28 - begun} days ago")
+        }
+    }
+
+    @Test
+    fun `a diary taken up again after a break begins anew`() {
+        val today = 100L
+        fun logged(vararg days: IntRange) = days.flatMap { it }.associate { it.toLong() to 2000.0 }
+        assertEquals(null, EnergyNeed.settledFrom(emptyMap()))
+        assertEquals(97, EnergyNeed.settledFrom(logged(90..100)))
+        assertEquals(97, EnergyNeed.settledFrom(logged(65..80, 90..100)))
+        assertEquals(72, EnergyNeed.settledFrom(logged(65..80, 87..100)), "a few days without don't change much")
+        assertEquals(72, EnergyNeed.settledFrom(logged(65..100) + (60L to 0.0)), "a day without food isn't logged")
+        assertIs<EnergyNeed.NotYet>(EnergyNeed.measure(emptyList(), logged(90..100), today))
     }
 
     @Test

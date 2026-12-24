@@ -2,13 +2,13 @@ package app.calcounter.ui.food
 
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.domain.Amounts
+import app.calcounter.domain.CookingRules
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.LabelReading
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
-import app.calcounter.domain.CookingRules
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -48,13 +48,17 @@ data class FoodDraft(
             Basis.PerServing -> Amounts.parse(servingGrams)?.let { serving -> typed?.times(100 / serving) }
         }
 
+    val hasDetails: Boolean get() = listOf(saturates, sugar, fibre, salt).any { it.isNotEmpty() }
+
+    val hasSizes: Boolean get() = packGrams.isNotEmpty() || (basis == Basis.Per100 && servingGrams.isNotEmpty())
+
     val firstProblem: String?
         get() {
             if (name.isBlank()) return "Give it a name"
             if (basis == Basis.PerServing && Amounts.parse(servingGrams) == null) return "Enter how much a serving weighs"
-            val values = per100 ?: return "Fill in energy, fat, carbohydrate and protein"
+            val values = per100 ?: return "Fill in energy, fat, carbs and protein"
             if (values.kcal > 905) return "Energy can't be more than 900 kcal per 100 g. Check it isn't the kJ value."
-            if (values.protein + values.carbs + values.fat > 105) return "Fat, carbohydrate and protein add up to more than 100 g"
+            if (values.protein + values.carbs + values.fat > 105) return "Fat, carbs and protein add up to more than 100 g"
             return null
         }
 
@@ -63,7 +67,7 @@ data class FoodDraft(
         get() {
             val values = per100 ?: return null
             if (values.energyMatchesMacros()) return null
-            return "Fat, carbohydrate and protein suggest about ${Amounts.wholeNumber(values.energyFromMacros)} kcal per 100 g, not " +
+            return "Fat, carbs and protein suggest about ${Amounts.wholeNumber(values.energyFromMacros)} kcal per 100 g, not " +
                 "${Amounts.wholeNumber(values.kcal)}. Check for a misread number."
         }
 

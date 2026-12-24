@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.calcounter.ui.theme.Figures
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.takeWhile
 
 /**
  * Every keystroke is reported before the box itself shows it, so a caller that stores the string in snapshot state can never
@@ -153,8 +156,13 @@ fun FigureField(amount: String, onChange: (String) -> Unit, label: String, modif
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val typing = if (sums) rememberTyping(amount, onChange, LONGEST_SUM, ::isPartOfSum) else rememberTyping(amount, onChange, longest = 7, ::isPartOfNumber)
-    // Tapping selects everything, so typing a new weight replaces the old one.
-    LaunchedEffect(focused) { if (focused) typing.box.edit { selectAll() } }
+    // What was there stays selected until something is typed, however often it's tapped, so that a new weight replaces the old one.
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        val before = typing.box.text.toString()
+        typing.box.edit { selectAll() }
+        interaction.interactions.filterIsInstance<PressInteraction.Release>().takeWhile { typing.box.text.contentEquals(before) }.collect { typing.box.edit { selectAll() } }
+    }
     BasicTextField(
         typing.box, modifier.width(IntrinsicSize.Min).widthIn(min = 44.dp).semantics { contentDescription = label }, inputTransformation = typing.filter,
         textStyle = (if (amount.length > (if (isRoomTight()) 6 else 9)) Figures.Medium else if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),

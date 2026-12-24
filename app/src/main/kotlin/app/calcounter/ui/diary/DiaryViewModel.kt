@@ -24,8 +24,10 @@ import app.calcounter.ui.label
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.text
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +45,7 @@ data class DiaryMeal(val slot: MealSlotEntity, val entries: List<DiaryEntryEntit
 }
 
 data class DiaryState(
-    val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, WeekDay> = emptyMap(), val body: BodyDay = BodyDay(),
+    val date: LocalDate, val today: LocalDate, val meals: List<DiaryMeal>, val settings: Settings, val week: Map<LocalDate, DayEnergy> = emptyMap(), val body: BodyDay = BodyDay(),
     val goalOffer: GoalOffer? = null,
 ) {
     val total: Nutrients = meals.map { it.total }.total()
@@ -61,7 +63,7 @@ fun firstDayInStrip(shown: LocalDate, today: LocalDate): LocalDate {
     return tomorrow.minusDays(stripsBack * DAYS_IN_STRIP + DAYS_IN_STRIP - 1)
 }
 
-data class WeekDay(val eatenKcal: Double = 0.0, val exerciseKcal: Double = 0.0)
+data class DayEnergy(val eatenKcal: Double = 0.0, val exerciseKcal: Double = 0.0)
 
 /** Without a [meal], each food stays in the meal it was in. */
 data class Place(val day: LocalDate, val meal: MealSlotEntity?, val isCopy: Boolean)
@@ -83,18 +85,20 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         DiaryState(day.date, now, day.meals.map { DiaryMeal(it, byMeal[it.id].orEmpty()) }, settings, day.week, day.body, goalOffer)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private data class Day(val entries: List<DiaryEntryEntity>, val meals: List<MealSlotEntity>, val totals: Pair<LocalDate, Map<LocalDate, WeekDay>>, val body: BodyDay) {
+    private data class Day(val entries: List<DiaryEntryEntity>, val meals: List<MealSlotEntity>, val totals: Pair<LocalDate, Map<LocalDate, DayEnergy>>, val body: BodyDay) {
         val date get() = totals.first
         val week get() = totals.second
     }
 
-    private fun strip(day: LocalDate, today: LocalDate) = firstDayInStrip(day, today).let { first ->
-        val last = first.plusDays(DAYS_IN_STRIP - 1)
-        combine(diary.observeTotals(first, last), app.body.observeExercise(first, last)) { days, exercise ->
-            val eaten = days.associate { it.date to it.kcal }
-            val burned = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
-            day to (eaten.keys + burned.keys).associate { LocalDate.ofEpochDay(it) to WeekDay(eaten[it] ?: 0.0, burned[it] ?: 0.0) }
-        }
+    private fun strip(day: LocalDate, today: LocalDate) =
+        firstDayInStrip(day, today).let { first -> energyOf(first, first.plusDays(DAYS_IN_STRIP - 1)) }.map { day to it }
+
+    fun month(month: YearMonth): Flow<Map<LocalDate, DayEnergy>> = energyOf(month.atDay(1), month.atEndOfMonth())
+
+    private fun energyOf(first: LocalDate, last: LocalDate) = combine(diary.observeTotals(first, last), app.body.observeExercise(first, last)) { days, exercise ->
+        val eaten = days.associate { it.date to it.kcal }
+        val burned = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
+        (eaten.keys + burned.keys).associate { LocalDate.ofEpochDay(it) to DayEnergy(eaten[it] ?: 0.0, burned[it] ?: 0.0) }
     }
 
     val offersForEmptyMeals: StateFlow<Map<Long, MealOffer>> = state.filterNotNull()

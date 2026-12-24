@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -130,6 +133,14 @@ fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
 @Composable
 fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionNavigation, actions: PortionActions) {
     var calibrating by remember { mutableStateOf<Measure?>(null) }
+    val amount = remember { FocusRequester() }
+    var hasOpened by rememberSaveable { mutableStateOf(false) }
+    val isWindowLow = isWindowLow()
+    LaunchedEffect(Unit) {
+        // Whoever opens a food they had before has usually come to change how much it was.
+        if (state.isChange && !hasOpened && !isWindowLow) amount.requestFocus()
+        hasOpened = true
+    }
     PanelScreen({ FoodHeader(state, favourite, navigation, actions) }, Modifier.imePadding(), bottom = { SaveBar(state, actions) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             state.food.doubtText()?.let { doubt ->
@@ -141,7 +152,7 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
             Card {
                 Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
                     if (state.food.states.size > 1) StateSwitch(state.food.states, state.state, actions.setState)
-                    Amount(state, actions) { calibrating = state.measure }
+                    Amount(state, actions, amount) { calibrating = state.measure }
                     Measures(state, actions.setMeasure)
                 }
             }
@@ -196,7 +207,7 @@ private fun StateSwitch(states: List<FoodState>, selected: FoodState, onSelect: 
 }
 
 @Composable
-private fun Amount(state: PortionState, actions: PortionActions, onSetWeight: () -> Unit) {
+private fun Amount(state: PortionState, actions: PortionActions, figure: FocusRequester, onSetWeight: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val weight = state.measure.isWeight
     val unit = if (state.food.isLiquid) "ml" else "g"
@@ -204,7 +215,7 @@ private fun Amount(state: PortionState, actions: PortionActions, onSetWeight: ()
     var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Row(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(8.dp)) {
-            FigureField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline().onFocusChanged { typing = it.isFocused }, sums = true)
+            FigureField(state.amount, actions.setAmount, if (weight) "Weight in ${if (unit == "g") "grams" else "millilitres"}" else "How many", Modifier.alignByBaseline().focusRequester(figure).onFocusChanged { typing = it.isFocused }, sums = true)
             Text(
                 if (weight) unit else (if (state.amount == "1") "" else "× ") + state.measure.label.lowercaseFirst(), Modifier.alignByBaseline().weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,

@@ -53,6 +53,7 @@ import app.calcounter.data.GoalCheck
 import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.ReadItem
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
@@ -79,6 +80,7 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
+import app.calcounter.data.withoutCopies
 import app.calcounter.domain.Activity
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -123,16 +125,20 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
 import app.calcounter.ui.body.WaterPlan
 import app.calcounter.ui.body.WeightForm
+import app.calcounter.ui.diary.DayEnergy
+import app.calcounter.ui.diary.DayNutrient
+import app.calcounter.ui.diary.DayNutrients
 import app.calcounter.ui.diary.DiaryActions
 import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.diary.MonthView
 import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.diary.ScaleSheet
 import app.calcounter.ui.diary.Selection
-import app.calcounter.ui.diary.WeekDay
+import app.calcounter.ui.food.Basis
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
@@ -198,9 +204,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -283,7 +292,7 @@ class ScreenshotTest {
         text?.layoutInput?.text?.text.takeIf { text != null && (text.multiParagraph.didExceedMaxLines || (0 until text.lineCount).any(text::isLineEllipsized)) }
     }
 
-    private val week by lazy { (0L..6L).associate { today.minusDays(it) to WeekDay(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
+    private val week by lazy { (0L..6L).associate { today.minusDays(it) to DayEnergy(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
 
     private val run = ExerciseEntity(1, today.toEpochDay(), Exercise.Running, 32, 341.0, 1, "Samsung Health")
     private val weights = ExerciseEntity(2, today.toEpochDay(), Exercise.Strength, 45, 147.0, 2)
@@ -334,6 +343,19 @@ class ScreenshotTest {
         )
     }
 
+    private fun shootNutrients(name: String, opened: DayNutrient, day: List<DiaryEntryEntity>) = shoot(name) {
+        InSheet { DayNutrients("Nutrients", day, Settings(goalProtein = 140).goalsOn(today), opened) }
+    }
+
+    @Test
+    fun nutrients() = shootNutrients("nutrients", DayNutrient.Protein, entries)
+
+    @Test
+    fun nutrientsOver() = shootNutrients(
+        "nutrients-over", DayNutrient.Salt,
+        entries + QuickCalories.entry("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), today, mealId = 2) + entry("bacon", 1, 1.0, "rasher").let { it.copy(nutrients = it.nutrients.copy(salt = 5.4)) },
+    )
+
     @Test
     fun quickCalories() = shoot("quick-calories") {
         Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), EnergyUnit.Kcal) { _, _ -> } }
@@ -344,9 +366,15 @@ class ScreenshotTest {
     @Test
     fun add() = shoot("add") {
         AddContent(
-            Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, listOf(food("banana")), ready = true), null, 0.0, false, addNavigation, AddActions(),
+            Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), null, 0.0, false, addNavigation, AddActions(),
             MealOffer(2, true, today.minusDays(1), entries.subList(3, 6)),
         )
+    }
+
+    @Test
+    fun addFavourites() = shoot("add-favourites") {
+        val favourites = listOf(hit(food("chicken breast"), 180.0), hit(food("banana"), 120.0), hit(food("greek yogurt"), 150.0))
+        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, favourites, ready = true), null, 0.0, false, addNavigation, AddActions(), startOn = Shelf.Favourites)
     }
 
     @Test
@@ -426,7 +454,7 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.take(9) }
+        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.withoutCopies().take(9) }
         shoot("search") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
@@ -484,12 +512,27 @@ class ScreenshotTest {
     @Test
     fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
+    /** Above the keyboard. */
+    @Test
+    fun portionToChange() = shoot("portion-change") {
+        val change = portion("white rice, basmati", StateKind.Cooked, "g", "210").copy(entryToChange = entries.first { it.name.contains("rice") })
+        Box(Modifier.padding(bottom = 310.dp)) { PortionContent(change, false, PortionNavigation({}, {}, {}), PortionActions()) }
+    }
+
     @Test
     fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
     fun editor() = shoot("editor") {
         FoodEditorContent(FoodDraft(name = "Overnight oats", brand = "Moma", kcal = "384", fat = "7.2", saturates = "1.1", carbs = "62", sugar = "16", fibre = "7.9", protein = "31", salt = "0.05", barcode = "5060123456789"), {}, {}, {}, {}, null)
+    }
+
+    @Test
+    fun editorNew() = shoot("editor-new") { FoodEditorContent(FoodDraft(name = "Overnight oats"), {}, {}, {}, {}, null) }
+
+    @Test
+    fun editorServing() = shoot("editor-serving") {
+        FoodEditorContent(FoodDraft(name = "Protein shake", basis = Basis.PerServing, isLiquid = true, servingGrams = "330", kcal = "210", fat = "3.6", carbs = "18", protein = "25", packGrams = "330"), {}, {}, {}, {}, null)
     }
 
     @Test
@@ -548,8 +591,9 @@ class ScreenshotTest {
     private fun trendsState(span: Span, settings: Settings): TrendsState {
         val days = (0L until span.days).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
         val weighIns = (0L until span.days + 20L).filter { it % 4 != 1L }.map { WeighInEntity(today.toEpochDay() - it, 78.2 + it * 0.06 + 0.7 * sin(it * 2.3), 0) }.reversed()
-        val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, days.associate { it.date to it.kcal }, today.toEpochDay())
-        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need)
+        val kcalByDay = days.associate { it.date to it.kcal }
+        val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, kcalByDay, today.toEpochDay())
+        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need, EnergyNeed.settledFrom(kcalByDay))
     }
 
     @Test
@@ -571,6 +615,16 @@ class ScreenshotTest {
             WeightCard(week, BodyActions())
             NeedCard(week) {}
             WeightCard(week.copy(weighIns = emptyList()), BodyActions())
+        }
+    }
+
+    @Test
+    fun trendsNewDiary() = shoot("trends-new") {
+        val losing = (0L..9).map { WeighInEntity(today.toEpochDay() - 9 + it, 82.4 - 0.25 * it + 0.2 * sin(it * 2.3), 0) }
+        val begun = trendsState(Span.Month, Settings(goalWeightKg = 76.0)).copy(weighIns = losing, need = EnergyNeed.NotYet(0, 11), settledFrom = losing.first().date + EnergyNeed.SETTLING_DAYS)
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
+            WeightCard(begun, BodyActions())
+            NeedCard(begun.copy(need = EnergyNeed.NotYet(4, 17, isSettling = true))) {}
         }
     }
 
@@ -822,7 +876,16 @@ class ScreenshotTest {
 
     @Test
     fun place() = shoot("place") {
-        Column(Modifier.padding(top = 20.dp)) { PlaceSheet(3, DiaryState(today.minusDays(4), today, slots.map { DiaryMeal(it, emptyList()) }, Settings())) {} }
+        Column(Modifier.padding(top = 20.dp)) { PlaceSheet(3, DiaryState(today.minusDays(4), today, slots.map { DiaryMeal(it, emptyList()) }, Settings()), { emptyFlow() }) {} }
+    }
+
+    @Test
+    fun month() {
+        val eaten = listOf(1620.0, 2080.0, 1890.0, 2310.0, 1750.0, 2010.0, 0.0, 1930.0, 1840.0)
+        val days = (0L..40L).associate { today.minusDays(it) to DayEnergy(if (it == 0L) 1074.0 else eaten[(it % eaten.size).toInt()]) }
+        shoot("month") {
+            Column(Modifier.padding(top = 20.dp)) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
+        }
     }
 
     @Test

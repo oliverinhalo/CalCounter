@@ -96,12 +96,16 @@ sealed interface EnergyNeed {
         val days: Int get() = (lastDay - firstDay + 1).toInt()
     }
 
-    data class NotYet(val moreWeighIns: Int, val moreLoggedDays: Int) : EnergyNeed
+    data class NotYet(val moreWeighIns: Int, val moreLoggedDays: Int, val isSettling: Boolean = false) : EnergyNeed
 
     data object Unclear : EnergyNeed
 
     companion object {
         const val WINDOW_DAYS = 28
+        const val SETTLING_DAYS = 7
+
+        /** Enough of the diary to see whether it was begun just before the window. */
+        const val DIARY_DAYS = WINDOW_DAYS + SETTLING_DAYS
         private const val SHORTEST_DAYS = 14
         private const val FEWEST_WEIGH_INS = 8
         private const val LOGGED_SHARE = 0.75
@@ -111,8 +115,22 @@ sealed interface EnergyNeed {
         private const val LEAST_MARGIN = 50
         private val PLAUSIBLE = 1000.0..6000.0
 
+        /**
+         * Somebody who begins a diary, or begins again after more than a week, usually eats differently from then on. What the
+         * scales show in the first week is mostly water, and would be taken for hundreds of calories burned.
+         *
+         * @return the first day after that, or null without a diary.
+         */
+        fun settledFrom(kcalByDay: Map<Long, Double>): Long? {
+            val logged = kcalByDay.filterValues { it > 0 }.keys.sorted()
+            val begun = logged.zipWithNext().lastOrNull { (day, next) -> next - day > SETTLING_DAYS }?.second ?: logged.firstOrNull()
+            return begun?.plus(SETTLING_DAYS)
+        }
+
+        /** @param kcalByDay of the last [DIARY_DAYS] days. */
         fun measure(weighIns: List<WeighIn>, kcalByDay: Map<Long, Double>, today: Long): EnergyNeed {
-            val recent = weighIns.filter { it.day in today - WINDOW_DAYS..today }.sortedBy { it.day }
+            val settledFrom = settledFrom(kcalByDay) ?: (today + SETTLING_DAYS)
+            val recent = weighIns.filter { it.day in maxOf(today - WINDOW_DAYS, settledFrom)..today }.sortedBy { it.day }
             val first = recent.firstOrNull()?.day ?: today
             val lastBeforeWeighIn = (recent.lastOrNull()?.day ?: today) - 1
             val logged = kcalByDay.filterKeys { it in first..lastBeforeWeighIn }.values.filter { it > 0 }.sorted()
@@ -122,7 +140,8 @@ sealed interface EnergyNeed {
             val wanted = (maxOf(span, SHORTEST_DAYS) * LOGGED_SHARE).roundToInt()
             val missing = NotYet(
                 moreWeighIns = maxOf(FEWEST_WEIGH_INS - recent.size, if (span < SHORTEST_DAYS) 1 else 0),
-                moreLoggedDays = maxOf(wanted - loggedInFull.size, SHORTEST_DAYS - span, 0),
+                moreLoggedDays = maxOf(wanted - loggedInFull.size, SHORTEST_DAYS - span, 0) + (settledFrom - today).toInt().coerceAtLeast(0),
+                isSettling = settledFrom > today,
             )
             if (missing.moreWeighIns > 0 || missing.moreLoggedDays > 0) return missing
             val change = WeightTrend.change(recent) ?: return Unclear

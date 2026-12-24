@@ -260,6 +260,15 @@ def cook_salmon(diary: str) -> None:
     shot("6-diary")
 
 
+def look_where_protein_came_from() -> None:
+    step("Look where the protein came from")
+    tap_in_diary("Protein ")
+    see("Nutrients")
+    see("Chicken breast, skinless")
+    shot("7-nutrients")
+    back_to("Add food")
+
+
 def cooked_with(diary: str) -> list[str]:
     [(cooking,)] = rows(diary, "SELECT cooking FROM diary_entry WHERE cooking IS NOT NULL")
     return [addition["role"] for addition in json.loads(cooking)["additions"]]
@@ -480,6 +489,10 @@ def look_around() -> None:
         tap(tab)
         time.sleep(1)
         shot(f"13-{tab.lower()}")
+    tap("Today")
+    see("Previous month")
+    shot("13-month")
+    back_to("Add food")
     shell("cmd uimode night yes")
     time.sleep(3)
     see("Add food")
@@ -689,6 +702,7 @@ def main() -> None:
         log_chicken(diary)
         take_a_suggestion(diary)
         cook_salmon(diary)
+        look_where_protein_came_from()
         say_a_meal(diary)
         add_by_voice(diary)
         minimal_view()

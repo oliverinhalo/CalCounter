@@ -116,9 +116,13 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
 private fun kgAtBodyMassIndex(heightCm: Double, index: Double) = index * heightCm * heightCm / 10_000
 
 private fun pace(recent: List<WeighIn>, now: Double, unit: WeightUnit, state: TrendsState): String {
-    val change = WeightTrend.change(recent)?.takeIf { recent.last().day - recent.first().day >= 7 } ?: return "Its direction shows after a week or so."
+    fun List<WeighIn>.change() = takeIf { size > 1 && last().day - first().day >= 7 }?.let(WeightTrend::change)
+    val settledFrom = state.settledFrom ?: Long.MIN_VALUE
+    val settled = recent.filter { it.day >= settledFrom }.change()
+    val change = settled ?: recent.change() ?: return "Its direction shows after a week or so."
     val isSteady = abs(change.perWeek) < 0.05 || abs(change.perDay) < change.standardError
     val way = if (isSteady) "Holding steady" else "${if (change.perDay < 0) "Down" else "Up"} ${unit.changeWithoutSign(change.perWeek)} a week"
+    if (settled == null && !isSteady) return if (recent.first().day < settledFrom - EnergyNeed.SETTLING_DAYS) "$way." else "$way. At first that's mostly water."
     val goal = state.settings.goalWeightKg ?: return "$way."
     val left = goal - now
     val days = if (isSteady) null else WeightTrend.daysUntil(goal, now, change.perDay)
@@ -235,7 +239,7 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
                 val missing = listOfNotNull(
                     need.moreWeighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.moreLoggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
                 )
-                Note("To measure this, ${missing.inWords()}.")
+                Note("To measure this, ${missing.inWords()}." + if (need.isSettling) " The first week doesn't count, because it's mostly water that comes or goes." else "")
             }
             EnergyNeed.Unclear -> Note("Not clear yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
         }
