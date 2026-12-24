@@ -237,13 +237,6 @@ def take_a_suggestion(diary: str) -> None:
     eventually("the diary has the rice", lambda: rows(diary, "SELECT name FROM diary_entry ORDER BY id")[1:] == [("White rice, basmati",)])
     eventually("the suggestion was learned from", lambda: rows(diary, "SELECT candidate FROM suggestion WHERE taken = 1") == [("cofid:white-rice-basmati",)])
 
-    step("Look where the protein came from")
-    tap("Protein ")
-    see("Nutrients")
-    see("Chicken breast, skinless")
-    shot("4-nutrients")
-    back_to("Add food")
-
 
 def cook_salmon(diary: str) -> None:
     step("Say how something was cooked")
@@ -265,6 +258,15 @@ def cook_salmon(diary: str) -> None:
     scroll_to("Stainless steel pan, olive oil")  # the later in the day, the more empty meals are above it
     scroll_to("Goes with salmon fillet")
     shot("6-diary")
+
+
+def look_where_protein_came_from() -> None:
+    step("Look where the protein came from")
+    tap_in_diary("Protein ")
+    see("Nutrients")
+    see("Chicken breast, skinless")
+    shot("7-nutrients")
+    back_to("Add food")
 
 
 def cooked_with(diary: str) -> list[str]:
@@ -696,6 +698,7 @@ def main() -> None:
         log_chicken(diary)
         take_a_suggestion(diary)
         cook_salmon(diary)
+        look_where_protein_came_from()
         say_a_meal(diary)
         add_by_voice(diary)
         minimal_view()
