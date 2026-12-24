@@ -85,6 +85,7 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.TextInset
 import app.calcounter.ui.components.TitleBar
+import app.calcounter.ui.components.isWindowLow
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.resultOfSumOrNull
 import app.calcounter.ui.doubtText
@@ -172,7 +173,8 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
 private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navigation: PortionNavigation, actions: PortionActions) {
     val food = state.food
     val look = LocalLook.current
-    TitleBar("", navigation.back) {
+    val isWindowLow = isWindowLow()
+    TitleBar(if (isWindowLow) food.title() else "", navigation.back) {
         if (state.entryToChange != null) IconAction(R.drawable.ic_delete, "Remove from diary", actions.delete)
         if (!food.key.startsWith(SavedMealRepository.PREFIX)) IconAction(R.drawable.ic_edit, "Edit this food", { navigation.editFood(food) })
         IconAction(
@@ -180,7 +182,7 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
             if (favourite) "Remove from favourites" else "Add to favourites", { actions.setFavourite(!favourite) },
         )
     }
-    Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = PageGutter, bottom = 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    if (!isWindowLow) Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = PageGutter, bottom = 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             Text(food.title(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(food.energyText(state.state), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)

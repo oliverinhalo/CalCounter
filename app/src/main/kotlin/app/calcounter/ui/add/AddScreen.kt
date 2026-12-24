@@ -93,7 +93,7 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.TextAction
-import app.calcounter.ui.components.isTextLarge
+import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.pressScale
 import app.calcounter.ui.components.rememberTyping
@@ -187,12 +187,10 @@ fun AddContent(
     LaunchedEffect(list, keyboard) { list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { keyboard?.hide() } }
     val meal = search.meal
     PanelScreen(
-        panel = {
-            TargetBar(target, meals, mealKcal, navigation.back, actions.setMeal)
-            SearchField(search.query, actions.query, actions.hear, focusSearch)
-        },
+        panel = { TargetBar(target, meals, mealKcal, navigation.back, actions.setMeal) },
         Modifier.imePadding(),
         bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
+        staying = { SearchField(search.query, actions.query, actions.hear, focusSearch) },
     ) {
         if (meal != null) {
             ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
@@ -308,8 +306,8 @@ private fun Shortcuts(target: Target, navigation: AddNavigation, onCalories: () 
         Triple("Quick calories", R.drawable.ic_bolt, onCalories).takeIf { target.isDiary },
         Triple("New food", R.drawable.ic_edit) { navigation.newFood(target, "") },
     )
-    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin).then(if (isTextLarge()) Modifier.height(IntrinsicSize.Max) else Modifier), Arrangement.spacedBy(8.dp)) {
-        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f).then(if (isTextLarge()) Modifier.fillMaxHeight() else Modifier)) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = CardMargin).then(if (isRoomTight()) Modifier.height(IntrinsicSize.Max) else Modifier), Arrangement.spacedBy(8.dp)) {
+        shortcuts.forEach { (text, icon, onClick) -> Shortcut(text, icon, onClick, Modifier.weight(1f).then(if (isRoomTight()) Modifier.fillMaxHeight() else Modifier)) }
     }
 }
 
@@ -326,7 +324,7 @@ private fun Shortcut(text: String, @DrawableRes icon: Int, onClick: () -> Unit, 
         Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
     ) {
         if (!minimal) AppIcon(icon, null, tint = colours.primary)
-        if (isTextLarge()) ActionName(text) else ActionName(text, lines = 1)
+        if (isRoomTight()) ActionName(text) else ActionName(text, lines = 1)
     }
 }
 

@@ -93,15 +93,15 @@ fun FoodLine(
                 if (chosen != null) CheckMark(chosen, Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp))
             }
             Column(Modifier.weight(1f).padding(start = 12.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = if (isTextLarge()) 6 else 3, overflow = TextOverflow.Ellipsis)
+                Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = if (isRoomTight()) 8 else 3, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (amount.isNotEmpty()) Text(listOfNotNull(amount, source).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isTextLarge()) 3 else 2, overflow = TextOverflow.Ellipsis)
+                    if (amount.isNotEmpty()) Text(listOfNotNull(amount, source).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isRoomTight()) 5 else 2, overflow = TextOverflow.Ellipsis)
                     tags.forEach { StateTag(it.label, it.kind) }
                 }
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isTextLarge()) 4 else 2, overflow = TextOverflow.Ellipsis)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isRoomTight()) 4 else 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (kcal != null) Energy(kcal, showUnit && !minimal)
+        if (kcal != null) Energy(kcal, showUnit && !minimal && !isRoomTight())
         end?.invoke(this)
     }
 }

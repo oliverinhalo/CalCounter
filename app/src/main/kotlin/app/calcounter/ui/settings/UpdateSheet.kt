@@ -38,7 +38,7 @@ fun UpdateSheet(app: AppContainer) {
     val offer by app.updater.offer.collectAsStateWithLifecycle()
     val step by app.updater.step.collectAsStateWithLifecycle()
     val update = offer?.takeIf { isShown } ?: return
-    BottomSheet({ app.updater.isShown.value = false }) {
+    BottomSheet({ app.updater.isShown.value = false }, scrolls = false) {
         UpdateContent(update, step) { app.scope.launch { app.updater.installAskingFirst() } }
     }
 }

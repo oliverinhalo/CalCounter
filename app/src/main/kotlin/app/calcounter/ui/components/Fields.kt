@@ -129,7 +129,7 @@ fun AppField(
 
 @Composable
 fun SideBySide(vararg fields: @Composable (Modifier) -> Unit) {
-    if (isTextLarge()) {
+    if (isRoomTight()) {
         fields.forEach { it(Modifier.fillMaxWidth()) }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { fields.forEach { it(Modifier.weight(1f)) } }
@@ -157,7 +157,7 @@ fun FigureField(amount: String, onChange: (String) -> Unit, label: String, modif
     LaunchedEffect(focused) { if (focused) typing.box.edit { selectAll() } }
     BasicTextField(
         typing.box, modifier.width(IntrinsicSize.Min).widthIn(min = 44.dp).semantics { contentDescription = label }, inputTransformation = typing.filter,
-        textStyle = (if (amount.length > 9) Figures.Medium else if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = (if (amount.length > (if (isRoomTight()) 6 else 9)) Figures.Medium else if (amount.length > 5) Figures.Large else Figures.Display).copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), lineLimits = TextFieldLineLimits.SingleLine, interactionSource = interaction,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), onKeyboardAction = { focus.clearFocus() },
     )

@@ -14,16 +14,18 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -55,18 +57,19 @@ fun AppDialog(
     onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge, tonalElevation = 0.dp,
     containerColor = if (LocalLook.current.isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
     title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-    text = { Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content) },
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp), content = content) },
     confirmButton = { TextAction(confirm, onConfirm, enabled = enabled) },
     dismissButton = { TextAction(dismiss, onDismissAction, colour = MaterialTheme.colorScheme.onSurfaceVariant) },
 )
 
+/** @param scrolls false for a sheet with a part that scrolls by itself. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
+fun BottomSheet(onDismiss: () -> Unit, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
     onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), tonalElevation = 0.dp,
     containerColor = if (LocalLook.current.isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
     dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.outlineVariant)) },
-) { Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 12.dp), content = content) }
+) { Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 12.dp), content = content) }
 
 @Composable
 fun Notice(message: SnackbarVisuals, onAction: () -> Unit) {

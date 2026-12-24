@@ -40,7 +40,7 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @Composable
-fun ExerciseSheet(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, settings: Settings, actions: BodyActions, onDismiss: () -> Unit) = BottomSheet(onDismiss) {
+fun ExerciseSheet(date: LocalDate, exercise: ExerciseEntity?, weightKg: Double?, settings: Settings, actions: BodyActions, onDismiss: () -> Unit) = BottomSheet(onDismiss, scrolls = false) {
     if (exercise?.source != null) {
         RecordedExercise(exercise, settings, actions.setExerciseCounts)
     } else {
