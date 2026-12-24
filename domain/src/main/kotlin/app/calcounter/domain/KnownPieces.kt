@@ -1,6 +1,6 @@
 package app.calcounter.domain
 
-import app.calcounter.domain.FoodPicture.*
+import app.calcounter.domain.FoodKind.*
 
 internal val Food.wordsOnThePack: Set<String> get() = SearchText.words("${brand.orEmpty()} $name").map(Synonyms::canonical).toSet()
 
@@ -76,23 +76,25 @@ object KnownPieces {
     )
 
     /** About the middle of what the packs say that count their pieces. By kind, because a cookie in ice cream isn't one to count. */
-    private val byKind: Map<FoodPicture, List<Typical>> = mapOf(
+    private val byKind: Map<FoodKind, List<Typical>> = mapOf(
         Breaded to listOf(
             one("hash brown", 40.0), one("nugget", 18.0), one("dipper", 18.0), one("goujon", 28.0), one("onion ring", 14.0), one("falafel", 20.0), one("croquette", 33.0),
-            one("bhaji", 45.0), one("pakora", 20.0), one("scampi", 12.0), one("kiev", 130.0),
+            one("bhaji", 45.0), one("pakora", 20.0), one("scampi", 12.0), one("kiev", 130.0), one("tender", 40.0), one("arancini", 25.0), one("mozzarella stick", 20.0),
         ),
         Chicken to listOf(one("wing", 45.0), one("tender", 40.0), one("skewer", 60.0)),
-        Mince to listOf(one("meatball", 22.0)),
-        Fish to listOf(one("fish finger", 28.0)),
+        Mince to listOf(one("meatball", 22.0), one("kofta", 60.0)),
+        Fish to listOf(one("fish finger", 28.0), one("fishcake", 90.0)),
+        Prawn to listOf(one("oyster", 12.0), one("scallop", 25.0), one("mussel", 6.0)),
         Sausage to listOf(one("cocktail sausage", 12.0), one("pig in blanket", 21.0), one("chipolata", 28.0), one("pepperami", 22.0), one("frankfurter", 45.0), one("sausage", 55.0), anyOther("Slice", 5.0)),
         Bacon to listOf(anyOther("Rasher", 25.0)),
         Ham to listOf(anyOther("Slice", 20.0)),
-        Cheese to listOf(one("babybel", 20.0), one("triangle", 17.0), one("cheese string", 20.0), one("mozzarella stick", 20.0), anyOther("Slice", 25.0)),
+        Cheese to listOf(one("babybel", 20.0), one("triangle", 17.0), one("cheese string", 20.0), anyOther("Slice", 25.0)),
         Bread to listOf(one("crumpet", 55.0), anyOther("Slice", 44.0)),
         Wrap to listOf(one("naan", 120.0), one("pitta", 60.0), one("taco", 30.0), one("samosa", 40.0), one("spring roll", 40.0), one("poppadom", 8.0), one("tortilla", 61.0)),
         Roll to listOf(one("hot cross bun", 65.0), one("bun", 64.0), one("bap", 76.0), one("scone", 70.0), one("roll", 60.0)),
         Bagel to listOf(one("bagel thin", 45.0), one("bagel", 85.0), one("doughnut", 70.0)),
         Croissant to listOf(one("croissant", 60.0)),
+        Fruit to listOf(one("lychee", 10.0), one("kumquat", 15.0), one("gooseberry", 5.0), one("damson", 10.0), one("greengage", 40.0), one("sharon fruit", 150.0), one("persimmon", 150.0), one("star fruit", 90.0)),
         Nuts to listOf(
             one("almond", 1.2), one("cashew", 1.5), one("pistachio", 0.6), one("hazelnut", 1.4), one("brazil nut", 5.0), one("pecan", 1.5), one("macadamia", 2.5), one("walnut", 3.0),
             one("chestnut", 10.0), one("peanut", 1.0),
@@ -100,15 +102,15 @@ object KnownPieces {
         Biscuit to listOf(
             one("custard cream", 13.0), one("bourbon", 14.0), one("digestive", 15.0), one("rich tea", 8.0), one("hobnob", 17.0), one("ginger nut", 10.0), one("party ring", 6.0),
             one("oreo", 11.0), one("jammie dodger", 18.0), one("jaffa cake", 12.0), one("shortbread", 18.0), one("cookie", 25.0), one("breadstick", 7.0), one("oatcake", 10.0),
-            one("cream cracker", 8.0), one("cracker", 6.0), one("rice cake", 8.0), one("flapjack", 80.0), anyOther("Biscuit", 15.0),
+            one("cream cracker", 8.0), one("cracker", 6.0), one("rice cake", 8.0), one("flapjack", 80.0), one("macaron", 12.0), one("macaroon", 30.0), one("madeleine", 25.0), one("amaretti", 6.0), anyOther("Biscuit", 15.0),
         ),
-        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("macaron", 12.0),
+        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("yum yum", 65.0), one("blondie", 45.0),
             one("almond slice", 33.0), one("angel slice", 33.0), one("lemon slice", 33.0), one("french fancy", 27.0), one("fondant fancy", 27.0), one("custard slice", 90.0), anyOther("Slice", 60.0)),
         Pudding to listOf(one("pancake", 60.0), one("waffle", 55.0), one("mince pie", 55.0), one("yorkshire pudding", 22.0)),
         Chips to listOf(one("waffle", 55.0)),
         Pie to listOf(one("sausage roll", 60.0), one("pasty", 180.0), one("pork pie", 140.0)),
         Chocolate to assorted,
-        Sweets to assorted + listOf(one("haribo", 5.0), anyOther("Sweet", 5.0)),
+        Sweets to assorted + listOf(one("haribo", 5.0), one("turkish delight", 15.0), anyOther("Sweet", 5.0)),
         Crisps to listOf(one("pringle", 2.0), one("tortilla chip", 3.0), one("dorito", 3.0)),
         IceCream to listOf(one("lolly", 70.0)),
         Sushi to listOf(one("nigiri", 32.0)),
@@ -121,7 +123,7 @@ object KnownPieces {
 
     fun typicalOf(food: Food): Piece? {
         val words = food.wordsOnThePack
-        val piece = byKind[FoodPicture.of(food.name, food.category)]?.firstOrNull { words.containsAll(it.words) }?.piece
+        val piece = byKind[FoodKind.of(food.name, food.category)]?.firstOrNull { words.containsAll(it.words) }?.piece
         return when {
             piece == null || piece.name == "Slice" && words.any { it in neverSliced } || piece.name == "Cookie" && "dough" in words -> null
             "mini" in words && piece.grams > SMALL_ANYWAY -> Piece("Mini ${piece.name.lowercase()}", Math.round(piece.grams * MINI).toDouble())

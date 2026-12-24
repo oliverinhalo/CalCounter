@@ -99,7 +99,7 @@ fun Food.isCalled(words: Collection<String>): Boolean = SearchText.words("${bran
 class ProductMatch(name: String, private val usual: Food?, brand: String, seenWords: Set<String>, private val gramsOnPackOf: (Food) -> Double?) {
     private val brandWords = SearchText.words(brand).toSet()
     private val nameWords = SearchText.queryWords(name)
-    private val picture = FoodPicture.of(name, usual?.category ?: "X")
+    private val kind = FoodKind.of(name, usual?.category ?: "X")
     private val seen = seenWords.mapTo(HashSet(), Synonyms::canonical)
     private val saysNothing = (brandWords + nameWords).mapTo(HashSet(), Synonyms::canonical) + COMMON_ON_PACKS
 
@@ -123,12 +123,12 @@ class ProductMatch(name: String, private val usual: Food?, brand: String, seenWo
         return product.defaultState.per100.kcal in kcal * 0.65..kcal * 1.35
     }
 
-    /** Hot chocolate is no chocolate, and Walkers sausage roll crisps are no sausage roll. Nor is a cheese and onion bake, though both look like pies. */
+    /** Hot chocolate is no chocolate, and Walkers sausage roll crisps are no sausage roll. Nor is a cheese and onion bake, though both are pies. */
     private fun isSameKind(product: Food): Boolean {
-        if (picture == FoodPicture.Pie) return FoodRanker.hasEveryWord(nameWords, "${product.brand.orEmpty()} ${product.name}") && FoodPicture.of(product.name) == picture
+        if (kind == FoodKind.Pie) return FoodRanker.hasEveryWord(nameWords, "${product.brand.orEmpty()} ${product.name}") && FoodKind.of(product.name) == kind
         // "Smooth Milk" is chocolate, which only its category tells.
-        val pictures = setOf(FoodPicture.of(product.name, product.category), FoodPicture.of("", product.category)) - FoodPicture.Plate
-        return if (picture == FoodPicture.Plate || pictures.isEmpty()) FoodRanker.isThatKind(nameWords, product.name) else picture in pictures
+        val kinds = setOf(FoodKind.of(product.name, product.category), FoodKind.of("", product.category)) - FoodKind.Plate
+        return if (kind == FoodKind.Plate || kinds.isEmpty()) FoodRanker.isThatKind(nameWords, product.name) else kind in kinds
     }
 
     private companion object {

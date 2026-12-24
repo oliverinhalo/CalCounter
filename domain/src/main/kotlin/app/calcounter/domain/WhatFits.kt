@@ -38,11 +38,11 @@ object WhatFits {
             habit + protein + fill
         }.map { it.what }
 
-    fun isEatenByItself(name: String): Boolean = FoodPicture.of(name) !in eatenWithOtherFood
+    fun isEatenByItself(name: String): Boolean = FoodKind.of(name) !in eatenWithOtherFood
 
     private val eatenWithOtherFood = setOf(
-        FoodPicture.Butter, FoodPicture.Oil, FoodPicture.Ketchup, FoodPicture.Sauce, FoodPicture.Mayo, FoodPicture.Seasoning, FoodPicture.Sugar, FoodPicture.Honey, FoodPicture.Jam,
-        FoodPicture.Garlic, FoodPicture.Lemon, FoodPicture.Water,
+        FoodKind.Butter, FoodKind.Oil, FoodKind.Ketchup, FoodKind.Sauce, FoodKind.Mayo, FoodKind.Seasoning, FoodKind.Sugar, FoodKind.Honey, FoodKind.Jam,
+        FoodKind.Garlic, FoodKind.Lemon, FoodKind.Water,
     )
 }
 

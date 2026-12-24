@@ -109,7 +109,9 @@ object MealText {
     )
 
     private val namesStartingWithWhole = Regex("^whole (milk|grain|wheat|nut|earth|foods).*")
-    private val shots = Regex("^(double|single) (vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit|espresso|liqueur|cointreau|amaretto|sambuca|baileys|irish cream|jagermeister|limoncello|drambuie|schnapps).*")
+    private const val DRUNK_BY_THE_SHOT = "vodka|gin|rum|whisky|whiskey|tequila|brandy|cognac|bourbon|spirit|espresso|liqueur|cointreau|amaretto|sambuca|baileys|irish cream|jagermeister|limoncello|drambuie|schnapps"
+    private val shots = Regex("^(double|single) ($DRUNK_BY_THE_SHOT).*")
+    private val drinkBeforeShot = Regex("\\b($DRUNK_BY_THE_SHOT) (shots?)\\b")
     private val eggOmelette = Regex("^(?:an? )?($NUMBER|two|three|four)[- ]eggs? ${CommonNames.OMELETTE}\\b(.*)$")
     private val thousands = Regex("(?<=\\d),(?=\\d{3}\\b)")
     private val decimalComma = Regex("(?<=\\d),(?=\\d)")
@@ -126,6 +128,7 @@ object MealText {
     internal fun tidy(text: String): String =
         text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
             .replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
+            .replace(drinkBeforeShot, "$2 of $1")
 
     fun read(text: String): List<Mention> =
         CookingWords.joined(SmallTalk.removedFrom(tidy(text))).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }

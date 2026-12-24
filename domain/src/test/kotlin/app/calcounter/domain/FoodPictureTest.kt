@@ -6,37 +6,28 @@ import kotlin.test.assertEquals
 
 class FoodPictureTest {
     @Test
-    fun `the last word says what a food is`() {
+    fun `a food that looks unlike its kind has a picture of its own`() {
         val expected = mapOf(
-            "Chicken pie" to FoodPicture.Pie, "Apple" to FoodPicture.Apple, "Apple pie" to FoodPicture.Pie, "Apple juice" to FoodPicture.Juice, "Peanut butter" to FoodPicture.PeanutButter,
-            "Egg fried rice, takeaway" to FoodPicture.Rice, "Fish cakes" to FoodPicture.Fish, "Fish fingers" to FoodPicture.Fish, "Sweet potato" to FoodPicture.SweetPotato, "Tomato soup, cream of" to FoodPicture.Soup,
-            "Chocolate digestive" to FoodPicture.Biscuit, "Hot chocolate" to FoodPicture.Coffee, "Bacon, lettuce and tomato sandwich" to FoodPicture.Sandwich, "Tea with semi-skimmed milk" to FoodPicture.Tea,
-            "Sardines in tomato sauce" to FoodPicture.Fish, "Tuna steak" to FoodPicture.Fish, "Chocolate brownies" to FoodPicture.Cake, "Sweet and sour chicken" to FoodPicture.Curry,
-            "Black pepper" to FoodPicture.Seasoning, "Red pepper" to FoodPicture.Pepper, "Beanz Baked Beans in tomato sauce" to FoodPicture.Beans, "0% Fat Greek Yoghurt" to FoodPicture.Yogurt,
-            "H J Heinz Beanz in a rich tomato sauce" to FoodPicture.Beans, "Lunch out" to FoodPicture.Plate,
-            "7up Zero Sugar" to FoodPicture.Cola, "Muesli, no added sugar" to FoodPicture.Cereal, "Stonebaked pizza double cheese and ham" to FoodPicture.Pizza, "Pizza sauce" to FoodPicture.Sauce,
-            "Olive oil & garlic" to FoodPicture.Oil, "Garlic" to FoodPicture.Garlic, "Ground cumin" to FoodPicture.Seasoning, "Onion salt" to FoodPicture.Seasoning, "Chorizo Mac & Cheese" to FoodPicture.Pasta,
-            "Courgette, Feta & Pea Salad" to FoodPicture.Salad, "Egg Mayo & Cress on Malted Bread" to FoodPicture.Sandwich, "Jam sandwich biscuits" to FoodPicture.Biscuit, "Paneer Butter Masala" to FoodPicture.Curry,
-            "McCrispy" to FoodPicture.Burger, "Chicken McNuggets" to FoodPicture.Breaded, "Meatball marinara (pork & beef) sub" to FoodPicture.Roll, "Oreo McFlurry" to FoodPicture.IceCream, "Steak bake" to FoodPicture.Pie, "Pasta bake" to FoodPicture.Pasta,
-            "Butter chicken" to FoodPicture.Curry, "Saag aloo" to FoodPicture.Curry, "Duck pancake, filled" to FoodPicture.Wrap, "Doner meat" to FoodPicture.Steak, "Stollen" to FoodPicture.Cake,
-            "Ice cream sandwich" to FoodPicture.IceCream, "Thai sweet chilli" to FoodPicture.Chilli, "Fizzy sweets" to FoodPicture.Sweets, "Porridge golden syrup flavour" to FoodPicture.Oats, "Cheese & onion flavour" to FoodPicture.Onion,
-            "Masala dosa" to FoodPicture.Wrap, "Faggots in gravy" to FoodPicture.Mince, "Ice cream cone with a Flake" to FoodPicture.IceCream, "Crisp sandwich" to FoodPicture.Sandwich, "Curry goat" to FoodPicture.Curry,
-            "Salt & vinegar" to FoodPicture.Crisps, "Sea salt and malt vinegar cashews" to FoodPicture.Nuts, "Thick White Toastie" to FoodPicture.Bread, "Ham & Cheese Toastie" to FoodPicture.Sandwich,
+            "Chicken breast, skinless" to OwnPicture.ChickenBreast, "Chicken drumsticks" to FoodKind.Chicken, "Breaded chicken breast" to FoodKind.Breaded, "Chicken breast sandwich" to FoodKind.Sandwich,
+            "Doughnut, ring, iced" to OwnPicture.Doughnut, "Bagel" to FoodKind.Bagel, "Blueberry muffin" to OwnPicture.Muffin, "English muffin" to FoodKind.Roll, "Carrot cake" to FoodKind.Cake,
+            "Waffle" to OwnPicture.Waffle, "Potato waffles" to FoodKind.Chips, "Pancake, sweet" to OwnPicture.Pancakes, "Duck pancake, filled" to FoodKind.Wrap, "Kiwi" to OwnPicture.Kiwi, "Watermelon" to FoodKind.Melon,
+            "Lemonade" to OwnPicture.Lemonade, "Cola" to FoodKind.Cola, "Lime cordial" to FoodKind.Juice, "Peanut butter" to FoodKind.PeanutButter, "Olive oil" to FoodKind.Oil, "Popcorn chicken" to FoodKind.Breaded,
+            "Doner kebab in pitta with salad" to FoodKind.Wrap, "Pitta bread, white" to OwnPicture.Naan, "Peppercorn cream sauce" to FoodKind.Sauce, "Double cream" to OwnPicture.Cream,
+            "Iced latte with syrup" to OwnPicture.IcedCoffee, "Latte with syrup" to OwnPicture.Latte, "Coffee, black" to FoodKind.Coffee, "Prawn crackers" to FoodKind.Crisps, "Gyoza" to OwnPicture.Dumpling,
+            "Fizzy Bears" to OwnPicture.GummyBears, "Marshmallows" to FoodKind.Sweets, "Vegetable medley" to FoodKind.Vegetables, "Vegetable soup" to FoodKind.Soup, "Colin the Caterpillar" to OwnPicture.Caterpillar,
         )
         assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
     }
 
     @Test
-    fun `the food group decides when the name says nothing`() {
-        assertEquals(FoodPicture.Chips, FoodPicture.of("Curly ones", "DAP"))
-        assertEquals(FoodPicture.Potato, FoodPicture.of("King Edwards", "DAM"))
-        assertEquals(FoodPicture.Plate, FoodPicture.of("Xyzzy", "X"))
+    fun `every name leads to its picture`() {
+        val lost = OwnPicture.entries.flatMap { picture -> picture.names.split('|').filter { FoodPicture.of(it) != picture } }
+        assertEquals(emptyList(), lost)
     }
 
     @Test
-    fun `every staple has its own drawing`() {
-        val servedOnAPlainPlate = setOf("Bao bun, filled", "Gyoza")
-        val names = File("../tools/staples.txt").readLines().filter { '|' in it && !it.startsWith("#") }.map { it.substringBefore(" |") }
-        assertEquals(servedOnAPlainPlate, names.filter { FoodPicture.of(it) == FoodPicture.Plate }.toSet())
+    fun `no staple is served on an empty plate`() {
+        val staples = File("../tools/staples.txt").readLines().filter { '|' in it && !it.startsWith("#") }.map { it.substringBefore(" |") }
+        assertEquals(emptyList(), staples.filter { FoodPicture.of(it) == FoodKind.Plate })
     }
 }

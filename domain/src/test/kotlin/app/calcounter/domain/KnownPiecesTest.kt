@@ -81,6 +81,9 @@ class KnownPiecesTest {
         assertEquals("Meatball", typical("Swedish style meatballs"))
         assertEquals(null, typical("Meatball marinara sub"))
         assertEquals("Slice", typical("Mature cheddar"))
+        assertEquals("Oyster", typical("Rock oysters"))
+        assertEquals(null, typical("Oyster sauce"))
+        assertEquals("Lychee", typical("Lychees"))
         assertEquals(null, typical("Grated mature cheddar"))
     }
 }

@@ -2,6 +2,18 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.29.0
+
+77 new food pictures, so you see what's what without reading.
+
+- **Foods that shared a picture have their own:** chicken breast, doughnuts, muffins, pancakes, crumpets, sausage rolls, fish fingers, lasagne, kiwi, cherries, iced coffee, protein powder and many more.
+- **No more wrong pictures.** Lemonade looked like cola, dates like an aubergine and gravy like a cup of coffee.
+- **3,500 more foods come with a picture and a sensible amount** instead of an empty plate and 100 g: kimchi, couscous, gummies, gingerbread, energy shots and many more.
+- **Counting works for more foods.** "5 lychees" was 750 g and is 50 g now, and "6 oysters", "3 scallops" and "2 gingerbread men" are right too. "A vodka shot" was two drinks and is one.
+- **Glasses stand out from the plate.** Water, wine and juice were almost invisible at the rim.
+- **Trends is shorter.** Your goal and how often you were near it are one line, and the list of days shows just the calories. Tap a day for the rest, or a bar to compare it with that day's goal.
+- **Monster Munch is a bag of crisps,** not an energy drink. Chocolate with "70% cocoa" in its name isn't a hot drink any more, and a sushi roll isn't a bread roll, so their usual amounts are right too.
+
 ## 1.28.0
 
 Say it the way you'd say it: "a few chips", "one more mince pie", "a glass of whisky".

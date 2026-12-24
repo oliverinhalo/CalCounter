@@ -1,6 +1,6 @@
 package app.calcounter.domain
 
-import app.calcounter.domain.FoodPicture.*
+import app.calcounter.domain.FoodKind.*
 
 /** How much of a food people have when nobody said, leaning towards the larger of the usual helpings. */
 object UsualHelping {
@@ -79,10 +79,11 @@ object UsualHelping {
     }
 
     private val pieces: Map<String, Pieces> = buildMap {
-        fun several(count: Int, slugs: String) = slugs.split(' ').forEach { put(it, Pieces(count, label = null)) }
+        fun several(count: Int, slugs: String, label: String? = null) = slugs.split(' ').forEach { put(it, Pieces(count, label)) }
         fun one(label: String, slugs: String) = slugs.split(' ').forEach { put(it, Pieces(1, label)) }
 
-        several(2, "egg pork-sausages pork-sausages-reduced-fat vegetarian-sausages back-bacon lamb-chops-loin chicken-thighs-skinless chicken-drumsticks fish-cakes salmon-fish-cakes corned-beef")
+        several(2, "egg pork-sausages pork-sausages-reduced-fat vegetarian-sausages back-bacon lamb-chops-loin chicken-thighs-skinless chicken-drumsticks corned-beef")
+        several(2, "fish-cakes salmon-fish-cakes", "Large fish cake")
         several(2, "crumpets scotch-pancakes pancake-sweet shredded-wheat wheat-biscuits-weetabix-type yorkshire-pudding stuffing stuffing-sage-and-onion-homemade plum chicken-slices")
         several(2, "seekh-kebab brandy-butter chutney-mango-sweet")
         several(2, "digestive-biscuits chocolate-digestive custard-creams jam-sandwich-biscuits oat-biscuits shortbread jaffa-cakes fig-rolls crispbread-rye")
@@ -130,22 +131,23 @@ object UsualHelping {
         "\\b(pasta|curry|cooking|cook[- ]in|korma|masala|bolognese|jalfrezi|balti|madras|bhuna|tomato) sauce\\b" to OfItsKind(125.0, 30.0),
         "\\b(soy|soya|fish|oyster|worcester|worcestershire|teriyaki|hoisin|mint|horseradish|tartare?|cranberry|apple|burger|steak|peri peri) sauce\\b" to OfItsKind(20.0),
         "\\b(single|double|whipping|whipped|clotted|sour(ed)?|extra thick) cream\\b|\\bdressing\\b" to OfItsKind(30.0),
-        "\\b(paste|puree)\\b" to OfItsKind(20.0),
+        "\\b(paste|puree)\\b|\\bglaze$|\\bbalsamic glaze\\b" to OfItsKind(20.0),
         "\\b(stock (cubes?|pots?)|granules|yeast extract)\\b|^marmite$" to OfItsKind(10.0),
         "\\b(instant|ground) coffee\\b|\\bcoffee (granules|beans)\\b" to OfItsKind(3.0),
         "\\b(cordial|double strength|high juice)\\b" to OfItsKind(40.0),
-        "\\banchov(y|ies)\\b|\\bcorn ?flour\\b" to OfItsKind(15.0),
+        "\\banchov(y|ies)\\b|\\bcorn ?flour\\b|\\bcapers\\b" to OfItsKind(15.0),
         "\\b(seaweed|nori|oxo|bovril|bouillon|baking powder|bicarbonate of soda|gelatine|yeast)\\b" to OfItsKind(5.0),
         "\\blemon drizzle\\b" to OfItsKind(70.0),
         "\\b(tuna|egg|chicken|turkey|prawn|seafood)( and \\w+| \\w+)? mayo(nnaise)?\\b" to OfItsKind(80.0),
         "\\b(sparkling|fizzy)\\b(?!.*\\b(wine|ros[eé])\\b)" to OfItsKind(330.0, 30.0),
         "\\bfrench fanc(y|ies)\\b" to OfItsKind(28.0),
+        "\\b(ginger|turmeric|energy|gut health|wellness|vitality) shots?\\b" to OfItsKind(60.0),
         "\\byakult\\b" to OfItsKind(65.0),
         "\\bactimel\\b" to OfItsKind(100.0),
     ).map { (pattern, usual) -> Regex(pattern) to usual }
 
     /** Between the middle and the upper quarter of what the packs of each kind call a serving. */
-    private fun ofKind(kind: FoodPicture): OfItsKind = when (kind) {
+    private fun ofKind(kind: FoodKind): OfItsKind = when (kind) {
         Chicken, Burger -> OfItsKind(150.0, 120.0)
         Steak -> OfItsKind(175.0, 100.0)
         Mince, Salmon, Fish, Breaded -> OfItsKind(125.0, 120.0)
@@ -167,13 +169,13 @@ object UsualHelping {
         Potato, SweetPotato -> OfItsKind(200.0, 100.0)
         Chips -> OfItsKind(165.0, 45.0)
         Crisps -> OfItsKind(30.0)
-        Broccoli, Cauliflower, Carrot, Tomato, Pepper, Onion, Mushroom, Peas, GreenBeans, Asparagus, Sweetcorn, Aubergine -> OfItsKind(80.0, 30.0)
+        Broccoli, Cauliflower, Vegetables, Carrot, Tomato, Pepper, Onion, Mushroom, Peas, GreenBeans, Asparagus, Sweetcorn, Aubergine -> OfItsKind(80.0, 30.0)
         Leaf -> OfItsKind(80.0, 10.0)
         Salad -> OfItsKind(150.0, 100.0)
         Chilli, Garlic -> OfItsKind(15.0, 10.0)
         Cucumber -> OfItsKind(50.0, 30.0)
         Avocado -> OfItsKind(75.0)
-        Apple, Pear, Orange, Melon -> OfItsKind(150.0, 30.0)
+        Apple, Pear, Orange, Melon, Fruit -> OfItsKind(150.0, 30.0)
         Banana, Mango, Peach, Pineapple, Lemon -> OfItsKind(100.0, 30.0)
         Strawberry, Blueberry, Raspberry, Grapes -> OfItsKind(80.0, 30.0)
         Nuts -> OfItsKind(30.0)
@@ -213,7 +215,7 @@ object UsualHelping {
     private val meals = setOf(Chicken, Steak, Mince, Burger, Salmon, Fish, Prawn, Wrap, Salad, Curry, Pan, Pizza, Sandwich, Sushi, Chips)
 
     /** Names of drinks often end in what they taste of. */
-    private val drunkByTheGlass = FoodPicture.entries - setOf(
+    private val drunkByTheGlass = FoodKind.entries - setOf(
         Milk, Yogurt, IceCream, Butter, Oil, Ketchup, Sauce, Mayo, Honey, Jam, Sugar, Seasoning, Soup, Beer, Wine, Spirits, Cola, Juice, Water, Coffee, Tea, Shake, Supplement,
     )
     private const val GLASS = 250.0
@@ -325,7 +327,7 @@ object UsualHelping {
     private fun ofItsKind(food: Food, state: FoodState): Double {
         val name = food.name.split(',', '(').first().lowercase().replace("&", "and").trim()
         val kcal = state.per100.kcal
-        val kind = FoodPicture.of(food.name, food.category)
+        val kind = FoodKind.of(food.name, food.category)
         if (kcal > LEANEST_FAT) return SPOONFUL
         if (kcal > RICHEST_MEAL && kind in meals) return SNACK
         if (kind !in namedAfterTheirFilling) byName.firstOrNull { (pattern, _) -> pattern.containsMatchIn(name) }?.let { (_, usual) -> return usual.at(kcal) }

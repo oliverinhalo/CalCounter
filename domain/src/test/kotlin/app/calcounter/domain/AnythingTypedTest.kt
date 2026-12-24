@@ -44,7 +44,7 @@ class AnythingTypedTest {
             "sum" to Amounts::sum,
             "ingredient" to { said -> IngredientText.read(said) },
             "words" to { said -> SearchText.queryWords(said).let { words -> CommonNames.likeliestKeys(words) to words.map { Synonyms.of(it) to FoodRanker.singular(it) } } },
-            "picture" to { said -> FoodPicture.of(said) },
+            "picture" to { said -> FoodKind.of(said) },
             "label from a page" to LabelParser::parseText,
             "label from a photo" to { said -> LabelParser.parseBoxes(said.split(' ').mapIndexed { i, word -> TextBox(word, i % 3 * 100f, i / 3 * 20f, i % 3 * 100f + 90, i / 3 * 20f + 15) }) },
             "shared link" to { said -> SharedLink.parse("https://www.ocado.com/products/$said", said)?.identity },

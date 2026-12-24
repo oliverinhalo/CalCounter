@@ -33,15 +33,15 @@ data class MealOrder(val main: SaidFood, val size: String, val count: Double? = 
             return MealOrder(SaidFood(if (isHappyMealOfNuggets) "mcnuggets" else main, amount), if (size == "regular") "medium" else size, count)
         }
 
-        fun isDrink(food: Food): Boolean = food.isLiquid || FoodPicture.of(food.name, food.category) in drinks
+        fun isDrink(food: Food): Boolean = food.isLiquid || FoodKind.of(food.name, food.category) in drinks
 
-        private val drinks = setOf(FoodPicture.Cola, FoodPicture.Juice, FoodPicture.Water, FoodPicture.Shake, FoodPicture.Coffee, FoodPicture.Tea, FoodPicture.Beer)
+        private val drinks = setOf(FoodKind.Cola, FoodKind.Juice, FoodKind.Water, FoodKind.Shake, FoodKind.Coffee, FoodKind.Tea, FoodKind.Beer)
 
         /** @return what the fries are called that come with [main], and null when it isn't sold as a meal. */
         fun friesWith(main: Food): String? = when {
-            FoodPicture.of(main.name, main.category) !in setOf(FoodPicture.Burger, FoodPicture.Breaded, FoodPicture.Wrap, FoodPicture.Chicken, FoodPicture.Roll) -> null
+            FoodKind.of(main.name, main.category) !in setOf(FoodKind.Burger, FoodKind.Breaded, FoodKind.Wrap, FoodKind.Chicken, FoodKind.Roll) -> null
             main.isFromMenu -> main.brand?.takeIf { it in chainsWithFries }?.let { "${it.lowercase()} fries" }
-            FoodPicture.of(main.name, main.category) == FoodPicture.Burger -> "fries"
+            FoodKind.of(main.name, main.category) == FoodKind.Burger -> "fries"
             else -> null
         }
 

@@ -228,36 +228,22 @@ private fun OtherAverages(state: TrendsState, modifier: Modifier) {
 @Composable
 private fun Average(state: TrendsState) {
     val unit = LocalEnergyUnit.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(horizontal = Gutter).padding(top = 14.dp), Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.semantics(mergeDescendants = true) {}) {
-            RollingFigure(unit.number(state.average.kcal), Figures.Large, Modifier.alignByBaseline())
-            Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
-        }
-        Text(
-            "${state.onTarget} of ${state.averageOver} logged ${if (state.averageOver == 1) "day" else "days"} near your goal",
-            style = MaterialTheme.typography.bodyMedium, color = muted,
-        )
+    Row(Modifier.padding(horizontal = Gutter).padding(top = 14.dp).semantics(mergeDescendants = true) {}) {
+        RollingFigure(unit.number(state.average.kcal), Figures.Large, Modifier.alignByBaseline())
+        Text("${unit.label} a day on average", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun DayRow(day: DayTotal, state: TrendsState, onDay: (LocalDate) -> Unit) {
     val date = LocalDate.ofEpochDay(day.date)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Open this day", role = Role.Button) { onDay(date) }.heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 7.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open this day", role = Role.Button) { onDay(date) }.heightIn(min = 48.dp).padding(horizontal = Gutter, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(date.label(state.today), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Protein ${Amounts.wholeNumber(day.protein)} g, carbs ${Amounts.wholeNumber(day.carbs)} g, fat ${Amounts.wholeNumber(day.fat)} g",
-                style = MaterialTheme.typography.bodySmall, color = muted,
-            )
-        }
+        Text(date.label(state.today), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text(LocalEnergyUnit.current.number(day.kcal), style = Figures.Small)
-        AppIcon(R.drawable.ic_chevron_right, null, Modifier.padding(start = 4.dp).size(20.dp), tint = muted)
+        AppIcon(R.drawable.ic_chevron_right, null, Modifier.padding(start = 4.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -319,10 +305,10 @@ private fun EnergyChart(state: TrendsState, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val reading = selected?.let { index ->
             val day = LocalDate.ofEpochDay(first + index).label(state.today)
-            values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} ${unit.label}" } ?: "$day, nothing logged"
+            values[index]?.let { "$day, ${Amounts.wholeNumber(it.toDouble())} of ${Amounts.wholeNumber(goals[index].toDouble())} ${unit.label}" } ?: "$day, nothing logged"
         }
         if (reading != null) Text(reading, style = MaterialTheme.typography.bodyMedium)
-        else Legend(ChartMark.Dashes to "Goal ${goals.distinct().sorted().map { Amounts.wholeNumber(it.toDouble()) }.let { if (it.size > 2) "${it.first()} to ${it.last()}" else it.joinToString(" or ") }} ${unit.label}")
+        else Legend(ChartMark.Dashes to "Goal, near it on ${state.onTarget} of ${state.averageOver} ${if (state.averageOver == 1) "day" else "days"}")
         Canvas(
             Modifier.fillMaxWidth().height(200.dp)
                 .semantics { contentDescription = "Bar chart of energy per day. The same figures are listed below." }
