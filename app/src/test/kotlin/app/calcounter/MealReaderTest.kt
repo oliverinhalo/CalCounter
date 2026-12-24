@@ -171,6 +171,36 @@ class MealReaderTest {
         "3 slices of turkey" to "3 slice of turkey breast (roasted)", "2 slices of gammon" to "2 slice of gammon (roasted or baked)", "turkey breast" to "1 steak of turkey breast (raw)",
     )
 
+    @Test
+    fun `a food that was only measured cooked another way goes by the closest`() = check(
+        "150g grilled chicken thighs" to "150 g chicken thighs, skinless (roasted)",
+        "150g grilled duck breast" to "150 g duck breast, with skin (roasted)",
+        "100g steamed cauliflower" to "100 g cauliflower (boiled)",
+        "2 toasted crumpets" to "2 crumpet of crumpets",
+        "200g roasted carrots" to "200 g carrots (raw)",
+        "150g fried trout" to "150 g trout, rainbow, flesh only (raw)",
+        "steamed vegetables" to "80 g vegetables, mixed, frozen",
+        "fried rice" to "1 takeaway tub of egg fried rice, takeaway",
+        "roast lamb" to "90 g roast lamb, leg",
+    )
+
+    @Test
+    fun `a cooked food and its cut stay together in a list without commas`() = check(
+        "150g grilled chicken thighs 100g steamed broccoli" to "150 g chicken thighs, skinless (roasted); 100 g broccoli (steamed)",
+        "roast chicken roast potatoes carrots gravy" to "120 g roast chicken, meat only (roasted); 145 g potatoes, white (roasted in oil); 80 g carrots (raw); 70 g gravy",
+        "a roast lamb shank" to "1 shank, raw, no bone of lamb shank (raw)",
+    )
+
+    @Test
+    fun `the skin belongs to the chicken, and the ham to the toastie`() = check(
+        "150g roast chicken with skin" to "150 g whole roast chicken, with skin (roasted)",
+        "2 chicken thighs with skin on" to "2 thigh, raw, no bone of chicken thighs, with skin (raw)",
+        "150g chicken breast without skin" to "150 g chicken breast, skinless (raw)",
+        "toasted ham and cheese sandwich" to "1 toastie of ham and cheese toastie",
+        "corn on the cob" to "1 cob, kernels only of corn on the cob (raw)",
+        "a slice of toasted fruit bread" to "1 slice of fruit loaf",
+    )
+
     /** "250 g sirloin steak: stainless steel, 8.5 g olive oil". */
     private fun cooked(text: String): String {
         val food = read(text).filterIsInstance<ReadItem.Found>().first().portion
@@ -186,6 +216,8 @@ class MealReaderTest {
             "chicken breast in the air fryer" to "165 g chicken breast, skinless: AirFryer, 2 g olive oil",
             "200g chicken breast fried in 10g butter" to "200 g chicken breast, skinless: StainlessSteel, 10 g butter",
             "200g chicken breast in a pan without oil" to "200 g chicken breast, skinless: StainlessSteel, no fat",
+            "200g roasted carrots" to "200 g carrots: Oven, 5.5 g olive oil",
+            "200g boiled halloumi" to "200 g halloumi: Boil, no fat",
         )
         assertEquals(expected, expected.keys.associateWith { cooked(it) })
         assertEquals(1, read("pan fried 150g salmon").size)
@@ -340,7 +372,7 @@ class MealReaderTest {
         "2 x 400g tins chopped tomatoes" to "800 g chopped tomatoes, canned",
         "400g can red kidney beans, drained and rinsed" to "240 g kidney beans (canned, drained)",
         "1 red pepper, deseeded and diced" to "1 whole pepper of red pepper (raw)",
-        "1 heaped tsp hot chilli powder" to "1 teaspoon of hot chilli powder",
+        "1 heaped tsp hot chilli powder" to "1 heaped teaspoon of hot chilli powder",
         "1 tsp ground cumin" to "1 teaspoon of ground cumin",
         "2 tbsp tomato purée" to "2 tablespoon of tomato puree",
         "1 beef stock cube" to "1 serving of beef stock cube",
@@ -354,7 +386,7 @@ class MealReaderTest {
         "1 tsp baking powder" to "1 teaspoon of baking powder",
         "250ml semi-skimmed milk" to "250 g milk, semi-skimmed",
         "juice of 1 lemon" to "35 g lemon juice, fresh",
-        "thumb-sized piece ginger, grated" to "15 g ginger",
+        "thumb-sized piece ginger, grated" to "15 g ginger, fresh",
         "300g dried spaghetti" to "300 g spaghetti (dry)",
         "75g parmesan, finely grated" to "75 g parmesan",
         "150g smoked streaky bacon rashers, chopped" to "150 g streaky bacon (raw)",
@@ -394,7 +426,7 @@ class MealReaderTest {
         "12 rashers streaky bacon" to "12 rasher, raw of streaky bacon (raw)",
         "200g basmati rice" to "200 g white rice, basmati (dry)",
         "1 leek, sliced" to "1 medium leek of leeks (raw)",
-        "1 x 160g can tuna in spring water, drained" to "160 g tuna in brine, drained",
+        "1 x 160g can tuna in spring water, drained" to "112 g tuna in brine, drained",
         "150g icing sugar" to "150 g white sugar",
         "half a white cabbage" to "0.5 whole cabbage of cabbage (raw)",
         "1 cauliflower, cut into florets" to "1 whole head of cauliflower (raw)",
@@ -414,12 +446,48 @@ class MealReaderTest {
     )
 
     @Test
+    fun `ingredients that recipes don't weigh`() = checkIngredients(
+        "1 stick butter" to "113 g butter",
+        "1/3 cup butter" to "0.33 cup of butter",
+        "4 lamb shanks" to "4 shank, raw, no bone of lamb shank (raw)",
+        "2 ribeye steaks" to "2 steak, raw of ribeye steak (raw)",
+        "8 chicken thighs" to "8 thigh, raw, no bone of chicken thighs, with skin (raw)",
+        "8 boneless, skinless chicken thighs" to "8 boneless thigh of chicken thighs, skinless (raw)",
+        "500g beef mince" to "500 g beef mince, 12% fat (raw)",
+        "500g beef mince (20% fat)" to "500 g beef mince, standard (raw)",
+        "1 lb ground beef (93% lean)" to "454 g beef mince, lean 5% fat (raw)",
+        "2 heaped tsp cocoa powder" to "2 heaped teaspoon of cocoa powder",
+        "1 level tsp baking powder" to "1 teaspoon of baking powder",
+        "4 level tablespoons cornflour" to "4 tablespoon of cornflour",
+        "6 sheets filo pastry" to "6 sheet of pastry, filo, retail (raw)",
+        "12 lasagne sheets" to "12 lasagne sheet of lasagne sheets (dry)",
+        "1 bulb of garlic" to "1 bulb of garlic",
+        "1 head of lettuce" to "1 whole lettuce of lettuce",
+        "2 fennel bulbs" to "2 bulb of fennel, florence (raw)",
+        "6 sun-dried tomatoes in oil" to "6 tomato of sundried tomatoes",
+        "2 tins of tuna in sunflower oil" to "204 g tuna in oil, drained",
+        "1 pint heavy cream" to "568 g double cream",
+        "3/4 cup powdered sugar" to "90 g white sugar",
+        "1/2 cup peanut butter" to "0.5 cup of peanut butter",
+        "1 cup shredded cheddar" to "1 cup of cheddar cheese",
+        "1 cup diced ham" to "1 cup of ham",
+        "200g rice noodles" to "200 g rice noodles (dry)",
+        "1 packet of jelly" to "1 packet of jelly, not made up",
+        "1 block feta" to "200 g feta",
+        "1 pouch cooked basmati rice" to "250 g white rice, basmati (boiled)",
+        "4 brioche burger buns" to "4 bun of brioche bun",
+        "3 green onions, sliced" to "3 spring onion of spring onions, bulbs and tops",
+        "1 zucchini" to "1 medium courgette of courgette (raw)",
+        "150g red lentils (or you can use a tin of green lentils)" to "150 g red lentils (dry)",
+    )
+
+    @Test
     fun `an ingredient is never what was eaten last, and its size is only guessed openly`() {
         val rice = runBlocking { foods.search("white rice, long grain") }.foods.first()
         val eaten = Portion.initial(rice, StateKind.Cooked).toEntry(LocalDate.of(2026, 12, 20), 3)
         runBlocking { repeat(3) { database.diary().insert(eaten) } }
-        val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small swede", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
-        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g swede, flesh only (raw)", "? flurble"), read.items.map { it.short() })
+        val read = runBlocking { reader.readIngredients(listOf("300g long grain rice", "1 small kohl rabi", "1 tsp of flurble", "salt, to taste", "500ml boiling water")) }
+        assertEquals(listOf("300 g white rice, long grain (dry)", "100 g kohl rabi (raw)", "? flurble"), read.items.map { it.short() })
         assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
         assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
     }

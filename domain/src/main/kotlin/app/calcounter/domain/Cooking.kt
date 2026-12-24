@@ -188,7 +188,7 @@ enum class CookedAs(
             Rule(Burger, "burgers?|quarter ?pounders?|meatballs?|koftas?"),
             Rule(Mince, "mince|minced"),
             Rule(Shellfish, "prawns?|shrimps?|scallops?|squid|calamari|mussels|lobster|crayfish"),
-            Rule(Fish, "salmon|cod|haddock|sea ?bass|bream|tuna|mackerel|trout|plaice|sole|pollock|basa|halibut|monkfish|sardines|fish"),
+            Rule(Fish, "salmon|cod|haddock|sea ?bass|bream|tuna|mackerel|trout|plaice|sole|pollock|basa|halibut|monkfish|hake|coley|whiting|skate|swordfish|sardines|fish"),
             Rule(Joint, "whole roast chicken|whole chicken|joint|topside|silverside|leg of lamb|lamb shoulder|pork shoulder|roast beef|brisket"),
             Rule(Stewing, "stewing|braising|casserole steak|shin|oxtail|ribs"),
             Rule(PorkOrLamb, "pork|lamb|venison"),
@@ -196,12 +196,12 @@ enum class CookedAs(
             Rule(Steak, "steaks?|beef|sirloin|rump|ribeye|rib eye"),
             Rule(MeatFree, "tofu|tempeh|quorn|halloumi|paneer|seitan"),
             Rule(Pulse, "lentils?|chick ?peas|kidney beans|butter beans|black beans|split peas"),
-            Rule(Grain, "rice|pasta|spaghetti|penne|fusilli|macaroni|linguine|tagliatelle|noodles|cous ?cous|quinoa|bulgh?ur"),
+            Rule(Grain, "rice|pasta|spaghetti|penne|fusilli|macaroni|linguine|tagliatelle|gnocchi|noodles|cous ?cous|quinoa|bulgh?ur"),
             Rule(Potato, "potato(es)?"),
             Rule(
                 Vegetable,
                 "broccoli|cauliflower|carrots?|peas|green beans|runner beans|spinach|cabbage|sprouts|courgettes?|aubergines?|mushrooms?|onions?|leeks?|" +
-                    "peppers?|tomato(es)?|sweetcorn|corn on the cob|baby corn|asparagus|squash|parsnips?|kale|mange ?tout|pak choi|swede|turnips?|vegetables|stir fry",
+                    "peppers?|tomato(es)?|sweetcorn|corn on the cob|baby corn|asparagus|squash|pumpkin|parsnips?|kale|greens|mange ?tout|sugar snap peas|pak choi|fennel|celeriac|beetroot|okra|artichokes?|swede|turnips?|vegetables|stir fry",
             ),
         )
 

@@ -58,16 +58,24 @@ class FoodRepository(
         val uses = database.diary().useCounts().associate { it.foodKey to it.times }
         val whole = find(words, uses)
         val (condition, rest) = Condition.split(words) ?: return@withContext whole
+        val plain = find(rest, uses)
+        val meant = CommonNames.likeliestKeys(rest)
         val states = LinkedHashMap<String, FoodState>()
-        val withoutCondition = find(rest, uses)
-        val inState = withoutCondition.foods.filter { food ->
-            Condition.stateOf(food, condition)?.takeIf { FoodRanker.hasEveryWord(rest, food.name) || food.key in CommonNames.likeliestKeys(rest) }?.let { states[food.key] = it } != null
-        }
-        whole.foods.forEach { food -> Condition.stateOf(food, condition)?.let { states[food.key] = it } }
-        val foods = if (whole.beginWithEverydayFoodNamed(words)) whole.foods.take(1) + inState + whole.foods else inState + whole.foods
+        fun List<Food>.measuredLikeThat() = filter { food -> Condition.stateOf(food, condition)?.let { states[food.key] = it } != null }
+
+        val measured = plain.foods.filter { FoodRanker.hasEveryWord(rest, it.name) || it.key in meant }.measuredLikeThat()
+        whole.foods.measuredLikeThat()
+        val isFoodOfItsOwn = whole.beginWithEverydayFoodNamed(words)
+        val hasOnlyOtherStates = !isFoodOfItsOwn && plain.beginWithEverydayFoodNamed(rest) && measured.none { CommonNames.isMeantBy(rest, it) }
+        val closest = plain.foods.filterIndexed { index, food -> index == 0 || food.key in meant }.takeIf { hasOnlyOtherStates }
+            ?.firstNotNullOfOrNull { food -> Condition.closestStateOf(food, condition)?.let { food to it } }
+        closest?.let { (food, state) -> states[food.key] = state }
+
+        val inState = listOfNotNull(closest?.first) + measured
+        val foods = if (isFoodOfItsOwn) whole.foods.take(1) + inState + whole.foods else inState + whole.foods
         SearchResults(
             foods.distinctBy { it.key }, whole.correctedQuery.takeIf { inState.isEmpty() }, states, whole.everydayKeys,
-            whole.kindsByStaple.withKindsOf(withoutCondition.kindsByStaple), whole.hasOnlyNearMatches && inState.isEmpty(),
+            whole.kindsByStaple.withKindsOf(plain.kindsByStaple), whole.hasOnlyNearMatches && inState.isEmpty(),
         )
     }
 

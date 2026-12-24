@@ -27,6 +27,24 @@ object KnownPieces {
         one("radish-red-flesh-and-skin", "Radish" to 8.0)
         one("spring-onions-bulbs-and-tops", "Spring onion" to 15.0)
 
+        one("swede-flesh-only", "Whole swede" to 500.0)
+        one("celeriac", "Whole celeriac" to 600.0)
+        one("fennel-florence", "Bulb" to 235.0)
+        one("shallots", "Shallot" to 25.0, "Banana shallot" to 50.0)
+        one("grapefruit-flesh-only", "Half grapefruit" to 110.0, "Whole grapefruit" to 220.0)
+        one("apples-cooking-flesh-only-peeled", "Apple" to 200.0)
+        one("peppers-capsicum-chilli-green", "Chilli" to 13.0)
+        one("pak-choi", "Pak choi" to 110.0)
+        one("rhubarb-stems-only", "Stick, raw" to 100.0)
+
+        one("chicken-leg-quarter-meat-and-skin", "Leg, raw, no bone" to 170.0, "Leg, cooked, no bone" to 125.0)
+        one("chicken-wing-quarter-meat-and-skin", "Wing, no bone" to 45.0)
+        one("poussin-meat-and-skin", "Poussin, no bone" to 300.0)
+        one("duck-meat-fat-and-skin", "Whole duck, raw, no bone" to 1270.0, "Whole duck, cooked, no bone" to 765.0)
+        one("pork-fillet", "Whole fillet" to 450.0)
+        one("venison-meat-only", "Steak, raw" to 150.0)
+        one("lamb-best-end-neck-cutlets-lean-and-fat", "Cutlet, no bone" to 50.0)
+        one("anchovies-canned-in-oil-drained", "Fillet" to 4.0, "Tin" to 30.0)
         one("sardines-canned-in-sunflower-oil-drained", "Sardine" to 25.0)
         one("kippers-flesh-only", "Kipper" to 130.0)
         one("plaice-flesh-only", "Fillet" to 130.0)
@@ -40,6 +58,10 @@ object KnownPieces {
 
         one("baguette", "Half baguette" to 125.0, "Whole baguette" to 250.0)
         one("breadsticks-plain", "Breadstick" to 6.0)
+        one("pizza-base", "Pizza base" to 170.0, "Ball of dough" to 250.0)
+        one("pastry-filo-retail", "Sheet" to 45.0, "Pack" to 270.0)
+        one("pastry-flaky-puff-retail", "Ready-rolled sheet" to 320.0, "Block" to 500.0)
+        one("pastry-shortcrust-retail", "Ready-rolled sheet" to 320.0, "Block" to 500.0)
         one("crispbread-rye", "Crispbread" to 10.0)
         one("jaffa-cakes", "Jaffa cake" to 12.0)
         one("fig-rolls", "Fig roll" to 18.0)
@@ -99,6 +121,7 @@ object KnownPieces {
             one("almond", 1.2), one("cashew", 1.5), one("pistachio", 0.6), one("hazelnut", 1.4), one("brazil nut", 5.0), one("pecan", 1.5), one("macadamia", 2.5), one("walnut", 3.0),
             one("chestnut", 10.0), one("peanut", 1.0),
         ),
+        Pasta to listOf(one("lasagne sheet", 18.0)),
         Biscuit to listOf(
             one("custard cream", 13.0), one("bourbon", 14.0), one("digestive", 15.0), one("rich tea", 8.0), one("hobnob", 17.0), one("ginger nut", 10.0), one("party ring", 6.0),
             one("oreo", 11.0), one("jammie dodger", 18.0), one("jaffa cake", 12.0), one("shortbread", 18.0), one("cookie", 25.0), one("breadstick", 7.0), one("oatcake", 10.0),

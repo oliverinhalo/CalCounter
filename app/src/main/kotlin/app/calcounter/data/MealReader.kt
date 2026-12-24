@@ -5,12 +5,14 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CommonNames
+import app.calcounter.domain.Condition
 import app.calcounter.domain.CookedAs
 import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Counted
+import app.calcounter.domain.CutsOfMeat
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodRanker
@@ -30,6 +32,7 @@ import app.calcounter.domain.SaidMeasure
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.Synonyms
+import app.calcounter.domain.cookedAtHome
 import app.calcounter.domain.weighing
 import java.time.LocalDate
 import java.util.Locale
@@ -124,7 +127,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         // Plain butter by a shorter name is a better answer than one brand's "unsalted butter".
         val found = complete.firstOrNull { it.foods.first().key in it.everydayKeys } ?: complete.firstOrNull() ?: return ReadItem.Unknown(said, results.firstOrNull()?.foods.orEmpty().take(OTHERS))
         val food = found.foods.first()
-        val asked = found.askedStates[food.key] ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind != StateKind.Uncooked }
+        val asked = results.firstNotNullOfOrNull { it.askedStates[food.key] } ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind != StateKind.Uncooked }
         return measured(food, said, asked).copy(othersLikeliestFirst = found.foods.drop(1).take(OTHERS))
     }
 
@@ -133,8 +136,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val meant = CommonNames.likeliestKeysInRecipes(words)
         val found = search(name)
         val matching = if (meant.isNotEmpty()) (foods.getAll(meant).values + found.foods).distinctBy { it.key } else found.foods.filter { !isOnlyFlavouredWith(words, it) }
-        val withoutSavedMeals = matching.filter { !it.key.startsWith(SavedMealRepository.PREFIX) }
-        return if (meant.isNotEmpty()) SearchResults(withoutSavedMeals, everydayKeys = meant.toSet()) else found.copy(foods = withoutSavedMeals)
+        val notMadeYet = matching.filter { !it.key.startsWith(SavedMealRepository.PREFIX) && !it.isFromMenu }
+        return if (meant.isNotEmpty()) SearchResults(notMadeYet, everydayKeys = meant.toSet()) else found.copy(foods = notMadeYet)
     }
 
     /** Ginger nuts are no ginger. */
@@ -210,7 +213,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val foods = mutableListOf<SaidFood>()
         var from = 0
         while (from < words.size) {
-            val (food, until) = (words.size downTo from + 1).firstNotNullOfOrNull { until -> foodNamedExactly(words.subList(from, until))?.let { it to until } } ?: return listOf(said)
+            val ends = (words.size downTo from + 1).filterNot { it < words.size && CutsOfMeat.isCutOf(words[it - 1], words[it]) }
+            val (food, until) = ends.firstNotNullOfOrNull { until -> foodNamedExactly(words.subList(from, until))?.let { it to until } } ?: return listOf(said)
             val saysWhatIsInIt = foods.isNotEmpty() && FoodKind.of(food.name) in namedByWhatIsInThem && ' ' !in food.name
             if (saysWhatIsInIt) return listOf(said)
             foods += food
@@ -225,16 +229,19 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val found = search(name)
         if (isEverydayName(name)) return true
         if (found.hasOnlyNearMatches) return everydayNameWithoutBrand(name) != null
-        val saysHowItWasCooked = found.askedStates.isNotEmpty()
+        val saysHowItWasCooked = found.foods.first().key in found.askedStates
         return saysHowItWasCooked || found.foods.take(CONSIDERED).any { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") && FoodRanker.isThatKind(words, it.name) }
     }
 
     private suspend fun foodNamedExactly(words: List<String>): SaidFood? {
-        if (words.all(MealText::isSize) || CommonNames.isPlace(words.joinToString(" "))) return null
+        if (words.all(MealText::isSize) || words.all(Condition::isNoFood) || CommonNames.isPlace(words.joinToString(" "))) return null
         val said = MealText.read(words.joinToString(" ")).singleOrNull()?.food() ?: return null
         val name = SearchText.words(said.name)
-        return said.takeIf { name.isNotEmpty() && (isEverydayName(said.name) || search(said.name).foods.firstOrNull()?.let { SearchText.words(it.name) == name } == true) }
+        return said.takeIf { name.isNotEmpty() && (isEverydayName(said.name) || isCookedEverydayFood(said.name) || search(said.name).foods.firstOrNull()?.let { SearchText.words(it.name) == name } == true) }
     }
+
+    private suspend fun isCookedEverydayFood(name: String): Boolean =
+        ' ' in name && Condition.isNoFood(name.substringBefore(' ')) && isEverydayName(name.substringAfter(' '))
 
     /** Shops sell "chicken and rice" too, but whoever says it has cooked both. A sandwich or pie is always one thing. */
     private suspend fun isOneFood(name: String): Boolean {
@@ -280,8 +287,24 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
 
     private fun isOwn(food: Food): Boolean = food.key.startsWith(Food.OWN) || food.key.startsWith(SavedMealRepository.PREFIX)
 
+    /** "Fried salmon" is salmon from the pan, unless that is a food of its own, or sold like that. */
+    private suspend fun cookedAtHome(words: SaidFood): SaidFood? {
+        val said = words.cookedAtHome()?.takeIf { isEverydayName(it.name) } ?: return null
+        val found = search(words.name)
+        val best = found.foods.firstOrNull()?.takeUnless { found.hasOnlyNearMatches } ?: return said
+        val isMeasuredLikeThat = best.key in found.askedStates && CommonNames.isMeantBy(SearchText.queryWords(said.name), best)
+        return said.takeUnless { isMeasuredLikeThat || isEverydayName(words.name) || isSoldCooked(words.name, said.name, best) }
+    }
+
+    /** "Steamed bao buns" are bought like that. */
+    private fun isSoldCooked(name: String, food: String, product: Food): Boolean {
+        val words = SearchText.queryWords(name)
+        val isNamedLikeThat = FoodRanker.isThatKind(words.take(1), product.name) || CookedAs.byName(food) == null && FoodRanker.isThatKind(words, product.name)
+        return isNamedLikeThat && FoodRanker.hasEveryWord(words, product.name)
+    }
+
     private suspend fun findAsEaten(words: SaidFood, before: ReadItem?): ReadItem {
-        val said = words.nameWithCooking?.takeIf { isEverydayName(it) }?.let { words.copy(name = it, cooking = null) } ?: words
+        val said = words.nameWithCooking?.takeIf { isEverydayName(it) }?.let { words.copy(name = it, cooking = null) } ?: cookedAtHome(words) ?: words
         said.kcal?.let { kcal ->
             return ReadItem.Calories(said, said.name.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { QuickCalories.DEFAULT_NAME }, kcal)
         }

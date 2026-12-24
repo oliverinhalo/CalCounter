@@ -29,7 +29,7 @@ enum class OwnPicture(internal val names: String) : FoodPicture {
     SpringRoll("spring roll"),
     Dumpling("dumpling|gyoza|wonton|dim sum|pierogi|bao|bao bun"),
     Lasagne("lasagne|moussaka"),
-    Flour("flour"),
+    Flour("flour|cornflour|cornstarch"),
     Mash("mash|mashed potato"),
     Parsnip("parsnip"),
     Popcorn("popcorn"),

@@ -26,7 +26,7 @@ enum class FoodKind(private val names: String, private val categories: String = 
     Rice("rice|risotto|biryani|couscous|quinoa|bulgur|paella|pilau|grain|kedgeree|wheat|bibimbap|idli|cous cous|polenta|pearl barley|pot barley|freekeh|buckwheat|semolina|millet", "AC"),
     Pasta("pasta|spaghetti|penne|fusilli|macaroni|macaroni cheese|lasagne|mac and cheese|mac n cheese|mac cheese|pasta bake|orzo|rigatoni|fettuccine|pappardelle|farfalle|conchiglie|ravioli|tortellini|tagliatelle|carbonara|cannelloni|gnocchi|mezzelune|girasoli|spaghetti bolognese|linguine|moussaka", "AD"),
     Noodles("noodle|chow mein|ramen|pad thai|pot noodle|udon|vermicelli|singapore noodle|instant noodle"),
-    Oats("oat|porridge|porridge oat|overnight oat|flour|bran", "AA"),
+    Oats("oat|porridge|porridge oat|overnight oat|flour|cornflour|cornstarch|bran", "AA"),
     Cereal("cereal|cornflake|flake|granola|muesli|weetabix|biscuit weetabix|wheat biscuit|shreddie|hoop|crisped rice|shredded wheat|cheerio|krispie|coco pop|malted wheat|frostie|special k|crunchy nut|honey monster|honey monster puff", "AI"),
     Potato("potato|mash|jacket potato|mashed potato|gratin|dauphinoise|rosti|parsnip|swede|turnip|yam|cassava|plantain|roastie", "DA"),
     SweetPotato("sweet potato|butternut squash|pumpkin"),

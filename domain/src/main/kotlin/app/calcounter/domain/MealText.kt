@@ -76,14 +76,15 @@ object MealText {
         unit("handful", "handfuls", "fistful")
         unit("splash", "splashes", "dash")
         unit("tin", "tins", "can", "cans")
-        unit("pack", "packs", "packet", "packets", "pkt", "bag", "bags", "sachet", "sachets", "pouch", "pouches", "box", "boxes", "tube", "tubes")
+        unit("pack", "packs", "packet", "packets", "pkt", "bag", "bags", "sachet", "sachets", "pouch", "pouches", "box", "boxes", "tube", "tubes", "envelope", "envelopes")
         unit("pot", "pots", "tub", "tubs", "punnet", "punnets")
         unit("portion", "portions", "serving", "servings", "helping", "helpings", "plate", "plates", "plateful", "bunch", "bunches", "pile", "heap")
         listOf(
             "slice", "rasher", "piece", "chunk", "ladle", "cup", "mug", "glass", "drizzle", "bowl", "jar", "bottle", "carton", "bar", "scoop", "knob", "pinch",
             "jug", "clove", "stick", "square", "ball", "wedge", "nest", "spear", "floret", "head", "cob", "measure", "shot", "cube", "segment", "finger",
-            "fillet", "leaf", "flute",
+            "fillet", "leaf", "flute", "sheet", "bulb", "block",
         ).forEach { unit(it, if (it.endsWith("s") || it.endsWith("ch")) "${it}es" else "${it}s") }
+        unit("stick", "stalk", "stalks")
         unit("bowl", "bowlful")
         unit("slice", "round", "rounds")
         unit("tablespoon", "dollop", "dollops", "blob", "blobs", "squirt", "squirts", "squeeze", "squeezes", "glug", "glugs")
@@ -95,7 +96,7 @@ object MealText {
     private val sizes = mapOf(
         "small" to "small", "little" to "small", "mini" to "mini", "medium" to "medium", "large" to "large", "big" to "large", "thin" to "thin", "thick" to "thick",
         "xl" to EXTRA_LARGE, "tall" to "large",
-        "heaped" to "heaped", "heaping" to "heaped",
+        "heaped" to "heaped", "heaping" to "heaped", "rounded" to "heaped", "generous" to "large", "level" to "level", "scant" to "level",
     )
 
     fun isSize(word: String): Boolean = word in sizes

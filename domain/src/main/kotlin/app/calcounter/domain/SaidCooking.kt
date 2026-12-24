@@ -21,6 +21,12 @@ data class SaidCooking(val method: CookingMethod? = null, val isAnyPan: Boolean 
     }
 }
 
+/** @return "grilled liver" as liver from the grill, for foods that nobody has measured like that. */
+fun SaidFood.cookedAtHome(): SaidFood? {
+    val how = if (cooking == null && ' ' in name) CookingWords.cookingBy(name.substringBefore(' ')) else null
+    return how?.let { copy(name = name.substringAfter(' '), cooking = it, nameWithCooking = name) }
+}
+
 internal object CookingWords {
     private class Way(words: String, val method: CookingMethod?) {
         val pattern = Regex(words)
@@ -61,7 +67,7 @@ internal object CookingWords {
     private val ways = waysThatAreNoState + listOf(
         Way("fried|browned|cooked|done|made|prepared|heated(?: up)?|warmed(?: up)?", null),
         Way("baked|roasted|roast", CookingMethod.Oven),
-        Way("grilled", CookingMethod.Grill),
+        Way("grilled|griddled", CookingMethod.Grill),
         Way("barbecued", CookingMethod.Barbecue),
         Way("boiled|simmered", CookingMethod.Boil),
         Way("steamed", CookingMethod.Steam),
@@ -69,6 +75,9 @@ internal object CookingWords {
         Way("scrambled", CookingMethod.Scramble),
         Way("stewed|braised", CookingMethod.SlowCook),
     )
+
+    fun cookingBy(word: String): SaidCooking? =
+        if (word == "fried") SaidCooking(isAnyPan = true) else ways.firstOrNull { it.pattern.matches(word) }?.method?.let { SaidCooking(it) }
 
     /** Plain "oil" has no key: that is whichever suits the way of cooking. */
     private val fats: List<Pair<Regex, String?>> = listOf(

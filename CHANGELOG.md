@@ -2,6 +2,18 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.33.0
+
+Say it the way you cooked it, and a recipe's ingredients get the right weight.
+
+- **Any way of cooking is understood.** "Grilled chicken thighs", "steamed cauliflower" and "toasted crumpets" weren't found before. When nobody has measured a food like that, the closest way is used and shown. "Roasted carrots" are raw carrots from the oven with their oil, which you can change.
+- **Foods cooked in different ways need no commas:** "grilled chicken thighs steamed broccoli" is two foods.
+- **A recipe's own measures get the right weight:** a stick of butter, a bunch of asparagus, a cup of breadcrumbs, ounces and pounds, level and heaped spoons, and tins without the water you pour away.
+- **Mince goes by the fat on its pack.** Plain "mince" now counts as 12% fat, no longer as the lean 5%.
+- **"With skin" and "without skin" are part of the chicken.** "Roast chicken with skin" was counted as two chickens.
+- **New everyday foods:** ribeye steak, lamb shanks, chicken thighs with skin, duck breast and leg, gnocchi, sourdough, fruit loaf, brioche buns, sundried tomatoes, dry rice noodles, cornflour, dried breadcrumbs and nutritional yeast.
+- **A percent sign no longer stops the search.** "5%fat", without a space, only brought up "Something didn't work".
+
 ## 1.32.0
 
 A recipe out of a book becomes a meal with one photo.

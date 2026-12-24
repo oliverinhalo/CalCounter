@@ -9,7 +9,7 @@ object Condition {
             names.split(' ').forEach { put(it, Word(kind, label?.let { text -> Regex(text, RegexOption.IGNORE_CASE) }, foodItself)) }
         word("raw uncooked dry dried", StateKind.Uncooked)
         word("cooked", StateKind.Cooked)
-        word("grilled griddled bbqd barbecued", label = "grill")
+        word("grilled griddled bbqd barbecued", label = "grill|barbecue")
         word("fried", label = "\\bfried in|dry-fried")
         word("roast roasted", label = "roast")
         word("baked", label = "bake")
@@ -24,6 +24,16 @@ object Condition {
         word("pickled", label = "pickle")
     }
 
+    private val inDryHeat = listOf("grilled", "roasted", "baked")
+    private val inWater = listOf("steamed", "poached", "boiled", "stewed")
+
+    private val alike: Map<String, List<String>> = buildMap {
+        "grilled griddled bbqd barbecued".split(' ').forEach { put(it, inDryHeat) }
+        "roast roasted baked".split(' ').forEach { put(it, listOf("roasted", "baked", "grilled")) }
+        "boiled steamed poached".split(' ').forEach { put(it, inWater) }
+        "stewed braised casseroled".split(' ').forEach { put(it, inWater.asReversed()) }
+    }
+
     /** @return the first such word, or the kind of milk, and what is left to search for. */
     fun split(query: List<String>): Pair<String, List<String>>? {
         CoffeeShop.splitMilk(query)?.let { return it }
@@ -32,7 +42,14 @@ object Condition {
         return if (rest.isEmpty()) null else word to rest
     }
 
+    /** "Roast" says how something was cooked, while "toast" is something to eat. */
+    fun isNoFood(word: String): Boolean = words[word]?.let { it.foodItself == null } == true
+
     fun isOnly(words: List<String>): Boolean = words.isNotEmpty() && words.all { it in this.words }
+
+    /** @return the state to use for a food that nobody has measured cooked like that. Roasted chicken thighs are close to grilled ones. */
+    fun closestStateOf(food: Food, word: String): FoodState? =
+        if (word == "toasted") food.defaultState else alike[word]?.firstNotNullOfOrNull { stateOf(food, it) }
 
     fun stateOf(food: Food, word: String): FoodState? {
         food.states.firstOrNull { it.kind == StateKind.WithMilk && it.label == word }?.let { return it }

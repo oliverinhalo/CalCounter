@@ -11,6 +11,7 @@ object SaidMeasure {
         "bottle" to setOf("bottle"), "jar" to setOf("jar"), "carton" to setOf("carton", "pack"), "measure" to setOf("measure", "single", "shot"),
         "shot" to setOf("single", "measure", "espresso", "shot"), "portion" to setOf("portion", "serving"), "cup" to setOf("cup"), "mug" to setOf("mug", "cup"),
         "square" to setOf("square"), "chunk" to setOf("chunk", "piece", "matchbox"), "glass" to setOf("glass", "flute"), "sprinkle" to setOf("pinch"),
+        "head" to setOf("head", "bulb", "whole"), "bulb" to setOf("bulb", "head"), "block" to setOf("block", "pack"),
     )
 
     private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake", "cracker", "oatcake", "crispbread")
@@ -184,8 +185,11 @@ object SaidMeasure {
         "square" -> 9.0
         "tin" -> if (!food.isLiquid) 400.0 else if (FoodKind.of(food.name, food.category) == FoodKind.Beer) 440.0 else 330.0
         "bottle" -> if (food.isLiquid) bottle(food) else null
+        "stick" -> if (FoodKind.of(food.name, food.category) == FoodKind.Butter) AMERICAN_STICK_OF_BUTTER else null
         else -> null
     }
+
+    private const val AMERICAN_STICK_OF_BUTTER = 113.0
 
     private fun bottle(food: Food): Double = when (FoodKind.of(food.name, food.category)) {
         FoodKind.Wine -> 750.0
@@ -237,7 +241,7 @@ object SaidMeasure {
 
     private fun utensil(unit: String, size: String?, food: Food, state: FoodState, measures: List<Measure>): Measure? {
         val id = when (unit) {
-            "teaspoon" -> "tsp"
+            "teaspoon" -> if (size == "heaped" || size == "large") "tsp-heaped" else "tsp"
             "dessertspoon" -> "dsp"
             "tablespoon" -> if (size == "heaped" || size == "large") "tbsp-heaped" else "tbsp"
             "spoon" -> when (size) { "large", "heaped" -> "spoon-large"; "small" -> "tsp"; else -> "tbsp" }
