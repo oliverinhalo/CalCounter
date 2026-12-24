@@ -70,6 +70,14 @@ class SearchTest {
     }
 
     @Test
+    fun `a percent sign belongs to the number before it`() {
+        assertEquals(listOf("5%", "fat", "mince"), SearchText.words("5%fat mince"))
+        assertEquals(listOf("80%", "lean"), SearchText.words("80%lean"))
+        assertEquals(listOf("100"), SearchText.words("100 %"))
+        assertEquals(emptyList(), SearchText.words("%"))
+    }
+
+    @Test
     fun `a shop is the same however it's spelt`() {
         assertEquals(setOf(listOf("marks", "spencer", "pie")), listOf("M&S pie", "m & s pie", "m and s pie", "Marks & Spencer pie", "Marks And Spencer’s pie", "marks&spencer pie", "M&S Food pie").map(SearchText::queryWords).toSet())
         assertEquals(setOf(listOf("coop", "pie")), listOf("Coop pie", "Co-op pie", "co op pie", "Co-operative pie").map(SearchText::queryWords).toSet())

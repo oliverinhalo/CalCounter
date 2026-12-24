@@ -6,7 +6,7 @@ object WholePacks {
         fun grams(grams: Int, slugs: String) = slugs.split(' ').forEach { put("cofid:$it", grams.toDouble()) }
 
         grams(800, "white-bread-sliced wholemeal-bread-sliced brown-bread seeded-bread")
-        grams(500, "white-pasta spaghetti wholewheat-pasta grapes-red grapes-green")
+        grams(500, "white-pasta spaghetti wholewheat-pasta gnocchi grapes-red grapes-green")
         grams(454, "pork-sausages pork-sausages-reduced-fat")
         grams(400, "strawberries vanilla-ice-cream digestive-biscuits")
         grams(350, "cheddar-cheese cheddar-reduced-fat chocolate-hazelnut-spread-nutella-type")

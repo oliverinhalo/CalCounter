@@ -26,6 +26,7 @@ import app.calcounter.domain.WholePacks
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -100,6 +101,14 @@ class CatalogTest {
         assertTrue("broccoli" in top("brocolli").first().lowercase(), top("brocolli", 3).toString())
         assertTrue("chicken" in top("chiken breast").first().lowercase(), top("chiken breast", 3).toString())
         assertTrue("yog" in top("yoghrt").first().lowercase(), top("yoghrt", 3).toString())
+    }
+
+    @Test
+    fun `whatever is typed finds something or nothing, and never fails`() = runBlocking {
+        assertTrue("0%" in top("0%yogurt").first(), top("0%yogurt", 3).toString())
+        val random = Random(7)
+        val parts = listOf("milk", "80", "%", "lean", " ", " ", "\"", "*", "(", ")", "-", ":", "^", "'", "é", "½", "/", "x", "&", "NEAR", "OR", "mince", "5%", ".", "🍏", "\n", "ß")
+        repeat(300) { foods.search(List(random.nextInt(1, 9)) { parts.random(random) }.joinToString("")) }
     }
 
     @Test

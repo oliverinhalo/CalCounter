@@ -154,7 +154,7 @@ class EverydayFoodsTest {
     fun `packs jars and weights on the pack`() = check(
         """
         half a pack of digestives 850-1000, a pack of crumpets 550-750, half a tub of houmous 300-420, half a jar of pesto 350-500, a punnet of strawberries 100-150, half a loaf of bread 850-1100, half a pack of bacon 250-450
-        half a pack of mince 300-450, half a cheesecake 850-1200, half a quiche 450-700, a pack of ham 120-190, half a block of feta 230-320, a tub of cottage cheese 200-350, half a jar of pasta sauce 80-200
+        half a pack of mince 400-500, half a cheesecake 850-1200, half a quiche 450-700, a pack of ham 120-190, half a block of feta 230-320, a tub of cottage cheese 200-350, half a jar of pasta sauce 80-200
         a 330ml can of coke 130-145, 2 330ml cans of coke 260-290, a 45g bag of crisps 220-260, a 100g bar of dairy milk 500-550, a 12oz steak 400-700, 2 150g chicken breasts 310-360, a 250ml glass of wine 170-230
         """,
     )

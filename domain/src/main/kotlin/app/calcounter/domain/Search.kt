@@ -8,7 +8,7 @@ import kotlin.math.ln
 object SearchText {
     private val marks = Regex("\\p{Mn}+")
     private val apostrophes = Regex("['‘’]")
-    private val separators = Regex("[^a-z0-9%]+")
+    private val word = Regex("[a-z0-9]+%?")
 
     /** Written in every way on packs, and typed in every way too. tools/add_menus.py stores them just as they're read here. */
     private val shops = Regex("(?:\\bco[- ]?op(?:erative)?|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?))\\b(?: food\\b)?")
@@ -24,7 +24,7 @@ object SearchText {
     private fun read(text: String): List<String> =
         Normalizer.normalize(text.lowercase().replace(apostrophes, ""), Normalizer.Form.NFD)
             .replace(marks, "").replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
-            .replace("&", " and ").split(separators).filter { it.isNotEmpty() }
+            .replace("&", " and ").let { plain -> word.findAll(plain).map { it.value }.toList() }
 
     /** Pret A Manger's food is found by "Pret". */
     private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "by", "manger")

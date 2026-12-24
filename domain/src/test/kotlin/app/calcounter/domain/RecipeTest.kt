@@ -80,6 +80,45 @@ class RecipeTest {
     )
 
     @Test
+    fun `ounces, pounds and two units at once`() = check(
+        "4 oz butter" to "113 g butter",
+        "1 1/2 lbs potatoes" to "680 g potatoes",
+        "8-ounce package cream cheese" to "227 g cream cheese",
+        "1 (14 oz) can black beans" to "238.14 g black beans",
+        "3 large (about 1 lb) potatoes" to "453.6 g potatoes",
+        "1.25kg/2lb 12oz floury potatoes" to "1250 g floury potatoes",
+        "100ml/3½fl oz double cream" to "100 g double cream",
+        "300ml/10fl oz/½ pint milk" to "300 g milk",
+        "1/2 cup / 120ml milk" to "120 g milk",
+    )
+
+    @Test
+    fun `tins, bunches, cups and packets without a weight`() = check(
+        "1 tin of tuna" to "102 g tuna",
+        "2 tins of tuna (145g each)" to "203 g tuna",
+        "1 tin tuna (112g drained weight)" to "112 g tuna",
+        "1 (6 oz) can tomato paste" to "170.1 g tomato paste",
+        "2 tins chickpeas" to "480 g chickpeas",
+        "2 (400g) tins chickpeas" to "480 g chickpeas",
+        "2 tins chopped tomatoes (800g)" to "800 g tomatoes",
+        "2 tins chopped tomatoes (400g each)" to "800 g tomatoes",
+        "1 bunch asparagus" to "250 g asparagus",
+        "large bunch of kale" to "320 g kale",
+        "1 cup breadcrumbs" to "60 g breadcrumbs",
+        "1 sachet dried yeast" to "7 g dried yeast",
+        "1 pint cherry tomatoes" to "300 g cherry tomatoes",
+    )
+
+    @Test
+    fun `the amount can come last`() = check(
+        "butter, 100g" to "100 g butter",
+        "onions, 2 large, finely chopped" to "2 large onions",
+        "potatoes, 1cm dice" to "- potatoes",
+        "1 whole chicken, about 1.5kg" to "1500 g chicken",
+        "2 salmon fillets, about 150g each" to "300 g salmon fillets",
+    )
+
+    @Test
     fun `juice, ginger and herbs are weighed by what goes in`() = check(
         "juice of 1 lemon" to "35 g lemon juice",
         "juice of half a lemon" to "17.5 g lemon juice",
@@ -106,6 +145,13 @@ class RecipeTest {
     fun `flavourings and open amounts aren't counted`() {
         val lines = listOf("500ml boiling water", "2 tbsp cold water", "1 tsp vanilla extract", "2 bay leaves", "handful fresh parsley leaves", "salt, to taste", "pinch of sugar", "2 tbsp olive oil", "200ml coconut water", "160g tuna in spring water")
         assertEquals(listOf("2 tbsp olive oil", "200ml coconut water", "160g tuna in spring water"), lines.filter { IngredientText.read(it)!!.hasEnergyWorthCounting })
+    }
+
+    @Test
+    fun `the fat of the mince and the skin of the chicken decide what it is`() {
+        fun nameOf(line: String) = IngredientText.read(line)?.namesMostExactFirst?.first()
+        assertEquals(listOf("lean beef mince", "beef mince", "standard beef mince"), listOf("500g beef mince (5% fat)", "500g beef mince, 12% fat", "1 lb 80% lean ground beef").map(::nameOf))
+        assertEquals(listOf("chicken thighs with skin", "skinless chicken thighs"), listOf("8 chicken thighs", "8 skinless chicken thighs").map(::nameOf))
     }
 
     @Test

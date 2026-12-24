@@ -19,12 +19,14 @@ object UsualHelping {
 
         grams(180, "white-rice-basmati white-rice-long-grain white-rice-easy-cook brown-rice brown-basmati-rice jasmine-rice wild-rice arborio-rice new-potatoes", "Boiled")
         grams(200, "white-pasta spaghetti wholewheat-pasta fresh-egg-pasta potatoes-white", "Boiled")
-        grams(150, "egg-noodles green-lentils red-lentils", "Boiled")
+        grams(150, "egg-noodles rice-noodles green-lentils red-lentils", "Boiled")
         grams(150, "couscous", "Cooked")
         grams(120, "chickpeas kidney-beans butter-beans", "Canned, drained")
         grams(40, "porridge-oats", "Dry")
         grams(80, "peas-frozen peas-fresh broccoli cauliflower cabbage red-cabbage green-beans mangetout sugar-snap-peas brussels-sprouts baby-corn tenderstem-broccoli", "Boiled")
         grams(80, "asparagus", "Steamed")
+        grams(100, "celeriac", "Boiled")
+        grams(170, "gnocchi")
         grams(100, "swede-flesh-only turnip beans-broad-whole beans-runner curly-kale spring-greens pumpkin-flesh-only", "Boiled")
         grams(80, "carrots spinach mushrooms red-pepper green-pepper yellow-pepper onions beetroot", "Raw")
         grams(200, "butternut-squash", "Raw")
@@ -55,7 +57,7 @@ object UsualHelping {
         grams(30, "cheddar-cheese cheddar-reduced-fat soft-cheese-full-fat soft-cheese-light double-cream single-cream cr-me-fra-che cr-me-fra-che-half-fat")
         grams(10, "butter parmesan")
         grams(45, "granola")
-        grams(30, "raisins olives-green dark-chocolate tortilla-chips")
+        grams(30, "sundried-tomatoes breadcrumbs-dried jelly-cubes raisins olives-green dark-chocolate tortilla-chips")
         grams(25, "almonds cashew-nuts walnuts mixed-nuts peanuts-roasted-and-salted peanuts-plain prawn-crackers pesto-green")
         grams(26, "poppadom-fried")
         grams(125, "korma-or-tikka-masala-sauce tomato-pasta-sauce")
@@ -82,7 +84,7 @@ object UsualHelping {
         fun several(count: Int, slugs: String, label: String? = null) = slugs.split(' ').forEach { put(it, Pieces(count, label)) }
         fun one(label: String, slugs: String) = slugs.split(' ').forEach { put(it, Pieces(1, label)) }
 
-        several(2, "egg pork-sausages pork-sausages-reduced-fat vegetarian-sausages back-bacon lamb-chops-loin chicken-thighs-skinless chicken-drumsticks corned-beef")
+        several(2, "egg pork-sausages pork-sausages-reduced-fat vegetarian-sausages back-bacon lamb-chops-loin chicken-thighs-skinless chicken-thighs-with-skin chicken-drumsticks corned-beef")
         several(2, "fish-cakes salmon-fish-cakes", "Large fish cake")
         several(2, "crumpets scotch-pancakes pancake-sweet shredded-wheat wheat-biscuits-weetabix-type yorkshire-pudding stuffing stuffing-sage-and-onion-homemade plum chicken-slices")
         several(2, "seekh-kebab brandy-butter chutney-mango-sweet")
@@ -111,7 +113,7 @@ object UsualHelping {
         one("Bar", "chocolate-caramel-bar-mars-type")
         one("Four fingers", "chocolate-wafer-biscuit-kit-kat-type")
         one("Bar", "chocolate-covered-caramel-and-biscuit-fingers")
-        one("Slice", "apple-pie quiche-lorraine vegetable-quiche melon")
+        one("Slice", "apple-pie quiche-lorraine vegetable-quiche melon pineapple")
         one("Lolly", "lollies-with-real-fruit-juice lollies-containing-ice-cream")
         one("Pint", "bitter ale-strong stout-guinness cider-dry cider-sweet")
     }

@@ -216,7 +216,9 @@ class StaplesReader:
         if values.startswith("~"):
             return self.by_name[values[1:]]
         if values[0] in "*?":
-            return Row("", name, self.category, 0, *map(float, values[1:].split(",")), is_worked_out=values[0] == "?")
+            nutrients = [float(value) for value in values[1:].split(",")]
+            water = nutrients.pop() if len(nutrients) > len(NUTRIENTS) else 0
+            return Row("", name, self.category, water, *nutrients, is_worked_out=values[0] == "?")
         if PART_OF_RECIPE.match(values):
             return add_up(name, self.category, self.parts(values))
         return self.by_code[values]
@@ -233,7 +235,7 @@ class StaplesReader:
             recipe = values.pop("Milk")
             values = {milk: values.get(milk) or recipe.replace(" milk", f" {milk.lower()}") for milk in MILKS}
         found = [(label, state_kind(label), self.row(name, value)) for label, value in values.items()]
-        category = next((row.group for _, _, row in found if not row.is_worked_out), self.category)
+        category = next((row.group for _, _, row in found if row.code), self.category)
         return Group(name, aliases, category, found, self.weigh(pieces, next(iter(values.values()))), rank=1.0, slug=slug)
 
     def weigh(self, pieces, recipe):

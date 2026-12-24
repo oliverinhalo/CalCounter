@@ -3,10 +3,13 @@
 # Values per 100 g are one of these:
 #   11-861            the food with that code in CoFID
 #   ~Name             the food with that name in CoFID, where the code isn't unique
-#   *131,2.8,...      kcal, protein, carbohydrate, fat, sugars, saturates, fibre, salt, for what CoFID leaves incomplete
+#   *131,2.8,...      kcal, protein, carbohydrate, fat, sugars, saturates, fibre, salt, for what CoFID leaves incomplete.
+#                     The water can follow, which says how much heavier something dry gets when it's cooked.
 #   ?219,11.1,...     the same, but worked out from a typical recipe by somebody else, or the middle of such products
 #   308 milk + 42 espresso   the weights in one, worked out here from the @ingredients below
-# The app tells the user which foods were only worked out. Black pepper is from the USDA table that CoFID cites for it.
+# The app tells the user which foods were only worked out. Black pepper is from the USDA table that CoFID cites for it, and so
+# are lamb shank, ribeye steak, chicken thighs with their skin, roasted duck breast and leg, dry rice noodles
+# and sundried tomatoes, which CoFID doesn't have.
 # States: Raw and Dry are uncooked. "As eaten" means there is no cooking question. "Milk" stands for every milk below,
 # except those listed by themselves. Anything else is a cooked state. The first state is the default.
 # Piece weights are for the edible part, typical UK sizes. A piece without a weight is the whole of the recipe.
@@ -226,7 +229,7 @@ Baby corn | babycorn sweetcorn | Boiled=13-634; Stir-fried in oil=13-635 | Baby 
 Asparagus | spears | Raw=13-157; Steamed=13-638; Grilled=13-639; Roasted in oil=13-640 | Spear=16
 Butternut squash | pumpkin | Raw=13-355; Boiled=13-643; Baked=13-644 | Half, peeled=400; Whole squash, peeled=800
 Cucumber | salad | As eaten=13-523 | Slice=6; Quarter=90; Whole=360
-Lettuce | iceberg romaine salad leaves | As eaten=13-520 | Leaf=10; Handful=25
+Lettuce | iceberg romaine salad leaves | As eaten=13-520 | Leaf=10; Handful=25; Gem lettuce=120; Whole lettuce=350
 Mixed side salad, no dressing | green salad lettuce tomato cucumber leaf | As eaten=?12.5,0.97,1.75,0.23,1.75,0.02,1.18,0.01 | Small bowl=80; Medium bowl=120; Large bowl=200
 Watercress | salad | As eaten=~Watercress, raw | Handful=20
 Celery | stick | Raw=13-636; Boiled=13-637 | Stick=40
@@ -234,7 +237,7 @@ Beetroot | beet | Raw=13-164; Boiled=13-633; Pickled=13-166 | Small beetroot=50
 Avocado | hass guacamole | As eaten=14-386 | Half=75; Whole=150
 
 Coleslaw | slaw salad side | As eaten=15-635 | Heaped spoon=50
-Garlic | clove | As eaten=~Garlic, raw | Clove=4
+Garlic | clove | As eaten=~Garlic, raw | Clove=4; Bulb=40
 Mushy peas | chip shop peas canned | As eaten=~Peas, mushy, canned, re-heated | Half tin=150
 
 # Beans and pulses
@@ -262,7 +265,7 @@ Strawberries | strawberry | As eaten=14-324 | Strawberry=12; Handful=80
 Blueberries | blueberry | As eaten=14-325 | Handful=50; Punnet=150
 Raspberries | raspberry | As eaten=14-375 | Raspberry=4; Handful=50
 Mango | mangoes | As eaten=14-378 | Whole, flesh=200
-Pineapple | fresh | As eaten=14-376 | Slice=80
+Pineapple | fresh | As eaten=14-376 | Slice=80; Whole pineapple=500
 Kiwi | kiwifruit | As eaten=14-371 | Kiwi=60
 Peach | peaches nectarine | As eaten=14-299 | Medium peach=110
 Plum | plums | As eaten=14-372 | Plum=55
@@ -305,7 +308,7 @@ Pork belly | crackling slices | Raw=18-557; Roasted=18-555; Grilled=18-556 | Sli
 Back bacon | bacon rasher | Raw=19-497; Grilled=19-500; Dry-fried=19-498; Grilled crispy=19-501 | Rasher, raw=38; Rasher, cooked=25
 Back bacon, fat trimmed | bacon medallions lean rasher | Raw=19-646; Grilled=19-499 | Medallion, raw=28; Medallion, cooked=18
 Streaky bacon | bacon rasher | Raw=19-016; Grilled=19-018 | Rasher, raw=20; Rasher, cooked=10
-Pork sausages | sausage banger | Raw=19-510; Grilled=19-509 | Chipolata, cooked=28; Sausage, raw=57; Sausage, cooked=45
+Pork sausages | sausage banger | Raw=19-510; Grilled=19-509 | Sausage, raw=57; Sausage, cooked=45; Chipolata, raw=32; Chipolata, cooked=28
 Pork sausages, reduced fat | sausage lean low fat | Raw=19-658; Grilled=19-511 | Sausage, raw=57; Sausage, cooked=45
 Vegetarian sausages | veggie vegan sausage | As eaten=15-658 | Sausage=45
 Ham | sliced sandwich cooked wafer | As eaten=19-496 | Wafer-thin slice=10; Slice=25
@@ -341,14 +344,14 @@ Brown bread | toast loaf | Fresh=11-971; Toasted=11-1136 | Medium slice=36; Thic
 Seeded bread | multiseed loaf | As eaten=11-947 | Slice=44
 Granary bread | malted wheat loaf | As eaten=11-972 | Slice=44
 Baguette | french stick bread | As eaten=11-978 | 10 cm piece=60
-Ciabatta | italian bread roll | As eaten=11-969 | Roll=90
+Ciabatta | italian bread roll | As eaten=11-969 | Roll=90; Loaf=270
 Garlic bread | baguette | As eaten=11-937 | Slice=20; Half baguette=100
 Naan | nan bread indian | As eaten=11-973 | Mini naan=65; Naan=130
 Chapati, made with fat (chapatis-made-with-fat-retail) | roti phulka indian bread | As eaten=11-987 | Chapati=55
 Chapati, made without fat (chapatis-made-without-fat) | roti phulka indian bread homemade | As eaten=11-459 | Chapati=55
 Peshwari naan (bread-naan-peshwari-naan-takeaway-and-retail) | nan bread indian almond coconut | As eaten=11-910 | Naan=130
 Pitta bread, white | pita | As eaten=11-974 | Pitta=60
-Tortilla wrap | wraps flour wheat fajita burrito | As eaten=11-925 | Mini wrap=35; Medium wrap=62; Large wrap=90
+Tortilla wrap | wraps flour wheat fajita burrito | As eaten=11-925 | Mini wrap=35; Small wrap=42; Medium wrap=62; Large wrap=90
 White roll, soft | burger bun bap barm bread roll | As eaten=11-1006 | Medium roll=55; Large roll=80
 Bagel | plain bagels | As eaten=~Bagels, plain | Bagel=85
 Crumpets | crumpet | As eaten=~Crumpets, toasted | Crumpet=50
@@ -514,7 +517,7 @@ Chicken satay (chicken-satay-takeaway) | chinese thai takeaway peanut skewers | 
 Beef in black bean sauce | chinese takeaway | As eaten=19-460 | Medium portion=300; Takeaway tub=360
 Chicken in black bean sauce (chicken-stir-fried-with-peppers-in-black-bean-sauce-homemade) | chinese takeaway | As eaten=19-570 | Medium portion=300; Takeaway tub=360
 Fried egg noodles | chinese stir fry | As eaten=11-1096 | Medium portion=230
-Rice noodles | vermicelli | Boiled=11-725 | Medium portion=180
+Rice noodles | vermicelli | Dry=*364,5.95,80.2,0.56,0.1,0.15,1.6,0.05,11.9; Boiled=11-725 | Medium portion, cooked=180; Nest, dry=50
 Doner kebab in pitta with salad | donner takeaway | As eaten=19-526 | Small kebab=240; Large kebab=350
 Doner meat (doner-kebabs-meat-only) | donner kebab takeaway | As eaten=19-539 | Small portion=130; Medium portion=180; Large portion=250
 Shish kebab in pitta with salad (shish-kebab-in-pitta-bread-with-salad) | chicken lamb kebab takeaway | As eaten=19-525 | Small kebab=240; Large kebab=350
@@ -795,7 +798,7 @@ Pickled onions (onions-pickled-drained) | silverskin | As eaten=13-309 | Pickled
 Guacamole | avocado dip | As eaten=17-797 | Quarter tub=50
 Tzatziki | yogurt cucumber dip | As eaten=12-547 | Quarter tub=50
 Salami | italian milano pepperoni | As eaten=19-517 | Slice=5
-Chorizo | spanish sausage | As eaten=19-516 | Slice=5; Quarter ring=55
+Chorizo | spanish sausage | As eaten=19-516 | Slice=5; Quarter ring=55; Whole ring=225; Cooking sausage=60
 Corned beef | tinned bully | As eaten=19-128 | Slice=35
 Black pudding | breakfast blood sausage | Raw=19-113; Dry-fried=19-114 | Slice=30
 Liver pate | brussels ardennes paté | As eaten=19-317 | Spread per slice=30
@@ -817,6 +820,20 @@ Kefir | fermented milk drink | As eaten=?64,3.4,6.5,2.6,5.4,1.7,0.3,0.1 | Glass=
 [MA]
 Beef jerky | dried meat snack | As eaten=?300,36,22.5,6,18,2,1,3.4 | Bag=40
 Biltong | dried beef meat snack | As eaten=?272,52,2.6,5.5,1.4,2.2,0.4,4 | Bag=35
+[MAC]
+Beef mince, 12% fat | minced ground beef lean steak | Raw=?187,19.9,0,11.7,0,4.6,0,0.16; Stewed=?182,22.9,0,10,0,4,0,0.17 | Quarter of 500 g pack=125
+Ribeye steak | rib eye rib-eye beef steak | Raw=*241,18.7,0.2,18.4,0,8.07,0,0.13; Grilled=*285,23.9,0,21.1,0,9.24,0,0.15 | Steak, raw=225
+[MAE]
+Lamb shank | lamb shanks | Raw=*196,20.6,0,12.7,0,5.86,0,0.22; Braised=*204,29.5,0,9.5,0,4.29,0,0.21 | Shank, raw, no bone=270; Shank, cooked, no bone=190
+[MCA]
+Chicken thighs, with skin | chicken thigh bone in skin on | Raw=*221,16.5,0.25,16.6,0,4.52,0,0.2; Roasted=*232,23.3,0,14.7,0,4.11,0,0.26; Casseroled=18-317 | Thigh, raw, no bone=125; Thigh, cooked, no bone=95
+[MCC]
+Duck breast, with skin | duck breast fillet magret | Raw=*193,16.5,0,14,0,4.1,0,0.15; Roasted=*202,24.5,0,10.8,0,2.92,0,0.21,63.2 | Breast, raw=175; Breast, cooked=120
+Duck leg, with skin | duck legs | Raw=*227,16,0,18,0,4.9,0,0.17; Roasted=*217,26.8,0,11.4,0,2.98,0,0.28,60.9 | Leg, raw, no bone=140; Leg, cooked, no bone=92
+[AD]
+Gnocchi | potato dumplings italian | As eaten=*151,3.6,32,0.4,0.4,0.1,1.68,0.7 |
+[AF]
+Fruit loaf | raisin currant bread fruited fruit bread cinnamon | As eaten=*279,6.9,54,3.3,19.6,0.83,3.3,0.64 | Slice=36
 [SN]
 Lentil crisps | chips popped healthy | As eaten=?465,12,60,18.8,2.5,1.6,5,2 | Bag=20
 Vegetable crisps | parsnip beetroot root veg chips | As eaten=?520,5,40,35,22.5,3.3,10.9,1.1 | Bag=25
@@ -827,6 +844,11 @@ Idli | indian steamed rice cake | As eaten=?128,6.4,25,0.4,1.9,0.1,5.8,0.63 | Id
 Teacake | fruit toasted tea cake bun | As eaten=?272,8.2,50,3.7,15.6,0.8,3.4,0.58 | Teacake=65
 Potato scone | tattie scone farl potato bread scottish irish | As eaten=?205,4.3,38.1,2.8,2.2,0.6,2.3,1.85 | Scone=40; Farl=75
 Soda bread | irish wheaten farl | As eaten=?244,7.4,46.3,3.2,5,0.6,2.3,1.03 | Slice=45
+Brioche bun | brioche burger bun roll | As eaten=?310,9.5,49.5,7.5,9.7,2.5,2.8,0.9 | Bun=60
+Sourdough bread | loaf slice toast bloomer | As eaten=?243,8.6,46,1.8,1.9,0.3,3.5,0.94 | Slice=50
+[AA]
+Breadcrumbs, dried | panko golden bread crumbs | As eaten=?366,11.2,73.9,1.9,3.6,0.4,4.4,0.93 |
+Cornflour | corn flour cornstarch corn starch | As eaten=?355,0.5,88,0.4,0,0.1,0,0.03 |
 [CA]
 Pickled egg | chip shop pub | As eaten=?141,12.9,3,8,0.3,2.4,0.5,0.4 | Egg=55
 [BP]
@@ -837,6 +859,7 @@ Chocolate hazelnut wafer bar, Kinder Bueno type | kinder bueno | As eaten=?569,8
 Chocolate egg with a toy, Kinder Surprise type | kinder egg | As eaten=?552,8.1,52.3,34.2,52.1,22.6,0.5,0.32 | Egg=20
 [SC]
 Maple syrup | pancakes canadian | As eaten=?267,0.1,66,0.2,61,0.1,0.2,0.02 |
+Jelly, not made up (jelly-cubes) | cubes packet hartleys strawberry raspberry | As eaten=?296,5,69,0,66,0,0,0.1 | Cube=11; Packet=135
 [AM]
 Rice cakes | kallo corn cakes puffed snack | As eaten=?388,7.9,78,3.2,1.3,0.7,3.4,0.3 | Rice cake=8
 [AN]
@@ -851,6 +874,10 @@ Custard tart | egg vanilla pastel de nata | As eaten=?286,5.5,35.7,13.2,17,5.8,1
 Brandy butter | rum christmas pudding mince pie | As eaten=100 butter + 100 sugar + 40 spirit | Heaped teaspoon=15
 [WCN]
 Cranberry sauce | jelly christmas turkey | As eaten=?171,0.3,40,0.5,38.4,0.1,1.5,0.03 |
+[DG]
+Sundried tomatoes | sun dried in oil jar | As eaten=*213,5.06,17.5,14.1,12,1.89,5.8,0.66 | Tomato=8
+[WY]
+Nutritional yeast | nooch flakes vegan cheesy | As eaten=?349,47,29,5,1,1,20,0.24 |
 
 # Drinks
 

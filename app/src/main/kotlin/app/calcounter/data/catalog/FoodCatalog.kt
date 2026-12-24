@@ -121,7 +121,7 @@ class FoodCatalog(private val openFile: () -> File) {
     /** "Hobnobs" for "hob nobs", and "mini cheddars" for "minicheddars". */
     private fun withOtherSpaces(words: List<String>, limit: Int): CatalogSearch? {
         for (index in 0 until words.lastIndex) {
-            if (words[index].last().isDigit() || words[index + 1].first().isDigit()) continue
+            if (!words[index].last().isLetter() || !words[index + 1].first().isLetter()) continue
             val joined = words.take(index) + (words[index] + words[index + 1]) + words.drop(index + 2)
             match(joined, limit).takeIf { it.isNotEmpty() }?.let { return CatalogSearch(it, joined) }
         }

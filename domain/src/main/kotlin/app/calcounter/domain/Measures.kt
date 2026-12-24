@@ -62,10 +62,10 @@ enum class FoodForm(internal val density: Double) {
             NameRule(words("honey", "syrup", "treacle", "molasses"), Syrup),
             NameRule(words("peanut butter", "almond butter", "nutella", "jam", "marmalade", "spread", "butter", "margarine", "lurpak"), Spread),
             NameRule(words("sugar", "salt"), Sugar),
-            NameRule(words("flour", "cocoa powder", "protein powder", "whey", "custard powder"), Flour),
+            NameRule(words("flour", "(?<!baking )powder", "whey", "cinnamon", "paprika", "turmeric", "cumin", "cayenne", "nutmeg", "allspice", "garam masala", "mixed spice", "five spice"), Flour),
             NameRule(words("mash", "mashed"), Mash),
-            NameRule(words("houmous", "hummus", "yogurt", "yoghurt", "ketchup", "mayonnaise", "sauce", "custard", "cream", "soup", "pesto", "dip"), Thick),
-            NameRule(words("oats", "granola", "muesli", "bran flakes", "corn ?flakes", "cereal"), Flakes),
+            NameRule(words("houmous", "hummus", "yogurt", "yoghurt", "ketchup", "mayonnaise", "sauce", "custard", "cream", "soup", "pesto", "dip", "puree", "paste", "passata"), Thick),
+            NameRule(words("oats", "granola", "muesli", "bran flakes", "corn ?flakes", "cereal", "nutritional yeast"), Flakes),
             NameRule(words("porridge"), Thick),
             NameRule(words("crisps", "popcorn", "tortilla chips"), Crisps),
             NameRule(words("mince", "quorn pieces"), Mince),
@@ -83,7 +83,7 @@ enum class FoodForm(internal val density: Double) {
                 food.isLiquid && category != "OC" && !words("yogurt", "yoghurt", "sauce", "soup", "oil").containsMatchIn(name) -> return Liquid
                 category == "AC" || words("rice", "couscous", "cous cous", "quinoa", "bulgur").containsMatchIn(name) && category !in setOf("AM", "SN", "MR", "AI") ->
                     return if (isDry) DryGrain else CookedGrain
-                category == "AD" || words("pasta", "spaghetti", "penne", "fusilli", "noodles").containsMatchIn(name) && category != "MR" ->
+                category == "AD" || words("pasta", "spaghetti", "penne", "fusilli", "noodles").containsMatchIn(name) && category != "MR" && !words("sauce").containsMatchIn(name) ->
                     return if (isDry) DryPasta else CookedPasta
                 category.startsWith("BL") -> return if (words("soft", "cottage", "spread").containsMatchIn(name)) Thick else Cheese
             }
@@ -109,6 +109,7 @@ enum class FoodForm(internal val density: Double) {
 object MeasureCatalog {
     private enum class Utensil(val id: String, val label: String, val millilitres: Double) {
         Teaspoon("tsp", "Teaspoon", 5.0),
+        HeapedTeaspoon("tsp-heaped", "Heaped teaspoon", 9.0),
         Dessertspoon("dsp", "Dessert spoon", 10.0),
         Tablespoon("tbsp", "Tablespoon", 15.0),
         HeapedTablespoon("tbsp-heaped", "Heaped tablespoon", 28.0),
@@ -171,6 +172,7 @@ object MeasureCatalog {
     )
 
     private val bowlGrams = mapOf(FoodForm.Leaves to 40.0, FoodForm.Crisps to 25.0)
+    private const val CUP_OF_PIECES = 150.0
 
     private val chunkable = setOf(FoodForm.Solid, FoodForm.Cheese, FoodForm.Vegetables)
     private val rawPiece = Regex("\\braw\\b", RegexOption.IGNORE_CASE)
@@ -240,6 +242,7 @@ object MeasureCatalog {
         val fixed = when (utensil) {
             Utensil.Handful -> handfulGrams[form]
             Utensil.SmallBowl -> bowlGrams[form]
+            Utensil.Cup -> CUP_OF_PIECES.takeIf { form == FoodForm.Solid }
             else -> null
         }
         val grams = fixed ?: (utensil.millilitres * form.density)
