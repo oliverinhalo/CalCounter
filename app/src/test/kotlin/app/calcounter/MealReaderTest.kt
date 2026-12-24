@@ -161,7 +161,7 @@ class MealReaderTest {
         "half an avocado" to "0.5 whole of avocado", "2 rashers of bacon" to "2 rasher, raw of back bacon (raw)", "large banana" to "1 large banana of banana",
         "a tin of tuna" to "1 tin, drained of tuna in brine, drained", "half a tin of baked beans" to "0.5 whole tin of baked beans", "a handful of almonds" to "1 handful of almonds",
         "pint of lager" to "1 pint of lager", "4 chicken nuggets" to "4 nugget of breaded chicken", "4 squares of dark chocolate" to "4 square of dark chocolate",
-        "double vodka" to "1 double of spirits, 40%", "2 chocolate digestives" to "2 biscuit of chocolate digestive", "2 coffees" to "2 mug of coffee with milk",
+        "double vodka" to "1 double of spirits, 40%", "2 chocolate digestives" to "2 biscuit of chocolate digestive", "5 lychees" to "5 lychee of lychees, flesh only", "a fishcake" to "1 large fish cake of fish cakes", "2 coffees" to "2 mug of coffee with milk",
     )
 
     @Test

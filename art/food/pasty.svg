@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="55.4" cy="39.2" r="4.6" fill="#B9682A"/><circle cx="54.1" cy="32.8" r="4.6" fill="#B9682A"/><circle cx="51.5" cy="26.9" r="4.6" fill="#B9682A"/><circle cx="47.7" cy="21.9" r="4.6" fill="#B9682A"/><circle cx="43" cy="18.2" r="4.6" fill="#B9682A"/><circle cx="37.7" cy="15.8" r="4.6" fill="#B9682A"/><circle cx="32" cy="15" r="4.6" fill="#B9682A"/><circle cx="26.3" cy="15.8" r="4.6" fill="#B9682A"/><circle cx="21" cy="18.2" r="4.6" fill="#B9682A"/><circle cx="16.3" cy="21.9" r="4.6" fill="#B9682A"/><circle cx="12.5" cy="26.9" r="4.6" fill="#B9682A"/><circle cx="9.9" cy="32.8" r="4.6" fill="#B9682A"/><circle cx="8.6" cy="39.2" r="4.6" fill="#B9682A"/>
+  <path d="M8 42 C8 25 19 15 32 15 C45 15 56 25 56 42 C56 47 53 49.500 49 49.500 L15 49.500 C11 49.500 8 47 8 42 Z" fill="#C97A2B"/>
+  <path d="M12 40 C13 27 21 19.500 32 19.500 C43 19.500 51 27 52 40 C52 44 50 46 47 46 L17 46 C14 46 12 44 12 40 Z" fill="#F0B45C"/>
+  <path d="M18 35 C20 29 24 25.500 29 24.500" fill="none" stroke="#FBDDA6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M29 36 L31 40 M35 34 L37 38" fill="none" stroke="#B9682A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

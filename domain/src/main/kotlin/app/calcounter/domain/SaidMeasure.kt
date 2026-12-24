@@ -17,14 +17,14 @@ object SaidMeasure {
 
     private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "portion", "tablespoon")
     private val servedBySpoon = setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
-    private val carved = setOf(FoodPicture.Chicken, FoodPicture.Steak)
+    private val carved = setOf(FoodKind.Chicken, FoodKind.Steak)
 
     /** Whatever is carved into slices or served with a spoon was cooked before. */
     fun stateWhenServed(unit: String?, food: Food): FoodState? {
         if (!food.hasCookingChoice) return null
         val cooked = food.states.filter { it.kind == StateKind.Cooked }
         return when (unit) {
-            "slice" -> (cooked.firstOrNull { "roast" in it.label.orEmpty().lowercase() } ?: cooked.first()).takeIf { FoodPicture.of(food.name, food.category) in carved }
+            "slice" -> (cooked.firstOrNull { "roast" in it.label.orEmpty().lowercase() } ?: cooked.first()).takeIf { FoodKind.of(food.name, food.category) in carved }
             in soldIn -> food.states.firstOrNull { it.kind == StateKind.Uncooked }?.takeIf { WholePacks.grams(food) != null || WholePacks.pieces(food) != null }
             in unitsForCookedFood -> cooked.first().takeIf { FoodForm.of(food, food.states.first { it.kind == StateKind.Uncooked }) in servedBySpoon }
             else -> null
@@ -50,7 +50,7 @@ object SaidMeasure {
      * @return null when nothing was said that fits a measure, so that the usual portion is the best answer.
      */
     fun find(food: Food, state: FoodState, saidInWords: SaidAmount, name: String, weightsFirst: List<Measure>, usualId: String? = null): Counted? {
-        val isSpirit = food.isLiquid && state.per100.kcal > WEAKEST_SPIRIT && FoodPicture.of(food.name, food.category) == FoodPicture.Spirits
+        val isSpirit = food.isLiquid && state.per100.kcal > WEAKEST_SPIRIT && FoodKind.of(food.name, food.category) == FoodKind.Spirits
         val said = if (isSpirit && weightsFirst.none { it.isPiece && "glass" in it.words }) saidInWords.asPouredAtABar() else saidInWords
         val serving = weightsFirst.find { it.id == Measure.SERVING }
         val number = said.number ?: 1.0
@@ -89,7 +89,7 @@ object SaidMeasure {
                 }
             }
         }
-        val isPartOfAPizza = number < 1 && FoodPicture.of(food.name, food.category) == FoodPicture.Pizza
+        val isPartOfAPizza = number < 1 && FoodKind.of(food.name, food.category) == FoodKind.Pizza
         if (isPartOfAPizza && pieces.isEmpty()) weightsFirst.find { it.id == Measure.PACK }?.let { return Counted(it, number) }
         val whole = if (number < 1) pieces.filterNot { piece -> piece.words.any { it in slices } } else pieces
         val itself = (if (serving == null || serving in pieces) whole else listOf(serving) + whole).best()
@@ -182,15 +182,15 @@ object SaidMeasure {
         "slice" -> if ("pizza" in food.wordsOnThePack) 80.0 else 40.0
         "rasher" -> 25.0
         "square" -> 9.0
-        "tin" -> if (!food.isLiquid) 400.0 else if (FoodPicture.of(food.name, food.category) == FoodPicture.Beer) 440.0 else 330.0
+        "tin" -> if (!food.isLiquid) 400.0 else if (FoodKind.of(food.name, food.category) == FoodKind.Beer) 440.0 else 330.0
         "bottle" -> if (food.isLiquid) bottle(food) else null
         else -> null
     }
 
-    private fun bottle(food: Food): Double = when (FoodPicture.of(food.name, food.category)) {
-        FoodPicture.Wine -> 750.0
-        FoodPicture.Spirits -> 700.0
-        FoodPicture.Beer -> if (soldInLargeBottles.containsMatchIn(food.name)) 500.0 else 330.0
+    private fun bottle(food: Food): Double = when (FoodKind.of(food.name, food.category)) {
+        FoodKind.Wine -> 750.0
+        FoodKind.Spirits -> 700.0
+        FoodKind.Beer -> if (soldInLargeBottles.containsMatchIn(food.name)) 500.0 else 330.0
         else -> 500.0
     }
 

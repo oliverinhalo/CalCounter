@@ -12,7 +12,7 @@ import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Counted
 import app.calcounter.domain.Food
-import app.calcounter.domain.FoodPicture
+import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Ingredient
@@ -211,7 +211,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         var from = 0
         while (from < words.size) {
             val (food, until) = (words.size downTo from + 1).firstNotNullOfOrNull { until -> foodNamedExactly(words.subList(from, until))?.let { it to until } } ?: return listOf(said)
-            val saysWhatIsInIt = foods.isNotEmpty() && FoodPicture.of(food.name) in namedByWhatIsInThem && ' ' !in food.name
+            val saysWhatIsInIt = foods.isNotEmpty() && FoodKind.of(food.name) in namedByWhatIsInThem && ' ' !in food.name
             if (saysWhatIsInIt) return listOf(said)
             foods += food
             from = until
@@ -396,7 +396,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         const val MOST_WORDS_RUN_TOGETHER = 10
         val joiners = setOf("and", "with")
         val namedByWhatIsInThem = setOf(
-            FoodPicture.Sandwich, FoodPicture.Wrap, FoodPicture.Roll, FoodPicture.Bagel, FoodPicture.Burger, FoodPicture.Pizza, FoodPicture.Pie, FoodPicture.Soup, FoodPicture.Salad, FoodPicture.Curry,
+            FoodKind.Sandwich, FoodKind.Wrap, FoodKind.Roll, FoodKind.Bagel, FoodKind.Burger, FoodKind.Pizza, FoodKind.Pie, FoodKind.Soup, FoodKind.Salad, FoodKind.Curry,
         )
     }
 }
