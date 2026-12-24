@@ -35,7 +35,7 @@ Turn on **Back up every day** under Settings, **Backup**, too, and choose Google
 - **One tap** for your usual breakfast, for anything you've had before, and for what goes with the food you just added.
 - **Without opening the app:** a reminder when a meal isn't logged, and a home screen widget, both with your usual meal one tap away. The scanner and the microphone can sit in Quick Settings.
 - **What fits:** meals and foods that suit the energy and protein you have left, with room kept for later meals.
-- **Recipes** from a shared link or pasted ingredients, worked out per serving.
+- **Recipes** from a photo of the page, a shared link or pasted ingredients, worked out per serving.
 - **Several barcodes in a row**, for everything on the table at once.
 - **Sums in every weight,** such as 1250−380 for a pot without its pan.
 - **Move, copy, halve or delete** many foods together: press and hold one in the diary.

@@ -136,7 +136,7 @@ class PhotoFoodsTest : AppTest() {
         val screen = PhotoViewModel(app, Uri.EMPTY, { _, _ -> photo }, "", Target(LocalDate.now().toEpochDay(), 1), finder { listOf(SeenFood("rice", grams = 150.0), SeenFood("salmon", grams = 120.0)) }) { emptyList() }
         waitUntil("the names") { screen.words == "rice, salmon" }
         assertEquals("rice, salmon", screen.state.value.lookedFor)
-        screen.look("crisps")
+        screen.hear("crisps")
         waitUntil("the corrected food") { screen.draft.meal.items.singleOrNull()?.said?.name == "crisps" }
     }
 }

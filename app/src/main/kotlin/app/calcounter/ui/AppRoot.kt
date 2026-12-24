@@ -90,6 +90,8 @@ import app.calcounter.ui.link.LinkViewModel
 import app.calcounter.ui.meals.LibraryNavigation
 import app.calcounter.ui.meals.LibraryScreen
 import app.calcounter.ui.meals.LibraryViewModel
+import app.calcounter.ui.meals.RecipePhotoScreen
+import app.calcounter.ui.meals.RecipePhotoViewModel
 import app.calcounter.ui.meals.RecipeScreen
 import app.calcounter.ui.meals.RecipeViewModel
 import app.calcounter.ui.meals.SavedMealScreen
@@ -155,6 +157,7 @@ sealed interface LaunchRequest {
 @Serializable internal data class ScanRoute(val mode: ScanMode, val draft: String, val date: Long, val mealId: Long, val savedMealId: Long)
 @Serializable internal data class PhotoRoute(val uri: String, val date: Long, val mealId: Long, val words: String = "")
 @Serializable internal data class RecipeRoute(val recipe: String)
+@Serializable internal data class RecipePhotoRoute(val uri: String)
 @Serializable internal data class LinkRoute(val url: String, val shop: String, val name: String?, val date: Long)
 
 @Serializable
@@ -331,7 +334,7 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
                 LibraryNavigation(
                     meal = { go { openOnce(SavedMealRoute(it)) } },
                     food = { go { editor(Target.today(), key = it, thenLog = false) } }, newFood = { go { editor(Target.today(), thenLog = false) } },
-                    link = { go { link(it) } }, recipe = { go { recipe(it) } },
+                    link = { go { link(it) } }, recipe = { go { recipe(it) } }, recipePhoto = { go { scan(ScanMode.Recipe, Target.today()) } },
                 ),
             )
         }
@@ -417,11 +420,14 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
             val route = entry.toRoute<ScanRoute>()
             val target = Target(route.date, route.mealId, route.savedMealId)
             val isForLabel = nav.previousBackStackEntry?.destination?.hasRoute<EditorRoute>() == true
-            val takesSeveralFoods = target.isDiary && !isForLabel
+            val modes = when {
+                route.mode == ScanMode.Recipe -> listOf(ScanMode.Recipe)
+                target.isDiary && !isForLabel -> listOf(ScanMode.Barcode, ScanMode.Label, ScanMode.Photo)
+                else -> listOf(ScanMode.Barcode, ScanMode.Label)
+            }
             ScanScreen(
                 viewModel { ScanViewModel(app, route.mode, Json.decodeFromString(route.draft), target) },
-                modes = if (takesSeveralFoods) ScanMode.entries else listOf(ScanMode.Barcode, ScanMode.Label),
-                canGather = !isForLabel,
+                modes, canGather = !isForLabel,
                 ScanNavigation(
                     back = back,
                     found = { go { leave(entry) { portion(it, target) } } },
@@ -433,7 +439,10 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
                             }
                         }
                     },
-                    photo = { uri, words -> go { leave(entry) { openOnce(PhotoRoute(uri.toString(), target.date, target.mealId, words)) } } },
+                    photo = { uri, words ->
+                        val next = if (route.mode == ScanMode.Recipe) RecipePhotoRoute(uri.toString()) else PhotoRoute(uri.toString(), target.date, target.mealId, words)
+                        go { leave(entry) { openOnce(next) } }
+                    },
                     search = { go { leave(entry) { add(target, search = true) } } },
                 ),
             )
@@ -443,7 +452,14 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
             val load = rememberPhotoLoader()
             PhotoScreen(
                 viewModel { PhotoViewModel(app, route.uri.toUri(), load, route.words, Target(route.date, route.mealId)) },
-                onBack = back, onLogged = { go { leave(entry) } }, onSettings = { go { openOnce(SettingsPageRoute(SettingsPage.Adding)) } },
+                onBack = back, onLogged = { go { leave(entry) } }, onSettings = { go { openOnce(SettingsPageRoute(SettingsPage.Adding)) } }, onRecipe = { go { leave(entry) { recipe(it) } } },
+            )
+        }
+        composable<RecipePhotoRoute> { entry ->
+            val load = rememberPhotoLoader()
+            RecipePhotoScreen(
+                viewModel { RecipePhotoViewModel(app, entry.toRoute<RecipePhotoRoute>().uri.toUri(), load) },
+                back, onRecipe = { go { leave(entry) { recipe(it) } } }, onRetake = { go { leave(entry) { scan(ScanMode.Recipe, Target.today()) } } },
             )
         }
         composable<LinkRoute> { entry ->

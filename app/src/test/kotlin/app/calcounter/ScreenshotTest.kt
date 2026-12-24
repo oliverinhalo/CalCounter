@@ -101,6 +101,7 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
+import app.calcounter.domain.Recipe
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.SeenFood
@@ -165,6 +166,8 @@ import app.calcounter.ui.meals.LibraryState
 import app.calcounter.ui.meals.RecipeActions
 import app.calcounter.ui.meals.RecipeContent
 import app.calcounter.ui.meals.RecipeInput
+import app.calcounter.ui.meals.RecipePhotoContent
+import app.calcounter.ui.meals.RecipePhotoState
 import app.calcounter.ui.meals.RecipeState
 import app.calcounter.ui.meals.SavedMealActions
 import app.calcounter.ui.meals.SavedMealContent
@@ -911,8 +914,31 @@ class ScreenshotTest {
         shoot("recipe") { RecipeContent(RecipeState("Chilli con carne", "4", listOf("salt", "boiling water", "parsley"), 312.0, areIngredientsRead = true), ReadMeal(items), RecipeActions()) }
     }
 
+    private val recipePage by lazy {
+        Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888).apply {
+            val canvas = Canvas(this).apply { drawColor(0xFFF6F1E7.toInt()) }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2B2723.toInt() }
+            canvas.drawText("Chilli con carne", 90f, 190f, paint.apply { textSize = 104f })
+            listOf("Serves 4", "2 tbsp olive oil", "1 large onion, chopped", "2 garlic cloves", "500g beef mince", "400g tin tomatoes", "400g tin kidney beans").forEachIndexed { index, line ->
+                canvas.drawText(line, 90f, 330f + index * 74, paint.apply { textSize = 50f })
+            }
+        }
+    }
+
     @Test
-    fun recipeInput() = shoot("recipe-input") { Column(Modifier.padding(top = 20.dp)) { RecipeInput({}, {}) } }
+    fun recipePhoto() = shoot("recipe-photo") { RecipePhotoContent(RecipePhotoState(recipePage), {}, {}) }
+
+    @Test
+    fun recipePhotoWithoutList() = shoot("recipe-photo-none") { RecipePhotoContent(RecipePhotoState(recipePage, hasNoRecipe = true), {}, {}) }
+
+    @Test
+    fun recipePhotoShared() {
+        val found = PhotoState(recipePage, step = null, recipe = Recipe("Chilli con carne", 4.0, List(6) { "" }, null))
+        shoot("photo-recipe") { PhotoContent(found, "", ReadMeal(emptyList()), PhotoActions(), ReadActions()) }
+    }
+
+    @Test
+    fun recipeInput() = shoot("recipe-input") { Column(Modifier.padding(top = 20.dp)) { RecipeInput({}, {}, {}) } }
 
     @Test
     fun diarySelecting() = shoot("diary-selecting") {

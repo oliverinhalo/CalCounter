@@ -2,6 +2,14 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.32.0
+
+A recipe out of a book becomes a meal with one photo.
+
+- **Take a photo of a recipe:** Meals, "+", "Meal from a recipe". The ingredients, the servings and the name are read from the page, and you get the calories of a serving. It works with cookbooks, magazines, recipe cards and your own notes in clear print, and nothing leaves your phone.
+- **Share a screenshot of a recipe to CalCounter,** and it offers to open the recipe.
+- **A tilted photo of a label is read better,** because its rows are set level first.
+
 ## 1.31.0
 
 Water and exercise go into your diary with fewer taps, and you choose by picture.

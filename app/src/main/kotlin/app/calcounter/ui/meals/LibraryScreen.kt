@@ -62,7 +62,10 @@ class LibraryViewModel(private val app: AppContainer) : ViewModel(app.screenScop
     }
 }
 
-data class LibraryNavigation(val meal: (Long) -> Unit, val food: (String) -> Unit, val newFood: () -> Unit, val link: (SharedLink) -> Unit = {}, val recipe: (Recipe) -> Unit = {})
+data class LibraryNavigation(
+    val meal: (Long) -> Unit, val food: (String) -> Unit, val newFood: () -> Unit, val link: (SharedLink) -> Unit = {}, val recipe: (Recipe) -> Unit = {},
+    val recipePhoto: () -> Unit = {},
+)
 
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel, navigation: LibraryNavigation) {
@@ -78,7 +81,7 @@ fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (F
     var fromRecipe by rememberSaveable { mutableStateOf(false) }
     val new = listOf(
         NewThing("New meal", "Put its ingredients together once, then log a portion in one tap.", R.drawable.ic_skillet, onNewMeal),
-        NewThing("Meal from a recipe", "Paste the link or the ingredients, and the rest is worked out.", R.drawable.ic_download) { fromRecipe = true },
+        NewThing("Meal from a recipe", "Take a photo of it, or paste its link, and the rest is worked out.", R.drawable.ic_download) { fromRecipe = true },
         NewThing("New food", "For something the search doesn't know. Scan or copy its label.", R.drawable.ic_edit, navigation.newFood),
     )
     val isEmpty = state.meals.isEmpty() && state.foods.isEmpty()
@@ -101,7 +104,7 @@ fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (F
         }
     }
     if (fromRecipe) BottomSheet({ fromRecipe = false }) {
-        RecipeInput({ fromRecipe = false; navigation.link(it) }, { fromRecipe = false; navigation.recipe(it) })
+        RecipeInput({ fromRecipe = false; navigation.recipePhoto() }, { fromRecipe = false; navigation.link(it) }, { fromRecipe = false; navigation.recipe(it) })
     }
 }
 

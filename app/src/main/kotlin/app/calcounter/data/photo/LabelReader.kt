@@ -3,7 +3,9 @@ package app.calcounter.data.photo
 import android.graphics.Bitmap
 import app.calcounter.domain.LabelParser
 import app.calcounter.domain.LabelReading
+import app.calcounter.domain.SlantedLine
 import app.calcounter.domain.TextBox
+import app.calcounter.domain.levelled
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
@@ -28,9 +30,11 @@ class LabelReader {
         emptyList()
     }
 
-    private fun Text.boxes(): List<TextBox> = textBlocks.flatMap { it.lines }.mapNotNull { line ->
-        line.boundingBox?.let { TextBox(line.text, it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
-    }
+    private fun Text.boxes(): List<TextBox> = levelled(
+        textBlocks.flatMap { it.lines }.mapNotNull { line ->
+            line.cornerPoints?.let { corners -> SlantedLine(line.text, corners.map { SlantedLine.Corner(it.x.toFloat(), it.y.toFloat()) }) }
+        },
+    )
 }
 
 suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->

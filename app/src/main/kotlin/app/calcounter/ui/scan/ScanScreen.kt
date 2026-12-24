@@ -350,6 +350,7 @@ fun ScanScreen(viewModel: ScanViewModel, modes: List<ScanMode>, canGather: Boole
 @Composable
 private fun Overlay(state: ScanState, modes: List<ScanMode>, canGather: Boolean, viewModel: ScanViewModel, navigation: ScanNavigation, onClose: () -> Unit) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { navigation.photo(it, viewModel.wordsForPhoto) } }
+    val shutter = ShutterActions(viewModel.camera, { navigation.photo(it, viewModel.wordsForPhoto) }) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Shade).statusBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
             IconAction(R.drawable.ic_close, "Close", onClose)
@@ -362,7 +363,7 @@ private fun Overlay(state: ScanState, modes: List<ScanMode>, canGather: Boolean,
             when (state.mode) {
                 ScanMode.Barcode -> Frame(Modifier.fillMaxWidth(0.8f).aspectRatio(1.7f))
                 ScanMode.Label -> Frame(Modifier.fillMaxWidth(0.86f).aspectRatio(0.8f))
-                ScanMode.Photo -> Unit
+                ScanMode.Photo, ScanMode.Recipe -> Unit
             }
         }
         Column(
@@ -378,13 +379,14 @@ private fun Overlay(state: ScanState, modes: List<ScanMode>, canGather: Boolean,
                     ),
                 )
                 ScanMode.Label -> LabelPanel(state.label, viewModel::useLabel)
-                ScanMode.Photo -> PhotoPanel(
-                    viewModel.camera, viewModel.wordsForPhoto, { viewModel.wordsForPhoto = it }, { navigation.photo(it, viewModel.wordsForPhoto) },
-                    onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                )
+                ScanMode.Photo -> PhotoPanel(viewModel.wordsForPhoto, { viewModel.wordsForPhoto = it }, shutter)
+                ScanMode.Recipe -> {
+                    PhotoAdvice("Get all the ingredients in view", "Hold the phone straight above the page, in good light.")
+                    Shutter(shutter)
+                }
             }
             // The other modes lead away from here, and what has been gathered would be lost.
-            if (viewModel.basket.meal.items.isEmpty()) Choice(modes.map { it.label }, modes.indexOf(state.mode), onPanel = true) { viewModel.setMode(modes[it]) }
+            if (modes.size > 1 && viewModel.basket.meal.items.isEmpty()) Choice(modes.map { it.label }, modes.indexOf(state.mode), onPanel = true) { viewModel.setMode(modes[it]) }
         }
     }
 }
@@ -500,34 +502,46 @@ private fun Value(label: String, value: Double?, modifier: Modifier) {
     }
 }
 
+private class ShutterActions(val camera: CameraController, val photo: (Uri) -> Unit, val gallery: () -> Unit)
+
 @Composable
-private fun PhotoPanel(camera: CameraController, words: String, onWords: (String) -> Unit, onPhoto: (Uri) -> Unit, onGallery: () -> Unit) {
+private fun PhotoPanel(words: String, onWords: (String) -> Unit, shutter: ShutterActions) {
+    val listen = rememberSpeechInputOrNull("Say what's in the photo") { heard -> heard.firstOrNull()?.let(onWords) }
+    PhotoAdvice(
+        words.ifEmpty { "Get all of it in view, packs from the front" },
+        when {
+            words.isNotEmpty() -> "Now take the photo, to find their brand and size."
+            listen != null -> "For the best result, tap the microphone first and say what it is."
+            else -> "For the best result, name the foods on the next screen."
+        },
+    )
+    Shutter(shutter) { if (listen != null) IconAction(R.drawable.ic_mic, "Say what's in the photo", listen) }
+}
+
+@Composable
+private fun PhotoAdvice(title: String, body: String) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Text(body, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+}
+
+@Composable
+private fun Shutter(actions: ShutterActions, end: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val listen = rememberSpeechInputOrNull("Say what's in the photo") { heard -> heard.firstOrNull()?.let(onWords) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (failed) "The camera didn't take that. Try again." else if (words.isEmpty()) "Get all of it in view, packs from the front" else words, style = MaterialTheme.typography.titleMedium)
-        Text(
-            when {
-                words.isNotEmpty() -> "Now take the photo, to find their brand and size."
-                listen != null -> "For the best result, tap the microphone first and say what it is."
-                else -> "For the best result, name the foods on the next screen."
-            },
-            style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
-        )
-    }
+    if (failed) Text("The camera didn't take that. Try again.", style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { IconAction(R.drawable.ic_photo_library, "Choose a photo", onGallery) }
+        Box(Modifier.weight(1f)) { IconAction(R.drawable.ic_photo_library, "Choose a photo", actions.gallery) }
         Box(
             Modifier.size(74.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape)
                 .background(if (busy) Color.Gray else Color.White)
                 .clickable(enabled = !busy, role = Role.Button) {
                     busy = true
+                    failed = false
                     scope.launch {
                         try {
-                            onPhoto(Uri.fromFile(camera.takePhoto(context)))
+                            actions.photo(Uri.fromFile(actions.camera.takePhoto(context)))
                         } catch (_: ImageCaptureException) {
                             failed = true
                         } finally {
@@ -537,6 +551,6 @@ private fun PhotoPanel(camera: CameraController, words: String, onWords: (String
                 }
                 .semantics { contentDescription = "Take photo" },
         )
-        Box(Modifier.weight(1f), Alignment.CenterEnd) { if (listen != null) IconAction(R.drawable.ic_mic, "Say what's in the photo", listen) }
+        Box(Modifier.weight(1f), Alignment.CenterEnd) { end() }
     }
 }
