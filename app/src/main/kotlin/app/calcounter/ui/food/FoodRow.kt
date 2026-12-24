@@ -20,9 +20,12 @@ import app.calcounter.ui.title
 
 /** Without a [portion] it shows the energy and the states it can be weighed in, so it's clear that both raw and cooked are covered. */
 @Composable
-fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, portion: Portion? = null, onLog: ((Portion) -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null) {
+fun FoodRow(
+    food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, portion: Portion? = null, onLog: ((Portion) -> Unit)? = null,
+    besideAmount: (@Composable () -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null,
+) {
     if (portion != null) {
-        FoodLine(food.title(), pictureOf(food), portion.amountText(), modifier, portion.tags(), portion.nutrients.kcal, onClick = onClick, clickLabel = "Change amount") {
+        FoodLine(food.title(), pictureOf(food), portion.amountText(), modifier, portion.tags(), portion.nutrients.kcal, besideAmount = besideAmount, onClick = onClick, clickLabel = "Change amount") {
             if (onLog != null) LogButton("Add ${food.name}, ${portion.amountText()}") { onLog(portion) }
             end?.invoke(this)
         }
@@ -38,5 +41,5 @@ fun FoodRow(food: Food, onClick: () -> Unit, modifier: Modifier = Modifier, port
     } else {
         emptyList()
     }
-    FoodLine(food.title(), pictureOf(food), detail, modifier, tags, onClick = onClick, end = end)
+    FoodLine(food.title(), pictureOf(food), detail, modifier, tags, besideAmount = besideAmount, onClick = onClick, end = end)
 }

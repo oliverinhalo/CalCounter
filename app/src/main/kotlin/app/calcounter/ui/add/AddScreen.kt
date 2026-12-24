@@ -404,8 +404,8 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
     val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isListedUnderItsFood = true) } }.distinctBy { it.hit.food.key }
     itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isListedUnderItsFood) ->
         CardPiece(index, rows.size) {
-            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isListedUnderItsFood) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log)
-            if (hit.kinds.isNotEmpty()) KindsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) }
+            val brands: (@Composable () -> Unit)? = if (hit.kinds.isEmpty()) null else ({ BrandsToggle(hit.food, isOpen = hit.openKinds.isNotEmpty()) { actions.toggleKinds(hit) } })
+            FoodRow(hit.food, { actions.open(hit.food, hit.portion) }, if (isListedUnderItsFood) Modifier.padding(start = Gutter) else Modifier, hit.portion, actions.log, besideAmount = brands)
         }
     }
     if (search.online.isNotEmpty()) {
@@ -426,21 +426,17 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
 }
 
 @Composable
-private fun KindsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
+private fun BrandsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" }
-            .heightIn(min = 40.dp).padding(start = if (LocalLook.current.isMinimal) Gutter else PLATE_AND_GAP, end = Gutter),
-        Arrangement.spacedBy(4.dp), Alignment.Top,
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (isOpen) "Hide brands and kinds" else "Choose a brand or kind", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Brands", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = MaterialTheme.colorScheme.primary)
     }
 }
-
-/** Lines text up with the names in [FoodLine]. */
-private val PLATE_AND_GAP = 70.dp
 
 @Composable
 private fun OnlineRow(search: SearchState, onSearch: () -> Unit) = when (search.onlineStatus) {

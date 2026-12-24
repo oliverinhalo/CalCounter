@@ -57,8 +57,8 @@ object CookingRules {
         val only = food.states.singleOrNull() ?: return food
         if (only.kind != StateKind.AsEaten || only.provenance != Provenance.Label) return food
         val text = food.name.lowercase()
+        val rule = rules.firstOrNull { it.applies(only.per100) && it.name.containsMatchIn(text) } ?: return food
         if (alreadyCooked.containsMatchIn(text)) return food
-        val rule = rules.firstOrNull { it.name.containsMatchIn(text) && it.applies(only.per100) } ?: return food
         return food.copy(
             states = listOf(
                 only.copy(label = rule.uncookedLabel, kind = StateKind.Uncooked, yieldFactor = 1.0),

@@ -81,7 +81,6 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
-import app.calcounter.data.withoutCopies
 import app.calcounter.domain.Activity
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -458,9 +457,13 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.withoutCopies().take(9) }
+        val said = SaidFood("sausages")
+        val hits = runBlocking {
+            val found = app.mealReader.search(said.name)
+            found.foods.take(12).map { Hit(it, app.mealReader.portion(it, said, asked = null), found.kindsByStaple[it.key].orEmpty()) }
+        }
         shoot("search") {
-            AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+            AddContent(Target(today.toEpochDay(), 2), slots, SearchState(said.name, said.name, results = hits), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
     }
 

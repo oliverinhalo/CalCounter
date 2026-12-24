@@ -4,10 +4,13 @@ Newest first. The release workflow uses the section that matches `versionName` a
 
 ## 1.26.0
 
-Search shows you different foods, not the same one from twenty shops.
+Search answers faster, and shows you different foods instead of the same one from twenty shops.
 
-- **One row for all the brands.** Type "hummus" and the first row is hummus, with "Choose a brand or kind" under it. Before, eight brands that also just say "Hummus" came next. Now the next rows are other things, such as hummus chips and a falafel wrap. The same goes for chicken breast, bacon, ham, milk, bread, eggs and most other everyday foods.
+- **One row for all the brands.** Type "hummus" and the first row is hummus, with "Brands" next to the amount. Before, eight brands that also just say "Hummus" came next. Now the next rows are other things, such as hummus chips and a falafel wrap. The same goes for chicken breast, bacon, ham, milk, bread, eggs and most other everyday foods.
+- **More foods on the screen.** "Brands" no longer takes a line of its own. Tap it to choose a brand or kind, and tap it again to hide them.
 - **Your own brands stay in view.** A brand you've logged before keeps its own row. If you type the brand, as in "Aldi chicken breast", you get it directly, as before.
+- **Faster with every letter.** In tests the list appears in about half the time while you type, and the first search after a restart in about a quarter of it.
+- **Raw or cooked is said once.** Two sausages are "2 × sausage (114 g)" with "Raw" beside it, not "2 × sausage, raw (114 g)" as well.
 
 ## 1.25.0
 

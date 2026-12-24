@@ -62,12 +62,13 @@ data class Tag(val label: String, val kind: StateKind)
  * The minimal view puts it all on one line if it can, but never leaves out which state a weight means.
  *
  * @param source where the amount comes from, unless it was given.
+ * @param besideAmount something small to tap that belongs to the food.
  * @param chosen null unless several foods are being selected.
  */
 @Composable
 fun FoodLine(
     name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, source: String? = null, note: String? = null,
-    onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
+    besideAmount: (@Composable () -> Unit)? = null, onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
@@ -85,7 +86,7 @@ fun FoodLine(
         if (minimal) {
             if (chosen != null) CheckMark(chosen, Modifier.padding(end = 12.dp))
             val weighed = (listOf(amount) + tags.map { it.label.lowercase() }).filter { it.isNotEmpty() }.joinToString(" ")
-            NameAndDetail(name, listOfNotNull(weighed, source).joinToString(", "), Modifier.weight(1f).padding(vertical = 4.dp))
+            NameAndDetail(name, listOfNotNull(weighed, source).joinToString(", "), Modifier.weight(1f).padding(vertical = 4.dp), besideAmount)
         } else {
             Box {
                 FoodPlate(picture)
@@ -96,6 +97,7 @@ fun FoodLine(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     if (amount.isNotEmpty()) Text(listOfNotNull(amount, source).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isRoomTight()) 5 else 2, overflow = TextOverflow.Ellipsis)
                     tags.forEach { StateTag(it.label, it.kind) }
+                    besideAmount?.invoke()
                 }
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isRoomTight()) 4 else 2, overflow = TextOverflow.Ellipsis)
             }
@@ -107,10 +109,13 @@ fun FoodLine(
 
 /** On one line if both fit there whole, and under each other otherwise. */
 @Composable
-internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = Layout(
+internal fun NameAndDetail(name: String, detail: String, modifier: Modifier = Modifier, besideDetail: (@Composable () -> Unit)? = null) = Layout(
     {
         Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(detail, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (besideDetail != null) Box(Modifier.alignByBaseline()) { besideDetail() }
+        }
     },
     modifier,
 ) { texts, constraints ->

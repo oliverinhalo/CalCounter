@@ -26,7 +26,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - **Dishes and drinks nobody has measured:** worked out in `tools/staples.txt` from what is in them, or taken from the USDA Food and Nutrient Database for Dietary Studies or the middle of what such products have on their packs. The app says "Worked out from typical recipes or packs".
 - **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
 - **Restaurant chains:** what 20 UK chains published online in 2024, collected by the University of Oxford (CC BY). `tools/read_menus.py` turns the dataset into `tools/menus.tsv`, and `tools/add_menus.py` adds that to the database.
-- `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly.
+- `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly. Search sorts by its small table `search_order`, and reads only the foods it shows from the large one.
 - `tools/group_foods.py` finds the 12,600 products that are just another brand or kind of an everyday food. They share its row in searches, and the food counts towards the higher end of them.
 
 ## Structure

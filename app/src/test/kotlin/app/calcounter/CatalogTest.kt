@@ -208,14 +208,23 @@ class CatalogTest {
         assertTrue(milliseconds.values.max() < 250, milliseconds.toString())
     }
 
+    private fun count(rows: String): Long = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
+        connection.prepare("SELECT count(*) FROM $rows").use { it.step(); it.getLong(0) }
+    }
+
     /** Whoever has typed one letter only sees what comes first here. */
     @Test
     fun `products are stored best known first and menus last`() {
-        fun count(where: String) = BundledSQLiteDriver().open("src/main/assets/foods.db").use { connection ->
-            connection.prepare("SELECT count(*) FROM food JOIN food AS next ON next.id = food.id + 1 WHERE $where").use { it.step(); it.getLong(0) }
-        }
-        assertEquals(0, count("food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
-        assertEquals(0, count("next.source < food.source"))
+        val neighbours = "food JOIN food AS next ON next.id = food.id + 1"
+        assertEquals(0, count("$neighbours WHERE food.source = 1 AND next.source = 1 AND next.rank > food.rank"))
+        assertEquals(0, count("$neighbours WHERE next.source < food.source"))
+    }
+
+    @Test
+    fun `search sorts by what the foods themselves say`() {
+        val same = "abs(food.rank * 1000 - search_order.rank) <= 0.5 AND letters = length(name) AND letters_with_brand = length(name) + length(ifnull(brand, ''))"
+        assertEquals(count("food"), count("search_order"))
+        assertEquals(count("food"), count("food JOIN search_order ON food_id = id WHERE $same"))
     }
 
     @Test

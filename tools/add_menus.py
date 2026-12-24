@@ -30,6 +30,17 @@ GRAMS_OF_UNWEIGHED = 100
 # As often as the rarest word of a staple, which build_food_db.py takes for no typing mistake either.
 USES_OF_WORD = 4
 
+# Common words match thousands of foods. Sorting them by this small table spares the phone reading each of them from the large one.
+SEARCH_ORDER = """
+DROP TABLE IF EXISTS search_order;
+CREATE TABLE search_order(
+  food_id INTEGER PRIMARY KEY,
+  rank INTEGER NOT NULL,                 -- that of the food in thousandths
+  letters INTEGER NOT NULL, letters_with_brand INTEGER NOT NULL
+);
+INSERT INTO search_order SELECT id, round(rank * 1000), length(name), length(name) + length(ifnull(brand, '')) FROM food ORDER BY id;
+"""
+
 
 COOP = re.compile(r"\bco[- ]?op(?:erative)?\b(?: food\b)?")
 MARKS_AND_SPENCER = re.compile(r"\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?)\b(?: food\b)?")
@@ -86,6 +97,7 @@ def add_menus(db):
     known = {word for row in rows for word in words(f"{row['name']} {row['brand']}") if re.fullmatch(r"[a-z]{4,}", word)}
     db.executemany("INSERT OR IGNORE INTO word VALUES(?, ?)", [(word, USES_OF_WORD) for word in sorted(known)])
     db.execute("UPDATE meta SET value = (SELECT count(*) FROM food) WHERE key = 'foods'")
+    db.executescript(SEARCH_ORDER)
     db.commit()
     print(f"{len(rows)} foods from the menus of {len({row['brand'] for row in rows})} chains")
 

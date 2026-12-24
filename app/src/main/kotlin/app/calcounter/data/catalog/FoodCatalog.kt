@@ -110,11 +110,9 @@ class FoodCatalog(private val openFile: () -> File) {
         val queryLength = words.sumOf { it.length + 1 }
         val matching = "SELECT rowid FROM food_search WHERE food_search MATCH ?1"
         val worthComparing = if (words.sumOf { it.length } > MOST_LETTERS_THAT_SAY_LITTLE) matching else "SELECT rowid FROM ($matching LIMIT $BEST_KNOWN) UNION ALL $matching AND rowid >= $firstFromMenus"
-        return select(
-            "id IN ($worthComparing) " +
-                "ORDER BY rank - MIN(ABS(length(name) - $queryLength), ABS(length(name) + length(ifnull(brand, '')) - $queryLength)) / 40.0 DESC",
-            limit,
-        ) { bindText(1, match) }
+        val closeness = "rank - $LESS_PER_LETTER * MIN(ABS(letters - $queryLength), ABS(letters_with_brand - $queryLength))"
+        val closest = "SELECT food_id, $closeness AS closeness FROM search_order WHERE food_id IN ($worthComparing) ORDER BY closeness DESC, food_id LIMIT $limit"
+        return readFoods("($closest) AS closest JOIN $FOODS WHERE food.id = closest.food_id ORDER BY closeness DESC, food.id") { bindText(1, match) }
     }
 
     /** Before these come everyday foods and then products, each best known first. */
@@ -143,8 +141,10 @@ class FoodCatalog(private val openFile: () -> File) {
         connection.query("SELECT 1 FROM food_search WHERE food_search MATCH ? LIMIT 1", { bindText(1, "\"$word\"*") }) { true }
             .isNotEmpty()
 
-    private fun select(where: String, limit: Int, bind: SQLiteStatement.() -> Unit): List<CatalogHit> {
-        val rows = connection.query("SELECT $COLUMNS FROM $FOODS WHERE $where LIMIT $limit", bind, ::readRow)
+    private fun select(where: String, limit: Int, bind: SQLiteStatement.() -> Unit): List<CatalogHit> = readFoods("$FOODS WHERE $where LIMIT $limit", bind)
+
+    private fun readFoods(from: String, bind: SQLiteStatement.() -> Unit): List<CatalogHit> {
+        val rows = connection.query("SELECT $COLUMNS FROM $from", bind, ::readRow)
         val groups = rows.filter { it.source == SOURCE_STAPLE }.map { it.groupId }
         val variants = if (groups.isEmpty()) emptyMap() else connection.query(
             "SELECT $COLUMNS FROM $FOODS WHERE is_primary = 0 AND group_id IN (${groups.joinToString(",")}) ORDER BY id",
@@ -215,6 +215,7 @@ class FoodCatalog(private val openFile: () -> File) {
         private const val SOURCE_MENU = 2L
         private const val MOST_LETTERS_THAT_SAY_LITTLE = 2
         private const val BEST_KNOWN = 5000
+        private const val LESS_PER_LETTER = 25
         private const val COLUMNS = "group_id, source, code, name, brand, state_kind, state_label, yield_factor, category, " +
             "is_liquid, kcal, protein, carbs, fat, sugar, saturates, fibre, salt, serving_g, serving_label, pack_g, pieces, rank, " +
             "(SELECT staple.code FROM food AS staple WHERE staple.id = kind.staple_id), low, high, is_worked_out, usual_kcal"
