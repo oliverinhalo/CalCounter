@@ -1,5 +1,7 @@
 package app.calcounter.domain
 
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -35,6 +37,21 @@ class LabelParserTest {
         )
         assertEquals(expected, reading)
         assertTrue(reading.isTrustworthy)
+    }
+
+    @Test
+    fun `a tilted table is read once it's level`() {
+        val table = table(
+            listOf("Typical values", "Per 100g", "Per 40g serving"), listOf("Energy", "1046kJ/250kcal", "418kJ/100kcal"), listOf("Fat", "10.0g", "4.0g"), listOf("of which saturates", "3.5g", "1.4g"),
+            listOf("Carbohydrate", "30.0g", "12.0g"), listOf("of which sugars", "5.0g", "2.0g"), listOf("Fibre", "4.0g", "1.6g"), listOf("Protein", "8.0g", "3.2g"), listOf("Salt", "1.10g", "0.44g"),
+        )
+        for (degrees in listOf(-15, -6, 6, 15, 90)) {
+            val angle = Math.toRadians(degrees.toDouble()).toFloat()
+            val tilted = table.map { box ->
+                SlantedLine(box.text, listOf(box.left to box.top, box.right to box.top, box.right to box.bottom, box.left to box.bottom).map { (x, y) -> SlantedLine.Corner(x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle)) })
+            }
+            assertEquals(expected, LabelParser.parseBoxes(levelled(tilted)), "$degrees degrees")
+        }
     }
 
     @Test

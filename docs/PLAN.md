@@ -74,6 +74,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] A month at a glance, which is also how a day is chosen
 - [x] Several diary entries changed at once
 - [x] Recipes from a link
+- [x] Recipes from a photo of a page, a recipe card or a screenshot
 - [x] Several barcodes in a row
 - [x] What still fits a meal, from past meals, saved meals and regular foods, by energy and missing protein
 - [x] A different energy goal on chosen days of the week

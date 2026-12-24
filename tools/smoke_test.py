@@ -480,6 +480,20 @@ def cook_from_a_recipe(diary: str) -> None:
     eventually("the diary is empty", lambda: rows(diary, "SELECT count(*) FROM diary_entry") == [(0,)])
 
 
+def read_a_cookbook() -> None:
+    step("Share a photo of a cookbook page")
+    page = "/data/local/tmp/recipe_page.jpg"
+    adb("push", str(Path(__file__).with_name("recipe_page.jpg")), page)
+    shell(f"am start -W -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM file://{page} -n {APP}/.MainActivity")
+    see("Chilli con carne, 8 ingredients", seconds=60)
+    shot("27-cookbook")
+    tap("Open the recipe")
+    see("Olive oil")
+    see("Chopped tomatoes, canned")
+    shot("28-cookbook-recipe")
+    back_to("Add food")
+
+
 def share(text: str) -> None:
     shell(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT {shlex.quote(text)} -n {APP}/.MainActivity")
 
@@ -712,6 +726,7 @@ def main() -> None:
         photograph()
         share_with_health(diary)
         cook_from_a_recipe(diary)
+        read_a_cookbook()
         what_fits()
         look_around()
         turn_the_phone()

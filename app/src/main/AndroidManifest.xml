@@ -57,8 +57,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- A photo of a meal shared from the gallery. -->
-            <intent-filter android:label="@string/share_estimate_photo">
+            <!-- A photo of a meal, or a screenshot of a recipe. -->
+            <intent-filter android:label="@string/share_photo">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />

@@ -60,7 +60,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 @Keep
-enum class ScanMode(val label: String) { Barcode("Barcode"), Label("Label"), Photo("Photo") }
+enum class ScanMode(val label: String) {
+    Barcode("Barcode"), Label("Label"), Photo("Photo"), Recipe("Recipe");
+
+    val takesPhoto: Boolean get() = this == Photo || this == Recipe
+}
 
 class CameraController(private val labels: LabelReader) {
     var request by mutableStateOf<SurfaceRequest?>(null)
@@ -126,7 +130,7 @@ class CameraController(private val labels: LabelReader) {
             when (mode) {
                 ScanMode.Barcode -> barcodes.process(image).await().firstNotNullOfOrNull { it.rawValue }?.let(onBarcode)
                 ScanMode.Label -> onLabel(labels.read(image))
-                ScanMode.Photo -> Unit
+                ScanMode.Photo, ScanMode.Recipe -> Unit
             }
         } catch (e: CancellationException) {
             throw e
@@ -136,7 +140,7 @@ class CameraController(private val labels: LabelReader) {
     }
 
     private fun zoomForMode() {
-        camera?.cameraControl?.setZoomRatio(if (mode == ScanMode.Photo) 1f else closeUpZoom)
+        camera?.cameraControl?.setZoomRatio(if (mode.takesPhoto) 1f else closeUpZoom)
     }
 
     @OptIn(ExperimentalCamera2Interop::class)

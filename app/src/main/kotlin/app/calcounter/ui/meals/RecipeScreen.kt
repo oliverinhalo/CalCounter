@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.R
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.db.SavedMealEntity
@@ -149,7 +150,7 @@ private fun Summary(state: RecipeState, meal: ReadMeal, actions: RecipeActions) 
 }
 
 @Composable
-fun ColumnScope.RecipeInput(onLink: (SharedLink) -> Unit, onRecipe: (Recipe) -> Unit) {
+fun ColumnScope.RecipeInput(onPhoto: () -> Unit, onLink: (SharedLink) -> Unit, onRecipe: (Recipe) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var failed by rememberSaveable { mutableStateOf(false) }
     val change = { typed: String ->
@@ -158,6 +159,7 @@ fun ColumnScope.RecipeInput(onLink: (SharedLink) -> Unit, onRecipe: (Recipe) -> 
     }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(12.dp)) {
         Text("Meal from a recipe", style = MaterialTheme.typography.titleLarge)
+        SecondaryButton("Take a photo of it", onPhoto, Modifier.fillMaxWidth(), icon = R.drawable.ic_photo_camera)
         AppField(
             text, change, "Link, or ingredients with one on each line", Modifier.fillMaxWidth(), isError = failed,
             supporting = if (failed) "Needs a link, or at least two ingredients on lines of their own" else "Sharing a recipe page to CalCounter from your browser does the same.",

@@ -29,8 +29,8 @@ object RecipePageParser {
 
 object RecipeTextParser {
     private val serves = Regex("^(?:serves|makes|servings|yield|portions)\\b:?\\D{0,12}(\\d+)|^(\\d+) (?:servings|portions)\\b", RegexOption.IGNORE_CASE)
-    private val method = Regex("^(?:method|directions|instructions|preparation|steps|how to make)\\b.{0,20}$", RegexOption.IGNORE_CASE)
-    private val heading = Regex("^ingredients\\b.{0,20}$|^for the [^\\d]*$|.*:$", RegexOption.IGNORE_CASE)
+    internal val method = Regex("^(?:method|directions|instructions|preparation|steps|how to make)\\b.{0,20}$", RegexOption.IGNORE_CASE)
+    internal val heading = Regex("^ingredients\\b.{0,20}$|^for the [^\\d]*$|^to (?:serve|garnish|finish|decorate)$|.*:$", RegexOption.IGNORE_CASE)
     private const val LINK = "://"
     private val commas = Regex("\\s*[;,]\\s*(?=(?:about |half |a |an )?[\\d½¼¾⅓⅔]|half |an? )")
 
@@ -48,7 +48,7 @@ object RecipeTextParser {
         return Recipe(name.orEmpty(), servings?.coerceIn(1.0, 100.0) ?: 1.0, ingredients, null).takeIf { certainIngredients > 1 }
     }
 
-    private fun hasAmount(line: String): Boolean = IngredientText.read(line)?.said?.amount?.isEmpty == false
+    internal fun hasAmount(line: String): Boolean = IngredientText.read(line)?.said?.amount?.isEmpty == false
 }
 
 internal object HtmlText {
