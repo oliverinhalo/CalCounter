@@ -1,6 +1,5 @@
 package app.calcounter.ui.add
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -70,6 +68,7 @@ import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
+import app.calcounter.ui.components.Chevron
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
@@ -426,16 +425,13 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
 }
 
 @Composable
-private fun BrandsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Brands", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = MaterialTheme.colorScheme.primary)
-    }
+private fun BrandsToggle(food: Food, isOpen: Boolean, onToggle: () -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = if (isOpen) "Close" else "Open", role = Role.Button, onClick = onToggle)
+        .semantics { contentDescription = if (isOpen) "Hide kinds of ${food.name}" else "Choose a brand or kind of ${food.name}" },
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text("Brands", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Chevron(isOpen, tint = MaterialTheme.colorScheme.primary)
 }
 
 @Composable

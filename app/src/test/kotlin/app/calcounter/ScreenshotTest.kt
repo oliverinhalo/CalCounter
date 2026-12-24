@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -38,8 +39,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -205,6 +210,7 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -253,7 +259,7 @@ class ScreenshotTest {
     }
 
     /** Each screen in both views and both themes, with its list scrolled as far as [scrollTo]. */
-    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, previews: List<String> = emptyList(), content: @Composable () -> Unit) {
+    private fun shoot(name: String, scrollTo: String? = null, typing: Boolean = false, first: () -> Unit = {}, content: @Composable () -> Unit) {
         var theme by mutableStateOf(ThemeMode.Light)
         var view by mutableStateOf(ViewStyle.Full)
         var textSize by mutableFloatStateOf(1f)
@@ -264,12 +270,13 @@ class ScreenshotTest {
             }
         }
         if (typing) compose.onNode(hasSetTextAction()).requestFocus()
+        first()
         fun picture(suffix: String) {
             if (scrollTo != null) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(scrollTo))
             compose.waitForIdle()
             // The handles of the text cursor are roots of their own.
             (if (typing) compose.onAllNodes(isRoot()).onFirst() else compose.onRoot()).captureRoboImage("build/screens/$name-$suffix.png")
-            assertEquals(emptyList(), textsCutShort() - previews.toSet(), "$name-$suffix")
+            assertEquals(emptyList(), textsCutShort(), "$name-$suffix")
         }
         for (style in ViewStyle.entries) {
             val minimal = if (style == ViewStyle.Minimal) "minimal-" else ""
@@ -301,6 +308,12 @@ class ScreenshotTest {
 
     @Test
     fun diary() = shoot("diary") { DiaryToday() }
+
+    /** The numbers at the top are halfway under the bar. */
+    @Test
+    fun diaryScrolled() = shoot("diary-scrolled", first = { page().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 560f) } }) { DiaryToday() }
+
+    private fun page() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
 
     @Composable
     private fun DiaryToday() {
@@ -687,9 +700,12 @@ class ScreenshotTest {
     @Test
     fun updateFailed() = shootUpdate("update-failed", UpdateStep.Failed)
 
-    private fun shootUpdate(name: String, step: UpdateStep) = shoot(name) {
-        val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.9.0").substringBefore("\n## ")
-        InSheet { UpdateContent(AppUpdate("1.9.0", notes, "", "", 41_600_000, null), step) {} }
+    @Test
+    fun updateInFull() = shootUpdate("update-in-full", UpdateStep.Offered) { compose.onNodeWithText("Read more").performClick() }
+
+    private fun shootUpdate(name: String, step: UpdateStep, first: () -> Unit = {}) = shoot(name, first = first) {
+        val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.25.0").substringBefore("\n## ")
+        InSheet { UpdateContent(AppUpdate("1.25.0", notes, "", "", 41_600_000, null), step) {} }
     }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
@@ -796,10 +812,18 @@ class ScreenshotTest {
     fun voiceHelp() = shoot("voice-help") { VoiceHelpScreen({}, {}) }
 
     @Test
+    fun voiceHelpOpen() = shoot("voice-help-open", first = { listOf("More to say", "Hi Bixby").forEach(::tap) }) { VoiceHelpScreen({}, {}) }
+
+    @Test
     fun about() = shoot("about") { AboutScreen {} }
 
+    @Test
+    fun aboutOpen() = shoot("about-open", first = { tap("Health Connect") }) { AboutScreen {} }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
     private val problem = Problem(
-        1, Problem.Kind.Closed,
+        today.minusDays(2).atTime(23, 4).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), Problem.Kind.Closed,
         """
         CalCounter closed by itself, Tue 22 Dec 2026 23:04:12
         CalCounter 1.10.0, Android 16, samsung SM-S948B
@@ -820,7 +844,9 @@ class ScreenshotTest {
     fun afterAProblem() = shoot("after-a-problem") { AfterAProblem(problem, AppUpdate("1.10.1", "", "", "", 41_600_000, null), {}, {}) }
 
     @Test
-    fun problemReports() = listOf(problem, problem.copy(at = 2)).let { problems -> shoot("problems", previews = problems.map { it.report }) { ProblemsContent(problems) {} } }
+    fun problemReports() = shoot("problems", first = { compose.onNodeWithText("CalCounter closed by itself").performClick() }) {
+        ProblemsContent(listOf(problem, problem.copy(at = problem.at - 100_000_000, kind = Problem.Kind.Failed))) {}
+    }
 
     @Test
     fun noProblems() = shoot("problems-none") { ProblemsContent(emptyList()) {} }

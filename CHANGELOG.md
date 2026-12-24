@@ -1,6 +1,17 @@
 # What's new
 
-Newest first. The release workflow uses the section that matches `versionName` as the release notes.
+Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
+
+## 1.27.0
+
+Less to read: pages with a lot of text show the short version first.
+
+- **What's new in an update is a short list.** "Read more" shows the whole text.
+- **Problem reports are one line each,** with what happened and when. Tap one to read or share it. After a crash, the page only says what to do, and the report itself opens with a tap.
+- **"Privacy and data sources" fits on one screen.** Tap a heading to read about it.
+- **Voice help starts with what to say.** The ways to start it, such as Cal Add, the side button, Google and Bixby, are a line each.
+- **The day's numbers fade as you scroll** instead of being cut through the middle at the top of the diary.
+- **"kcal left" at the top is always readable,** also in the plain view with everything set very large. The last word could be missing there.
 
 ## 1.26.0
 
@@ -18,10 +29,10 @@ Your month at a glance, a truer number for what your body burns, and shorter way
 
 - **See a whole month.** Tap the date at the top of the diary. Every day has a ring that shows how much of your goal you ate, and a tap opens that day. Above it is how many days you logged and your average. Swipe for other months. Copying food to another day works the same way.
 - **A shorter "New food" page.** It asks for the name, energy, fat, carbs and protein. "Add saturates, sugars, fibre and salt" and "Add the size of a serving or pack" bring up the rest when you want it. What a label scan read is always shown.
-- **One choice instead of two:** per 100 g, per 100 ml or per serving.
+- **Per 100 g, per 100 ml or per serving** is one choice on that page instead of two.
 - **A shorter "Daily goals" page.** What it knows about you is one line with "Change" next to it, so your target and the result fit on one screen. A different goal on some days is one line too.
 - **What your body burns in a day no longer comes out too high.** In the first week of eating differently it's mostly water that you lose or gain. Trends would have taken that for hundreds of calories burned, and offered you a goal that is too high. The first week of a new diary, or of one taken up again after a break, now doesn't count. The number therefore comes after about three weeks instead of two.
-- **No promises from the first days.** While your weight is still settling, Trends says that the loss is mostly water at first, and gives no date for reaching your goal weight yet.
+- **No date for your goal weight in the first days.** While your weight is still settling, Trends says that the loss is mostly water at first, and gives no date yet.
 - **Tap protein, carbs or fat in the diary** to see which foods they came from. Fibre, sugars, saturates and salt are there too, next to what is advised for a day. Foods whose label doesn't state a value are named, because the real total is then likely to be higher.
 - **Change an amount without an extra tap.** Tap a food in your diary and type the new amount straight away.
 - **Favourites and your own foods in one tap.** They show the amount you usually have, with a "+" to add it, like the rest of the list.

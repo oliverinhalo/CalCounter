@@ -48,6 +48,7 @@ class ProblemsTest : AppTest() {
         crash(IllegalArgumentException("Cannot round NaN value."))
         ActivityScenario.launch(MainActivity::class.java).use {
             see("CalCounter closed by itself")
+            tap(hasText("What the report says"))
             see(hasText("Search: water", substring = true) and hasText("Cannot round NaN value.", substring = true) and hasText("ProblemsTest.kt", substring = true))
             tap("Carry on")
             see("Add food")
@@ -75,6 +76,7 @@ class ProblemsTest : AppTest() {
             repeat(2) { app.scope.launch { failToSave() } }
             tap("Details")
             see("Problem reports")
+            tap(hasText(" at ", substring = true))
             see(hasText("disk is full", substring = true))
         }
         assertEquals(listOf(Problem.Kind.Failed), problems().map { it.kind }, "the same failure is written down once")

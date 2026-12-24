@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the signed APK and publishes it with this version's section of CHANGELOG.md as the notes.
+# Builds the signed APK and publishes it. The notes are what CHANGELOG.md says since the last release, because a version whose tests failed on main never comes out by itself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,8 +19,9 @@ apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1
 certificate=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p')
 [[ -n $certificate ]]
 
+previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null) || previous=v0
 {
-    awk -v heading="## $version" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
+    awk -v this="## $version" -v previous="## ${previous#v}" '$0 == previous { exit } $0 == this { on = 1 } /^## / { next } on' CHANGELOG.md
     echo
     echo "**Install:** download \`CalCounter-$version.apk\` on the phone and open it. It installs over the version you have and keeps your diary."
     echo

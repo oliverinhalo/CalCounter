@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,7 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -29,6 +33,7 @@ import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.TextInset
 import app.calcounter.update.UpdateStep
 import kotlinx.coroutines.launch
 
@@ -46,8 +51,10 @@ fun UpdateSheet(app: AppContainer) {
 @Composable
 fun UpdateContent(update: AppUpdate, step: UpdateStep, onInstall: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(14.dp)) {
     val browser = LocalUriHandler.current
+    var isInFull by rememberSaveable { mutableStateOf(false) }
     Text("Version ${update.version} is ready", style = MaterialTheme.typography.titleLarge)
-    Notes(update.notes, Modifier.weight(1f, fill = false))
+    Notes(update.notes, isInFull, Modifier.weight(1f, fill = false))
+    if ("**" in update.notes) TextAction(if (isInFull) "Show less" else "Read more", { isInFull = !isInFull }, Modifier.offset(x = -TextInset))
     if (step is UpdateStep.Downloading) {
         LinearProgressIndicator({ step.bytes.toFloat() / update.bytes }, Modifier.fillMaxWidth())
         Text("Downloading, ${megabytes(step.bytes)} of ${megabytes(update.bytes)} MB", style = MaterialTheme.typography.bodyLarge)
@@ -68,8 +75,8 @@ fun UpdateContent(update: AppUpdate, step: UpdateStep, onInstall: () -> Unit) = 
 }
 
 @Composable
-private fun Notes(markdown: String, modifier: Modifier) {
-    val lines = remember(markdown) { markdown.lines().filter { it.isNotBlank() } }
+private fun Notes(markdown: String, isInFull: Boolean, modifier: Modifier) {
+    val lines = remember(markdown, isInFull) { markdown.lines().filter { it.isNotBlank() }.map { if (isInFull) it else inShort(it) } }
     Column(modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         lines.forEach { line ->
             val point = line.removePrefix("- ")
@@ -80,6 +87,9 @@ private fun Notes(markdown: String, modifier: Modifier) {
         }
     }
 }
+
+/** "- **Faster.** The list appears sooner." is "- Faster" in short. */
+internal fun inShort(line: String): String = line.split("**").getOrNull(1)?.let { "- " + it.trimEnd('.', ':', ',') } ?: line
 
 /** Every second piece between the markers is bold. */
 internal fun withBold(markdown: String): AnnotatedString = buildAnnotatedString {

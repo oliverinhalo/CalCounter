@@ -9,10 +9,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.calcounter.ui.components.FormCard
+import app.calcounter.ui.components.Card
+import app.calcounter.ui.components.FoldedRow
+import app.calcounter.ui.components.Note
+import app.calcounter.ui.components.PageGutter
+import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.Screen
 
 private val sections = listOf(
@@ -53,10 +55,11 @@ private val sections = listOf(
 @Composable
 fun AboutScreen(onBack: () -> Unit) = Screen("Privacy and data sources", onBack) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
-        sections.forEach { (title, body) ->
-            FormCard {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Note("Your diary stays on this phone unless you back it up or share it. No account, no advertising, no tracking.", Modifier.padding(horizontal = PageGutter))
+        Card {
+            sections.forEachIndexed { index, (title, body) ->
+                if (index > 0) RowLine()
+                FoldedRow(title) { Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

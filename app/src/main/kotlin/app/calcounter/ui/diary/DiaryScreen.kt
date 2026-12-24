@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -103,6 +105,7 @@ import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.extra
+import app.calcounter.ui.components.fadesBelow
 import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.pressScale
@@ -190,7 +193,7 @@ fun DiaryContent(
         if (selection == null) DateBar(state, actions, tellsInBar) { chosen = emptyList() } else SelectionBar(selection)
         Box(Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(if (minimal) 4.dp else 12.dp)) {
-                item(key = "summary") { Summary(state, actions) }
+                item(key = "summary") { Summary(state, actions) { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset else 0 } }
                 if (state.goalOffer != null && state.date == state.today && selection == null) {
                     item(key = "goal") { GoalCard(state.goalOffer, state.settings, { actions.answer(state.goalOffer, it) }, navigation.goals) }
                 }
@@ -240,7 +243,7 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
                 // Named in full, because the row's own version slides sideways.
                 androidx.compose.animation.AnimatedVisibility(tellsEnergy, enter = fadeIn(), exit = fadeOut()) {
                     val (figure, caption) = state.headline(LocalEnergyUnit.current)
-                    Text("$figure $caption", style = Figures.Tiny, color = look.onPanel, maxLines = 1)
+                    Text("$figure $caption", style = Figures.Tiny, color = look.onPanel, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = Figures.Tiny.fontSize))
                 }
             }
             if (state.date != state.today) TextAction("Today", { actions.show(state.today) }, colour = look.onPanel)
@@ -270,15 +273,16 @@ private fun DiaryState.headline(unit: EnergyUnit): Pair<String, String> {
     }
 }
 
+/** @param underBar how much of it has already slid under the bar above. */
 @Composable
-private fun Summary(state: DiaryState, actions: DiaryActions) {
+private fun Summary(state: DiaryState, actions: DiaryActions, underBar: () -> Int) {
     val look = LocalLook.current
     val unit = LocalEnergyUnit.current
     val goal = state.goalKcal
     val (figure, caption) = state.headline(unit)
     val isOver = state.settings.showRemaining && state.total.kcal > goal
     Panel(endsInLip = true) {
-        Column(Modifier.padding(horizontal = PageGutter).padding(bottom = if (look.isMinimal) 10.dp else 16.dp), Arrangement.spacedBy(if (look.isMinimal) 6.dp else 16.dp)) {
+        Column(Modifier.fadesBelow(underBar).padding(horizontal = PageGutter).padding(bottom = if (look.isMinimal) 10.dp else 16.dp), Arrangement.spacedBy(if (look.isMinimal) 6.dp else 16.dp)) {
             if (!look.isMinimal) DayStrip(state, actions.show)
             FlowRow(
                 Modifier.fillMaxWidth()

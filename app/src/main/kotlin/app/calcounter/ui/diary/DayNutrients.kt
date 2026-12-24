@@ -1,7 +1,6 @@
 package app.calcounter.ui.diary
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,17 +21,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.calcounter.R
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.isQuick
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Goals
 import app.calcounter.domain.Nutrients
-import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.Chevron
 import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.GoalBar
 import app.calcounter.ui.components.Gutter
@@ -81,7 +78,6 @@ fun DayNutrients(title: String, entries: List<DiaryEntryEntity>, goals: Goals, o
 private fun NutrientRow(which: DayNutrient, sources: NutrientSources, aDay: Double, isOpen: Boolean, onToggle: () -> Unit) {
     val colours = MaterialTheme.colorScheme
     val macros = LocalMacroColours.current
-    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
     val isOver = which.isLimit && (sources.grams ?: 0.0) > aDay
     Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
         Column(
@@ -95,7 +91,7 @@ private fun NutrientRow(which: DayNutrient, sources: NutrientSources, aDay: Doub
                     Text(Amounts.nutrient(sources.grams), Modifier.alignByBaseline(), style = Figures.Small, color = if (isOver) colours.error else colours.onSurface)
                     Text(" of ${Amounts.wholeNumber(aDay)} g", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colours.onSurfaceVariant)
                 }
-                AppIcon(R.drawable.ic_expand_more, null, Modifier.padding(start = 6.dp).size(20.dp).rotate(turn), tint = colours.onSurfaceVariant)
+                Chevron(isOpen, Modifier.padding(start = 6.dp))
             }
             GoalBar(
                 (sources.grams ?: 0.0) / aDay.coerceAtLeast(1.0),
