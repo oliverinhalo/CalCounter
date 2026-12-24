@@ -62,7 +62,6 @@ class AppFlowTest : AppTest() {
             find("chicken breast", "Chicken breast, skinless")
             tap("Grilled")
             compose.onNode(hasSetTextAction()).performTextReplacement("150")
-            tap("Use 150 g")
             tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             val entry = diary().single()
@@ -174,7 +173,6 @@ class AppFlowTest : AppTest() {
         launch().use {
             find("chicken breast", "Chicken breast, skinless")
             compose.onNode(hasSetTextAction()).performTextReplacement("180")
-            tap("Use 180 g")
             scrollTo("Stainless steel pan")
             tap("Stainless steel pan")
             scrollTo("Butter for basting")
@@ -195,11 +193,32 @@ class AppFlowTest : AppTest() {
 
             tap(hasContentDescription("Back"))
             tap("Chicken breast, skinless")
-            see("How did you cook it?")
+            see("Stainless steel pan")
             tap(hasText("Save,", substring = true))
             await("diary") { compose.onAllNodes(hasText("Add food")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(chicken.cooking, diary().first().cooking)
             assertEquals(chicken.nutrients.kcal, diary().first().nutrients.kcal, 1e-6)
+        }
+    }
+
+    @Test
+    fun `the chosen pan is one line, where it's changed or removed`() {
+        skipSetup()
+        launch().use {
+            find("chicken breast", "Chicken breast, skinless")
+            scrollTo("Stainless steel pan")
+            tap("Stainless steel pan")
+            awaitNo("How did you cook it?")
+            scrollTo("Olive oil")
+            tap("Stainless steel pan")
+            scrollTo("Oven")
+            tap("Oven")
+            awaitNo("Stainless steel pan")
+            tap("Oven")
+            scrollTo("Remove")
+            tap("Remove")
+            see("How did you cook it?")
+            awaitNo("Olive oil")
         }
     }
 
@@ -232,6 +251,23 @@ class AppFlowTest : AppTest() {
             assertEquals("Dessert" to 300.0, diary().last().let { it.name to it.nutrients.kcal })
             tap("Undo")
             await("diary change") { diary().isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a weight typed for one food of a meal isn't a count`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("chicken breast, banana")
+            tap("Banana")
+            see("Another food")
+            compose.onNode(hasText("Amount") and hasSetTextAction()).performTextReplacement("150")
+            tap("Done")
+            tap(hasText("Add 2 foods", substring = true))
+            await("diary change") { diary().size == 2 }
+            assertEquals("Banana" to 150.0, diary().last().let { it.name to it.grams })
         }
     }
 

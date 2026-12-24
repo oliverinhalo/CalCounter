@@ -238,8 +238,13 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, detail: Str
 @Composable
 fun ToggleChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Chip(text, on, Modifier.toggleable(on, role = Role.Checkbox, onValueChange = onChange))
 
+/** Adds something, where a [ChoiceChip] chooses between things. */
 @Composable
-private fun Chip(text: String, selected: Boolean, action: Modifier, detail: String? = null) {
+fun AddChip(text: String, detail: String?, onClick: () -> Unit) =
+    Chip(text, false, Modifier.clickable(onClickLabel = "Add", role = Role.Button, onClick = onClick), detail) { AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
+
+@Composable
+private fun Chip(text: String, selected: Boolean, action: Modifier, detail: String? = null, start: @Composable () -> Unit = {}) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
     val fill by animateColorAsState(if (selected) colours.primary else if (LocalLook.current.isMinimal) colours.surface else colours.surfaceContainerHigh, label = "chip")
@@ -249,6 +254,7 @@ private fun Chip(text: String, selected: Boolean, action: Modifier, detail: Stri
         Modifier.clip(shape).background(fill).then(edge).then(action).heightIn(min = 44.dp).padding(horizontal = 14.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
+        start()
         Text(text, style = MaterialTheme.typography.labelLarge, color = ink)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = if (selected) ink.copy(alpha = 0.85f) else colours.onSurfaceVariant)
     }

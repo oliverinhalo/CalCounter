@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -48,10 +49,12 @@ import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
+import app.calcounter.ui.components.AddChip
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.BottomSheet
+import app.calcounter.ui.components.Chevron
 import app.calcounter.ui.components.ChipRow
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Expander
@@ -90,24 +93,25 @@ fun CookingSection(state: PortionState, actions: CookingActions) {
     var showsTips by rememberSaveable { mutableStateOf(false) }
     val row: @Composable (Addition) -> Unit = { AdditionRow(it, actions.set, onType = { changing = it }) { AdditionName(it.name + if (it.role == AdditionRole.Baste) ", for basting" else "") } }
     Column(Modifier.animateContentSize(spring(stiffness = 500f)).padding(top = 14.dp, bottom = if (method == null) 14.dp else 4.dp), Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), verticalAlignment = Alignment.CenterVertically) {
-            Text("How did you cook it?", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-            if (cooking.nutrients.kcal >= 0.5) RollingFigure("+ ${energy(cooking.nutrients.kcal)}", Figures.Tiny, colour = MaterialTheme.colorScheme.onSurfaceVariant)
+        Methods(state, choices, cooking, actions.setMethod)
+        val fat = cooking.find(AdditionRole.Fat)
+        val butterAndSauces = cooking.additions.filter { it.role == AdditionRole.Baste } + cooking.additions.filter { it.role == AdditionRole.Sauce }
+        if (method != null || butterAndSauces.isNotEmpty()) Column {
+            when {
+                method == null -> Unit
+                CookingGuide.includesFat(state.state) -> Tip("The values for “${state.state.label.orEmpty().lowercaseFirst()}” already include the fat.", Modifier.padding(vertical = 6.dp))
+                method.usesFat || fat != null -> FatRow(choices, method, fat, actions) { changing = it }
+            }
+            butterAndSauces.forEach { row(it) }
         }
-        Methods(state, choices, method, actions.setMethod)
-        if (method != null) Column {
-            val fat = cooking.find(AdditionRole.Fat)
-            if (CookingGuide.includesFat(state.state)) Tip("The values for “${state.state.label.orEmpty().lowercaseFirst()}” already include the fat.", Modifier.padding(vertical = 6.dp))
-            else if (method.usesFat || fat != null) FatRow(choices, method, fat, actions) { changing = it }
-            cooking.additions.filter { it.role == AdditionRole.Baste }.forEach { row(it) }
-            Seasoning(choices, cooking, row)
-            if (method.isPan && choices.type.finishesWithSplash) SplashSwitch(cooking.splash, actions.setSplash)
-        }
-        cooking.additions.filter { it.role == AdditionRole.Sauce }.let { sauces -> if (sauces.isNotEmpty()) Column { sauces.forEach { row(it) } } }
         Extras(choices, cooking, actions.set) { pickingSauce = true }
         if (method != null) Column {
+            Seasoning(choices, cooking, row)
             Expander("Cooking tips", showsTips, { showsTips = !showsTips })
-            if (showsTips) Tip(tips(choices, cooking, method), Modifier.padding(bottom = 10.dp))
+            if (showsTips) {
+                if (method.isPan && choices.type.finishesWithSplash) SplashSwitch(cooking.splash, actions.setSplash)
+                Tip(tips(choices, cooking, method), Modifier.padding(bottom = 10.dp))
+            }
         }
     }
     changing?.let { addition ->
@@ -132,17 +136,40 @@ private fun tips(choices: CookingChoices, cooking: Cooking, method: CookingMetho
 @Composable
 private fun Tip(text: String, modifier: Modifier = Modifier) = Note(text, modifier.padding(horizontal = Gutter))
 
+/** Asks until there is an answer, which then stands there by itself. */
 @Composable
-private fun Methods(state: PortionState, choices: CookingChoices, selected: CookingMethod?, onSelect: (CookingMethod) -> Unit) {
+private fun Methods(state: PortionState, choices: CookingChoices, cooking: Cooking, onSelect: (CookingMethod) -> Unit) {
+    val selected = cooking.method
+    var isChanging by rememberSaveable { mutableStateOf(false) }
+    val energy = @Composable { if (cooking.nutrients.kcal >= 0.5) RollingFigure("+ ${energy(cooking.nutrients.kcal)}", Figures.Tiny, colour = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (selected == null) Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), verticalAlignment = Alignment.CenterVertically) {
+        Text("How did you cook it?", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        energy()
+    } else Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Choose another way to cook it", role = Role.Button) { isChanging = !isChanging }.heightIn(min = 48.dp).padding(horizontal = Gutter),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Text(selected.label, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Chevron(isChanging, tint = MaterialTheme.colorScheme.primary)
+        }
+        energy()
+    }
+    if (selected != null && !isChanging) return
+
+    fun select(method: CookingMethod) {
+        isChanging = false
+        onSelect(method)
+    }
     val methods = remember(choices.type, choices.pastNewestFirst, state.state) { CookingGuide.methods(choices.type, state.state, choices.pastNewestFirst) }
-    ChipRow(methods, selected) { method ->
+    ChipRow(methods, selected, end = { if (selected != null) TextAction("Remove", { select(selected) }) }) { method ->
         val note = when {
             method != methods.first() -> null
             choices.pastNewestFirst.any { it.cooking.method == method } -> "usual"
             method == choices.type.methods.first() -> "best"
             else -> null
         }
-        ChoiceChip(method.label, method == selected, { onSelect(method) }, note)
+        ChoiceChip(method.label, method == selected, { select(method) }, note)
     }
 }
 
@@ -219,9 +246,8 @@ private fun Extras(choices: CookingChoices, cooking: Cooking, onAdd: (Addition) 
     val isBasted = cooking.find(AdditionRole.Baste) != null
     val butter = choices.pantry[CookingGuide.BUTTER].takeIf { cooking.method?.isPan == true && choices.type.suitsBasting && !isBasted }?.asAddition(AdditionRole.Baste, CookingGuide.BASTING_BUTTER_GRAMS)
     val sauces = choices.saucesUsedBeforeFirst.filter { it.key !in added && (butter == null || it.key != butter.key) }.take(SAUCES_SHOWN)
-    Text(if (butter == null) "Any sauce?" else "Any butter or sauce?", Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
     ChipRow(listOfNotNull(butter) + sauces, null, end = { TextAction("Other sauce", onOther) }) { extra ->
-        ChoiceChip(if (extra.role == AdditionRole.Baste) "Butter for basting" else extra.name, false, { onAdd(extra) }, "${Amounts.format(extra.grams)} g")
+        AddChip(if (extra.role == AdditionRole.Baste) "Butter for basting" else extra.name, "${Amounts.format(extra.grams)} g", { onAdd(extra) })
     }
 }
 

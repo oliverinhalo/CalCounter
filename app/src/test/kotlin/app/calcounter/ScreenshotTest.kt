@@ -459,10 +459,12 @@ class ScreenshotTest {
         return portion.copy(cooking = CookingChoices(type, plan.copy(cooking = change(plan.cooking)), pantry = pantry))
     }
 
+    private val chickenFromThePan by lazy { cooking("chicken breast", CookingMethod.StainlessSteel, "180", CookedAs.Poultry) { it.copy(splash = true) } }
+
     private fun shootCooking(name: String, state: PortionState) = shoot(name) { Column(Modifier.padding(top = 24.dp)) { CookingSection(state, CookingActions()) } }
 
     @Test
-    fun cookingChicken() = shootCooking("cooking-chicken", cooking("chicken breast", CookingMethod.StainlessSteel, "180", CookedAs.Poultry) { it.copy(splash = true) })
+    fun cookingChange() = shoot("cooking-change", first = { tap("Stainless steel pan") }) { PortionContent(chickenFromThePan, false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
     fun cookingSteak() = shootCooking(
@@ -532,7 +534,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun portionRaw() = shoot("portion-raw") { PortionContent(portion("chicken breast", StateKind.Uncooked, "g", "180"), true, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionRaw() = shoot("portion-raw") { PortionContent(chickenFromThePan, true, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
     fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }

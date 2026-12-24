@@ -2,6 +2,14 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.34.0
+
+Less on the screen while you say how much you had, and one tap less when you weigh your food.
+
+- **Once you've chosen a pan, only your choice stays.** The question and the other pans go away. Tap the pan to change or remove it.
+- **Butter and sauces are added with "+",** without a question above them. Salt, pepper and cooking tips, which now hold the splash of water, are two short lines below.
+- **Type 180 and it's 180 g,** even if the app was counting in chicken breasts. Before, it asked first. In a meal that you typed, said or photographed it even counted 180 breasts. For small things such as almonds it still asks, because 60 of those may be a count.
+
 ## 1.33.0
 
 Say it the way you cooked it, and a recipe's ingredients get the right weight.
