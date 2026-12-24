@@ -393,7 +393,7 @@ class AppFlowTest : AppTest() {
 
             tap("New food")
             type("Flapjack", "Name")
-            for ((label, per100) in listOf("Energy" to "460", "Fat" to "22", "Carbohydrate" to "59", "Protein" to "6")) type(per100, label)
+            for ((label, per100) in listOf("Energy" to "460", "Fat" to "22", "Carbs" to "59", "Protein" to "6")) type(per100, label)
             tap("Save food")
             phone.recreate()
             awaitNo("Save food")
@@ -646,7 +646,7 @@ class AppFlowTest : AppTest() {
         launch().use {
             tap("Settings")
             tap("Daily goals")
-            see("A different goal on some days")
+            tap("A different goal on some days")
             compose.onNode(hasContentDescription(LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK))).performScrollTo().performClick()
             see("Calories on this day")
             compose.onNode(hasText("Calories on this day") and hasSetTextAction()).performScrollTo().performTextReplacement("3000")

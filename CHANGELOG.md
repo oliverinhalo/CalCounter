@@ -2,10 +2,14 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
-## 1.24.0
+## 1.25.0
 
-A truer number for what your body burns, an answer to "where did that come from?", and fewer taps.
+Your month at a glance, a truer number for what your body burns, and shorter ways to do things.
 
+- **See a whole month.** Tap the date at the top of the diary. Every day has a ring that shows how much of your goal you ate, and a tap opens that day. Above it is how many days you logged and your average. Swipe for other months. Copying food to another day works the same way.
+- **A shorter "New food" page.** It asks for the name, energy, fat, carbs and protein. "Add saturates, sugars, fibre and salt" and "Add the size of a serving or pack" bring up the rest when you want it. What a label scan read is always shown.
+- **One choice instead of two:** per 100 g, per 100 ml or per serving.
+- **A shorter "Daily goals" page.** What it knows about you is one line with "Change" next to it, so your target and the result fit on one screen. A different goal on some days is one line too.
 - **What your body burns in a day no longer comes out too high.** In the first week of eating differently it's mostly water that you lose or gain. Trends would have taken that for hundreds of calories burned, and offered you a goal that is too high. The first week of a new diary, or of one taken up again after a break, now doesn't count. The number therefore comes after about three weeks instead of two.
 - **No promises from the first days.** While your weight is still settling, Trends says that the loss is mostly water at first, and gives no date for reaching your goal weight yet.
 - **Tap protein, carbs or fat in the diary** to see which foods they came from. Fibre, sugars, saturates and salt are there too, next to what is advised for a day. Foods whose label doesn't state a value are named, because the real total is then likely to be higher.

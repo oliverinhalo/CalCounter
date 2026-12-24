@@ -71,6 +71,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Body weight and trend, water, and exercise by hand or from Health Connect
 - [x] Energy use measured from the diary and the weight trend, and a goal set from it, without the first week, when it's mostly water that changes
 - [x] The foods behind a day's protein, carbs, fat, fibre, sugars, saturates and salt
+- [x] A month at a glance, which is also how a day is chosen
 - [x] Several diary entries changed at once
 - [x] Recipes from a link
 - [x] Several barcodes in a row

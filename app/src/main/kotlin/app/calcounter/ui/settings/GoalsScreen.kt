@@ -3,6 +3,7 @@ package app.calcounter.ui.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,8 @@ import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.energy
+import app.calcounter.ui.inWords
+import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.theme.LocalLook
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -150,6 +153,10 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     val burned = if (need != null) need.kcal.toDouble() else profile?.let(GoalCalculator::burnedInADay)
     val suggestion = if (burned != null && kg != null) GoalCalculator.suggest(burned, kg, pace, sex) else null
     var explains by rememberSaveable { mutableStateOf(false) }
+    val factsAreComplete = kg != null && (need != null || profile != null)
+    val factsWereKnown = rememberSaveable { factsAreComplete }
+    var changesFacts by rememberSaveable { mutableStateOf(false) }
+    val asksFacts = !factsWereKnown || changesFacts || !factsAreComplete
     // Remembered, so that turning the phone doesn't undo a change made to the suggested numbers.
     var used by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(suggestion, tab) {
@@ -196,41 +203,41 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
             FormCard {
                 Choice(listOf("Work it out for me", "I'll type it in"), tab) { tab = it }
                 if (tab == 0) {
-                    if (start.need != null) {
-                        Options("Work it out from", listOf("My own diary", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
+                    if (factsWereKnown) {
+                        val facts = if (need != null) listOf("From your own diary", weight.text) else listOfNotNull(sex?.name, years?.let { "$it" }, height.text, weight.text, activity?.label(withExercise)?.lowercaseFirst())
+                        FactsLine(if (factsAreComplete) facts.joinToString(", ") else "About you", asksFacts) { changesFacts = !asksFacts }
                     }
-                    if (need == null) {
-                        Labelled("Sex") { Choice(listOf("Female", "Male"), sex?.ordinal ?: -1) { sex = Sex.entries[it] } }
-                        SideBySide(
+                    if (asksFacts) {
+                        if (start.need != null) {
+                            Options("Work it out from", listOf("My own diary", "A formula"), if (measured) 0 else 1) { measured = it == 0 }
+                        }
+                        if (need == null) Choice(listOf("Female", "Male"), sex?.ordinal ?: -1) { sex = Sex.entries[it] }
+                        Choice(listOf("kg, cm", "st, ft", "lb, ft"), unit.ordinal) { unit = WeightUnit.entries[it] }
+                        if (need == null) SideBySide(
                             { NumberField(age, { age = it }, "Age", it, isError = age.length >= 2 && years == null, supporting = if (age.length >= 2 && years == null) "18 or over" else null) },
                             { NumberField(height.feetOrCm, { height.feetOrCm = it }, "Height", it, if (height.inFeet) "ft" else "cm", isError = height.isWrong) },
                             *(if (height.inFeet) arrayOf<@Composable (Modifier) -> Unit>({ NumberField(height.inches, { height.inches = it }, "and", it, "in", isError = height.isWrong) }) else emptyArray()),
                         )
+                        if (unit == WeightUnit.Stones) {
+                            SideBySide(
+                                { NumberField(weight.stones, { weight.stones = it }, "Weight", it, "st", isError = weight.isWrong) },
+                                { NumberField(weight.rest, { weight.rest = it }, "and", it, "lb", isError = weight.isWrong) },
+                            )
+                        } else {
+                            NumberField(weight.rest, { weight.rest = it }, "Weight", Modifier.fillMaxWidth(), unit.label, isError = weight.isWrong)
+                        }
+                        if (need == null) {
+                            Options("How active are you?", activities.map { it.label(withExercise) }, activities.indexOf(activity)) { activity = activities[it] }
+                            Hint(activity?.explained(withExercise) ?: "Choose the one that fits a normal week. Between two, take the lower one.")
+                            if (!withExercise) Hint("Leave out your exercise, because that is added to your goal on the day.")
+                        }
                     }
-                    if (unit == WeightUnit.Stones) {
-                        SideBySide(
-                            { NumberField(weight.stones, { weight.stones = it }, "Weight", it, "st", isError = weight.isWrong) },
-                            { NumberField(weight.rest, { weight.rest = it }, "and", it, "lb", isError = weight.isWrong) },
-                        )
-                    } else {
-                        NumberField(weight.rest, { weight.rest = it }, "Weight", Modifier.fillMaxWidth(), unit.label, isError = weight.isWrong)
-                    }
-                    Labelled("Weight and height in") { Choice(listOf("kg, cm", "st, ft", "lb, ft"), unit.ordinal) { unit = WeightUnit.entries[it] } }
                 }
             }
             if (tab == 0) {
                 FormCard {
-                    if (need == null) {
-                        Options("How active are you?", activities.map { it.label(withExercise) }, activities.indexOf(activity)) { activity = activities[it] }
-                        Hint(activity?.explained(withExercise) ?: "Choose the one that fits a normal week. Between two, take the lower one.")
-                        if (!withExercise) Hint("Leave out your exercise, because that is added to your goal on the day.")
-                    }
                     Options("What do you want to do?", Pace.entries.map { it.label(unit) }, pace.ordinal) { pace = Pace.entries[it] }
-                    if (burned == null || suggestion == null) {
-                        Hint("What you enter stays on this phone.")
-                    } else {
-                        Hint(paceSum(burned, pace, suggestion, unit))
-                    }
+                    Hint(if (burned == null || suggestion == null) "What you enter stays on this phone." else paceSum(burned, pace, suggestion, unit))
                 }
                 if (burned != null && suggestion != null) Card {
                     Expander("You burn about ${energy(burned)} a day${if (before.exerciseCounts) ", plus your exercise" else ""}", explains, { explains = !explains })
@@ -260,25 +267,9 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                 }
             }
             if (!isFirstRun && goals != null) {
-                FormCard {
-                    Text("A different goal on some days", style = MaterialTheme.typography.titleMedium)
-                    WeekDays(otherDays) { day, on ->
-                        otherDays = if (on) otherDays + day else otherDays - day
-                        if (otherKcal.isBlank()) otherKcal = "${goals.kcal}"
-                    }
-                    if (otherDays.isEmpty()) {
-                        Hint("Such as the weekend, or when you train.")
-                    } else {
-                        NumberField(
-                            otherKcal, { otherKcal = it }, "Calories on ${if (otherDays.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
-                            isError = onOtherDays == null, supporting = if (onOtherDays == null) "Between 800 and 10,000, without a comma" else null, imeAction = ImeAction.Done,
-                        )
-                        if (onOtherDays != null) {
-                            val (_, _, moreCarbs, moreFat) = goals.withEnergy(onOtherDays)
-                            val average = (goals.kcal * (7 - otherDays.size) + onOtherDays * otherDays.size) / 7.0
-                            Hint("With $moreCarbs g carbs and $moreFat g fat. ${Amounts.wholeNumber(average)} kcal a day on average over the week.")
-                        }
-                    }
+                OtherDays(goals, otherDays, otherKcal, onOtherDays, { otherKcal = it }) { day, on ->
+                    otherDays = if (on) otherDays + day else otherDays - day
+                    if (otherKcal.isBlank()) otherKcal = "${goals.kcal}"
                 }
             }
             if (firstRun != null) {
@@ -287,6 +278,40 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                     ViewChoice(firstRun.view, firstRun.onView)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FactsLine(facts: String, isOpen: Boolean, onToggle: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (isOpen) "Show less" else "Change", role = Role.Button, onClick = onToggle).heightIn(min = 44.dp).padding(horizontal = 4.dp),
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Text(facts, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    if (!isOpen) Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+}
+
+/** @param kcal what [typed] means, or null while that can't be a goal. */
+@Composable
+private fun OtherDays(goals: Goals, days: Set<DayOfWeek>, typed: String, kcal: Int?, onType: (String) -> Unit, onDay: (DayOfWeek, Boolean) -> Unit) = Card {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val isUnfinished = days.isNotEmpty() && kcal == null
+    val names = if (days.size > 2) "${days.size} days" else days.sorted().map { it.getDisplayName(TextStyle.FULL, Locale.UK) }.inWords()
+    Expander(if (days.isEmpty() || kcal == null) "A different goal on some days" else "${energy(kcal.toDouble())} on $names", isOpen, { isOpen = !isOpen })
+    if (isOpen || isUnfinished) Column(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(10.dp)) {
+        WeekDays(days, onDay)
+        if (days.isEmpty()) {
+            Hint("Such as the weekend, or when you train.")
+            return@Column
+        }
+        NumberField(
+            typed, onType, "Calories on ${if (days.size == 1) "this day" else "these days"}", Modifier.fillMaxWidth(), "kcal",
+            isError = kcal == null, supporting = if (kcal == null) "Between 800 and 10,000, without a comma" else null, imeAction = ImeAction.Done,
+        )
+        if (kcal != null) {
+            val (_, _, carbs, fat) = goals.withEnergy(kcal)
+            val average = (goals.kcal * (7 - days.size) + kcal * days.size) / 7.0
+            Hint("With $carbs g carbs and $fat g fat. ${Amounts.wholeNumber(average)} kcal a day on average over the week.")
         }
     }
 }

@@ -80,6 +80,7 @@ import app.calcounter.data.settings.Settings
 import app.calcounter.data.settings.ThemeMode
 import app.calcounter.data.settings.Tracker
 import app.calcounter.data.settings.ViewStyle
+import app.calcounter.data.withoutCopies
 import app.calcounter.domain.Activity
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CookedAs
@@ -124,6 +125,7 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
 import app.calcounter.ui.body.WaterPlan
 import app.calcounter.ui.body.WeightForm
+import app.calcounter.ui.diary.DayEnergy
 import app.calcounter.ui.diary.DayNutrient
 import app.calcounter.ui.diary.DayNutrients
 import app.calcounter.ui.diary.DiaryActions
@@ -131,11 +133,12 @@ import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryState
+import app.calcounter.ui.diary.MonthView
 import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.diary.ScaleSheet
 import app.calcounter.ui.diary.Selection
-import app.calcounter.ui.diary.WeekDay
+import app.calcounter.ui.food.Basis
 import app.calcounter.ui.food.CookingActions
 import app.calcounter.ui.food.CookingChoices
 import app.calcounter.ui.food.CookingSection
@@ -201,9 +204,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -286,7 +292,7 @@ class ScreenshotTest {
         text?.layoutInput?.text?.text.takeIf { text != null && (text.multiParagraph.didExceedMaxLines || (0 until text.lineCount).any(text::isLineEllipsized)) }
     }
 
-    private val week by lazy { (0L..6L).associate { today.minusDays(it) to WeekDay(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
+    private val week by lazy { (0L..6L).associate { today.minusDays(it) to DayEnergy(listOf(1620.0, 2080.0, 1890.0, 2310.0, 0.0, 1750.0, 2010.0)[it.toInt()]) } }
 
     private val run = ExerciseEntity(1, today.toEpochDay(), Exercise.Running, 32, 341.0, 1, "Samsung Health")
     private val weights = ExerciseEntity(2, today.toEpochDay(), Exercise.Strength, 45, 147.0, 2)
@@ -448,7 +454,7 @@ class ScreenshotTest {
 
     @Test
     fun search() {
-        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.take(9) }
+        val hits = runBlocking { catalog.search(SearchText.queryWords("chicken breast")).hits.sortedByDescending { it.likelihood }.map { it.food }.withoutCopies().take(9) }
         shoot("search") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState("180g chicken breast", "180g chicken breast", "chicken breast", results = hits.map { hit(it, 180.0) }), ShelfState(), null, 0.0, false, addNavigation, AddActions())
         }
@@ -519,6 +525,14 @@ class ScreenshotTest {
     @Test
     fun editor() = shoot("editor") {
         FoodEditorContent(FoodDraft(name = "Overnight oats", brand = "Moma", kcal = "384", fat = "7.2", saturates = "1.1", carbs = "62", sugar = "16", fibre = "7.9", protein = "31", salt = "0.05", barcode = "5060123456789"), {}, {}, {}, {}, null)
+    }
+
+    @Test
+    fun editorNew() = shoot("editor-new") { FoodEditorContent(FoodDraft(name = "Overnight oats"), {}, {}, {}, {}, null) }
+
+    @Test
+    fun editorServing() = shoot("editor-serving") {
+        FoodEditorContent(FoodDraft(name = "Protein shake", basis = Basis.PerServing, isLiquid = true, servingGrams = "330", kcal = "210", fat = "3.6", carbs = "18", protein = "25", packGrams = "330"), {}, {}, {}, {}, null)
     }
 
     @Test
@@ -862,7 +876,16 @@ class ScreenshotTest {
 
     @Test
     fun place() = shoot("place") {
-        Column(Modifier.padding(top = 20.dp)) { PlaceSheet(3, DiaryState(today.minusDays(4), today, slots.map { DiaryMeal(it, emptyList()) }, Settings())) {} }
+        Column(Modifier.padding(top = 20.dp)) { PlaceSheet(3, DiaryState(today.minusDays(4), today, slots.map { DiaryMeal(it, emptyList()) }, Settings()), { emptyFlow() }) {} }
+    }
+
+    @Test
+    fun month() {
+        val eaten = listOf(1620.0, 2080.0, 1890.0, 2310.0, 1750.0, 2010.0, 0.0, 1930.0, 1840.0)
+        val days = (0L..40L).associate { today.minusDays(it) to DayEnergy(if (it == 0L) 1074.0 else eaten[(it % eaten.size).toInt()]) }
+        shoot("month") {
+            Column(Modifier.padding(top = 20.dp)) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
+        }
     }
 
     @Test

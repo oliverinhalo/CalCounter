@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -18,6 +19,8 @@ import app.calcounter.domain.Activity
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Sex
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.first
@@ -25,6 +28,8 @@ import kotlinx.coroutines.runBlocking
 
 class EverydayActionsTest : AppTest() {
     private val today = LocalDate.now()
+
+    private fun named(day: LocalDate) = hasContentDescription("${day.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK))},", substring = true)
 
     private fun mealOf(food: String) = runBlocking { app.diary.meals() }.first { meal -> meal.id == diary().first { it.name == food }.mealId }.name
 
@@ -135,6 +140,31 @@ class EverydayActionsTest : AppTest() {
     }
 
     @Test
+    fun `a day is found in its month and opened with one tap, and takes a copy the same way`() {
+        skipSetup()
+        val lastMonth = today.withDayOfMonth(1).minusDays(12)
+        val another = lastMonth.minusDays(8)
+        logged("cofid:banana", day = lastMonth)
+        launch().use {
+            tap("Today")
+            see(named(today))
+            tap(hasContentDescription("Previous month"))
+            see("1 day logged, 91 kcal a day")
+            tap(named(lastMonth))
+            see("Banana")
+
+            tap(hasContentDescription("More"))
+            tap("Select foods")
+            tap("All")
+            tap("Move or copy")
+            tap("Other day")
+            tap(named(another))
+            tap("Copy")
+            await("the copy") { diary(another).map { it.name } == listOf("Banana") }
+        }
+    }
+
+    @Test
     fun `a tap on protein shows the foods it came from`() {
         skipSetup()
         logged("cofid:banana", "cofid:almonds")
@@ -169,7 +199,7 @@ class EverydayActionsTest : AppTest() {
             tap("Delete")
             await("one food less") { diary().map { it.name } == listOf("Banana") }
 
-            tap(hasContentDescription(" ${LocalDate.now().minusDays(1).dayOfMonth}, ", substring = true))
+            tap(named(today.minusDays(1)))
             see("Yesterday")
             hold("Banana")
             tap("Log again today")
@@ -271,6 +301,53 @@ class EverydayActionsTest : AppTest() {
             tap(hasText("Yesterday") and hasClickAction())
             tap("Remove this weigh-in")
             await("no weight") { weight() == null }
+        }
+    }
+
+    @Test
+    fun `a new food asks for the rest of the label only when it's wanted`() {
+        skipSetup()
+        fun type(text: String, label: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(text)
+        launch().use {
+            tap("Meals")
+            tap("New food")
+            type("Iced coffee", "Name")
+            tap("Per 100 ml")
+            for ((label, per100) in listOf("Energy" to "58", "Fat" to "1.6", "Carbs" to "9.1", "Protein" to "1.7")) type(per100, label)
+            awaitNo("Salt")
+            tap("Add saturates, sugars, fibre and salt")
+            type("0.1", "Salt")
+            type("", "Salt")
+            compose.waitForIdle()
+            type("0.12", "Salt")
+            tap("Add the size of a serving or pack")
+            type("250", "Whole pack")
+            tap("Save food")
+            awaitNo("Save food")
+            val food = runBlocking { app.foods.observeOwn().first() }.single()
+            assertEquals(listOf(58.0, 0.12, null), food.defaultState.per100.run { listOf(kcal, salt, fibre) })
+            assertEquals(true to 250.0, food.isLiquid to food.packGrams)
+        }
+    }
+
+    @Test
+    fun `what the goal is worked out from is one line until it's changed`() {
+        skipSetup()
+        runBlocking {
+            app.settings.update { it.copy(sex = Sex.Female, birthYear = LocalDate.now().year - 30, heightCm = 165.0, activity = Activity.Moderate) }
+            app.body.logWeight(LocalDate.now(), 62.0)
+        }
+        launch().use {
+            tap("Settings")
+            tap("Daily goals")
+            tap("Work it out for me")
+            see("Female, 30, 165 cm, 62.0 kg, exercise 3 to 5 days")
+            awaitNo("How active are you?")
+            tap("Change")
+            compose.onNode(hasText("Weight") and hasSetTextAction()).performScrollTo().performTextReplacement("60")
+            see("Female, 30, 165 cm, 60.0 kg, exercise 3 to 5 days")
+            tap("Save goals")
+            await("the weight") { runBlocking { app.body.latestWeight() }?.kg == 60.0 }
         }
     }
 

@@ -50,6 +50,7 @@ class WeightTyping(val unit: WeightUnit, stones: String, rest: String) {
         if (unit == WeightUnit.Stones && typed >= WeightUnit.POUNDS_PER_STONE) return null
         return unit.toKg(whole * WeightUnit.POUNDS_PER_STONE + typed).takeIf { it in WeightUnit.KG_OF_A_GROWN_PERSON }
     }
+    val text: String get() = kg?.let(unit::text).orEmpty()
     val isWrong: Boolean get() = kg == null && (if (unit == WeightUnit.Stones) stones.length >= 2 else rest.length >= 3)
 
     fun set(kg: Double) {

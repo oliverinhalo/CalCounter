@@ -43,6 +43,7 @@ Turn on **Back up every day** under Settings, **Backup**, too, and choose Google
 - **Just calories** when that's all you know: type the number where you'd type a food.
 - **Where it came from:** tap protein, carbs or fat to see which foods gave you how much, with fibre, sugars, saturates and salt below.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
+- **A month at a glance:** tap the date to see how much of your goal you ate on each day, and tap a day to open it.
 - **Different goals on some days**, such as the weekend.
 - **A goal that keeps up:** when your weight or your diary call for another one, the app says why and you decide.
 - **Just numbers** instead of pictures, with one plain line for each food: diary menu, or Settings.
