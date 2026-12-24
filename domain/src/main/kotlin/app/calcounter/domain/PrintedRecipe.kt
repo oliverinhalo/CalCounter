@@ -3,6 +3,7 @@ package app.calcounter.domain
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.sin
 
 /** Finds the recipe on a photo of a page, where the list may stand beside the method, in two columns or in a table, and long lines run on. */
@@ -45,7 +46,7 @@ object PrintedRecipe {
     /** @return null unless there are at least three ingredients with an amount, because a page about something else has numbers too. */
     fun read(print: List<TextBox>): Recipe? {
         val all = print.map { it.copy(text = tidy(it.text)) }.filter { it.text.isNotEmpty() && it.height > 0 }
-        val lines = if (LabelParser.parseBoxes(all).valuesFound > 3) all.filterNot { nutrition.containsMatchIn(it.text) } else all
+        val lines = withWholeLines(if (LabelParser.parseBoxes(all).valuesFound > 3) all.filterNot { nutrition.containsMatchIn(it.text) } else all)
         val lists = blocks(withAmountsJoined(lines)).map(::ingredientsIn).filter { it.lines.isNotEmpty() }
         val inTable = ingredientsInTable(lines)
         val inLists = readingOrder(withoutStrayNumbers(lists)).flatMap { it.lines }
@@ -55,6 +56,37 @@ object PrintedRecipe {
     }
 
     private fun tidy(text: String) = text.trim().replace(oneReadAsLetter, "1 ").replace(zeroReadAsLetter, "0")
+
+    /** Text recognition may end a box where its letters end, and then "tomatoes" looks like smaller print than "chopped" above it. */
+    private fun withWholeLines(lines: List<TextBox>): List<TextBox> {
+        val neighbours = lines.mapNotNull { above -> lines.filter { it.top > above.top && it.sharedWidth(above) > 0 }.minByOrNull { it.top }?.let { above to it } }
+        val differences = neighbours.map { (above, below) -> ln(below.height / above.height) to ln(LetterHeight.of(below.text).total / LetterHeight.of(above.text).total) }
+            .filter { (ofBoxes) -> abs(ofBoxes) < 0.5f }
+        val boxesFollowLetters = differences.sumOf { (ofBoxes, ofLetters) -> (ofBoxes * ofLetters - ofLetters * ofLetters / 2).toDouble() } > 0
+        return if (boxesFollowLetters) lines.map(LetterHeight::toWholeLine) else lines
+    }
+
+    /** How far the letters of a line reach above and below the line they stand on, as shares of the size of the print. */
+    private class LetterHeight(val above: Float, val below: Float) {
+        val total = above + below
+
+        companion object {
+            private val wholeLine = LetterHeight(0.9f, 0.21f)
+            private val tall = Regex("[\\p{Lu}\\dbdfhkl()/½¼¾⅓⅔⅛]")
+
+            fun of(text: String) = LetterHeight(
+                above = if (tall.containsMatchIn(text)) 0.73f else if (text.any { it in "tij" }) 0.64f else 0.53f,
+                below = if (text.any { it in "gjpqy,;()" }) 0.21f else 0f,
+            )
+
+            fun toWholeLine(line: TextBox): TextBox {
+                val letters = of(line.text)
+                val size = line.height / letters.total
+                val baseline = line.bottom - size * letters.below
+                return line.copy(top = baseline - size * wholeLine.above, bottom = baseline + size * wholeLine.below)
+            }
+        }
+    }
 
     /** Many books set the amounts in a column of their own. */
     private fun withAmountsJoined(lines: List<TextBox>): List<TextBox> {
@@ -78,9 +110,10 @@ object PrintedRecipe {
 
     private fun TextBox.continues(block: List<TextBox>): Boolean {
         val last = block.last()
-        val shared = minOf(right, last.right) - maxOf(left, last.left)
-        return top - last.bottom < height * 1.4 && !isOnRowOf(last) && height / last.height in 0.7..1.4 && shared > 0 && left - block.minOf { it.left } < height * 8
+        return top - last.bottom < height * 1.4 && !isOnRowOf(last) && height / last.height in 0.7..1.4 && sharedWidth(last) > 0 && left - block.minOf { it.left } < height * 8
     }
+
+    private fun TextBox.sharedWidth(other: TextBox) = minOf(right, other.right) - maxOf(left, other.left)
 
     private class IngredientList(val lines: List<String>, block: List<TextBox>) {
         val left = block.minOf { it.left }
@@ -120,7 +153,7 @@ object PrintedRecipe {
         val isIndented = left - list.minOf { it.left } > height * 0.5
         val firstWord = (right - left) * text.substringBefore(' ').length / text.length
         val hadNoRoomAbove = previous.right + firstWord > list.maxOf { it.right }
-        return isIndented || hadNoRoomAbove && (text[0].isLowerCase() || list.any { it.text[0].isLowerCase() && !hasAmount(it.text) })
+        return isIndented || previous.text.endsWith(',') || hadNoRoomAbove && (text[0].isLowerCase() || list.any { it.text[0].isLowerCase() && !hasAmount(it.text) })
     }
 
     /** Recipe cards list the food first, then its amount for two, three and four people. The first of them counts. */

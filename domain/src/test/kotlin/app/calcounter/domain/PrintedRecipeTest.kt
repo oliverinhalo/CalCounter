@@ -15,6 +15,8 @@ class PrintedRecipeTest {
         TextBox(text, left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
     }
 
+    private val mixedPages = listOf("cookbook", "magazine", "twocolumns", "amounts", "card", "website", "pinch")
+
     private fun check(page: String, title: String, vararg ingredients: String) {
         val recipe = assertNotNull(PrintedRecipe.read(page(page)))
         assertEquals(title, "${recipe.name}, ${Amounts.format(recipe.servings)}, ${recipe.statedKcalPerServing?.let(Amounts::format)}")
@@ -107,7 +109,7 @@ class PrintedRecipeTest {
 
     @Test
     fun `a page held at an angle, or read a little unevenly, says the same`() {
-        for (name in listOf("cookbook", "magazine", "twocolumns", "amounts", "card", "website", "pinch")) {
+        for (name in mixedPages) {
             val expected = PrintedRecipe.read(page(name))
             for (degrees in listOf(-90, -7, 4, 12, 180)) assertEquals(expected, PrintedRecipe.read(levelled(page(name).map { it.turned(degrees) })), "$name at $degrees degrees")
             repeat(20) { assertEquals(expected, PrintedRecipe.read(page(name).map { line -> line.uneven(Random(it * 1000 + line.top.toInt() + line.left.toInt())) }), "$name, uneven reading $it") }
@@ -123,5 +125,27 @@ class PrintedRecipeTest {
     private fun TextBox.uneven(random: Random): TextBox {
         fun most(share: Float) = (random.nextFloat() * 2 - 1) * share * height
         return copy(left = left + most(0.08f), top = top + most(0.08f), right = right + most(0.08f), bottom = bottom + most(0.08f))
+    }
+
+    @Test
+    fun `boxes may end where the letters end`() {
+        for (name in mixedPages + listOf("cardnutrition", "centred", "handwritten", "phone", "us", "caption")) {
+            assertEquals(PrintedRecipe.read(page(name)), PrintedRecipe.read(page(name).map(::aroundItsLetters)), name)
+        }
+        for (name in mixedPages) {
+            val expected = PrintedRecipe.read(page(name))
+            repeat(20) { seed -> assertEquals(expected, PrintedRecipe.read(page(name).map { aroundItsLetters(it).uneven(Random(seed * 1000 + it.top.toInt() + it.left.toInt())) }), "$name, uneven reading $seed") }
+        }
+    }
+
+    private fun aroundItsLetters(line: TextBox): TextBox {
+        val size = line.height / 1.117f
+        val baseline = line.bottom - size * 0.212f
+        val rise = when {
+            line.text.any { it.isUpperCase() || it.isDigit() || it in "bdfhkl()/½¼¾" } -> 0.73f
+            line.text.any { it in "tij" } -> 0.64f
+            else -> 0.53f
+        }
+        return line.copy(top = baseline - size * rise, bottom = baseline + size * if (line.text.any { it in "gjpqy,;()" }) 0.21f else 0.01f)
     }
 }

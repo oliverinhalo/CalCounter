@@ -489,6 +489,7 @@ def read_a_cookbook() -> None:
     shot("27-cookbook")
     tap("Open the recipe")
     see("Olive oil")
+    see("Chopped tomatoes, canned")
     shot("28-cookbook-recipe")
     back_to("Add food")
 
