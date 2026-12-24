@@ -2,6 +2,7 @@ package app.calcounter.ui.food
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,11 +35,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.SavedMealRepository
@@ -64,6 +69,7 @@ import app.calcounter.ui.components.FigureField
 import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
+import app.calcounter.ui.components.LocalPlateFlight
 import app.calcounter.ui.components.MacroLine
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
@@ -80,6 +86,7 @@ import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.TextInset
 import app.calcounter.ui.components.TitleBar
 import app.calcounter.ui.components.isWindowLow
+import app.calcounter.ui.components.landingPlace
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.resultOfSumOrNull
 import app.calcounter.ui.doubtText
@@ -116,6 +123,8 @@ data class PortionActions(
 @Composable
 fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
     val favourite by viewModel.isFavourite.collectAsStateWithLifecycle()
+    val flight = LocalPlateFlight.current
+    LaunchedEffect(Unit) { flight?.fly() }
     when (val current = viewModel.state) {
         PortionScreenState.Loading -> Unit
         PortionScreenState.Missing -> Screen("Food", navigation.back) { EmptyState("This food is no longer here", "It may have been deleted. Search for it again to add it.") }
@@ -141,8 +150,8 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
         if (state.isChange && !hasOpened && !isWindowLow) amount.requestFocus()
         hasOpened = true
     }
-    PanelScreen({ FoodHeader(state, favourite, navigation, actions) }, Modifier.imePadding(), bottom = { SaveBar(state, actions) }) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+    PanelScreen({ FoodHeader(state, favourite, navigation, actions) }, Modifier.imePadding(), bottom = { SaveBar(state, actions) }, fillsUp = !isWindowLow) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             state.food.doubtText()?.let { doubt ->
                 TextCard("Check your pack") {
                     Note("$doubt The figures for this one may have been typed in wrong.")
@@ -182,12 +191,40 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
             if (favourite) "Remove from favourites" else "Add to favourites", { actions.setFavourite(!favourite) },
         )
     }
-    if (!isWindowLow) Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = PageGutter, bottom = 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            Text(food.title(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(food.energyText(state.state), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
+    if (!isWindowLow) PlateAndName(Modifier.weight(1f), { if (!look.isMinimal) FoodPlate(pictureOf(food), Modifier.landingPlace()) }) {
+        Text(food.title(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(food.energyText(state.state), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
+    }
+}
+
+private val PlateBesideName = 76.dp
+private val LargestPlate = 220.dp
+private val RoomForPlateAboveName = 120.dp
+
+/** The plate is large above the name where there's room, and glides to its side when a keyboard takes that room. */
+@Composable
+private fun PlateAndName(modifier: Modifier, plate: @Composable () -> Unit, name: @Composable ColumnScope.() -> Unit) {
+    var isAbove by remember { mutableStateOf<Boolean?>(null) }
+    // Made anew once its place is known, so that a screen that opens shows the plate there at once.
+    val rise by key(isAbove == null) { animateFloatAsState(if (isAbove == true) 1f else 0f, spring(stiffness = 500f), label = "plate") }
+    Layout(contents = listOf(plate, { Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = name) }), modifier.padding(horizontal = PageGutter)) { (plates, names), constraints ->
+        val width = constraints.maxWidth
+        val beside = PlateBesideName.roundToPx()
+        val text = names.single().measure(Constraints(maxWidth = if (plates.isEmpty()) width else width - beside - 16.dp.roundToPx()))
+        val rowHeight = if (plates.isEmpty()) text.height else maxOf(text.height, beside)
+        val lowest = rowHeight + 14.dp.roundToPx()
+        val height = if (constraints.hasBoundedHeight) maxOf(constraints.maxHeight, lowest) else lowest
+        val room = height - lowest
+        val hasRoomAbove = room >= RoomForPlateAboveName.roundToPx()
+        val risen = if (isAbove == null && hasRoomAbove) 1f else rise
+        if (constraints.hasBoundedHeight) isAbove = hasRoomAbove
+        val above = minOf(room - 8.dp.roundToPx(), LargestPlate.roundToPx()).coerceAtLeast(beside)
+        val size = lerp(beside, above, risen)
+        val served = plates.singleOrNull()?.measure(Constraints.fixed(size, size))
+        layout(width, height) {
+            served?.place(lerp(width - size, (width - size) / 2, risen), lerp(room + (rowHeight - size) / 2, (room - size) / 2, risen))
+            text.place(0, room + (rowHeight - text.height) / 2)
         }
-        if (!look.isMinimal) FoodPlate(pictureOf(food), size = 76.dp)
     }
 }
 

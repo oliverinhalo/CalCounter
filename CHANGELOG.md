@@ -2,6 +2,14 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.30.0
+
+A food's own screen shows the food, with everything you tap near your thumb.
+
+- **The food is large on its plate** at the top of its screen, where there was empty space at the bottom before.
+- **The amount and the dial are right above the "Add" button,** so you reach them with one hand. While you type, the plate makes room for the keyboard.
+- **The plate you tap flies to its place,** so it's clear at a glance that you've opened the right food.
+
 ## 1.29.0
 
 77 new food pictures, so you see what's what without reading.
