@@ -18,7 +18,8 @@ data class BodyDay(val waterMl: Int = 0, val exercise: List<ExerciseEntity> = em
     val exerciseKcal: Double get() = exercise.sumOf { it.kcal }
 }
 
-data class BodyNeed(val need: EnergyNeed, val exerciseKcalADay: Double) {
+/** @property settledFrom see [EnergyNeed.settledFrom]. */
+data class BodyNeed(val need: EnergyNeed, val exerciseKcalADay: Double, val settledFrom: Long?) {
     /** Exercise that is added to the goal on the day itself would otherwise count twice. */
     fun forGoal(settings: Settings): EnergyNeed.Measured? =
         (need as? EnergyNeed.Measured)?.let { if (settings.exerciseCounts) it.copy(kcal = (it.kcal - exerciseKcalADay).roundToInt()) else it }
@@ -42,9 +43,12 @@ class BodyRepository(database: DiaryDatabase, private val health: HealthSync, pr
 
     fun observeNeed(today: LocalDate): Flow<BodyNeed> {
         val from = today.minusDays(EnergyNeed.WINDOW_DAYS.toLong())
-        return combine(observeWeighIns(from, today), diary.observeTotals(from.toEpochDay(), today.toEpochDay()), observeExercise(from, today)) { weighIns, totals, exercise ->
-            val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, totals.associate { it.date to it.kcal }, today.toEpochDay())
-            BodyNeed(need, (need as? EnergyNeed.Measured)?.let { over -> exercise.filter { it.date in over.firstDay..over.lastDay }.sumOf { it.kcal } / over.days } ?: 0.0)
+        return combine(
+            observeWeighIns(from, today), diary.observeTotals(today.toEpochDay() - EnergyNeed.DIARY_DAYS, today.toEpochDay()), observeExercise(from, today),
+        ) { weighIns, totals, exercise ->
+            val kcalByDay = totals.associate { it.date to it.kcal }
+            val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, kcalByDay, today.toEpochDay())
+            BodyNeed(need, (need as? EnergyNeed.Measured)?.let { over -> exercise.filter { it.date in over.firstDay..over.lastDay }.sumOf { it.kcal } / over.days } ?: 0.0, EnergyNeed.settledFrom(kcalByDay))
         }
     }
 

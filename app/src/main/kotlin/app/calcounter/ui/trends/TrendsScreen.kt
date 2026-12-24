@@ -107,7 +107,7 @@ enum class Span(val days: Int, val label: String) { Week(7, "7 days"), Month(30,
 /** @property weighIns reaches further back than [span], so that the trend is steady from its first day. */
 data class TrendsState(
     val span: Span, val today: LocalDate, val days: List<DayTotal>, val settings: Settings, val weighIns: List<WeighInEntity> = emptyList(), val water: List<WaterEntity> = emptyList(),
-    val exercise: List<ExerciseEntity> = emptyList(), val need: EnergyNeed = EnergyNeed.NotYet(0, 0),
+    val exercise: List<ExerciseEntity> = emptyList(), val need: EnergyNeed = EnergyNeed.NotYet(0, 0), val settledFrom: Long? = null,
 ) {
     val firstDay: Long get() = today.toEpochDay() - span.days + 1
     private val burned: Map<Long, Double> = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
@@ -138,7 +138,7 @@ class TrendsViewModel(app: AppContainer) : ViewModel(app.screenScope()) {
         val from = today.minusDays(span.days - 1L)
         val body = combine(app.body.observeWeighIns(from.minusDays(DAYS_BEFORE_THE_SPAN_FOR_A_STEADY_TREND), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
         combine(app.diary.observeTotals(from, today), body, app.settings.settings) { totals, (weighIns, water, exercise, need), settings ->
-            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need)
+            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need, need.settledFrom)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

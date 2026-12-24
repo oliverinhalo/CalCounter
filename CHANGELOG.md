@@ -2,6 +2,16 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.24.0
+
+A truer number for what your body burns, an answer to "where did that come from?", and fewer taps.
+
+- **What your body burns in a day no longer comes out too high.** In the first week of eating differently it's mostly water that you lose or gain. Trends would have taken that for hundreds of calories burned, and offered you a goal that is too high. The first week of a new diary, or of one taken up again after a break, now doesn't count. The number therefore comes after about three weeks instead of two.
+- **No promises from the first days.** While your weight is still settling, Trends says that the loss is mostly water at first, and gives no date for reaching your goal weight yet.
+- **Tap protein, carbs or fat in the diary** to see which foods they came from. Fibre, sugars, saturates and salt are there too, next to what is advised for a day. Foods whose label doesn't state a value are named, because the real total is then likely to be higher.
+- **Change an amount without an extra tap.** Tap a food in your diary and type the new amount straight away.
+- **Favourites and your own foods in one tap.** They show the amount you usually have, with a "+" to add it, like the rest of the list.
+
 ## 1.23.0
 
 Calmer screens and shorter ways to do things: each page shows what you need first, and the rest is one tap away.

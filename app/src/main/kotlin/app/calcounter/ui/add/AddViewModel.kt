@@ -85,8 +85,8 @@ val DiaryEntryEntity.usualKey: String get() = "$foodKey|$stateLabel"
 
 data class ShelfState(
     val usual: List<DiaryEntryEntity> = emptyList(),
-    val favourites: List<Food> = emptyList(),
-    val mine: List<Food> = emptyList(),
+    val favourites: List<Hit> = emptyList(),
+    val mine: List<Hit> = emptyList(),
     val ready: Boolean = false,
 )
 
@@ -126,9 +126,13 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             app.savedMeals.observe(),
             app.foods.observeOwn(),
         ) { usual, favourites, saved, own ->
-            ShelfState(app.foods.asTheyAreNow(usual), favourites.mapNotNull { app.foods.get(it) }, saved.mapNotNull { it.toFood() } + own, ready = true)
+            // A meal can't contain itself.
+            val meals = if (inRecipe) emptyList() else saved.mapNotNull { it.toFood() }
+            ShelfState(app.foods.asTheyAreNow(usual), favourites.mapNotNull { app.foods.get(it) }.map { withUsualAmount(it) }, (meals + own).map { withUsualAmount(it) }, ready = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfState())
+
+    private suspend fun withUsualAmount(food: Food) = Hit(food, app.mealReader.portion(food, SaidFood(food.name), null, inRecipe = inRecipe))
 
     val fits: StateFlow<Fits?> = _target.flatMapLatest { target -> if (target.isDiary && target.mealId != 0L) app.whatFits.observe(target.day, target.mealId) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -257,6 +261,8 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     }
 
     fun logAgain(entry: DiaryEntryEntity) = save { add(entry, it) }
+
+    fun logFromShelf(portion: Portion) = save { add(portion, it) }
 
     fun log(portion: Portion) {
         // A second tap can arrive before the row is gone.

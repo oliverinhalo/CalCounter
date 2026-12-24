@@ -125,7 +125,7 @@ class BodyTest {
         for (back in 0L..15L) weigh(80.0, today.minusDays(back))
         for (back in 1L..28L) {
             val date = today.minusDays(back)
-            if (back <= 15) database.diary().insert(QuickCalories.entry("", Nutrients(2400.0, 0.0, 0.0, 0.0), date, mealId = 1))
+            if (back <= 22) database.diary().insert(QuickCalories.entry("", Nutrients(2400.0, 0.0, 0.0, 0.0), date, mealId = 1))
             body.saveExercise(ExerciseEntity(date = date.toEpochDay(), kind = Exercise.Running, minutes = 30, kcal = if (back <= 15) 300.0 else 900.0, startedAt = back))
         }
         assertEquals(2100, body.observeNeed(today).first().forGoal(settings.current().copy(exerciseCounts = true))?.kcal)

@@ -4,7 +4,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import app.calcounter.data.QuickCalories
@@ -114,6 +117,37 @@ class EverydayActionsTest : AppTest() {
     }
 
     @Test
+    fun `the amount of a food in the diary is typed without a tap on it first`() {
+        skipSetup()
+        logged("cofid:porridge-oats")
+        launch().use {
+            tap("Porridge oats")
+            see(hasSetTextAction() and isFocused())
+            compose.onNode(hasSetTextAction()).performClick()
+            compose.waitForIdle()
+            compose.onNode(hasSetTextAction()).performTextInput("3")
+            compose.onNode(hasSetTextAction()).performClick()
+            compose.waitForIdle()
+            compose.onNode(hasSetTextAction()).performTextInput("5")
+            tap(hasText("Save,", substring = true))
+            await("the amount") { diary().single().quantity == 35.0 }
+        }
+    }
+
+    @Test
+    fun `a tap on protein shows the foods it came from`() {
+        skipSetup()
+        logged("cofid:banana", "cofid:almonds")
+        launch().use {
+            tap(hasContentDescription("Protein ", substring = true))
+            see("Nutrients")
+            see(hasText("Almonds") and hasText(" g", substring = true))
+            tap(hasText("Fibre"))
+            see("Adults are advised to have at least 30 g a day.")
+        }
+    }
+
+    @Test
     fun `yesterday's food is copied, and one food is moved and logged again`() {
         skipSetup()
         logged("cofid:banana", "cofid:almonds", day = today.minusDays(1))
@@ -203,7 +237,8 @@ class EverydayActionsTest : AppTest() {
 
             tap("Add food")
             tap("Favourites")
-            see("Porridge oats")
+            tap(hasContentDescription("Add Porridge oats, ", substring = true))
+            await("the favourite") { diary().singleOrNull()?.name == "Porridge oats" }
         }
     }
 

@@ -53,6 +53,7 @@ import app.calcounter.data.GoalCheck
 import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.ReadItem
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
@@ -123,6 +124,8 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
 import app.calcounter.ui.body.WaterPlan
 import app.calcounter.ui.body.WeightForm
+import app.calcounter.ui.diary.DayNutrient
+import app.calcounter.ui.diary.DayNutrients
 import app.calcounter.ui.diary.DiaryActions
 import app.calcounter.ui.diary.DiaryContent
 import app.calcounter.ui.diary.DiaryMeal
@@ -334,6 +337,19 @@ class ScreenshotTest {
         )
     }
 
+    private fun shootNutrients(name: String, opened: DayNutrient, day: List<DiaryEntryEntity>) = shoot(name) {
+        InSheet { DayNutrients("Nutrients", day, Settings(goalProtein = 140).goalsOn(today), opened) }
+    }
+
+    @Test
+    fun nutrients() = shootNutrients("nutrients", DayNutrient.Protein, entries)
+
+    @Test
+    fun nutrientsOver() = shootNutrients(
+        "nutrients-over", DayNutrient.Salt,
+        entries + QuickCalories.entry("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), today, mealId = 2) + entry("bacon", 1, 1.0, "rasher").let { it.copy(nutrients = it.nutrients.copy(salt = 5.4)) },
+    )
+
     @Test
     fun quickCalories() = shoot("quick-calories") {
         Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), EnergyUnit.Kcal) { _, _ -> } }
@@ -344,9 +360,15 @@ class ScreenshotTest {
     @Test
     fun add() = shoot("add") {
         AddContent(
-            Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, listOf(food("banana")), ready = true), null, 0.0, false, addNavigation, AddActions(),
+            Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), null, 0.0, false, addNavigation, AddActions(),
             MealOffer(2, true, today.minusDays(1), entries.subList(3, 6)),
         )
+    }
+
+    @Test
+    fun addFavourites() = shoot("add-favourites") {
+        val favourites = listOf(hit(food("chicken breast"), 180.0), hit(food("banana"), 120.0), hit(food("greek yogurt"), 150.0))
+        AddContent(Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, favourites, ready = true), null, 0.0, false, addNavigation, AddActions(), startOn = Shelf.Favourites)
     }
 
     @Test
@@ -484,6 +506,13 @@ class ScreenshotTest {
     @Test
     fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
+    /** Above the keyboard. */
+    @Test
+    fun portionToChange() = shoot("portion-change") {
+        val change = portion("white rice, basmati", StateKind.Cooked, "g", "210").copy(entryToChange = entries.first { it.name.contains("rice") })
+        Box(Modifier.padding(bottom = 310.dp)) { PortionContent(change, false, PortionNavigation({}, {}, {}), PortionActions()) }
+    }
+
     @Test
     fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
@@ -548,8 +577,9 @@ class ScreenshotTest {
     private fun trendsState(span: Span, settings: Settings): TrendsState {
         val days = (0L until span.days).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
         val weighIns = (0L until span.days + 20L).filter { it % 4 != 1L }.map { WeighInEntity(today.toEpochDay() - it, 78.2 + it * 0.06 + 0.7 * sin(it * 2.3), 0) }.reversed()
-        val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, days.associate { it.date to it.kcal }, today.toEpochDay())
-        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need)
+        val kcalByDay = days.associate { it.date to it.kcal }
+        val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, kcalByDay, today.toEpochDay())
+        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need, EnergyNeed.settledFrom(kcalByDay))
     }
 
     @Test
@@ -571,6 +601,16 @@ class ScreenshotTest {
             WeightCard(week, BodyActions())
             NeedCard(week) {}
             WeightCard(week.copy(weighIns = emptyList()), BodyActions())
+        }
+    }
+
+    @Test
+    fun trendsNewDiary() = shoot("trends-new") {
+        val losing = (0L..9).map { WeighInEntity(today.toEpochDay() - 9 + it, 82.4 - 0.25 * it + 0.2 * sin(it * 2.3), 0) }
+        val begun = trendsState(Span.Month, Settings(goalWeightKg = 76.0)).copy(weighIns = losing, need = EnergyNeed.NotYet(0, 11), settledFrom = losing.first().date + EnergyNeed.SETTLING_DAYS)
+        Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
+            WeightCard(begun, BodyActions())
+            NeedCard(begun.copy(need = EnergyNeed.NotYet(4, 17, isSettling = true))) {}
         }
     }
 

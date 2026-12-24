@@ -108,6 +108,7 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.DayBar
 import app.calcounter.ui.components.FoodLine
@@ -115,7 +116,8 @@ import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
-import app.calcounter.ui.components.MacroGoals
+import app.calcounter.ui.components.MacroColumns
+import app.calcounter.ui.components.MacroText
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.PageGutter
@@ -332,15 +334,29 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                     description = "${unit.number(state.total.kcal)} of ${unit.number(goal)} ${unit.label} eaten",
                 )
             }
-            MacroGoals(state.total, state.goals, onPanel = true)
-            if (state.settings.extraNutrients.isNotEmpty() && !state.isEmpty) {
-                Text(
-                    state.settings.extraNutrients.sorted().joinToString("   ") { which ->
-                        "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted,
-                )
-            }
+            NutrientTotals(state)
+        }
+    }
+}
+
+/** The numbers open to show the foods behind them. */
+@Composable
+private fun NutrientTotals(state: DiaryState) {
+    val look = LocalLook.current
+    var opened by remember { mutableStateOf<DayNutrient?>(null) }
+    fun opens(which: DayNutrient) = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show the foods", role = Role.Button) { opened = which }
+    if (look.isMinimal) MacroText(state.total, state.goals, opens(DayNutrient.Protein).padding(vertical = 4.dp))
+    else MacroColumns(state.total, state.goals, onPanel = true) { opens(DayNutrient.entries[it]) }
+    val extras = state.settings.extraNutrients.sorted()
+    if (extras.isNotEmpty() && !state.isEmpty) {
+        Text(
+            extras.joinToString("   ") { which -> "${which.label} ${state.total.extra(which)?.let { Amounts.nutrient(it) + " g" } ?: "not stated"}" },
+            opens(DayNutrient.entries.first { it.label == extras.first().label }), look.onPanelMuted, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    opened?.let { which ->
+        BottomSheet({ opened = null }) {
+            DayNutrients(if (state.date == state.today) "Nutrients" else "Nutrients, ${state.date.labelInSentence(state.today)}", state.meals.flatMap { it.entries }, state.goals, which)
         }
     }
 }

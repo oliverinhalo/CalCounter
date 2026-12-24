@@ -239,7 +239,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                             Hint("Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed.")
                         } else if (profile != null) {
                             Hint("At rest it's ${energy(GoalCalculator.restingEnergy(profile))}, and the rest comes from how active you are.")
-                            Hint("That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After two or three weeks of logging food and weight, Trends can measure what you really burn.")
+                            Hint("That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After about three weeks of logging food and weight, Trends can measure what you really burn.")
                         }
                     }
                 }

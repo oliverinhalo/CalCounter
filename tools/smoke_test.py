@@ -237,6 +237,13 @@ def take_a_suggestion(diary: str) -> None:
     eventually("the diary has the rice", lambda: rows(diary, "SELECT name FROM diary_entry ORDER BY id")[1:] == [("White rice, basmati",)])
     eventually("the suggestion was learned from", lambda: rows(diary, "SELECT candidate FROM suggestion WHERE taken = 1") == [("cofid:white-rice-basmati",)])
 
+    step("Look where the protein came from")
+    tap("Protein ")
+    see("Nutrients")
+    see("Chicken breast, skinless")
+    shot("4-nutrients")
+    back_to("Add food")
+
 
 def cook_salmon(diary: str) -> None:
     step("Say how something was cooked")

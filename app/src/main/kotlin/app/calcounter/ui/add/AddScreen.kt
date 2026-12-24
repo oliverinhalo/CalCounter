@@ -56,7 +56,6 @@ import app.calcounter.R
 import app.calcounter.data.Fits
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
-import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
@@ -137,7 +136,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     AddContent(
         target, meals, search, shelves, suggestions, mealKcal, focusSearch, navigation,
         AddActions(
-            query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, log = viewModel::log,
+            query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, logFromShelf = viewModel::logFromShelf, log = viewModel::log,
             open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, toggleKinds = viewModel::toggleKinds, logMeal = viewModel::logMeal, searchAsOneFood = viewModel::searchAsOneFood,
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items,
@@ -154,6 +153,7 @@ data class AddActions(
     val setMeal: (MealSlotEntity) -> Unit = {},
     val online: () -> Unit = {},
     val logAgain: (DiaryEntryEntity) -> Unit = {},
+    val logFromShelf: (Portion) -> Unit = {},
     val log: (Portion) -> Unit = {},
     val open: (Food, Portion?) -> Unit = { _, _ -> },
     val toggleKinds: (Hit) -> Unit = {},
@@ -208,7 +208,7 @@ fun AddContent(
                 }
                 if (shelf == Shelf.Fits) {
                     if (fits != null) whatFits(fits, actions, open)
-                } else if (shelves.ready) shelf(shelf, shelves, actions, open, target)
+                } else if (shelves.ready) shelf(shelf, shelves, actions, open)
             } else {
                 val number = search.food.toIntOrNull()?.takeIf { target.isDiary && it in LIKELY_CALORIES }
                 if (number != null) justCalories("$number ${energyUnit.label}") {
@@ -326,7 +326,7 @@ private fun LazyListScope.goesWith(suggestions: Suggestions, onOpen: (DiaryEntry
     }
 }
 
-private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit, target: Target) {
+private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
     when (shelf) {
         Shelf.Usual -> if (state.usual.isEmpty()) {
             item { EmptyState("Nothing here yet", "Foods you log appear here with the same amount, ready to add again in one tap.") }
@@ -338,16 +338,15 @@ private fun LazyListScope.shelf(shelf: Shelf, state: ShelfState, actions: AddAct
         Shelf.Fits -> Unit
         Shelf.Favourites -> if (state.favourites.isEmpty()) {
             item { EmptyState("No favourites yet", "Tap the star on any food to keep it here.") }
-        } else {
-            itemsIndexed(state.favourites, key = { _, food -> food.key }) { index, food -> CardPiece(index, state.favourites.size) { FoodRow(food, { actions.open(food, null) }) } }
-        }
-        Shelf.Mine -> {
-            // A meal can't contain itself, so saved meals are left out while one is being put together.
-            val mine = state.mine.filter { target.isDiary || !it.key.startsWith(SavedMealRepository.PREFIX) }
-            if (mine.isEmpty()) item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
-            itemsIndexed(mine, key = { _, food -> food.key }) { index, food -> CardPiece(index, mine.size) { FoodRow(food, { actions.open(food, null) }) } }
-        }
+        } else foods(state.favourites, actions)
+        Shelf.Mine -> if (state.mine.isEmpty()) {
+            item { EmptyState("No meals or foods of your own yet", "Save a meal from the diary, or add a food from its label or a link.") }
+        } else foods(state.mine, actions)
     }
+}
+
+private fun LazyListScope.foods(foods: List<Hit>, actions: AddActions) = itemsIndexed(foods, key = { _, hit -> hit.food.key }) { index, (food, portion) ->
+    CardPiece(index, foods.size) { FoodRow(food, { actions.open(food, portion) }, portion = portion, onLog = actions.logFromShelf) }
 }
 
 private fun LazyListScope.whatFits(fits: Fits, actions: AddActions, onOpen: (DiaryEntryEntity) -> Unit) {
