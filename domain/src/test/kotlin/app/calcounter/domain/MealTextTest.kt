@@ -97,6 +97,22 @@ class MealTextTest {
     }
 
     @Test
+    fun `what people say around a food is left out`() = check(
+        "baileys on ice" to "baileys", "coke with ice" to "coke", "gin and tonic with ice and a slice of lime" to "gin and tonic", "a large vodka and coke with lots of ice" to "1 large|vodka and coke",
+        "diet coke, no ice" to "diet coke", "whisky on the rocks" to "whisky", "lemonade with a slice" to "lemonade", "apple pie with ice cream" to "apple pie with ice cream", "ice lolly" to "ice lolly",
+        "one more mince pie" to "1|mince pie", "two more slices of toast" to "2 slice|toast", "a few more chips" to "3|chips", "some more turkey" to "turkey", "a bit more cheese and more gravy" to "cheese and gravy",
+        "second helping of roast potatoes" to "1 portion|roast potatoes", "seconds of turkey" to "turkey", "a second coffee" to "1|coffee", "a third glass of wine" to "1 glass|wine", "a third of a pizza" to "0.33|pizza",
+        "the last mince pie" to "1|mince pie", "last slice of pizza" to "1 slice|pizza", "the rest of the turkey" to "turkey", "the rest of a bottle of wine" to "0.5 bottle|wine", "last night's curry" to "curry",
+        "burger with extra cheese" to "burger with cheese", "an extra egg" to "1|egg", "extra mature cheddar" to "extra mature cheddar", "extra virgin olive oil" to "extra virgin olive oil",
+        "lots of gravy" to "1 large portion|gravy", "a tiny bit of butter" to "1 small portion|butter",
+    )
+
+    @Test
+    fun `glasses of wine are two at least`() = check(
+        "glasses of wine" to "2 glass|wine", "a glass of wine" to "1 glass|wine", "glass of wine" to "1 glass|wine", "pints of lager" to "2 pint|lager", "thick slices of ham" to "2 thick slice|ham", "tbs of oil" to "1 tablespoon|oil",
+    )
+
+    @Test
     fun `calories can be given instead of an amount`() = check(
         "lunch out 650 kcal" to "650 kcal|lunch out", "650 kcal" to "650 kcal|", "snack (200 calories)" to "200 kcal|snack", "1,200 cal takeaway" to "1200 kcal|takeaway", "300kcal of cake" to "300 kcal|cake",
     )

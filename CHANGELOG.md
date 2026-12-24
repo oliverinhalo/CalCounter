@@ -2,6 +2,18 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.28.0
+
+Say it the way you'd say it: "a few chips", "one more mince pie", "a glass of whisky".
+
+- **"A few" is a few.** "A few chips" counted as three whole portions, 850 kcal. Now it's four chips. The same goes for nuts, crisps and beans.
+- **"One more", "second helping of" and "last slice of" are understood,** and so are "the rest of", "lots of" and "a tiny bit of". "With ice" no longer adds an ice lolly.
+- **A glass of whisky is a double,** not a whole tumbler full. This goes for gin, vodka, rum, Baileys and other spirits and liqueurs, with or without a mixer.
+- **Large and small go by the usual amount.** "A small korma" was more than a normal one, and "large bacon" was a single rasher.
+- **"Mince pies" are two,** and so are cookies, spring rolls, waffles and ice lollies. "A mince pie" is still one. "Mini sausage rolls" are three.
+- **A whole chicken is a whole chicken.** It counted as one breast, and half a roast chicken as 60 g.
+- **New foods:** baked Camembert in a sensible portion, and devils on horseback.
+
 ## 1.27.0
 
 Less to read: pages with a lot of text show the short version first.

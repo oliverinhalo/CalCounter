@@ -360,7 +360,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         }
         // "A large plate" is more than most people have, not more than the plate that was logged last time.
         val oneHelping = usual?.takeIf { it.state == state && amount.size == null } ?: Portion.initial(food, state, said.name)
-        return oneHelping.copy(quantity = oneHelping.quantity * (amount.number ?: 1.0) * SaidMeasure.helpingsIn(amount))
+        return oneHelping.copy(quantity = oneHelping.quantity * SaidMeasure.helpingsIn(amount))
     }
 
     private suspend fun cook(portion: Portion, said: SaidCooking): Portion {

@@ -48,7 +48,7 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
         fun initial(food: Food, preferred: StateKind): Portion = initial(food, food.usualState(preferred))
 
         /** @param said the words that the food was found by. */
-        fun initial(food: Food, state: FoodState, said: String = food.name): Portion =
+        fun initial(food: Food, state: FoodState, said: String? = null): Portion =
             UsualHelping.of(food, state, MeasureCatalog.forFood(food, state), said).let { Portion(food, state, it.measure, it.quantity) }
 
         /** As much as before. The [grams] are for when the food no longer has that measure, and 0 if nobody knew them. */
