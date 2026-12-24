@@ -3,14 +3,15 @@
 A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and UK food.
 
 <p>
-  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,074 kcal left, with the week, macros and breakfast below">
+  <img src="docs/screenshots/diary.webp" width="200" alt="Diary: 1,074 kcal left, with the week, protein, carbs and fat, and breakfast below">
+  <img src="docs/screenshots/month.webp" width="200" alt="A month at a glance: a ring for every day, red where the day went over its goal">
   <img src="docs/screenshots/meal.webp" width="200" alt="One typed line read as grilled chicken, boiled rice and a 300 kcal dessert, ready to add together">
-  <img src="docs/screenshots/minimal.webp" width="200" alt="The same diary with just numbers, one line per food">
   <img src="docs/screenshots/search.webp" width="200" alt="A search for apple: one row for all apples with its brands and kinds underneath, then apple pie, juice and crumble">
   <img src="docs/screenshots/portion.webp" width="200" alt="Portion screen: 180 g raw chicken, same as about 135 g grilled">
-  <img src="docs/screenshots/cooking.webp" width="200" alt="Cooking a chicken breast in a stainless steel pan with 7 g of olive oil, salt, pepper and a splash of water">
+  <img src="docs/screenshots/cooking.webp" width="200" alt="Salmon cooked in a stainless steel pan with 7 g of olive oil, salt and pepper">
   <img src="docs/screenshots/suggestions.webp" width="200" alt="Oven chips, a tortilla wrap, lettuce and mayonnaise suggested after breaded chicken">
   <img src="docs/screenshots/fits.webp" width="200" alt="What fits: up to 740 kcal for dinner, with two past dinners and four regular foods to add">
+  <img src="docs/screenshots/minimal.webp" width="200" alt="The diary with just numbers, one line per food">
   <img src="docs/screenshots/recipe.webp" width="200" alt="A chilli recipe read as mince, tomatoes, onions and beans, 291 kcal a serving">
   <img src="docs/screenshots/photo.webp" width="200" alt="A photo of crisps, chocolate and a sausage roll: named by hand, with the brand and weight read from the packs">
   <img src="docs/screenshots/trends.webp" width="200" alt="Trends in the dark theme: 1,949 kcal a day on average, and a weight trend of 78.2 kg">

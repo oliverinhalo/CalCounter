@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -300,7 +301,10 @@ class ScreenshotTest {
     private val body = BodyDay(1250, listOf(run, weights), weighIn)
 
     @Test
-    fun diary() = shoot("diary") {
+    fun diary() = shoot("diary") { DiaryToday() }
+
+    @Composable
+    private fun DiaryToday() {
         Column {
             Box(Modifier.weight(1f)) {
                 DiaryContent(
@@ -735,7 +739,9 @@ class ScreenshotTest {
 
     /** A real one opens in a window of its own, which isn't in the picture. */
     @Composable
-    private fun InSheet(content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Color.Gray), Alignment.BottomCenter) {
+    private fun InSheet(behind: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+        behind()
+        Spacer(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surface).padding(top = 21.dp, bottom = 24.dp),
             content = content,
@@ -884,7 +890,7 @@ class ScreenshotTest {
         val eaten = listOf(1620.0, 2080.0, 1890.0, 2310.0, 1750.0, 2010.0, 0.0, 1930.0, 1840.0)
         val days = (0L..40L).associate { today.minusDays(it) to DayEnergy(if (it == 0L) 1074.0 else eaten[(it % eaten.size).toInt()]) }
         shoot("month") {
-            Column(Modifier.padding(top = 20.dp)) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
+            InSheet({ DiaryToday() }) { MonthView(today.minusDays(3), DiaryState(today, today, emptyList(), Settings()), { flowOf(days.filterKeys { day -> YearMonth.from(day) == it }) }) {} }
         }
     }
 

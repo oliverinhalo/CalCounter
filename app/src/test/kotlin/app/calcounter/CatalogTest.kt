@@ -9,6 +9,7 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.remote.OpenFoodFacts
+import app.calcounter.data.saysNoMoreThan
 import app.calcounter.data.withoutCopies
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
@@ -124,6 +125,27 @@ class CatalogTest {
         val eggs = foods.search("free range eggs")
         assertEquals("cofid:egg", eggs.foods.first().key)
         assertTrue(eggs.kindsByStaple.getValue("cofid:egg").all { "range" in "${it.brand} ${it.name}".lowercase() })
+    }
+
+    @Test
+    fun `brands that only repeat what was typed are behind the everyday food`() = runBlocking {
+        for (query in listOf("chicken breast", "hummus", "bacon", "ham", "milk")) {
+            val found = foods.search(query)
+            val repeating = found.foods.filter { it.brand != null && it.saysNoMoreThan(SearchText.queryWords(query)) }
+            assertEquals(emptyList(), repeating.map { "${it.brand} ${it.name}" }, query)
+        }
+        val chicken = foods.search("chicken breast")
+        assertTrue(chicken.kindsByStaple.getValue("cofid:chicken-breast-skinless").any { it.brand == "Aldi" && it.name == "Chicken Breast" })
+        val offered = foods.kindsOf(chicken.foods.first(), chicken.kindsByStaple.getValue("cofid:chicken-breast-skinless"))
+        assertTrue(offered.indexOfFirst { it.brand == "Aldi" } < offered.indexOfFirst { it.isFromMenu }, offered.map { it.brand }.toString())
+        assertTrue(foods.search("aldi chicken breast").foods.take(3).any { it.brand == "Aldi" })
+        assertTrue(foods.search("roasted salted peanuts").kindsByStaple.getValue("cofid:peanuts-roasted-and-salted").any { it.brand == "Aldi" && it.name == "Roasted salted peanuts" })
+    }
+
+    @Test
+    fun `a soup that doesn't say which is not put behind tomato soup`() = runBlocking {
+        val soups = foods.search("soup")
+        assertTrue(soups.kindsByStaple.getValue(soups.foods.first().key).all { "tomato" in it.name.lowercase() })
     }
 
     @Test

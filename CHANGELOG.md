@@ -2,6 +2,13 @@
 
 Newest first. The release workflow uses the section that matches `versionName` as the release notes.
 
+## 1.26.0
+
+Search shows you different foods, not the same one from twenty shops.
+
+- **One row for all the brands.** Type "hummus" and the first row is hummus, with "Choose a brand or kind" under it. Before, eight brands that also just say "Hummus" came next. Now the next rows are other things, such as hummus chips and a falafel wrap. The same goes for chicken breast, bacon, ham, milk, bread, eggs and most other everyday foods.
+- **Your own brands stay in view.** A brand you've logged before keeps its own row. If you type the brand, as in "Aldi chicken breast", you get it directly, as before.
+
 ## 1.25.0
 
 Your month at a glance, a truer number for what your body burns, and shorter ways to do things.

@@ -1,6 +1,7 @@
 package app.calcounter.data
 
 import app.calcounter.data.catalog.CatalogHit
+import app.calcounter.domain.CommonNames
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.SearchText
@@ -20,6 +21,9 @@ fun List<Food>.sharingRows(stapleOf: (Food) -> Food?): GroupedFoods {
 
 private const val FEWEST_TO_SHARE = 2
 
+fun Map<String, List<Food>>.withKindsOf(others: Map<String, List<Food>>): Map<String, List<Food>> =
+    this + others.mapValues { (staple, kinds) -> (this[staple].orEmpty() + kinds).distinctBy { it.key } }
+
 /** Whoever types "heinz beans" wants those, not whichever baked beans. */
 fun brandsIn(words: List<String>, hits: List<CatalogHit>): List<String> {
     val brands = hits.map { hit -> SearchText.words(hit.food.brand.orEmpty()).map(Synonyms::canonical) }
@@ -33,11 +37,17 @@ fun brandsIn(words: List<String>, hits: List<CatalogHit>): List<String> {
 /** Some brand is called "Free Range", which doesn't make those words a brand among eggs. */
 private const val LEAST_SHARE_OF_A_BRAND = 0.1
 
-/** Somebody's "Cheese" without a brand helps nobody who can have the everyday one. It's still found by its barcode. */
+/** "8 Sausages" by Richmond tells whoever typed "sausages" no more than its brand. */
 fun Food.saysNoMoreThan(words: List<String>): Boolean {
-    val said = words.map(Synonyms::canonical)
-    return barcode != null && brand.isNullOrBlank() && SearchText.queryWords(name).all { Synonyms.canonical(it) in said }
+    val said = (words + SearchText.words(brand.orEmpty())).map(Synonyms::canonical)
+    return SearchText.queryWords(name).all { Synonyms.canonical(it) in said || it.matches(sizeOfPack) }
 }
+
+private val sizeOfPack = Regex("\\d+(?:g|kg|ml|cl|l|pack|pk)?")
+
+/** Bread by anybody is some bread, but what is called just "Soup" or "Curry" need not be tomato soup or chicken curry. */
+fun Food.isJustABrandOf(everyday: Food, words: List<String>): Boolean =
+    (barcode != null || isFromMenu) && saysNoMoreThan(words) && (everyday.saysNoMoreThan(words) || !CommonNames.isDish(words.last()))
 
 /** Many products have a barcode for each size of pack, with figures that were typed in anew. The first of them stays. */
 fun List<Food>.withoutCopies(): List<Food> {
