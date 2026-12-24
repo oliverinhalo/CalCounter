@@ -234,7 +234,7 @@ object CookingGuide {
 
     val fats = listOf("cofid:olive-oil", BUTTER, "cofid:rapeseed-oil", "cofid:sunflower-oil", "cofid:vegetable-oil", "cofid:coconut-oil", "cofid:ghee-butter", "cofid:lard")
 
-    val bastingButterGrams = listOf(10.0, 15.0, 25.0)
+    const val BASTING_BUTTER_GRAMS = 15.0
 
     val sauces: List<String> = CookedAs.entries.flatMap { it.sauces }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { sauceKey(it.key) }
 
@@ -294,7 +294,7 @@ object CookingGuide {
             method == CookingMethod.DeepFry -> method.fatGramsPer150g
             else -> method.fatGramsPer150g * type.shareOfUsualFat
         } * growth(role, method, rawGrams)
-        AdditionRole.Baste -> bastingButterGrams[1] * growth(role, method, rawGrams)
+        AdditionRole.Baste -> BASTING_BUTTER_GRAMS * growth(role, method, rawGrams)
         AdditionRole.Salt -> rawGrams * type.saltPercent / 100
         AdditionRole.Pepper -> rawGrams * type.pepperPercent / 100
         AdditionRole.Sauce -> SPOONFUL_OF_SAUCE

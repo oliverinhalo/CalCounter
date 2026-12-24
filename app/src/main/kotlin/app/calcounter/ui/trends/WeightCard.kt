@@ -39,14 +39,13 @@ import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.WeighIn
 import app.calcounter.domain.WeightTrend
 import app.calcounter.domain.WeightUnit
-import app.calcounter.ui.components.Note
-import app.calcounter.ui.labelWithoutWeekday
 import app.calcounter.ui.body.BodyActions
 import app.calcounter.ui.body.WeightSheet
 import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.Gutter
+import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
@@ -55,6 +54,7 @@ import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
+import app.calcounter.ui.labelWithoutWeekday
 import app.calcounter.ui.theme.Figures
 import java.time.LocalDate
 import kotlin.math.abs
@@ -81,9 +81,10 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
             val now = WeightTrend.at(points.last().day, points) ?: points.last().kg
             val recent = remember(points) { points.filter { it.day >= state.today.toEpochDay() - EnergyNeed.WINDOW_DAYS } }
             Column(Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
-                Text(unit.text(now), style = Figures.Medium)
-                val last = points.last()
-                Note("Your trend, which leaves out the ups and downs of single days. Last weighed ${unit.text(last.kg)}, ${LocalDate.ofEpochDay(last.day).labelInSentence(state.today)}.")
+                Row(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(unit.text(now), Modifier.alignByBaseline(), style = Figures.Medium)
+                    Text("trend", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Note(pace(recent, now, unit, state))
             }
             if (shown.size >= 2) WeightChart(state, points, shown, Modifier.padding(horizontal = Gutter).padding(bottom = 12.dp))
@@ -115,7 +116,7 @@ fun WeightCard(state: TrendsState, actions: BodyActions) {
 private fun kgAtBodyMassIndex(heightCm: Double, index: Double) = index * heightCm * heightCm / 10_000
 
 private fun pace(recent: List<WeighIn>, now: Double, unit: WeightUnit, state: TrendsState): String {
-    val change = WeightTrend.change(recent)?.takeIf { recent.last().day - recent.first().day >= 7 } ?: return "Your trend so far. Its direction shows after a week or so."
+    val change = WeightTrend.change(recent)?.takeIf { recent.last().day - recent.first().day >= 7 } ?: return "Its direction shows after a week or so."
     val isSteady = abs(change.perWeek) < 0.05 || abs(change.perDay) < change.standardError
     val way = if (isSteady) "Holding steady" else "${if (change.perDay < 0) "Down" else "Up"} ${unit.changeWithoutSign(change.perWeek)} a week"
     val goal = state.settings.goalWeightKg ?: return "$way."
@@ -149,7 +150,8 @@ private fun WeightChart(state: TrendsState, points: List<WeighIn>, shown: List<W
     var selected by remember(state.span) { mutableStateOf<WeighIn?>(null) }
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         val reading = selected?.let { "${LocalDate.ofEpochDay(it.day).label(state.today)}, ${unit.text(it.kg)}" }
-        Text(reading ?: "Dots are your weigh-ins, the line is your trend${if (showsGoal) " and the dashes are your goal" else ""}.", style = MaterialTheme.typography.bodyMedium, color = if (reading != null) colours.onSurface else colours.onSurfaceVariant)
+        if (reading != null) Text(reading, style = MaterialTheme.typography.bodyMedium)
+        else Legend(*listOfNotNull(ChartMark.Dot to "Weighed", ChartMark.Line to "Trend", (ChartMark.Dashes to "Goal").takeIf { showsGoal }).toTypedArray())
         Canvas(
             Modifier.fillMaxWidth().height(180.dp)
                 .semantics { contentDescription = "Chart of your weight. The same figures are under Weigh-ins." }
@@ -225,7 +227,7 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
             is EnergyNeed.Measured -> {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("About ${energy(need.kcal.toDouble())}", style = Figures.Medium)
-                    Note("Give or take ${energy(need.margin.toDouble())}, measured from ${need.days} days of your own food and weight. It already includes your exercise.")
+                    Note("Give or take ${energy(need.margin.toDouble())}, measured over ${need.days} days. Exercise is included.")
                 }
                 SecondaryButton("Set my goal from this", onGoals, Modifier.fillMaxWidth())
             }
@@ -233,9 +235,9 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
                 val missing = listOfNotNull(
                     need.moreWeighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.moreLoggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
                 )
-                Note("Your weight and your food can show how much you really burn, which no formula knows. For that, ${missing.inWords()}.")
+                Note("To measure this, ${missing.inWords()}.")
             }
-            EnergyNeed.Unclear -> Note("Your food and your weight don't add up to a clear figure yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
+            EnergyNeed.Unclear -> Note("Not clear yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
         }
     }
 }

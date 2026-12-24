@@ -52,7 +52,7 @@ private fun GoalOffer.reason(settings: Settings): String {
     val burned = energy(option.burnedInADay)
     val sum = paceSum(option.burnedInADay, pace, option.goals, unit)
     return when (why) {
-        GoalOffer.Why.ActivityWasGuessed -> "Your goal counts on you being on your feet for a good part of the day. CalCounter used to choose that for you, and if you mostly sit, it's too high. Both goals here go by what you weigh now."
+        GoalOffer.Why.ActivityWasGuessed -> "Your goal counts on you being on your feet for a good part of the day. If you mostly sit, it's too high."
         is GoalOffer.Why.DiaryShows -> "About $burned a day, give or take ${energy(why.need.margin.toDouble())}, measured from ${why.need.days} days of your food and weight. $sum"
         is GoalOffer.Why.ReachedGoalWeight -> "Your trend is at ${unit.text(why.trendKg)}. To stay there, eat what you burn, which is about $burned a day."
         is GoalOffer.Why.AtWeight -> "At ${unit.text(why.kg)} and ${option.activity.inSentence(!settings.exerciseCounts)}, you burn about $burned a day. $sum"

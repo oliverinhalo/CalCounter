@@ -89,17 +89,18 @@ private fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
 @Composable
 fun MacroLine(n: Nutrients, modifier: Modifier = Modifier) {
     val macros = LocalMacroColours.current
+    val leastGap = Modifier.padding(end = 12.dp)
     FlowRow(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp)) {
-        MacroValue("Protein", n.protein, macros.protein)
-        MacroValue("Carbs", n.carbs, macros.carbs)
+        MacroValue("Protein", n.protein, macros.protein, leastGap)
+        MacroValue("Carbs", n.carbs, macros.carbs, leastGap)
         MacroValue("Fat", n.fat, macros.fat)
     }
 }
 
 @Composable
-private fun MacroValue(label: String, grams: Double, colour: Color) {
+private fun MacroValue(label: String, grams: Double, colour: Color, modifier: Modifier = Modifier) {
     Row(
-        Modifier.semantics(mergeDescendants = true) {},
+        modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Dot(colour)

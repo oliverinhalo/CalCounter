@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.settings.ViewStyle
 
-private val ViewStyle.title
+internal val ViewStyle.title
     get() = when (this) {
         ViewStyle.Full -> "With pictures"
         ViewStyle.Minimal -> "Just numbers"

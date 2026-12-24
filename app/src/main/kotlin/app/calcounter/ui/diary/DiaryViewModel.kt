@@ -22,9 +22,9 @@ import app.calcounter.ui.body.BodyLog
 import app.calcounter.ui.foods
 import app.calcounter.ui.label
 import app.calcounter.ui.lowercaseFirst
-import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.text
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +52,15 @@ data class DiaryState(
     val isEmpty: Boolean get() = meals.all { it.entries.isEmpty() }
 }
 
+const val DAYS_IN_STRIP = 7L
+
+/** The strip around today ends with tomorrow, so that the days just past are always in it. Other days are in the seven before that, and so on. */
+fun firstDayInStrip(shown: LocalDate, today: LocalDate): LocalDate {
+    val tomorrow = today.plusDays(1)
+    val stripsBack = Math.floorDiv(ChronoUnit.DAYS.between(shown, tomorrow), DAYS_IN_STRIP)
+    return tomorrow.minusDays(stripsBack * DAYS_IN_STRIP + DAYS_IN_STRIP - 1)
+}
+
 data class WeekDay(val eatenKcal: Double = 0.0, val exerciseKcal: Double = 0.0)
 
 /** Without a [meal], each food stays in the meal it was in. */
@@ -65,7 +74,7 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
     val body = BodyLog(app, viewModelScope)
 
     val state: StateFlow<DiaryState?> = combine(
-        date.flatMapLatest { day -> combine(diary.observeDay(day), diary.observeMeals(), week(day), app.body.observeDay(day), ::Day) },
+        date.flatMapLatest { day -> combine(diary.observeDay(day), diary.observeMeals(), today.flatMapLatest { strip(day, it) }, app.body.observeDay(day), ::Day) },
         app.settings.settings,
         today,
         today.flatMapLatest { app.goalCheck.observe(it) },
@@ -79,8 +88,9 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         val week get() = totals.second
     }
 
-    private fun week(day: LocalDate) = day.startOfWeek().let { monday ->
-        combine(diary.observeTotals(monday, monday.plusDays(6)), app.body.observeExercise(monday, monday.plusDays(6))) { days, exercise ->
+    private fun strip(day: LocalDate, today: LocalDate) = firstDayInStrip(day, today).let { first ->
+        val last = first.plusDays(DAYS_IN_STRIP - 1)
+        combine(diary.observeTotals(first, last), app.body.observeExercise(first, last)) { days, exercise ->
             val eaten = days.associate { it.date to it.kcal }
             val burned = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
             day to (eaten.keys + burned.keys).associate { LocalDate.ofEpochDay(it) to WeekDay(eaten[it] ?: 0.0, burned[it] ?: 0.0) }

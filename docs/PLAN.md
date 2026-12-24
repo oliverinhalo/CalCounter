@@ -18,6 +18,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 3. **Grams are the truth.** Spoons, handfuls and chunks always show their gram value and can be recalibrated. Where a restaurant doesn't say what its food weighs, the food is counted in portions and no weight is made up.
 4. **Diary entries are snapshots.** Correcting a food only changes past days when that's asked for. What is logged again always takes the current figures.
 5. **Ask, don't assume.** Oil, salt and pepper are only added once a cooking method is chosen, and basting butter and sauces only when picked. Values measured on fried food never get the oil twice.
+6. **One thing at a time.** A page shows what the next tap needs. Details and explanations open from a line that says in a few words what is behind it.
 
 ## Data
 

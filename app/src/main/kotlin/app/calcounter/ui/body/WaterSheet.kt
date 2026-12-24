@@ -48,7 +48,6 @@ fun WaterForm(title: String, plan: WaterPlan, onSave: (WaterPlan) -> Unit) {
             // A size set elsewhere, such as in a restored backup, stays on offer.
             (Glasses.keys + plan.glassMl).sorted().forEach { ml -> ChoiceChip("$ml ml", ml == glass, { glass = ml }, detail = Glasses[ml]) }
         }
-        Text("The NHS advises six to eight cups or glasses of fluid a day. Milk, tea and coffee count as well.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PrimaryButton("Save water", { if (drunkMl != null && goalMl != null) onSave(WaterPlan(drunkMl, goalMl, glass)) }, Modifier.fillMaxWidth(), enabled = drunkMl != null && goalMl != null)
     }
 }

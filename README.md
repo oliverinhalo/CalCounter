@@ -20,11 +20,11 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
 
 1. On the phone, open the [latest release](https://github.com/oliverinhalo/CalCounter/releases/latest) and download the `.apk` file.
 2. Open it. The first time, Android asks you to allow installs from your browser.
-3. For Samsung Health, open CalCounter's **Settings** and turn on **Send what I eat**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Show my workouts here** and **Share weight and water** work the same way.
+3. For Samsung Health, open CalCounter's **Settings**, then **Samsung Health and Google**, and turn on **Send what I eat**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Show my workouts here** and **Share weight and water** work the same way.
 
-The app looks for a new release once a day and installs it when you tap **Update now**, or by itself if you turn on **Install updates by itself** in Settings. Updates keep your diary.
+The app looks for a new release once a day and installs it when you tap **Update now**, or by itself if you turn on **Install updates by itself** under Settings, **Updates and about**. Updates keep your diary.
 
-Turn on **Back up every day** too, and choose Google Drive: everything is then in one file there, and **I have a backup** on the first screen brings it back on another phone.
+Turn on **Back up every day** under Settings, **Backup**, too, and choose Google Drive: everything is then in one file there, and **I have a backup** on the first screen brings it back on another phone.
 
 ## Logging quickly
 
@@ -40,7 +40,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 - **Move, copy, halve or delete** many foods together: press and hold one in the diary.
 - **A photo with a word of help:** say "crisps, chocolate, sausage roll", and the photo adds the brands and sizes that it shows. Without help it tries by itself.
 - **Scan** a barcode or label, or **share** a product from a shop's app.
-- **Just calories** when that's all you know.
+- **Just calories** when that's all you know: type the number where you'd type a food.
 - **Water, weight and exercise** at the end of the day's diary. Workouts from a watch come in by themselves.
 - **Different goals on some days**, such as the weekend.
 - **A goal that keeps up:** when your weight or your diary call for another one, the app says why and you decide.
@@ -56,7 +56,7 @@ Turn on **Back up every day** too, and choose Google Drive: everything is then i
 - What your body burns in a day is measured from your own food and weight once there are two or three weeks of both, with its margin. Until then it is an estimate from an equation, and says so.
 - Exercise counts only what it takes on top of resting, and only makes room in the goal when you ask for that.
 
-Your diary stays on the phone. What is stored and sent is described in the app under Settings, **Privacy and data sources**.
+Your diary stays on the phone. What is stored and sent is described in the app under Settings, **Updates and about**, **Privacy and data sources**.
 
 ## Build
 

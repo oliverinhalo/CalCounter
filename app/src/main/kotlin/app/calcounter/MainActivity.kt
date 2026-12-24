@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
 
     private fun sayBackupIsOld(settings: Settings) =
         app.messages.show("Your last backup is from ${momentText(settings.lastBackup)}", "Try now") {
-            app.messages.show(if (app.autoBackup.saveIfOn()) "Backup saved" else "That didn't work. Turn it off and on in Settings to choose another file.")
+            app.messages.show(if (app.autoBackup.saveIfOn()) "Backup saved" else "That didn't work. To choose another file, turn it off and on in Settings under Backup.")
         }
 
     private suspend fun offerUpdate() {

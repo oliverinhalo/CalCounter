@@ -2,6 +2,7 @@ package app.calcounter.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,10 +35,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.calcounter.R
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.theme.LocalLook
 
@@ -144,6 +148,21 @@ fun ActionRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         if (icon != null) Badge(icon)
         Words(title, body)
         if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A line that shows more or less of what belongs to it. */
+@Composable
+fun Expander(text: String, isOpen: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, start: @Composable () -> Unit = {}) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "chevron")
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.fillMaxWidth().clickable(onClickLabel = if (isOpen) "Show less" else "Show more", role = Role.Button, onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = Gutter, vertical = 6.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        start()
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = muted)
+        AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp).rotate(turn), tint = muted)
     }
 }
 

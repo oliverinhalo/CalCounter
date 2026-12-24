@@ -28,14 +28,12 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.units.Energy
@@ -45,6 +43,7 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.energy
 import app.calcounter.ui.number
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
@@ -67,7 +66,7 @@ data class Tag(val label: String, val kind: StateKind)
  */
 @Composable
 fun FoodLine(
-    name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, showUnit: Boolean = true, source: String? = null, note: String? = null,
+    name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, source: String? = null, note: String? = null,
     onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -101,7 +100,7 @@ fun FoodLine(
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isRoomTight()) 4 else 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (kcal != null) Energy(kcal, showUnit && !minimal && !isRoomTight())
+        if (kcal != null) Energy(kcal)
         end?.invoke(this)
     }
 }
@@ -127,20 +126,11 @@ internal fun NameAndDetail(name: String, detail: String, modifier: Modifier) = L
     }
 }
 
+/** Every row has one, so only a screen reader says the unit. */
 @Composable
-private fun Energy(kcal: Double, showUnit: Boolean) {
-    val unit = LocalEnergyUnit.current
-    if (!showUnit) {
-        Text(unit.number(kcal), Modifier.padding(start = 12.dp), style = Figures.Small)
-        return
-    }
-    Text(
-        buildAnnotatedString {
-            append(unit.number(kcal))
-            withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)) { append(" ${unit.label}") }
-        },
-        Modifier.padding(start = 10.dp), style = Figures.Small, maxLines = 1,
-    )
+private fun Energy(kcal: Double) {
+    val withUnit = energy(kcal)
+    Text(LocalEnergyUnit.current.number(kcal), Modifier.padding(start = 12.dp).semantics { contentDescription = withUnit }, style = Figures.Small)
 }
 
 @Composable

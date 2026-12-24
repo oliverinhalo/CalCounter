@@ -11,6 +11,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -54,6 +56,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,7 +109,7 @@ import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
-import app.calcounter.ui.components.DayRuler
+import app.calcounter.ui.components.DayBar
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
@@ -136,7 +139,6 @@ import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.number
 import app.calcounter.ui.offerTitle
 import app.calcounter.ui.shortName
-import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
@@ -144,6 +146,7 @@ import app.calcounter.ui.value
 import app.calcounter.ui.weightText
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.abs
 
 data class DiaryNavigation(
     val add: (date: LocalDate, mealId: Long?, search: Boolean) -> Unit,
@@ -241,14 +244,17 @@ private fun DateBar(state: DiaryState, actions: DiaryActions, tellsEnergy: Boole
     var menu by remember { mutableStateOf(false) }
     Panel {
         Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(R.drawable.ic_chevron_left, "Previous day", { actions.show(state.date.minusDays(1)) })
-            Text(
-                state.date.label(state.today),
-                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Choose a date", role = Role.Button) { picking = true }
-                    .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 6.dp),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            IconAction(R.drawable.ic_chevron_right, "Next day", { actions.show(state.date.plusDays(1)) })
+            // The full view has the days in a strip instead.
+            if (look.isMinimal) IconAction(R.drawable.ic_chevron_left, "Previous day", { actions.show(state.date.minusDays(1)) })
+            Row(
+                Modifier.padding(start = if (look.isMinimal) 0.dp else PageGutter - 10.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Choose a date", role = Role.Button) { picking = true }
+                    .heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(state.date.label(state.today), style = MaterialTheme.typography.titleLarge)
+                if (!look.isMinimal) AppIcon(R.drawable.ic_expand_more, null)
+            }
+            if (look.isMinimal) IconAction(R.drawable.ic_chevron_right, "Next day", { actions.show(state.date.plusDays(1)) })
             Box(Modifier.weight(1f), Alignment.CenterEnd) {
                 // Named in full, because the row's own version slides sideways.
                 androidx.compose.animation.AnimatedVisibility(tellsEnergy, enter = fadeIn(), exit = fadeOut()) {
@@ -306,7 +312,7 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
     val isOver = state.settings.showRemaining && state.total.kcal > goal
     Panel(endsInLip = true) {
         Column(Modifier.padding(horizontal = PageGutter).padding(bottom = if (look.isMinimal) 10.dp else 16.dp), Arrangement.spacedBy(if (look.isMinimal) 6.dp else 16.dp)) {
-            if (!look.isMinimal) WeekStrip(state, actions.show)
+            if (!look.isMinimal) DayStrip(state, actions.show)
             FlowRow(
                 Modifier.fillMaxWidth()
                     .clickable(interactionSource = null, indication = null, onClickLabel = if (state.settings.showRemaining) "Show eaten" else "Show left", onClick = actions.toggleRemaining)
@@ -321,7 +327,7 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
                 }
             }
             if (!look.isMinimal) {
-                DayRuler(
+                DayBar(
                     parts = state.meals.map { unit.value(it.total.kcal) }, goal = unit.value(goal),
                     description = "${unit.number(state.total.kcal)} of ${unit.number(goal)} ${unit.label} eaten",
                 )
@@ -339,13 +345,18 @@ private fun Summary(state: DiaryState, actions: DiaryActions) {
     }
 }
 
+/** A swipe goes to the seven days before or after. */
 @Composable
-private fun WeekStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
+private fun DayStrip(state: DiaryState, onShow: (LocalDate) -> Unit) {
     val look = LocalLook.current
-    val monday = state.date.startOfWeek()
-    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.SpaceBetween) {
-        repeat(7) { index ->
-            val day = monday.plusDays(index.toLong())
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val enough = with(LocalDensity.current) { 56.dp.toPx() }
+    val swipe = Modifier.draggable(
+        rememberDraggableState { dragged += it }, Orientation.Horizontal, onDragStarted = { dragged = 0f },
+        onDragStopped = { if (abs(dragged) > enough) onShow(state.date.plusDays(if (dragged < 0) DAYS_IN_STRIP else -DAYS_IN_STRIP)) },
+    )
+    Row(Modifier.fillMaxWidth().then(swipe).selectableGroup(), Arrangement.SpaceBetween) {
+        firstDayInStrip(state.date, state.today).let { first -> (0 until DAYS_IN_STRIP).map(first::plusDays) }.forEach { day ->
             val chosen = day == state.date
             val week = state.week[day] ?: WeekDay()
             val share by animateFloatAsState((week.eatenKcal / state.settings.goalKcalOn(day, week.exerciseKcal).coerceAtLeast(1.0)).toFloat(), spring(stiffness = 220f), label = "day")
@@ -404,21 +415,23 @@ private fun MealHeader(meal: DiaryMeal, state: DiaryState, actions: DiaryActions
     var naming by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
-    Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = if (minimal) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(meal.slot.name, Modifier.semantics { heading() }, style = if (minimal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, color = if (minimal) muted else MaterialTheme.colorScheme.onSurface)
-        Box(Modifier.weight(1f), Alignment.CenterEnd) {
-            if (meal.entries.isNotEmpty()) Text(energy(meal.total.kcal), Modifier.padding(end = 4.dp), style = Figures.Tiny, color = muted)
-        }
-        CompositionLocalProvider(LocalContentColor provides muted) {
-            Box {
-                IconAction(R.drawable.ic_more_vert, "${meal.slot.name} options", { menu = true }, Modifier.size(40.dp, 48.dp))
-                Menu(menu, { menu = false }) {
-                    val before = state.date.minusDays(1)
-                    MenuItem("Copy from ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, meal.slot.id) }, R.drawable.ic_content_copy)
-                    if (meal.entries.isNotEmpty()) MenuItem("Save as a meal", { menu = false; naming = true }, R.drawable.ic_bookmark_add)
-                }
+    Row(Modifier.fillMaxWidth().padding(start = Gutter - 6.dp, end = 4.dp, top = if (minimal) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Open", role = Role.Button) { menu = true }
+                    .semantics { heading(); contentDescription = "${meal.slot.name} options" }.heightIn(min = 48.dp).padding(start = 6.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(meal.slot.name, Modifier.weight(1f, fill = false), style = if (minimal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, color = if (minimal) muted else MaterialTheme.colorScheme.onSurface)
+                AppIcon(R.drawable.ic_expand_more, null, Modifier.size(20.dp), tint = muted)
+            }
+            Menu(menu, { menu = false }) {
+                val before = state.date.minusDays(1)
+                MenuItem("Copy from ${before.label(state.today).lowercaseFirst()}", { menu = false; actions.copyFrom(before, meal.slot.id) }, R.drawable.ic_content_copy)
+                if (meal.entries.isNotEmpty()) MenuItem("Save as a meal", { menu = false; naming = true }, R.drawable.ic_bookmark_add)
             }
         }
+        if (meal.entries.isNotEmpty()) Text(energy(meal.total.kcal), Modifier.padding(end = 4.dp), style = Figures.Tiny, color = muted)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { IconAction(R.drawable.ic_add, "Add to ${meal.slot.name}", onAdd) }
     }
     if (naming) {
@@ -452,7 +465,7 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
             FoodLine(
                 entry.name, pictureOf(entry.name), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
                 Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
-                tags = entry.tags(), kcal = entry.nutrients.kcal, showUnit = false, note = entry.cookingText(),
+                tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(),
                 onClick = { if (selection == null) onOpen() else selection.toggle(entry) }, clickLabel = "Edit", chosen = selection?.let { entry in it.entries },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)

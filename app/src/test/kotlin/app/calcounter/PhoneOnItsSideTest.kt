@@ -78,7 +78,7 @@ class PhoneOnItsSideTest : AppTest() {
         launch().use { phone ->
             see("Add food")
             phone.show(keyboard = false)
-            for (matcher in listOf("Previous day", "More").map { hasContentDescription(it) } + listOf("Diary", "Settings").map { hasText(it) }) {
+            for (matcher in listOf(hasContentDescription("More")) + listOf("Today", "Diary", "Settings").map { hasText(it) }) {
                 val at = whereIs(matcher)
                 assertTrue(at.left >= CAMERA && at.right <= 892 - BUTTONS, "${matcher.description} is at $at")
             }

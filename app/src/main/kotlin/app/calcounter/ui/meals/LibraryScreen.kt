@@ -1,12 +1,14 @@
 package app.calcounter.ui.meals
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,9 +31,11 @@ import app.calcounter.ui.components.ActionRow
 import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardPiece
-import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
+import app.calcounter.ui.components.Menu
+import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SectionTitle
@@ -42,7 +46,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 
 data class LibraryState(val meals: List<SavedMeal>, val foods: List<Food>)
 
@@ -67,37 +70,46 @@ fun LibraryScreen(viewModel: LibraryViewModel, navigation: LibraryNavigation) {
     state?.let { LibraryContent(it, navigation, viewModel::log) { viewModel.newMeal(navigation.meal) } }
 }
 
+private class NewThing(val name: String, val explained: String, @param:DrawableRes val icon: Int, val start: () -> Unit)
+
+/** The ways to start are only explained while there's nothing to show yet. After that, what was made comes first. */
 @Composable
-fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (Food) -> Unit, onNewMeal: () -> Unit) = Screen("Meals and foods") {
+fun LibraryContent(state: LibraryState, navigation: LibraryNavigation, onLog: (Food) -> Unit, onNewMeal: () -> Unit) {
     var fromRecipe by rememberSaveable { mutableStateOf(false) }
+    val new = listOf(
+        NewThing("New meal", "Put its ingredients together once, then log a portion in one tap.", R.drawable.ic_skillet, onNewMeal),
+        NewThing("Meal from a recipe", "Paste the link or the ingredients, and the rest is worked out.", R.drawable.ic_download) { fromRecipe = true },
+        NewThing("New food", "For something the search doesn't know. Scan or copy its label.", R.drawable.ic_edit, navigation.newFood),
+    )
+    val isEmpty = state.meals.isEmpty() && state.foods.isEmpty()
+    Screen("Meals and foods", actions = { if (!isEmpty) NewMenu(new) }) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = if (isEmpty) 12.dp else 4.dp, bottom = 24.dp)) {
+            if (isEmpty) item {
+                Card {
+                    new.forEachIndexed { index, thing ->
+                        if (index > 0) RowLine()
+                        ActionRow(thing.name, thing.start, body = thing.explained, icon = thing.icon)
+                    }
+                }
+            }
+            if (state.meals.isNotEmpty()) item { SectionTitle("Saved meals") }
+            itemsIndexed(state.meals, key = { _, meal -> meal.key }) { index, meal -> CardPiece(index, state.meals.size) { MealRow(meal, { navigation.meal(meal.entity.id) }, onLog) } }
+            if (state.foods.isNotEmpty()) item { SectionTitle("Your foods") }
+            itemsIndexed(state.foods, key = { _, food -> food.key }) { index, food ->
+                CardPiece(index, state.foods.size) { FoodRow(food, { navigation.food(food.key) }) { LogButton("Log ${food.name}") { onLog(food) } } }
+            }
+        }
+    }
     if (fromRecipe) BottomSheet({ fromRecipe = false }) {
         RecipeInput({ fromRecipe = false; navigation.link(it) }, { fromRecipe = false; navigation.recipe(it) })
     }
-    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
-        item {
-            Card {
-                ActionRow("New meal", onNewMeal, body = "Put its ingredients together once, then log a portion in one tap.", icon = R.drawable.ic_skillet)
-                RowLine()
-                ActionRow("Meal from a recipe", { fromRecipe = true }, body = "Paste the link or the ingredients, and the rest is worked out.", icon = R.drawable.ic_download)
-                RowLine()
-                ActionRow("New food", navigation.newFood, body = "For something the search doesn't know. Scan or copy its label.", icon = R.drawable.ic_edit)
-            }
-        }
-        if (state.meals.isEmpty() && state.foods.isEmpty()) {
-            item {
-                EmptyState(
-                    "Keep what you eat often",
-                    "Build a meal once and log it in one tap. Weigh the pot after cooking and any portion you serve from it will be right.",
-                )
-            }
-        }
-        if (state.meals.isNotEmpty()) item { SectionTitle("Saved meals", Modifier.padding(top = 8.dp)) }
-        itemsIndexed(state.meals, key = { _, meal -> meal.key }) { index, meal -> CardPiece(index, state.meals.size) { MealRow(meal, { navigation.meal(meal.entity.id) }, onLog) } }
-        if (state.foods.isNotEmpty()) item { SectionTitle("Your foods", Modifier.padding(top = 8.dp)) }
-        itemsIndexed(state.foods, key = { _, food -> food.key }) { index, food ->
-            CardPiece(index, state.foods.size) { FoodRow(food, { navigation.food(food.key) }) { LogButton("Log ${food.name}") { onLog(food) } } }
-        }
-    }
+}
+
+@Composable
+private fun NewMenu(new: List<NewThing>) = Box {
+    var open by remember { mutableStateOf(false) }
+    IconAction(R.drawable.ic_add, "New meal or food", { open = true })
+    Menu(open, { open = false }) { new.forEach { MenuItem(it.name, { open = false; it.start() }, it.icon) } }
 }
 
 @Composable

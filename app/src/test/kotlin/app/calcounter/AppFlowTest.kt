@@ -5,8 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.view.KeyCharacterMap
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -174,8 +174,8 @@ class AppFlowTest : AppTest() {
             tap("Use 180 g")
             scrollTo("Stainless steel pan")
             tap("Stainless steel pan")
-            scrollTo("15 g")
-            tap("15 g")
+            scrollTo("Butter for basting")
+            tap("Butter for basting")
             tap(addButton)
             await("diary change") { diary().isNotEmpty() }
             val chicken = diary().single()
@@ -192,11 +192,25 @@ class AppFlowTest : AppTest() {
 
             tap(hasContentDescription("Back"))
             tap("Chicken breast, skinless")
-            see("What did you cook it in?")
+            see("How did you cook it?")
             tap(hasText("Save,", substring = true))
             await("diary") { compose.onAllNodes(hasText("Add food")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(chicken.cooking, diary().first().cooking)
             assertEquals(chicken.nutrients.kcal, diary().first().nutrients.kcal, 1e-6)
+        }
+    }
+
+    @Test
+    fun `just a number is logged as calories`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("640")
+            tap("Add 640 kcal")
+            await("diary change") { diary().size == 1 }
+            assertEquals(640.0, diary().single().nutrients.kcal, 1e-6)
+            see("Usual")
         }
     }
 
@@ -248,6 +262,7 @@ class AppFlowTest : AppTest() {
         skipSetup()
         launch().use {
             tap("Add food")
+            tap(hasContentDescription("More"))
             tap("Quick calories")
             type("640", "Energy")
             tap("Add calories")
@@ -383,6 +398,9 @@ class AppFlowTest : AppTest() {
             phone.recreate()
             awaitNo("Save food")
             see("Flapjack")
+            tap(hasContentDescription("New meal or food"))
+            tap("New meal")
+            see("Saved meal")
         }
     }
 
@@ -458,8 +476,8 @@ class AppFlowTest : AppTest() {
             tap("Correct this food")
             type("442", "Energy")
             tap("Save food")
+            await("the corrected food") { runBlocking { app.foods.byBarcode(mars) }?.defaultState?.per100?.kcal == 442.0 }
             awaitNo("Check your pack")
-            assertEquals(442.0, runBlocking { app.foods.byBarcode(mars) }?.defaultState?.per100?.kcal)
         }
     }
 
@@ -571,9 +589,9 @@ class AppFlowTest : AppTest() {
             val glass = hasContentDescription("Add 250 ml of water")
             scrollListTo(hasContentDescription("Log weight"))
             repeat(2) { tap(glass) }
-            see("500 of 2,000 ml")
+            see("500 ml")
             tap("Undo")
-            see("250 of 2,000 ml")
+            see("250 ml")
 
             tap(hasContentDescription("Log weight"))
             see(hasSetTextAction())
@@ -589,19 +607,21 @@ class AppFlowTest : AppTest() {
                 advanceEventTime(40)
                 down(center); up()
             }
-            see("40 min")
+            await("the run") { runBlocking { app.body.observeDay(LocalDate.now()).first() }.exercise.isNotEmpty() }
             val day = runBlocking { app.body.observeDay(LocalDate.now()).first() }
             assertEquals(Triple(250, 80.0, 1), Triple(day.waterMl, day.latestWeight?.kg, day.exercise.size))
             assertEquals(Exercise.Running.extraKcal(40.0, 80.0), day.exerciseKcal, 1.0)
 
-            tap("Running")
+            tap("Exercise")
+            see("40 min")
             tap("Add exercise to my goal")
             await("the setting") { runBlocking { app.settings.current().exerciseCounts } }
+            tap("Running")
             tap("Save exercise")
             see(hasText("from exercise", substring = true))
 
             tap("Trends")
-            scrollListTo(hasText("Your trend", substring = true))
+            scrollListTo(hasText("direction shows", substring = true))
             see("80.0 kg")
         }
     }

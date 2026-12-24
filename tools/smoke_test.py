@@ -249,7 +249,7 @@ def cook_salmon(diary: str) -> None:
     tap("Use 180 g")
     scroll_to("Stainless steel pan")
     tap("Stainless steel pan")
-    scroll_to("Any sauce?")
+    scroll_to("Any butter or sauce?")
     shot("5-cooking")
     tap("Add,")
     eventually("180 g of salmon is in the diary", lambda: rows(diary, "SELECT grams FROM diary_entry WHERE name = 'Salmon fillet'") == [(180.0,)])
@@ -279,6 +279,7 @@ def say_a_meal(diary: str) -> None:
     eventually("they are gone again", lambda: rows(diary, meal) == [])
 
     step("Log plain calories")
+    tap("More")
     tap("Quick calories")
     see("When you only know the number")  # until then the search box still has the focus
     type_text("640")
@@ -405,18 +406,19 @@ def share_with_health(diary: str) -> None:
     records = "SELECT energy, protein FROM nutrition_record_table"
 
     tap("Settings")
-    scroll_to("Send what I eat")
+    shot("10-settings")
+    tap("Samsung Health and Google")
     tap("Send what I eat")
     eventually("Health Connect has the meals", lambda: len(rows(health[0], records)) >= 1)
     eventually("nothing is left waiting", lambda: rows(diary, "SELECT count(*) FROM health_pending") == [(0,)])
-    shot("10-settings")
+    shot("10-sharing")
     print(f"  stored: {rows(health[0], records)}")
-    scroll_to("Share weight and water")
     tap("Share weight and water")
     body = "SELECT (SELECT count(*) FROM weight_record_table), (SELECT count(*) FROM hydration_record_table)"
     eventually("Health Connect has the weight and the water", lambda: rows(health[0], body) == [(1, 1)])
 
     step("Take the food out again")
+    tap("Back")
     tap("Diary")
     for name in ("Chicken breast, skinless", "White rice, basmati", "Salmon fillet", BEANS):
         tap_in_diary(name)
@@ -578,12 +580,14 @@ def be_reminded(diary: str) -> None:
     first_day = today()
     set_clock(first_day, 8, 0)
     tap("Settings")
-    scroll_to("Remind me to log")
+    tap("Meals and reminders")
     tap("Remind me to log")
     tap("Allow")
     see("Breakfast")
+    tap("Back")
     tap("Diary")
     tap("Add food")
+    tap("More")
     tap("Quick calories")
     see("When you only know the number")
     type_text("420")

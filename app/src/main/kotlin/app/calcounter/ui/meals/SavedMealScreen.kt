@@ -168,8 +168,8 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
                     )
                     Text(
                         when {
-                            !meal.isWeightKnown -> "Not all of this has a weight. If you weigh the finished dish, less its pan (such as 1250−380), you can still log portions by weight."
-                            meal.entity.cookedGrams == null -> "The ingredients weigh ${Amounts.grams(meal.ingredientGrams)} g. If you also weigh the finished dish, less its pan (such as 1250−380), you can log portions straight from the pot."
+                            !meal.isWeightKnown -> "Not all of this has a weight. Weigh the finished dish, less its pan (such as 1250−380), to log portions by weight."
+                            meal.entity.cookedGrams == null -> "${Amounts.grams(meal.ingredientGrams)} g of ingredients. Weigh the finished dish, less its pan (such as 1250−380), to log portions by weight."
                             else -> "Portions are worked out from the finished ${Amounts.grams(meal.finishedGrams)} g, not the ${Amounts.grams(meal.ingredientGrams)} g that went in."
                         },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

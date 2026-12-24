@@ -25,7 +25,7 @@ fun FirstRunScreen(app: AppContainer, settings: Settings) {
     val chooseBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
         if (file != null) app.scope.launch {
             problem = problemWithFile { app.restore(file) }
-            if (problem == null) app.messages.show("Everything is back. Turn on daily backups in Settings on this phone too.")
+            if (problem == null) app.messages.show("Everything is back. Turn on daily backups for this phone too, in Settings under Backup.")
         }
     }
     val firstRun = FirstRun(settings.view, problem, { chooseBackup.launch(BACKUP_TYPES) }) { view -> app.scope.launch { app.settings.update { it.copy(view = view) } } }
