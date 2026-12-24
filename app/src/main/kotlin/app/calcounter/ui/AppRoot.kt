@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -70,7 +71,10 @@ import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.AddScreen
 import app.calcounter.ui.add.AddViewModel
 import app.calcounter.ui.components.AppIcon
+import app.calcounter.ui.components.LocalPlateFlight
 import app.calcounter.ui.components.Notice
+import app.calcounter.ui.components.PlateFlight
+import app.calcounter.ui.components.PlateInTheAir
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryScreen
 import app.calcounter.ui.diary.DiaryViewModel
@@ -188,6 +192,7 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val nav = rememberNavController()
     val navigator = viewModel { Navigator() }
     val snackbars = remember { SnackbarHostState() }
+    val flight = remember { PlateFlight() }
     LaunchedEffect(Unit) {
         app.messages.flow.collectLatest { snackbars.showSnackbar(it) }
     }
@@ -198,7 +203,8 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(bottomInset)) {
-            Screens(app, nav, navigator::go)
+            CompositionLocalProvider(LocalPlateFlight provides flight) { Screens(app, nav, navigator::go) }
+            PlateInTheAir(flight)
             navigator.Use(nav)
             // After Screens, because the navigation graph only exists once that has been composed.
             LaunchedEffect(request) {

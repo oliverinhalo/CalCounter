@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,11 +75,17 @@ fun FoodLine(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
+    val flight = LocalPlateFlight.current
+    var plate by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
         modifier.fillMaxWidth()
             .combinedClickable(
                 onClickLabel = clickLabel.takeIf { chosen == null }, role = if (chosen == null) Role.Button else Role.Checkbox,
-                onLongClickLabel = if (onLongClick != null && chosen == null) "More options" else null, onLongClick = onLongClick, onClick = onClick,
+                onLongClickLabel = if (onLongClick != null && chosen == null) "More options" else null, onLongClick = onLongClick,
+                onClick = {
+                    plate?.takeIf { it.isAttached }?.let { flight?.tapped(picture, it) }
+                    onClick()
+                },
             )
             .semantics { if (chosen != null) toggleableState = ToggleableState(chosen) }
             .heightIn(min = if (minimal) 48.dp else 64.dp)
@@ -89,7 +98,7 @@ fun FoodLine(
             NameAndDetail(name, listOfNotNull(weighed, source).joinToString(", "), Modifier.weight(1f).padding(vertical = 4.dp), besideAmount)
         } else {
             Box {
-                FoodPlate(picture)
+                FoodPlate(picture, Modifier.onPlaced { plate = it })
                 if (chosen != null) CheckMark(chosen, Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp))
             }
             Column(Modifier.weight(1f).padding(start = 12.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(2.dp)) {

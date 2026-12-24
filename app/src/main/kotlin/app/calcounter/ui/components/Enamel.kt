@@ -153,11 +153,12 @@ fun Screen(
  * [panel] gives way first and [bottom] next, and both are back once there's room.
  *
  * @param staying the part of the panel that never gives way.
+ * @param fillsUp the panel takes the height that a short page leaves, which brings the page within reach of a thumb.
  */
 @Composable
 fun PanelScreen(
     panel: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier, bottom: @Composable () -> Unit = {}, staying: @Composable ColumnScope.() -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
+    fillsUp: Boolean = false, content: @Composable ColumnScope.() -> Unit,
 ) {
     val look = LocalLook.current
     val background = MaterialTheme.colorScheme.background
@@ -177,19 +178,24 @@ fun PanelScreen(
             val (width, height) = constraints.maxWidth to constraints.maxHeight
             val asTallAsNeeded = Constraints(minWidth = width, maxWidth = width)
             val (enamel, title, kept, statusBar, page) = parts.map { it.single() }
-            val above = title.measure(asTallAsNeeded)
+            val asTitled = if (fillsUp) null else title.measure(asTallAsNeeded)
+            val titleHeight = asTitled?.height ?: title.maxIntrinsicHeight(width)
             val stays = kept.measure(asTallAsNeeded)
             val below = parts.last().single().measure(asTallAsNeeded)
-            val showsTitle = height - above.height - stays.height - below.height >= RoomBesideTitle.roundToPx()
-            val top = if (showsTitle) above.height else statusBar.measure(asTallAsNeeded).height + if (stays.height > 0) 8.dp.roundToPx() else 0
-            val pageTop = top + stays.height
-            val showsBottom = height - pageTop - below.height >= RoomBesideBottom.roundToPx()
-            val pageBottom = maxOf(pageTop, if (showsBottom) height - below.height else height)
+            val showsTitle = height - titleHeight - stays.height - below.height >= RoomBesideTitle.roundToPx()
+            val highestTop = if (showsTitle) titleHeight else statusBar.measure(asTallAsNeeded).height + if (stays.height > 0) 8.dp.roundToPx() else 0
+            val highestPageTop = highestTop + stays.height
+            val showsBottom = height - highestPageTop - below.height >= RoomBesideBottom.roundToPx()
+            val pageBottom = maxOf(highestPageTop, if (showsBottom) height - below.height else height)
+            val roomForPage = pageBottom - highestPageTop
+            val between = page.measure(Constraints(width, width, if (fillsUp && showsTitle) 0 else roomForPage, roomForPage))
+            val pageTop = pageBottom - between.height
+            val top = pageTop - stays.height
+            val above = if (showsTitle) asTitled ?: title.measure(Constraints.fixed(width, top)) else null
             val behind = enamel.measure(Constraints.fixed(width, pageTop + overPanel.roundToPx()))
-            val between = page.measure(Constraints.fixed(width, pageBottom - pageTop))
             layout(width, height) {
                 behind.place(0, 0)
-                if (showsTitle) above.place(0, 0)
+                above?.place(0, 0)
                 stays.place(0, top)
                 between.place(0, pageTop)
                 if (showsBottom) below.place(0, pageBottom)
@@ -260,7 +266,7 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
 fun usualPlateSize(): Dp = if (isRoomTight()) 36.dp else 46.dp
 
 @Composable
-fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = usualPlateSize()) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.size(size * 0.7f)) }
+fun FoodPlate(picture: FoodPicture, modifier: Modifier = Modifier, size: Dp = usualPlateSize()) = Plate(modifier, size) { Image(painterResource(picture.drawable), null, Modifier.fillMaxSize(0.7f)) }
 
 @Composable
 fun Plate(modifier: Modifier = Modifier, size: Dp = usualPlateSize(), content: @Composable BoxScope.() -> Unit) {
