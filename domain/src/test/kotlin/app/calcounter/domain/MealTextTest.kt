@@ -8,7 +8,7 @@ class MealTextTest {
     private fun SaidFood.short(): String {
         val number = amount.number?.let(Amounts::format)
         val weight = amount.grams?.let { "${Amounts.grams(it)} g" }?.takeIf { amount.unit == null }
-        return listOfNotNull(listOfNotNull(number, amount.size, amount.unit, weight, kcal?.let { "${Amounts.format(it)} kcal" }).joinToString(" ").ifEmpty { null }, name).joinToString("|")
+        return listOfNotNull(listOfNotNull(number, amount.size, amount.unit, weight).joinToString(" ").ifEmpty { null }, name).joinToString("|")
     }
 
     private fun read(text: String) = MealText.read(text).mapNotNull { it.food()?.short() }
@@ -116,11 +116,6 @@ class MealTextTest {
     @Test
     fun `glasses of wine are two at least`() = check(
         "glasses of wine" to "2 glass|wine", "a glass of wine" to "1 glass|wine", "glass of wine" to "1 glass|wine", "pints of lager" to "2 pint|lager", "thick slices of ham" to "2 thick slice|ham", "tbs of oil" to "1 tablespoon|oil",
-    )
-
-    @Test
-    fun `calories can be given instead of an amount`() = check(
-        "lunch out 650 kcal" to "650 kcal|lunch out", "650 kcal" to "650 kcal|", "snack (200 calories)" to "200 kcal|snack", "1,200 cal takeaway" to "1200 kcal|takeaway", "300kcal of cake" to "300 kcal|cake",
     )
 
     @Test

@@ -69,7 +69,6 @@ object MealText {
 
     private fun weighing(number: Double, unit: String) = SaidAmount(grams = rounded(number * gramsOrMillilitres.getValue(unit)), isPoured = unit in poured)
 
-    private val energy = setOf("kcal", "kcals", "cal", "cals", "calorie", "calories")
 
     private val unitsBySpelling: Map<String, String> = buildMap {
         fun unit(name: String, vararg others: String) {
@@ -121,7 +120,7 @@ object MealText {
     private val shots = Regex("^(double|single) ($DRUNK_BY_THE_SHOT).*")
     private val drinkBeforeShot = Regex("\\b($DRUNK_BY_THE_SHOT) (shots?)\\b")
     private val eggOmelette = Regex("^(?:an? )?($NUMBER|two|three|four)[- ]eggs? ${CommonNames.OMELETTE}\\b(.*)$")
-    private val thousands = Regex("(?<=\\d),(?=\\d{3}\\b)")
+    private val thousands = Regex("(?<=\\b[1-9]\\d{0,2}),(?=\\d{3}(?!\\d))")
     private val decimalComma = Regex("(?<=\\d),(?=\\d)")
     private val spaces = Regex("\\s+")
     private val listMarks = Regex("^\\s*(?:[-•*–]|\\d+[.)])\\s+")
@@ -138,7 +137,7 @@ object MealText {
             .replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
             .replace(drinkBeforeShot, "$2 of $1")
 
-    private fun workedOut(text: String) = SaidSums.workedOut(tidy(text))
+    internal fun workedOut(text: String) = SaidSums.workedOut(tidy(text))
 
     fun read(text: String): List<Mention> =
         CookingWords.joined(SmallTalk.removedFrom(workedOut(text))).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
@@ -167,7 +166,9 @@ object MealText {
     internal fun withoutAmount(text: String): String? = if (amountAlone(text) == null) leading(text).second else null
 
     /** @return the name of the food that [text] ends with. */
-    internal fun lastFood(text: String): String? = read(text).lastOrNull()?.let { it.food(it.partCount - 1)?.name }
+    internal fun lastFood(text: String): String? = lastFoodIn(text)?.name
+
+    internal fun lastFoodIn(text: String): SaidFood? = read(text).lastOrNull()?.let { it.food(it.partCount - 1) }
 
     /** @return [text] with the unit at its end in full, as in "2 sl" or "200 m". */
     internal fun withUnitInFull(text: String): String? {
@@ -200,7 +201,7 @@ object MealText {
             val countsWhatCameBefore = food.split(' ').all { it in unitsBySpelling || it in sizes }
             val isPartOfTheName = food.substringBefore(' ') in setOf("inch", "inches", "cm", "seed", "seeds", "grain", "pack")
             if (countsWhatCameBefore || isPartOfTheName) continue
-            if (amount.isEmpty || food.length < 2 || energy.any { food.startsWith(it) }) continue
+            if (amount.isEmpty || food.length < 2) continue
             val name = words.take(index).joinToString(" ")
             val amountText = tail.removeSuffix(food)
             if (first.isEmpty) {
@@ -216,13 +217,15 @@ object MealText {
         return listOf(phrase)
     }
 
+    internal fun startsWithAmount(phrase: String): Boolean = !leading(phrase).first.isEmpty && !andAHalf.containsMatchIn(phrase)
+
+    internal fun countIn(phrase: String): Double = leading(phrase).first.number ?: 1.0
+
     private fun splitAtAmounts(phrase: String): List<String> {
         var from = 0
         val result = mutableListOf<String>()
         for (match in softBreaks.findAll(phrase)) {
-            val next = phrase.substring(match.range.last + 1).trim()
-            val startsWithAmount = !leading(next).first.isEmpty && !andAHalf.containsMatchIn(next)
-            if (startsWithAmount && phrase.substring(from, match.range.first).isNotBlank()) {
+            if (startsWithAmount(phrase.substring(match.range.last + 1).trim()) && phrase.substring(from, match.range.first).isNotBlank()) {
                 result += phrase.substring(from, match.range.first)
                 from = match.range.last + 1
             }
@@ -232,12 +235,12 @@ object MealText {
 
     private fun mention(phrase: String, isRunOn: Boolean): Mention? {
         val clean = withoutIntroduction(phrase)
-        val whole = food(clean) ?: return null
-        val joins = if (whole.kcal != null) emptyList() else softBreaks.findAll(clean).map { it.value }.toList()
+        if (food(clean) == null) return null
+        val joins = softBreaks.findAll(clean).map { it.value }.toList()
         return Mention(parts = if (joins.isEmpty()) listOf(clean) else clean.split(softBreaks), joins, isRunOn)
     }
 
-    private fun withoutIntroduction(phrase: String): String =
+    internal fun withoutIntroduction(phrase: String): String =
         generateSequence(phrase.trim()) { it.replace(introductions, "").trim() }.zipWithNext().first { (a, b) -> a == b }.first
 
     internal fun food(phrase: String): SaidFood? {
@@ -252,23 +255,12 @@ object MealText {
             val (eggs, name, rest) = match.destructured
             return SaidFood("$name$rest".trim(), SaidAmount(1.0, size = Amounts.format(numberWords[eggs] ?: number(eggs) ?: 2.0)))
         }
-        kcalIn(text)?.let { return it }
         if (amountAlone(text) != null) return null
         val (first, rest) = leading(text)
         if (rest.isEmpty()) return SaidFood(text)
         if (!first.isEmpty) return SaidFood(rest, first)
         val (last, before) = trailing(text)
         return if (!last.isEmpty && before.length >= 2) SaidFood(before, last) else SaidFood(text)
-    }
-
-    private val aroundKcal = Regex("^\\s*(of|for)\\s+|\\s+(of|for)\\s*$|[():=-]")
-    private val kcalPattern = Regex("($NUMBER) ?(${energy.joinToString("|")})\\b")
-
-    private fun kcalIn(text: String): SaidFood? {
-        val match = kcalPattern.find(text) ?: return null
-        val kcal = number(match.groupValues[1]) ?: return null
-        val name = text.removeRange(match.range).replace(aroundKcal, " ").replace(spaces, " ").trim()
-        return SaidFood(name, kcal = kcal)
     }
 
     private val stuckTogether = Regex("^($NUMBER)([a-z]+)\\b")

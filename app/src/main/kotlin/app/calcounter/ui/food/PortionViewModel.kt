@@ -242,7 +242,7 @@ class PortionViewModel(
 
     fun setFat(food: Food) = cook { choices ->
         val method = choices.plan?.cooking?.method
-        val grams = CookingGuide.gramsOfChosenFat(choices.type, method, state, rawGrams, cookingOfThisAmount)
+        val grams = CookingGuide.gramsOfChosenFat(food.key, choices.type, method, state, rawGrams, cookingOfThisAmount)
         CookingPlan((cookingOfThisAmount ?: Cooking()).with(food.asAddition(AdditionRole.Fat, grams)), rawGrams)
     }
 

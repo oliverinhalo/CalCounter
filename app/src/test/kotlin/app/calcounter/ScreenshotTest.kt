@@ -426,11 +426,17 @@ class ScreenshotTest {
 
     @Test
     fun addMeal() {
-        val items = listOf(entries[3], entries[4]).map { entry -> found(entry.name, entry.grams) } + ReadItem.Calories(SaidFood("dessert", kcal = 300.0), "Dessert", 300.0) + ReadItem.Unknown(SaidFood("gran's chutney"), emptyList())
-        val text = "180g grilled chicken, 210g boiled rice, dessert 300 kcal, gran's chutney"
+        val items = listOf(entries[3], entries[4]).map { entry -> found(entry.name, entry.grams) } + ReadItem.Calories(SaidFood("fish and chips", kcal = 1240.0), "Fish and chips", Nutrients(1240.0, 55.0, 118.0, 60.0)) + ReadItem.Unknown(SaidFood("gran's chutney"), emptyList())
+        val text = "180g grilled chicken, 210g boiled rice, fish and chips 1240 kcal, gran's chutney"
         shoot("add-meal") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState(text, text, meal = ReadMeal(items)), ShelfState(ready = true), null, 0.0, false, addNavigation, AddActions())
         }
+    }
+
+    @Test
+    fun addFromPlace() = shoot("add-from-place") {
+        val burgers = listOf(hit(food("cheeseburger homemade"), 205.0), hit(food("bacon cheeseburger"), 225.0))
+        AddContent(Target(today.toEpochDay(), 2), slots, SearchState("five guys cheeseburger", "five guys cheeseburger", results = burgers, placeWithoutMenu = "Five Guys"), ShelfState(ready = true), null, 0.0, false, addNavigation, AddActions())
     }
 
     @Test
@@ -498,6 +504,12 @@ class ScreenshotTest {
     fun cookingSteak() = shootCooking(
         "cooking-steak",
         cooking("rump steak", CookingMethod.CastIron, "225", CookedAs.Steak) { it.with(addition("butter", AdditionRole.Baste, 15.0)).with(addition("mustard", AdditionRole.Sauce, 5.0)) },
+    )
+
+    @Test
+    fun cookingSpray() = shootCooking(
+        "cooking-spray",
+        cooking("chicken breast", CookingMethod.NonStick, "180", CookedAs.Poultry) { it.with(addition("cooking-spray-1-cal", AdditionRole.Fat, 1.0)) },
     )
 
     @Test

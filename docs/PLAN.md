@@ -43,13 +43,14 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Whole meals from one typed or spoken line, with amounts, also by names such as "full English" or "Christmas dinner with all the trimmings"
 - [x] A usual helping for every food that was never logged, where a serving printed on the pack only counts if it is believable
 - [x] Food of 20 restaurant chains with the chains' own figures, in the sizes they sell
+- [x] Food from any other restaurant shown as the typical dish, and said to be that (`EatingOut`)
 - [x] Anything counted by the piece, weighed by what its pack says about one, or else by the typical weight
 - [x] Food added by speaking to a second icon that any assistant can open, logged at once when it's clear and shown first when it isn't
 - [x] App functions for assistants on Android 16 and later: add food, water, weight and exercise, take the last thing back, today so far
 - [x] The same words for everything in the diary: what's left, what's in a food, water, weight, exercise, a usual meal, undo
 - [x] Amounts in the search, and one tap to log a result
 - [x] Usual meals offered whole
-- [x] Calories without a food
+- [x] Calories without a food, or from a menu for a whole dish, with protein, carbs and fat guessed from the typical one (`SaidCalories`)
 - [x] Barcode scan
 - [x] Nutrition label scan
 - [x] Raw / cooked switch
@@ -62,7 +63,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Leftovers of a dish for several servings, offered until it should be finished
 - [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
 - [x] The same for a meal that is being typed, above the button that adds it. A dish has its own sides, and one main and one starch are enough (`Part`, `FoodGroup`)
-- [x] Cooking methods with oil, salt, pepper, basting butter and sauces in proportion to the uncooked weight
+- [x] Cooking methods with oil or cooking spray, salt, pepper, basting butter and sauces in proportion to the uncooked weight
 - [x] Health Connect sync (Samsung Health and Google read from it)
 - [x] Customisable goals, meals, units, theme, and a full or minimal view
 - [x] Trends

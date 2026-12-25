@@ -468,6 +468,7 @@ Muesli | alpen swiss style cereal | As eaten=11-780 | Small bowl=45; Medium bowl
 Muesli, no added sugar | swiss style cereal | As eaten=11-781 | Small bowl=45; Medium bowl=60; Large bowl=80
 
 # Dishes: homemade, ready meals and takeaways
+[MR]
 Pizza, cheese and tomato | margherita margarita | As eaten=11-936 | Slice=80; Small whole pizza=170; Half large pizza=200; Large whole pizza=400
 Pizza, pepperoni or meat | meat feast salami | As eaten=11-1015 | Slice=85; Small whole pizza=190; Half large pizza=220; Large whole pizza=440
 Pizza, ham and pineapple | hawaiian | As eaten=11-1013 | Slice=85; Small whole pizza=190; Half large pizza=220; Large whole pizza=440
@@ -519,10 +520,12 @@ Chicken satay (chicken-satay-takeaway) | chinese thai takeaway peanut skewers | 
 Beef in black bean sauce | chinese takeaway | As eaten=19-460 | Medium portion=300; Takeaway tub=360
 Chicken in black bean sauce (chicken-stir-fried-with-peppers-in-black-bean-sauce-homemade) | chinese takeaway | As eaten=19-570 | Medium portion=300; Takeaway tub=360
 Fried egg noodles | chinese stir fry | As eaten=11-1096 | Medium portion=230
+[AD]
 Rice noodles | vermicelli | Dry=*364,5.95,80.2,0.56,0.1,0.15,1.6,0.05,11.9; Boiled=11-725 | Medium portion, cooked=180; Nest, dry=50
 Udon noodles | thick japanese straight to wok | As eaten=?140,4.4,29.1,0.5,0.6,0.1,2.1,0.33 | Medium portion=200
 Instant noodles | super noodles packet ramyun koka maggi | Dry=?449,9.5,61,17.9,3,8,3,3.67,6; Boiled=?151,3.1,19.5,6.3,0.7,2.9,1.3,0.52,68 | Packet, dry=85; Packet, cooked=250
 Pot Noodle | instant snack king | Dry=?458,10.3,60,17.8,4.1,2,2.3,1.64,6; Boiled=?137,3.1,19,5.5,1.2,0.9,0.8,0.55,72 | Pot, dry=90; King pot, dry=114; Pot, cooked=300; King pot, cooked=380
+[MR]
 Doner kebab in pitta with salad | donner takeaway | As eaten=19-526 | Small kebab=240; Large kebab=350
 Doner meat (doner-kebabs-meat-only) | donner kebab takeaway | As eaten=19-539 | Small portion=130; Medium portion=180; Large portion=250
 Shish kebab in pitta with salad (shish-kebab-in-pitta-bread-with-salad) | chicken lamb kebab takeaway | As eaten=19-525 | Small kebab=240; Large kebab=350
@@ -1006,6 +1009,7 @@ Shortcake biscuits | shorties | As eaten=% | Biscuit=11
 Chocolate rice cakes | milk dark | As eaten=%milk chocolate rice cakes, dark chocolate rice cakes, chocolate rice cakes | Rice cake=17; Mini rice cake=3
 Sea salt crackers | savoury black pepper rosemary cheese | As eaten=%sea salt crackers, black pepper sea salt crackers, rosemary crackers | Cracker=6
 [AN]
+Cupcake | iced buttercream frosting vanilla chocolate | As eaten=%cupcakes, vanilla cupcakes, chocolate cupcakes, cupcake, vanilla cupcake, chocolate cupcake | Cupcake=50
 Macarons | french almond | As eaten=% | Macaron=13
 Madeleine | french shell cake | As eaten=% | Madeleine=25
 Madeira cake | plain loaf sponge | As eaten=% | Slice=40
@@ -1018,6 +1022,7 @@ Lemon tart | tarte au citron | As eaten=%lemon tart, tarte au citron | Slice=85
 Roasted vegetable couscous | salad side | As eaten=% |
 [BR]
 Chocolate mousse | pot dessert | As eaten=% | Pot=60
+Crème brûlée | creme brulee custard dessert french | As eaten=%crème brûlée, creme brulee | Pot=100
 [BJC]
 Soured cream | sour | As eaten=%soured cream, sour cream |
 [BL]
@@ -1131,12 +1136,12 @@ Balsamic dressing | salad vinaigrette | As eaten=%balsamic dressing, balsamic vi
 Balsamic vinegar | modena | As eaten=%balsamic vinegar of modena, balsamic vinegar |
 Garlic puree | paste | As eaten=%garlic puree, garlic paste |
 [WY]
+Creatine | monohydrate powder | As eaten=%creatine monohydrate, creatine | Scoop=5
 Onion granules | powder | As eaten=%onion granules, onion powder |
 
 [P]
 Ginger shot | juice wellness | As eaten=% | Shot=60
 Collagen powder | peptides | As eaten=%collagen peptides, collagen powder | Scoop=10
-Creatine | monohydrate powder | As eaten=%creatine monohydrate, creatine | Scoop=5
 [PCA]
 Lemonade, diet | zero sugar free r whites | As eaten=%diet lemonade, sugar free lemonade | Can=330
 Ginger beer | fentimans old jamaica | As eaten=% | Can=330; Bottle=275
@@ -1220,6 +1225,7 @@ Four cheese pizza | quattro formaggi | As eaten=%four cheese pizza, quattro form
 Roast chicken dinner | ready meal potatoes veg gravy | As eaten=%roast chicken dinner, chicken dinner | Medium portion=400
 Spaghetti and meatballs | pasta beef tomato | As eaten=%spaghetti and meatballs, spaghetti meatballs | Medium portion=400
 [OC]
+Cooking spray, 1 cal | frylight fry light oil low calorie olive sunflower | As eaten=?475,0.5,1.5,51.5,0.5,6,0.5,0.03 | Spray=0.2
 Avocado oil | cooking | As eaten=?899,0,0,99.9,0,11.6,0,0 |
 [SEA]
 Dubai chocolate | pistachio kadayif kunafa | As eaten=%dubai chocolate, dubai style chocolate | Square=20; Bar=100

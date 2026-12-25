@@ -14,7 +14,7 @@ data class SaidCooking(val method: CookingMethod? = null, val isAnyPan: Boolean 
 
     /** Takes in the butter of "steak in a pan, with butter". Null when [next] is a food by itself. */
     fun with(next: SaidFood): SaidCooking? = when {
-        next.kcal != null || next.cooking != null || method == null && !isAnyPan -> null
+        next.cooking != null || method == null && !isAnyPan -> null
         CookingWords.isFat(next.name) -> copy(fat = next, withoutFat = false).takeIf { fat == null }
         next.amount.isEmpty && next.name in CookingWords.seasoningAddedAnyway -> this
         else -> null
@@ -90,6 +90,7 @@ internal object CookingWords {
         "ghee" to "ghee-butter",
         "lard" to "lard",
         "(?:beef )?dripping|goose fat|duck fat" to "dripping-beef",
+        "cooking sprays?|fry ?light" to "cooking-spray-1-cal",
         "(?:cooking )?oil" to null,
     ).map { (words, slug) -> Regex(words) to slug?.let { "cofid:$it" } }
 

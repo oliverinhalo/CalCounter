@@ -16,11 +16,11 @@ object QuickCalories {
 
     fun isQuick(foodKey: String): Boolean = foodKey.startsWith(PREFIX)
 
-    fun entry(name: String, nutrients: Nutrients, date: LocalDate, mealId: Long, now: Long = System.currentTimeMillis()): DiaryEntryEntity {
+    fun entry(name: String, nutrients: Nutrients, date: LocalDate, mealId: Long, now: Long = System.currentTimeMillis(), isOnlyEnergyKnown: Boolean = false): DiaryEntryEntity {
         val title = name.trim().ifEmpty { DEFAULT_NAME }
         return DiaryEntryEntity(
             date = date.toEpochDay(), mealId = mealId, foodKey = PREFIX + title.lowercase(), name = title, brand = null,
-            stateLabel = null, stateKind = StateKind.AsEaten, provenance = Provenance.Personal, isLiquid = false,
+            stateLabel = null, stateKind = StateKind.AsEaten, provenance = if (isOnlyEnergyKnown) Provenance.Estimated else Provenance.Personal, isLiquid = false,
             grams = 0.0, quantity = 1.0, measureId = MEASURE, measureLabel = "Entry", nutrients = nutrients.toColumns(), loggedAt = now,
         )
     }

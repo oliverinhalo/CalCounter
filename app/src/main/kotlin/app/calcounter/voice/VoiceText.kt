@@ -98,7 +98,7 @@ fun NothingToRepeat.title(): String = "No ${meal.name.lowercaseFirst()} to repea
 fun NothingToRepeat.reason(): String =
     if (from != null) "Nothing was logged for it ${onDay(from.toEpochDay())}." else "What's usual shows after you've had the same a few times."
 
-private val ReadMeal.protein: Double get() = known.sumOf { (it as? ReadItem.Found)?.portion?.nutrients?.protein ?: 0.0 }
+private val ReadMeal.protein: Double get() = known.sumOf { it.nutrients?.protein ?: 0.0 }
 
 fun ReadMeal.energyAndProtein(settings: Settings): String = "${settings.energyUnit.text(kcal)}, ${Amounts.wholeNumber(protein)} g protein"
 

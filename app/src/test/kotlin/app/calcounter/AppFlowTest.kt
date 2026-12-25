@@ -284,6 +284,25 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `a place without a menu here helps to a typical dish and to its calories`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("five guys")
+            see(hasText("No Five Guys menu here. Type what", substring = true))
+            compose.onNode(hasSetTextAction()).performTextReplacement("five guys cheeseburger")
+            see(hasText("No Five Guys menu here, so this is typical", substring = true))
+            see(hasText("Cheeseburger, homemade or pub", substring = true))
+            compose.onNode(hasSetTextAction()).performTextReplacement("five guys cheeseburger 840 kcal")
+            see("Protein, carbs and fat guessed")
+            tap(hasText("Add", substring = true) and hasText("840 kcal", substring = true))
+            await("diary change") { diary().size == 1 }
+            assertEquals("Five guys cheeseburger" to 840.0, diary().single().let { it.name to it.nutrients.kcal })
+        }
+    }
+
+    @Test
     fun `a weight typed for one food of a meal isn't a count`() {
         skipSetup()
         launch().use {

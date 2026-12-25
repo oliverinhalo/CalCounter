@@ -22,7 +22,7 @@ data class MealOrder(val main: SaidFood, val size: String, val count: Double? = 
         private const val NUGGETS_IN_A_HAPPY_MEAL = 4.0
 
         fun of(said: SaidFood): MealOrder? {
-            if (said.kcal != null || said.amount.unit != null || said.amount.grams != null) return null
+            if (said.amount.unit != null || said.amount.grams != null) return null
             val count = said.amount.number
             if (happyMealByItself.matches(said.name)) return MealOrder(SaidFood("mcdonalds cheeseburger", SaidAmount(count)), "small", count)
             val (sizeBefore, main, sizeAfter, forChildren) = order.matchEntire(said.name)?.destructured ?: return null

@@ -416,7 +416,7 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
     ) {
         Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
             FoodLine(
-                entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
+                entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText() + if (entry.provenance == Provenance.Estimated && !entry.isQuick) ", estimate" else "",
                 Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
                 tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(),
                 onClick = { if (selection == null) onOpen() else selection.toggle(entry) }, clickLabel = "Edit", chosen = selection?.let { entry in it.entries },

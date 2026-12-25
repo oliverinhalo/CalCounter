@@ -17,7 +17,7 @@ object HalfTyped {
     )
     private val articles = listOf("the ", "a ", "an ", "my ")
     private val placesWithArticle = articles.flatMap { article -> places.map { article + it } }
-    private val fats = listOf("butter", "garlic butter", "olive oil", "extra virgin olive oil", "vegetable oil", "sunflower oil", "rapeseed oil", "coconut oil", "oil", "ghee", "lard", "beef dripping", "goose fat", "duck fat")
+    private val fats = listOf("butter", "garlic butter", "olive oil", "extra virgin olive oil", "vegetable oil", "sunflower oil", "rapeseed oil", "coconut oil", "oil", "ghee", "lard", "beef dripping", "goose fat", "duck fat", "frylight")
     private val cookedIn = placesWithArticle + places + fats
     private val placeAtEnd = Regex("^(.+) (in|on) (.+)$")
 

@@ -1,11 +1,20 @@
 package app.calcounter.domain
 
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 enum class AdditionRole { Fat, Baste, Salt, Pepper, Sauce }
 
 data class Addition(val role: AdditionRole, val key: String, val name: String, val per100: Nutrients, val grams: Double) {
     val nutrients: Nutrients get() = per100.forGrams(grams)
+    val isSprayed: Boolean get() = key == CookingGuide.SPRAY
+    val sprays: Int get() = (grams / CookingGuide.GRAMS_OF_A_SPRAY).roundToInt()
+    val amount: String
+        get() = when {
+            !isSprayed -> "${Amounts.format(grams)} g"
+            sprays == 1 -> "1 spray"
+            else -> "$sprays sprays"
+        }
 }
 
 enum class CookingMethod(
@@ -64,7 +73,7 @@ data class Cooking(val method: CookingMethod? = null, val splash: Boolean = fals
 
 data class CookingPlan(val cooking: Cooking, val rawGrams: Double) {
     fun at(newRawGrams: Double): Cooking = cooking.copy(
-        additions = cooking.additions.map { it.copy(grams = CookingGuide.rescale(it.role, cooking.method, it.grams, from = rawGrams, to = newRawGrams)) }.filter { it.grams > 0 },
+        additions = cooking.additions.map { it.copy(grams = CookingGuide.rescale(it, cooking.method, from = rawGrams, to = newRawGrams)) }.filter { it.grams > 0 },
     )
 }
 
@@ -228,11 +237,13 @@ object CookingGuide {
     const val SALT = "cofid:salt"
     const val PEPPER = "cofid:black-pepper"
     const val BUTTER = "cofid:butter"
+    const val SPRAY = "cofid:cooking-spray-1-cal"
+    const val GRAMS_OF_A_SPRAY = 0.2
 
     const val SPLASH = "Once it has browned, add about 3 tablespoons of water, put the lid on and let the steam finish it on a medium-low heat."
     const val BASTE = "For the last 2 minutes, melt the butter in the pan, tilt it and keep spooning the butter over."
 
-    val fats = listOf("cofid:olive-oil", BUTTER, "cofid:rapeseed-oil", "cofid:sunflower-oil", "cofid:vegetable-oil", "cofid:coconut-oil", "cofid:ghee-butter", "cofid:lard")
+    val fats = listOf("cofid:olive-oil", BUTTER, SPRAY, "cofid:rapeseed-oil", "cofid:sunflower-oil", "cofid:vegetable-oil", "cofid:coconut-oil", "cofid:ghee-butter", "cofid:lard")
 
     const val BASTING_BUTTER_GRAMS = 15.0
 
@@ -243,6 +254,7 @@ object CookingGuide {
     private const val REFERENCE_PORTION = 150.0
     private const val SPOONFUL_OF_SAUCE = 15.0
     private const val TEASPOON_OF_FAT = 4.5
+    private const val FIVE_SPRAYS = 5 * GRAMS_OF_A_SPRAY
 
     /** Twice the food needs less than twice the fat, because most of that only coats the pan. */
     private const val PAN_COATING_EXPONENT = 0.7
@@ -279,7 +291,8 @@ object CookingGuide {
         }
         val fat = past.firstNotNullOfOrNull { plan -> plan.cooking.find(AdditionRole.Fat)?.key }?.takeIf { it in pantry } ?: method.usualFat
         val additions = listOf(AdditionRole.Fat to fat, AdditionRole.Salt to SALT, AdditionRole.Pepper to PEPPER).mapNotNull { (role, key) ->
-            pantry[key]?.asAddition(role, suggest(role, type, method, state, amount))
+            val usual = suggest(role, type, method, state, amount)
+            pantry[key]?.asAddition(role, if (key == SPRAY && usual > 0) FIVE_SPRAYS else usual)
         }
         return CookingPlan(Cooking(method, additions = additions), amount)
     }
@@ -300,12 +313,22 @@ object CookingGuide {
         AdditionRole.Sauce -> SPOONFUL_OF_SAUCE
     }
 
-    fun gramsOfChosenFat(type: CookedAs, method: CookingMethod?, state: FoodState, rawGrams: Double, cooking: Cooking?): Double =
-        cooking?.find(AdditionRole.Fat)?.grams ?: suggest(AdditionRole.Fat, type, method, state, rawGrams).takeIf { it > 0 } ?: TEASPOON_OF_FAT
+    /** As much as of the fat it replaces, but a spray never replaces a spoonful gram for gram. */
+    fun gramsOfChosenFat(key: String, type: CookedAs, method: CookingMethod?, state: FoodState, rawGrams: Double, cooking: Cooking?): Double {
+        val replaced = cooking?.find(AdditionRole.Fat)
+        return when {
+            key == SPRAY -> replaced?.takeIf { it.isSprayed }?.grams ?: FIVE_SPRAYS
+            replaced != null && !replaced.isSprayed -> replaced.grams
+            else -> suggest(AdditionRole.Fat, type, method, state, rawGrams).takeIf { it > 0 } ?: TEASPOON_OF_FAT
+        }
+    }
 
-    /** Turns [grams] that suit [from] grams of food into what suits [to] grams. */
-    fun rescale(role: AdditionRole, method: CookingMethod?, grams: Double, from: Double, to: Double): Double =
-        round(role, if (from <= 0 || to <= 0 || from == to) grams else grams * growth(role, method, to) / growth(role, method, from))
+    /** @return the grams that suit [to] grams of food when [addition] suits [from] grams. */
+    fun rescale(addition: Addition, method: CookingMethod?, from: Double, to: Double): Double {
+        val role = addition.role
+        val grams = if (from <= 0 || to <= 0 || from == to) addition.grams else addition.grams * growth(role, method, to) / growth(role, method, from)
+        return if (addition.isSprayed) (grams / GRAMS_OF_A_SPRAY).roundToInt().coerceAtLeast(1) * GRAMS_OF_A_SPRAY else round(role, grams)
+    }
 
     private fun growth(role: AdditionRole, method: CookingMethod?, rawGrams: Double): Double {
         val portions = rawGrams / REFERENCE_PORTION

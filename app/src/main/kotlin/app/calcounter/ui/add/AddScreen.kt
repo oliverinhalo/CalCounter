@@ -131,7 +131,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val fits by viewModel.fits.collectAsStateWithLifecycle()
     // The network is only used by itself when there is next to nothing on the phone.
     LaunchedEffect(search.answeredQuery) {
-        if (search.answeredQuery.length < 3 || search.answeredQuery != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
+        if (search.answeredQuery.length < 3 || search.answeredQuery != search.query || search.meal != null || search.results.size >= 3 || search.placeWithoutMenu != null) return@LaunchedEffect
         // Open Food Facts allows ten searches a minute, so wait until the typing stops.
         delay(ONLINE_PAUSE_MS)
         viewModel.searchOnline()
@@ -199,7 +199,7 @@ fun AddContent(
         staying = { SearchField(search.query, actions.query, actions.hear, focusSearch, onScan = { navigation.scan(target) }, onPhoto = { navigation.photo(target) }.takeIf { target.isDiary }) },
     ) {
         if (meal != null) {
-            ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
+            ReadMealList(meal, actions.items, above = { remark(search) }, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
             return@PanelScreen
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
@@ -415,12 +415,21 @@ private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> U
 
 private data class ResultRow(val hit: Hit, val isListedUnderItsFood: Boolean = false)
 
-private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
-    if (search.corrected != null) {
-        item(key = "corrected") {
-            Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun LazyListScope.remark(search: SearchState) {
+    val place = search.placeWithoutMenu
+    val text = when {
+        place != null && search.results.isEmpty() && search.meal == null -> "No $place menu here. Type what you had, like “burger”."
+        place != null -> "No $place menu here, so this is typical. Know the calories? Type “burger 840 kcal”."
+        search.corrected != null -> "Showing results for “${search.corrected}”"
+        else -> return
     }
+    item(key = "remark") {
+        Text(text, Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
+    remark(search)
     val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isListedUnderItsFood = true) } }.distinctBy { it.hit.food.key }
     itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isListedUnderItsFood) ->
         CardPiece(index, rows.size) {

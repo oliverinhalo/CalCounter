@@ -72,7 +72,7 @@ sealed interface SpokenRequest {
 
         private fun water(words: String, glassMl: Int): Int? {
             val onlyFood = MealText.read(words).singleOrNull()?.food() ?: return null
-            if (!waters.matches(onlyFood.name) || onlyFood.kcal != null) return null
+            if (!waters.matches(onlyFood.name)) return null
             val amount = onlyFood.amount
             val each = when (amount.unit) {
                 "bottle" -> when (amount.size) { "large" -> 1_000; "small" -> 330; else -> 500 }
