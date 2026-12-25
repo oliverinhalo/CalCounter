@@ -240,7 +240,7 @@ internal fun Working(step: String, modifier: Modifier = Modifier) = Card(modifie
 
 @Composable
 private fun Problem(problem: String, meal: ReadMeal, canRetry: Boolean, actions: PhotoActions, modifier: Modifier) = FormCard(modifier) {
-    val advice = if (!canRetry) "" else if (meal.items.isEmpty()) " Name the foods above to add them with their usual amounts." else " Check the amounts below."
+    val advice = " Name the foods above instead.".takeIf { canRetry && meal.items.isEmpty() }.orEmpty()
     Text(problem + advice, style = MaterialTheme.typography.bodyLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (canRetry) SecondaryButton("Try again", actions.look, Modifier.weight(1f))

@@ -8,6 +8,7 @@ import app.calcounter.data.db.toColumns
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
+import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Piece
 import app.calcounter.domain.Provenance
@@ -64,7 +65,9 @@ class SavedMealRepository(private val dao: SavedMealDao) {
 
     suspend fun get(id: Long): SavedMeal? = dao.meal(id)?.let { SavedMeal(it, dao.items(id)) }
 
-    suspend fun asFood(key: String): Food? = key.removePrefix(PREFIX).toLongOrNull()?.let { get(it) }?.toFood()
+    suspend fun withKey(key: String): SavedMeal? = key.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toLongOrNull()?.let { get(it) }
+
+    suspend fun asFood(key: String): Food? = withKey(key)?.toFood()
 
     suspend fun asFoods(): List<Food> = dao.all().mapNotNull { SavedMeal(it, dao.items(it.id)).toFood() }
 
@@ -117,6 +120,15 @@ class SavedMealRepository(private val dao: SavedMealDao) {
                     nutrients = addition.per100.toDomain().forGrams(addition.grams).toColumns(),
                 )
             }
+        }
+
+        /** For ingredients whose food has since been deleted. */
+        fun SavedMealItemEntity.toFood(): Food {
+            val one = if (grams > 0) grams / quantity else 100.0
+            val per100 = nutrients.toDomain() * (100 / (one * quantity))
+            val food = Food(foodKey, name, brand, states = listOf(FoodState(stateLabel, StateKind.ofLabel(stateLabel), per100, provenance = Provenance.Personal)), isWeightKnown = grams > 0)
+            val isWeighed = MeasureCatalog.forFood(food, food.defaultState).any { it.label == measureLabel }
+            return if (isWeighed) food else food.copy(pieces = listOf(Piece(measureLabel, one)))
         }
     }
 }

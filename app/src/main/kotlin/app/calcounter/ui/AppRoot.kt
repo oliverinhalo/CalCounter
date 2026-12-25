@@ -407,6 +407,7 @@ private fun Screens(app: AppContainer, nav: NavHostController, go: (NavHostContr
                 PortionNavigation(
                     back = back,
                     saved = { go { leave(entry) { currentBackStackEntry?.savedStateHandle?.set(LOGGED, true) } } },
+                    toDiary = { go { showDay(it) } },
                     editFood = { go { leave(entry) { editor(target, FoodDraft.of(it), entryId = route.entryId) } } },
                 ),
             )

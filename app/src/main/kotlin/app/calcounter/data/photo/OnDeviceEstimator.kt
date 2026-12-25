@@ -47,7 +47,7 @@ class OnDeviceEstimator : PhotoEstimator {
     }
 
     private fun describe(errorCode: Int): String = when (errorCode) {
-        GenAiException.ErrorCode.BUSY -> "The phone's model is busy. Try again in a moment."
+        GenAiException.ErrorCode.BUSY -> "The phone's model is busy right now."
         GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> "The phone's model has done all it may for now, to spare the battery."
         GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> "The phone's model needs more free storage."
         GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE, GenAiException.ErrorCode.AICORE_INCOMPATIBLE -> "The phone's model needs a system update first."
@@ -58,7 +58,7 @@ class OnDeviceEstimator : PhotoEstimator {
         when (model.checkStatus()) {
             FeatureStatus.AVAILABLE -> return
             FeatureStatus.UNAVAILABLE ->
-                throw EstimateException("This phone has no model that can look at photos. Settings has another one that can.")
+                throw EstimateException("This phone can't look at photos by itself. Claude can, in the photo settings.")
         }
         var total = 0L
         model.download().collect { status ->
