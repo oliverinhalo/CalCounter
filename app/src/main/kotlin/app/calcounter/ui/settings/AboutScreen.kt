@@ -32,7 +32,7 @@ private val sections = listOf(
         "What happened is written down on this phone, with the screens you had open and what you last searched for. You find it under Problem reports in Settings. Nobody gets it unless you share it.",
     "When it goes online" to
         "Barcodes and searches that aren't found on the phone are looked up at Open Food Facts. Shared links open the shop's own page. " +
-        "Update checks ask GitHub for the latest version, and updates are downloaded from there. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. An assistant that Android trusts with it, such as Gemini, can add to your diary and ask what you had today. If you choose Claude for photo estimates, the photo, the words on its packs and the foods you named are sent to Anthropic using your key.",
+        "Update checks ask GitHub for the latest version, and updates are downloaded from there. Speaking uses the speech input that is set on your phone, which may send what it hears to its maker. An assistant that Android trusts with it, such as Gemini, can add to your diary and ask what you had today. If you choose Claude for photo estimates, the photo, the words on its packs and the foods you named are sent to Anthropic using your key. Anthropic keeps what is sent to some of its models for up to 30 days.",
     "Food composition" to
         "Staple foods come from McCance and Widdowson's The Composition of Foods Integrated Dataset 2021. Contains public sector information " +
         "licensed under the Open Government Licence v3.0. Café drinks, cocktails and some takeaway and Christmas dishes are worked out from typical recipes or packs, partly from " +

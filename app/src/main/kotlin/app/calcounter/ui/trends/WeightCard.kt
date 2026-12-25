@@ -51,7 +51,6 @@ import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.energy
-import app.calcounter.ui.inWords
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.labelWithoutWeekday
@@ -236,12 +235,19 @@ fun NeedCard(state: TrendsState, onGoals: () -> Unit) {
                 SecondaryButton("Set my goal from this", onGoals, Modifier.fillMaxWidth())
             }
             is EnergyNeed.NotYet -> {
-                val missing = listOfNotNull(
-                    need.moreWeighIns.takeIf { it > 0 }?.let { "weigh yourself $it more ${if (it == 1) "time" else "times"}" }, need.moreLoggedDays.takeIf { it > 0 }?.let { "log all your food for $it more ${if (it == 1) "day" else "days"}" },
-                )
-                Note("To measure this, ${missing.inWords()}." + if (need.isSettling) " The first week doesn't count, because it's mostly water that comes or goes." else "")
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (need.moreWeighIns > 0) StillNeeded(need.moreWeighIns, if (need.moreWeighIns == 1) "weigh-in to go" else "weigh-ins to go", Modifier.weight(1f))
+                    if (need.moreLoggedDays > 0) StillNeeded(need.moreLoggedDays, "full ${if (need.moreLoggedDays == 1) "day" else "days"} of food to go", Modifier.weight(1f))
+                }
+                if (need.isSettling) Note("The first week doesn't count. It's mostly water.")
             }
-            EnergyNeed.Unclear -> Note("Not clear yet. It works best when everything you eat is logged and you weigh yourself at the same time of day.")
+            EnergyNeed.Unclear -> Note("Not clear yet. Log everything you eat, and weigh yourself at the same time of day.")
         }
     }
+}
+
+@Composable
+private fun StillNeeded(count: Int, what: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {
+    Text("$count", style = Figures.Medium)
+    Note(what)
 }

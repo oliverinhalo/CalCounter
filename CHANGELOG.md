@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.40.0
+
+Less to read, and fewer taps to choose what you want.
+
+- **Lose, stay the same or gain:** choose one under Daily goals, and then how much a week. That was a list of six long buttons.
+- **What's still missing, in two numbers.** Until Trends can measure what your body burns, it shows how many weigh-ins and full days of food are to go.
+- **Short texts in Settings.** Backup, Samsung Health and photo estimates say it in a line. What you need only once, such as what to allow in Samsung Health, opens with a tap.
+- **Choose another backup file in one tap** when the last backup didn't work.
+
 ## 1.39.0
 
 Weigh the whole pan, or share the whole pack: the app does the sum.

@@ -69,6 +69,7 @@ import app.calcounter.ui.components.SideBySide
 import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
 import app.calcounter.ui.lowercaseFirst
+import app.calcounter.ui.roughEnergy
 import app.calcounter.ui.theme.LocalLook
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -95,19 +96,22 @@ private fun Activity.explained(withExercise: Boolean) = when (this) {
 private fun Pace.amount(unit: WeightUnit): String =
     if (unit == WeightUnit.Kilograms) "${Amounts.format(abs(kgPerWeek))} kg" else unit.changeWithoutSign(kgPerWeek)
 
-private fun Pace.label(unit: WeightUnit): String =
-    if (this == Pace.Maintain) "Stay the same" else "${if (kgPerWeek < 0) "Lose" else "Gain"} ${amount(unit)} a week"
+private enum class Aim(val label: String, val paces: List<Pace>, val usual: Pace) {
+    Lose("Lose weight", listOf(Pace.LoseSlowly, Pace.Lose, Pace.LoseFaster), Pace.Lose),
+    StayTheSame("Stay the same", listOf(Pace.Maintain), Pace.Maintain),
+    Gain("Gain weight", listOf(Pace.GainSlowly, Pace.Gain), Pace.GainSlowly),
+}
 
 /** How the goal follows from what somebody burns, so that it can be checked. */
 @Composable
-fun paceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit): String {
+private fun paceSum(burned: Double, pace: Pace, goal: Goals, unit: WeightUnit): String {
     val wanted = burned + pace.kcalADay
     val change = GoalCalculator.kgPerWeek(goal.kcal.toDouble(), burned)
     return when {
-        goal.kcal - wanted > ROUNDING_KCAL -> "Losing ${pace.amount(unit)} a week would leave you ${energy(wanted)}, which is too little. ${energy(goal.kcal.toDouble())} is the least CalCounter suggests, and " +
-            if (change < -LEAST_KG_WORTH_SAYING) "with that you lose about ${unit.changeWithoutSign(change)} a week." else "about what you burn. To lose weight, move more instead of eating less."
-        pace == Pace.Maintain -> "To stay the same weight, you eat what you burn."
-        else -> "${if (pace.kgPerWeek < 0) "Losing" else "Gaining"} ${pace.amount(unit)} a week ${if (pace.kgPerWeek < 0) "takes off" else "adds"} ${energy(abs(pace.kcalADay))} a day."
+        goal.kcal - wanted > ROUNDING_KCAL -> "${energy(goal.kcal.toDouble())} is the least CalCounter suggests. " +
+            if (change < -LEAST_KG_WORTH_SAYING) "With that you lose about ${unit.changeWithoutSign(change)} a week." else "That's about what you burn, so to lose weight, move more."
+        pace == Pace.Maintain -> "You eat what you burn."
+        else -> "That's ${energy(abs(pace.kcalADay))} a day ${if (pace.kgPerWeek < 0) "less" else "more"} than you burn."
     }
 }
 
@@ -198,7 +202,7 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             if (firstRun != null) Card {
-                ActionRow("I have a backup", firstRun.onRestore, icon = R.drawable.ic_download, body = firstRun.restoreProblem ?: "From another phone, or from before. It brings everything back.")
+                ActionRow("I have a backup", firstRun.onRestore, icon = R.drawable.ic_download, body = firstRun.restoreProblem ?: "From before, or from another phone.")
             }
             FormCard {
                 Choice(listOf("Work it out for me", "I'll type it in"), tab) { tab = it }
@@ -229,23 +233,25 @@ fun GoalsScreen(start: GoalsStart, onBack: (() -> Unit)?, firstRun: FirstRun? = 
                         if (need == null) {
                             Options("How active are you?", activities.map { it.label(withExercise) }, activities.indexOf(activity)) { activity = activities[it] }
                             Hint(activity?.explained(withExercise) ?: "Choose the one that fits a normal week. Between two, take the lower one.")
-                            if (!withExercise) Hint("Leave out your exercise, because that is added to your goal on the day.")
+                            if (!withExercise) Hint("Leave out your exercise. It's added on the day.")
                         }
                     }
                 }
             }
             if (tab == 0) {
                 FormCard {
-                    Options("What do you want to do?", Pace.entries.map { it.label(unit) }, pace.ordinal) { pace = Pace.entries[it] }
+                    val aim = Aim.entries.first { pace in it.paces }
+                    Choice(Aim.entries.map { it.label }, aim.ordinal) { index -> if (index != aim.ordinal) pace = Aim.entries[index].usual }
+                    if (aim.paces.size > 1) Choice(aim.paces.map { "${it.amount(unit)} a week" }, aim.paces.indexOf(pace)) { pace = aim.paces[it] }
                     Hint(if (burned == null || suggestion == null) "What you enter stays on this phone." else paceSum(burned, pace, suggestion, unit))
                 }
                 if (burned != null && suggestion != null) Card {
-                    Expander("You burn about ${energy(burned)} a day${if (before.exerciseCounts) ", plus your exercise" else ""}", explains, { explains = !explains })
+                    Expander("You burn about ${roughEnergy(burned)} a day${if (before.exerciseCounts) ", plus your exercise" else ""}", explains, { explains = !explains })
                     if (explains) Column(Modifier.padding(horizontal = Gutter).padding(bottom = Gutter), Arrangement.spacedBy(10.dp)) {
                         if (need != null) {
                             Hint("Give or take ${energy(need.margin.toDouble())}. Trends keeps measuring, so come back when your weight has changed.")
                         } else if (profile != null) {
-                            Hint("At rest it's ${energy(GoalCalculator.restingEnergy(profile))}, and the rest comes from how active you are.")
+                            Hint("At rest it's ${roughEnergy(GoalCalculator.restingEnergy(profile))}, and the rest comes from how active you are.")
                             Hint("That's what the Mifflin-St Jeor equation says, and it can easily be 10% off for you. After about three weeks of logging food and weight, Trends can measure what you really burn.")
                         }
                     }

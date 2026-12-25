@@ -217,7 +217,7 @@ private fun Words(words: String, isNew: Boolean, actions: PhotoActions, modifier
     }
     if (isNew) PrimaryButton("Find these in the photo", look, Modifier.fillMaxWidth())
     if (words.isBlank()) Text(
-        "Like “crisps, chocolate, sausage roll”. The photo then only has to show their brand and size.",
+        "Like “crisps, chocolate, sausage roll”.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

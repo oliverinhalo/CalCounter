@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 fun EnergyUnit.value(kcal: Double): Double = if (this == EnergyUnit.Kj) kcal * Nutrients.KJ_PER_KCAL else kcal
 
@@ -35,6 +36,11 @@ fun EnergyUnit.text(kcal: Double): String = "${number(kcal)} $label"
 @Composable
 @ReadOnlyComposable
 fun energy(kcal: Double): String = LocalEnergyUnit.current.text(kcal)
+
+/** For what somebody burns, which nobody knows to the calorie. */
+@Composable
+@ReadOnlyComposable
+fun roughEnergy(kcal: Double): String = energy((kcal / 10).roundToInt() * 10.0)
 
 private val dayAndMonth = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
 private val dayWithoutName = DateTimeFormatter.ofPattern("d MMM", Locale.UK)

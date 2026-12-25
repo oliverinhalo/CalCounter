@@ -719,7 +719,7 @@ class ScreenshotTest {
 
     private val health = HealthState(isAvailable = true, allowed = setOf(HealthLink.Meals, HealthLink.Body))
 
-    private fun shootSettings(name: String, page: SettingsPage, settings: Settings = Settings(), hasClaudeKey: Boolean = false) = shoot("settings-$name") {
+    private fun shootSettings(name: String, page: SettingsPage, settings: Settings = Settings(), hasClaudeKey: Boolean = false, first: () -> Unit = {}) = shoot("settings-$name", first = first) {
         SettingsPageContent(page, SettingsState(settings, slots, health, hasClaudeKey, canRemind = true, canInstallUpdates = true), SettingsActions(), SettingsNavigation())
     }
 
@@ -745,6 +745,12 @@ class ScreenshotTest {
 
     @Test
     fun settingsHealth() = shootSettings("health", SettingsPage.Health, Settings(healthSync = true, healthBody = true))
+
+    @Test
+    fun settingsAddingOpen() = shootSettings("adding-open", SettingsPage.Adding, Settings(photoEngine = PhotoEngine.Claude), hasClaudeKey = true) { tap("Which Claude") }
+
+    @Test
+    fun settingsHealthOpen() = shootSettings("health-open", SettingsPage.Health, Settings(healthSync = true, healthBody = true)) { tap("To see it in Samsung Health") }
 
     @Test
     fun settingsBackup() = shootSettings("backup", SettingsPage.Backup, Settings(backupFile = CLOUD_FILE, lastBackup = System.currentTimeMillis()))

@@ -11,20 +11,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.GoalOffer
 import app.calcounter.data.settings.Settings
-import app.calcounter.domain.Activity
+import app.calcounter.domain.WeightUnit
 import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.TextInset
 import app.calcounter.ui.energy
+import app.calcounter.ui.roughEnergy
 import app.calcounter.ui.settings.label
-import app.calcounter.ui.settings.paceSum
 
 /** @param onAnswer gets null to keep the goal. */
 @Composable
 fun GoalCard(offer: GoalOffer, settings: Settings, onAnswer: (GoalOffer.Option?) -> Unit, onDetails: () -> Unit) = TextCard(offer.title()) {
-    Note(offer.reason(settings))
+    Note(offer.reason(settings.weightUnit))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         offer.options.forEach { option ->
             val goal = energy(option.goals.kcal.toDouble())
@@ -46,23 +46,12 @@ private fun GoalOffer.title(): String = when (why) {
 }
 
 @Composable
-private fun GoalOffer.reason(settings: Settings): String {
-    val unit = settings.weightUnit
-    val option = options.first()
-    val burned = energy(option.burnedInADay)
-    val sum = paceSum(option.burnedInADay, pace, option.goals, unit)
+private fun GoalOffer.reason(unit: WeightUnit): String {
+    val burned = roughEnergy(options.first().burnedInADay)
     return when (why) {
-        GoalOffer.Why.ActivityWasGuessed -> "Your goal counts on you being on your feet for a good part of the day. If you mostly sit, it's too high."
-        is GoalOffer.Why.DiaryShows -> "About $burned a day, give or take ${energy(why.need.margin.toDouble())}, measured from ${why.need.days} days of your food and weight. $sum"
-        is GoalOffer.Why.ReachedGoalWeight -> "Your trend is at ${unit.text(why.trendKg)}. To stay there, eat what you burn, which is about $burned a day."
-        is GoalOffer.Why.AtWeight -> "At ${unit.text(why.kg)} and ${option.activity.inSentence(!settings.exerciseCounts)}, you burn about $burned a day. $sum"
+        GoalOffer.Why.ActivityWasGuessed -> "Your goal is too high if you mostly sit."
+        is GoalOffer.Why.DiaryShows -> "About $burned a day, give or take ${energy(why.need.margin.toDouble())}."
+        is GoalOffer.Why.ReachedGoalWeight -> "Your trend is at ${unit.text(why.trendKg)}. To stay there, eat what you burn."
+        is GoalOffer.Why.AtWeight -> "At ${unit.text(why.kg)} you burn about $burned a day."
     }
-}
-
-private fun Activity.inSentence(withExercise: Boolean): String = when (this) {
-    Activity.Sedentary -> "mostly sitting"
-    Activity.Light -> "on your feet a bit"
-    Activity.Moderate -> "with exercise 3 to 5 days a week"
-    Activity.Active -> "with exercise most days"
-    Activity.VeryActive -> if (withExercise) "with a physical job or exercise twice a day" else "with a physical job"
 }
