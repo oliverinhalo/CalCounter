@@ -51,7 +51,7 @@ object UsualHelping {
         grams(120, "scrambled-egg-with-milk custard")
         grams(100, "falafel curry-sauce pavlova-with-fruit-and-cream")
         grams(60, "luncheon-meat-chinese")
-        grams(150, "milk-semi-skimmed milk-whole milk-skimmed soya-milk-sweetened soya-milk-unsweetened greek-yogurt")
+        grams(150, "milk-semi-skimmed milk-whole milk-skimmed soya-milk-sweetened soya-milk-unsweetened oat-milk almond-milk greek-yogurt")
         grams(50, "natural-yogurt-low-fat mozzarella")
         grams(40, "feta")
         grams(30, "cheddar-cheese cheddar-reduced-fat soft-cheese-full-fat soft-cheese-light double-cream single-cream cr-me-fra-che cr-me-fra-che-half-fat")

@@ -229,7 +229,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val found = search(name)
         if (isEverydayName(name)) return true
         if (found.hasOnlyNearMatches) return everydayNameWithoutBrand(name) != null
-        val saysHowItWasCooked = found.foods.first().key in found.askedStates
+        val saysHowItWasCooked = found.foods.firstOrNull()?.key in found.askedStates
         return saysHowItWasCooked || found.foods.take(CONSIDERED).any { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") && FoodRanker.isThatKind(words, it.name) }
     }
 
@@ -252,7 +252,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         if (isAskedWithMilk) return true
         val covering = found.foods.take(CONSIDERED).filter { FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") }
         // "Cheese and onion crisps" are one thing, while "beer and crisps" are two.
-        val isNameOfADish = CommonNames.isDish(words.last()) && SearchText.words(name).dropLast(1).lastOrNull() !in joiners
+        val isNameOfADish = words.isNotEmpty() && CommonNames.isDish(words.last()) && SearchText.words(name).dropLast(1).lastOrNull() !in joiners
         val saysAnd = SearchText.words(name).any { it in joiners }
         return covering.any { food ->
             val isEveryday = food.key in found.everydayKeys && (!saysAnd || hasNoOtherWords(food, words))

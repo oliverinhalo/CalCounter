@@ -173,4 +173,25 @@ class SearchTest {
         assertEquals(emptyList(), listOf(0.3, 0.4, 0.4, 0.5, 0.5, 1.0, 2.0, 3.0).let { drinks -> drinks.filter { it !in FoodRanker.usualEnergy(drinks) } })
         assertEquals(true, 330.0 in FoodRanker.usualEnergy(mangos.takeLast(3)), "too few to tell")
     }
+
+    private fun likelyFrom(typed: String): List<String> = MostEaten.beginningWith(SearchText.queryWords(typed)).map { it.words.joinToString(" ") }
+
+    @Test
+    fun `the first letters say which everyday food is meant`() {
+        assertEquals("chicken breast", likelyFrom("ch").first())
+        assertEquals(listOf("roast potatoes", "roast chicken"), likelyFrom("roast").take(2))
+        assertEquals(listOf("cream cheese", "cream"), likelyFrom("crea").take(2))
+        assertEquals("cream", likelyFrom("cream").first())
+        assertEquals(listOf("sweet potato", "sweet potato fries"), likelyFrom("sweet potatoes"))
+        assertEquals(emptyList(), likelyFrom("chicken breast fillet"))
+        assertEquals(emptyList(), likelyFrom(""))
+    }
+
+    @Test
+    fun `an expected food comes after one of exactly that name, and before others that begin like it`() {
+        val pie = SearchCandidate("Pork pie", null, 1.0, expected = Expectation(0, isBehindFoodsOfThatName = false))
+        assertEquals(listOf("Pork", "Pork pie", "Pork scratchings"), ranked("pork", SearchCandidate("Pork scratchings", null, 1.0), pie, SearchCandidate("Pork", null, 1.0)))
+        val sauce = SearchCandidate("Tartare sauce", null, 1.0, expected = Expectation(0, isBehindFoodsOfThatName = true))
+        assertEquals("Custard tart", ranked("tart", sauce, SearchCandidate("Custard tart", null, 1.0)).first())
+    }
 }

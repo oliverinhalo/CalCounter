@@ -37,12 +37,16 @@ object SearchText {
     }
 }
 
+/** @property isBehindFoodsOfThatName "tart" may become "tartare sauce", but it's also a food by itself. */
+data class Expectation(val place: Int, val isBehindFoodsOfThatName: Boolean)
+
 data class SearchCandidate(
     val name: String,
     val brand: String?,
     val likelihood: Double,
     val timesUsed: Int = 0,
     val placeInCommonNames: Int? = null,
+    val expected: Expectation? = null,
 ) {
     val isEveryday: Boolean get() = likelihood >= 1.0
 }
@@ -98,7 +102,9 @@ object FoodRanker {
         val startsRight = if (name.firstOrNull()?.startsWith(queryWords.first()) == true) 0.4 else 0.0
         val habit = 0.9 * (1 - 1.0 / (1 + candidate.timesUsed))
         val nameScore = candidate.placeInCommonNames?.let { ABOVE_ANY_NAME_SCORE - 0.3 * it } ?: (4 * coverage + exact + isKind + wantsBrand + 1.4 * shareOfNameAskedFor + startsRight)
-        return nameScore + 1.8 * candidate.likelihood + habit - if (isOnlyNamedAfterIt) LESS_FOR_ANOTHER_DISH else 0.0
+        val score = nameScore + 1.8 * candidate.likelihood + habit - if (isOnlyNamedAfterIt) LESS_FOR_ANOTHER_DISH else 0.0
+        val scoreIfExpected = candidate.expected?.run { (if (isBehindFoodsOfThatName) BELOW_FOODS_OF_THAT_NAME else BELOW_AN_EXACT_NAME) - LESS_PER_PLACE * place }
+        return maxOf(score, scoreIfExpected ?: 0.0)
     }
 
     /** Dried mango and the packet of mix for a casserole are often sold under the name of the food itself. */
@@ -150,6 +156,9 @@ object FoodRanker {
     private const val SMALL_DIFFERENCE = 20.0
 
     private const val ABOVE_ANY_NAME_SCORE = 13.0
+    private const val BELOW_AN_EXACT_NAME = 10.7
+    private const val BELOW_FOODS_OF_THAT_NAME = 9.2
+    private const val LESS_PER_PLACE = 0.04
 
     private const val LESS_FOR_ANOTHER_DISH = 1.2
 
