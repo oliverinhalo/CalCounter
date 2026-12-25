@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class DayTotal(val date: Long, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
 
+data class FoodTotal(val name: String, val kcal: Double)
+
 data class FoodUse(val foodKey: String, val name: String, val brand: String?, val times: Int)
 
 data class MealLogged(val date: Long, val firstAt: Long)
@@ -75,6 +77,9 @@ interface DiaryDao {
     )
     fun observeTotals(from: Long, to: Long): Flow<List<DayTotal>>
 
+    @Query("SELECT name, SUM(kcal) AS kcal FROM diary_entry WHERE date BETWEEN :from AND :to GROUP BY name ORDER BY SUM(kcal) DESC")
+    fun observeByFood(from: Long, to: Long): Flow<List<FoodTotal>>
+
     @Query("SELECT date, mealId, foodKey, name, cooking FROM diary_entry WHERE date >= :from ORDER BY date, mealId, loggedAt, id")
     suspend fun eatenSince(from: Long): List<EatenItem>
 
@@ -86,6 +91,9 @@ interface DiaryDao {
 
     @Query("SELECT date, MIN(loggedAt) AS firstAt FROM diary_entry WHERE mealId = :mealId AND date >= :from AND date < :before GROUP BY date")
     suspend fun mealLogged(mealId: Long, from: Long, before: Long): List<MealLogged>
+
+    @Query("SELECT * FROM diary_entry WHERE foodKey LIKE 'meal:%' AND date BETWEEN :from AND :to ORDER BY date, loggedAt, id")
+    suspend fun savedMealsEaten(from: Long, to: Long): List<DiaryEntryEntity>
 
     @Query("SELECT * FROM diary_entry WHERE date >= :from AND date < :before ORDER BY date DESC, loggedAt, id")
     suspend fun between(from: Long, before: Long): List<DiaryEntryEntity>

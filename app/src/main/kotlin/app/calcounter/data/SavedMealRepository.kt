@@ -31,6 +31,8 @@ data class SavedMeal(val entity: SavedMealEntity, val items: List<SavedMealItemE
     val perServing: Nutrients get() = total * (1 / entity.servings)
     val key: String get() = SavedMealRepository.PREFIX + entity.id
 
+    fun servingsIn(eaten: DiaryEntryEntity): Double = if (eaten.grams > 0) eaten.grams / finishedGrams * entity.servings else eaten.quantity
+
     fun toFood(): Food? {
         if (items.isEmpty()) return null
         return Food(

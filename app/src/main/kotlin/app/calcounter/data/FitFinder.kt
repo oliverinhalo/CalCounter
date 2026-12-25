@@ -93,7 +93,7 @@ class FitFinder(
     /** Each combination of foods once. */
     private fun sameMealOnEarlierDays(past: List<DiaryEntryEntity>, meal: MealSlotEntity): List<Dish<MealOffer>> =
         past.filter { it.mealId == meal.id }.groupBy { it.date }.values.filter { it.size > 1 }.groupBy { foods -> foods.map { it.foodKey }.toSet() }.values.map { alike ->
-            val offer = MealOffer(meal.id, isUsual = false, LocalDate.ofEpochDay(alike.first().first().date), alike.first())
+            val offer = MealOffer(meal.id, OfferKind.Earlier, LocalDate.ofEpochDay(alike.first().first().date), alike.first())
             Dish(offer, offer.kcal, offer.entries.sumOf { it.nutrients.protein }, alike.size)
         }
 

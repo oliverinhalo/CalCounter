@@ -5,12 +5,15 @@ import app.calcounter.data.Backup
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
+import app.calcounter.data.MealOffers
+import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
+import app.calcounter.data.db.FoodTotal
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.SavedMealEntity
@@ -82,6 +85,7 @@ class DiaryTest {
     private val database = DiaryDatabase.create(context, fileOrNullForMemory = null)
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") }) }
     private val diary by lazy { DiaryRepository(database, HealthSync(context, database, settings), asTheyAreNow = { foods.asTheyAreNow(it) }, onChanged = {}) }
+    private val mealOffers by lazy { MealOffers(database, meals, asTheyAreNow = { foods.asTheyAreNow(it) }) }
     private val meals = SavedMealRepository(database.savedMeals())
     private val catalog = FoodCatalog { File("src/main/assets/foods.db") }
     private val foods = FoodRepository(database, catalog, OpenFoodFacts(OkHttpClient()), meals)
@@ -138,8 +142,8 @@ class DiaryTest {
         assertEquals(listOf(80.0, 368.0, 2.0), listOf(again.grams, again.nutrients.kcal, again.quantity))
         val copy = assertNotNull(diary.entry(diary.copyDay(today, today.plusDays(1), onlyMealId = 2).single()))
         assertEquals(368.0, copy.nutrients.kcal, 1e-6)
-        assertEquals(368.0, diary.usualMealOrYesterdays(2, today.plusDays(1))!!.kcal, 1e-6)
-        assertEquals(368.0, diary.mealOf(today, 2)!!.kcal, 1e-6)
+        assertEquals(368.0, mealOffers.usualOrYesterdays(2, today.plusDays(1))!!.kcal, 1e-6)
+        assertEquals(368.0, mealOffers.mealOf(today, 2)!!.kcal, 1e-6)
         assertEquals(240.0, diary.entry(id)!!.nutrients.kcal, 1e-6)
     }
 
@@ -308,6 +312,33 @@ class DiaryTest {
         val food = assertNotNull(meals.asFood("meal:$id"))
         assertEquals(424.0 / 3, food.defaultState.per100.kcal, 1e-6)
         assertEquals(150.0, food.pieces.single().grams)
+    }
+
+    @Test
+    fun `leftovers are offered until the dish is finished`() = runBlocking {
+        val (breakfast, lunch, dinner) = listOf(1L to MealKind.Breakfast, 2L to MealKind.Lunch, 3L to MealKind.Dinner).map { (id, kind) -> id.also { diary.saveMeal(MealSlotEntity(id, kind.name, kind, 720)) } }
+        val id = meals.save(SavedMealEntity(name = "Chilli", servings = 3.0, cookedGrams = null, updatedAt = 0), portion(600.0).toEntry(today, 0).toIngredients())
+        val chilli = assertNotNull(foods.get("meal:$id"))
+        val serving = { amount: Double -> Portion.initial(chilli, StateKind.AsEaten).copy(quantity = amount) }
+        val offered = { meal: Long, days: Long -> runBlocking { mealOffers.forEmptyMeal(meal, today.plusDays(days)) }.map { offer -> Triple(offer.kind, offer.date, offer.entries.map { it.quantity }) } }
+
+        diary.add(serving(1.0).toEntry(today, dinner))
+        assertEquals(emptyList(), offered(lunch, 0))
+        assertEquals(listOf(Triple(OfferKind.Leftover, today, listOf(1.0))), offered(lunch, 1))
+        assertEquals(listOf(Triple(OfferKind.Leftover, today, listOf(1.0))), offered(dinner, 1))
+        assertEquals(emptyList(), offered(breakfast, 1))
+
+        diary.add(serving(1.5).toEntry(today.plusDays(1), lunch))
+        assertEquals(listOf(Triple(OfferKind.Leftover, today, listOf(0.5))), offered(dinner, 2))
+        diary.add(serving(0.5).toEntry(today.plusDays(2), dinner))
+        assertEquals(emptyList(), offered(lunch, 3))
+    }
+
+    @Test
+    fun `the foods that gave the most energy come first`() = runBlocking {
+        diary.addAll(listOf(portion(100.0).toEntry(today, 1), portion(100.0).toEntry(today, 2), portion(50.0).toEntry(today.minusDays(1), 2), fried.toEntry(today.minusDays(9), 2)))
+        diary.add(QuickCalories.entry("Canteen", Nutrients(700.0, 0.0, 0.0, 0.0), today, mealId = 2))
+        assertEquals(listOf(FoodTotal("Canteen", 700.0), FoodTotal("Chicken breast", 265.0)), diary.observeByFood(today.minusDays(6), today).first())
     }
 
     @Test

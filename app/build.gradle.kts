@@ -77,7 +77,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.maxParallelForks = 2 }
+            all {
+                it.maxParallelForks = 2
+                // Each test that starts the app unpacks the food database in memory, which is too much for the usual 512 MB.
+                it.maxHeapSize = "1g"
+            }
         }
     }
 

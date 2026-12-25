@@ -3,6 +3,7 @@ package app.calcounter.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import app.calcounter.data.MealOffer
+import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.DiaryEntryEntity
@@ -158,8 +159,14 @@ fun Food.title(): String {
     return if (first in SearchText.words(name)) name else "$maker $name"
 }
 
-fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
-    if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInSentence(today)}"
+fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String = when (offer.kind) {
+    OfferKind.Usual -> "Usual ${meal.lowercaseFirst()}"
+    OfferKind.Leftover -> "${offer.foodNames()} from ${offer.date.labelInSentence(today)}"
+    OfferKind.Earlier -> "$meal from ${offer.date.labelInSentence(today)}"
+}
+
+/** What an [offerTitle] doesn't say yet. */
+fun MealOffer.detail(): String = if (kind == OfferKind.Leftover) entries.joinToString(", ") { it.amountText() } else foodNames()
 
 fun MealOffer.foodNames(): String = entries.foodNames()
 

@@ -461,6 +461,13 @@ def cook_from_a_recipe(diary: str) -> None:
     tap("Save,")
     eventually("one and a half servings are in the diary", lambda: rows(diary, "SELECT quantity FROM diary_entry") == [(1.5,)])
 
+    step("Offer what's left of it for tomorrow")
+    day = today()
+    tap(f"{day + timedelta(days=1):%A}")
+    see("Chilli from today")
+    shot("30-leftovers")
+    tap(f"{day:%A}")
+
     step("Halve and delete by selecting")
     see("Add food")
     tap("More")

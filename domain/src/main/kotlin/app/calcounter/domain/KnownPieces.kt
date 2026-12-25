@@ -125,9 +125,9 @@ object KnownPieces {
         Biscuit to listOf(
             one("custard cream", 13.0), one("bourbon", 14.0), one("digestive", 15.0), one("rich tea", 8.0), one("hobnob", 17.0), one("ginger nut", 10.0), one("party ring", 6.0),
             one("oreo", 11.0), one("jammie dodger", 18.0), one("jaffa cake", 12.0), one("shortbread", 18.0), one("cookie", 25.0), one("breadstick", 7.0), one("oatcake", 10.0),
-            one("cream cracker", 8.0), one("cracker", 6.0), one("rice cake", 8.0), one("flapjack", 80.0), one("macaron", 12.0), one("macaroon", 30.0), one("madeleine", 25.0), one("amaretti", 6.0), anyOther("Biscuit", 15.0),
+            one("cream cracker", 8.0), one("cracker", 6.0), one("rice cake", 8.0), one("flapjack", 80.0), one("macaron", 12.0), one("macaroon", 30.0), one("madeleine", 25.0), one("brandy snap", 12.5), one("amaretti", 6.0), anyOther("Biscuit", 15.0),
         ),
-        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("yum yum", 65.0), one("blondie", 45.0),
+        Cake to listOf(one("cupcake", 50.0), one("brownie", 45.0), one("muffin", 66.0), one("mini roll", 26.0), one("profiterole", 20.0), one("eclair", 45.0), one("yum yum", 65.0), one("welsh cake", 35.0), one("blondie", 45.0),
             one("almond slice", 33.0), one("angel slice", 33.0), one("lemon slice", 33.0), one("french fancy", 27.0), one("fondant fancy", 27.0), one("custard slice", 90.0), anyOther("Slice", 60.0)),
         Pudding to listOf(one("pancake", 60.0), one("waffle", 55.0), one("mince pie", 55.0), one("yorkshire pudding", 22.0)),
         Chips to listOf(one("waffle", 55.0)),

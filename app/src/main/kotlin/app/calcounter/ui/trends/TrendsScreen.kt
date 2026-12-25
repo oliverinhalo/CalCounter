@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -57,6 +60,7 @@ import app.calcounter.R
 import app.calcounter.data.BodyNeed
 import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.ExerciseEntity
+import app.calcounter.data.db.FoodTotal
 import app.calcounter.data.db.WaterEntity
 import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.settings.Settings
@@ -75,22 +79,29 @@ import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Expander
+import app.calcounter.ui.components.FoldedRow
+import app.calcounter.ui.components.FoodPlate
+import app.calcounter.ui.components.GoalBar
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.MacroGoals
 import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.majorStep
+import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
 import app.calcounter.ui.number
+import app.calcounter.ui.shortName
 import app.calcounter.ui.startOfWeek
 import app.calcounter.ui.text
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.value
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +118,7 @@ enum class Span(val days: Int, val label: String) { Week(7, "7 days"), Month(30,
 data class TrendsState(
     val span: Span, val today: LocalDate, val days: List<DayTotal>, val settings: Settings, val weighIns: List<WeighInEntity> = emptyList(), val water: List<WaterEntity> = emptyList(),
     val exercise: List<ExerciseEntity> = emptyList(), val need: EnergyNeed = EnergyNeed.NotYet(0, 0), val settledFrom: Long? = null,
+    val foods: List<FoodTotal> = emptyList(),
 ) {
     val firstDay: Long get() = today.toEpochDay() - span.days + 1
     private val burned: Map<Long, Double> = exercise.groupBy { it.date }.mapValues { (_, day) -> day.sumOf { it.kcal } }
@@ -136,8 +148,8 @@ class TrendsViewModel(app: AppContainer) : ViewModel(app.screenScope()) {
         val today = LocalDate.now()
         val from = today.minusDays(span.days - 1L)
         val body = combine(app.body.observeWeighIns(from.minusDays(DAYS_BEFORE_THE_SPAN_FOR_A_STEADY_TREND), today), app.body.observeWater(from, today), app.body.observeExercise(from, today), app.body.observeNeed(today), ::Body)
-        combine(app.diary.observeTotals(from, today), body, app.settings.settings) { totals, (weighIns, water, exercise, need), settings ->
-            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need, need.settledFrom)
+        combine(app.diary.observeTotals(from, today), app.diary.observeByFood(from, today), body, app.settings.settings) { totals, foods, (weighIns, water, exercise, need), settings ->
+            TrendsState(span, today, totals, settings, weighIns, water, exercise, need.need, need.settledFrom, foods)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -178,6 +190,7 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
                 }
             }
         }
+        if (state.foods.size >= FEWEST_FOODS) item(key = "foods") { Card { TopFoods(state.foods) } }
         state.week?.let { week -> item(key = "week") { WeekCard(week, isLastDay = state.today.dayOfWeek == DayOfWeek.SUNDAY) } }
         if (tracksWeight) {
             item(key = "weight") { WeightCard(state, body) }
@@ -198,6 +211,30 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
 }
 
 private const val DAYS_SHOWN = 7
+private const val FEWEST_FOODS = 5
+private const val FOODS_SHOWN = 8
+
+/** The bars compare the foods with each other, as the largest share is seldom more than a fifth. */
+@Composable
+internal fun TopFoods(eaten: List<FoodTotal>) = FoldedRow("Most energy from", eaten.take(3).joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }) {
+    val total = eaten.sumOf { it.kcal }
+    val others = eaten.drop(FOODS_SHOWN)
+    eaten.take(FOODS_SHOWN).forEach { food ->
+        FoodShare(food.name, food.kcal / total, { FoodPlate(pictureOf(food.name), size = 36.dp) }) { GoalBar(food.kcal / eaten.first().kcal, MaterialTheme.colorScheme.primary, Color.Transparent) }
+    }
+    if (others.isNotEmpty()) FoodShare("${others.size} other foods", others.sumOf { it.kcal } / total)
+}
+
+@Composable
+private fun FoodShare(name: String, share: Double, plate: @Composable () -> Unit = {}, bar: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        if (!LocalLook.current.isMinimal) Box(Modifier.width(36.dp)) { plate() }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            bar()
+        }
+        Text("${Amounts.wholeNumber(share * 100)}%", style = Figures.Small)
+    }
 
 @Composable
 private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = Card {

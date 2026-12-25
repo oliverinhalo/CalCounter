@@ -10,6 +10,7 @@ import app.calcounter.data.FitFinder
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
 import app.calcounter.data.GoalCheck
+import app.calcounter.data.MealOffers
 import app.calcounter.data.MealReader
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.TypedMealReader
@@ -81,6 +82,7 @@ class AppContainer(
         TodayWidget.refresh(context)
         reminders.removeThoseAboutLoggedMeals()
     })
+    val mealOffers = MealOffers(database, savedMeals, asTheyAreNow = { foods.asTheyAreNow(it) })
     val body = BodyRepository(database, healthSync, onChanged = { TodayWidget.refresh(context) })
     val goalCheck = GoalCheck(settings, body)
     val oneTapMeals by lazy { OneTapMeals(this, onExpired = { TodayWidget.refresh(context) }) }

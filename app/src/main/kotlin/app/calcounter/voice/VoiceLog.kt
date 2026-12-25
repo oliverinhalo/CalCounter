@@ -2,7 +2,7 @@ package app.calcounter.voice
 
 import app.calcounter.AppContainer
 import app.calcounter.data.DiaryRepository
-import app.calcounter.data.MealOffer
+import app.calcounter.data.OfferKind
 import app.calcounter.data.ReadItem
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.ExerciseEntity
@@ -90,10 +90,10 @@ class VoiceLog(private val app: AppContainer) {
                 val meal = meals.called(request.meal) ?: return null
                 val day = request.day ?: dayUnlessSaid
                 val from = request.copyOf
-                val offer = if (from == null) app.diary.usualMealOrYesterdays(meal.id, day) else app.diary.mealOf(from, meal.id)
+                val offer = if (from == null) app.mealOffers.usualOrYesterdays(meal.id, day) else app.mealOffers.mealOf(from, meal.id)
                 if (offer == null) return NothingToRepeat(meal, from)
                 val mealHasFood = app.diary.entriesOf(day, meal.id).isNotEmpty()
-                Asked(said, Change.Meal(offer, meal, day, mealHasFood), !mealHasFood && (from != null || offer.isUsual))
+                Asked(said, Change.Meal(offer, meal, day, mealHasFood), !mealHasFood && (from != null || offer.kind == OfferKind.Usual))
             }
         }
     }

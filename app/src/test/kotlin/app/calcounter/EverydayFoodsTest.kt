@@ -98,6 +98,15 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `made at home`() = check(
+        """
+        leftover chilli 250-600, leftover curry 350-650, leftover roast potatoes 150-400, homemade chilli 250-600, homemade lasagne 400-800, homemade soup 100-250, homemade pizza 400-1000, homemade burger 400-800
+        banana bread 180-350, a slice of banana bread 180-350, homemade banana bread 180-350, scotch broth 150-300, steak and kidney pudding 350-550, coronation chicken 250-550
+        a welsh cake 100-200, 2 welsh cakes 200-400, a macaroon 100-220, gingerbread 120-250, a brandy snap 40-90
+        """,
+    )
+
+    @Test
     fun `christmas and parties`() = check(
         """
         christmas dinner 900-1400, christmas dinner with all the trimmings 900-1400, turkey dinner 900-1400, roast turkey 130-220, 3 slices of turkey 80-180, a slice of gammon 70-130, nut roast dinner 800-1300

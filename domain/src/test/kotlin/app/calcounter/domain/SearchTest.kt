@@ -70,6 +70,14 @@ class SearchTest {
     }
 
     @Test
+    fun `leftovers and homemade food are found by what they are`() {
+        listOf("leftover chilli", "homemade chilli", "home-made chilli", "yesterday's chilli", "chilli leftovers").forEach { assertEquals(listOf("chilli"), SearchText.queryWords(it), it) }
+        assertEquals(listOf("banana", "bread", "homemade"), SearchText.queryWords("Banana bread, homemade"))
+        assertEquals(listOf("leftovers"), SearchText.queryWords("leftovers"))
+        assertEquals(listOf("homemade"), SearchText.queryWords("homemade"))
+    }
+
+    @Test
     fun `a percent sign belongs to the number before it`() {
         assertEquals(listOf("5%", "fat", "mince"), SearchText.words("5%fat mince"))
         assertEquals(listOf("80%", "lean"), SearchText.words("80%lean"))
