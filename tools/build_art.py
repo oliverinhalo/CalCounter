@@ -6,6 +6,8 @@ Usage: python3 tools/build_art.py
 
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
+from itertools import chain
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -85,7 +87,7 @@ def convert(source):
 
 def entries_of(enum, file):
     source = (ROOT / f"domain/src/main/kotlin/app/calcounter/domain/{file}").read_text()
-    return {name.lower(): f"{enum}.{name}" for name in re.findall(r"^    ([A-Z]\w+)\(", source, re.M)}
+    return {name.lower(): f"{enum}.{name}" for name in re.findall(r"^    ([A-Z]\w+)[(,]", source, re.M)}
 
 
 def draw(source, prefix):
@@ -99,21 +101,22 @@ def draw(source, prefix):
 
 def main():
     names = sorted(p.stem for p in SOURCE.glob("*.svg"))
-    kinds, own = entries_of("FoodKind", "FoodKind.kt"), entries_of("OwnPicture", "FoodPicture.kt")
-    if twice := set(kinds) & set(own):
-        raise SystemExit(f"Both a kind and a picture of its own: {sorted(twice)}")
-    if missing := set(kinds | own) ^ set(names):
+    enums = {"FoodKind": entries_of("FoodKind", "FoodKind.kt"), "OwnPicture": entries_of("OwnPicture", "FoodPicture.kt"), "StatePicture": entries_of("StatePicture", "StatePicture.kt")}
+    if twice := [name for name, times in Counter(chain(*enums.values())).items() if times > 1]:
+        raise SystemExit(f"In more than one list of pictures: {sorted(twice)}")
+    if missing := set(chain(*enums.values())) ^ set(names):
         raise SystemExit(f"Drawings and FoodPicture differ: {sorted(missing)}")
     draw(SOURCE, "food")
     drinks = draw(WATER, "water")
     KOTLIN.write_text(
-        "package app.calcounter.ui.components\n\nimport app.calcounter.R\nimport app.calcounter.domain.FoodKind\nimport app.calcounter.domain.FoodPicture\nimport app.calcounter.domain.OwnPicture\n\n"
+        "package app.calcounter.ui.components\n\nimport app.calcounter.R\n"
+        + "".join(f"import app.calcounter.domain.{name}\n" for name in sorted(["FoodPicture", *enums])) + "\n"
         "// Written by tools/build_art.py.\n"
-        "val FoodPicture.drawable: Int\n    get() = when (this) {\n        is FoodKind -> drawingOf(this)\n        is OwnPicture -> drawingOf(this)\n    }\n"
+        "val FoodPicture.drawable: Int\n    get() = when (this) {\n" + "".join(f"        is {enum} -> drawingOf(this)\n" for enum in enums) + "    }\n"
         + "".join(
             f"\n@Suppress(\"CyclomaticComplexMethod\")\nprivate fun drawingOf(food: {enum}): Int = when (food) {{\n"
             + "".join(f"    {entries[n]} -> R.drawable.food_{n}\n" for n in names if n in entries) + "}\n"
-            for enum, entries in (("FoodKind", kinds), ("OwnPicture", own))))
+            for enum, entries in enums.items()))
     print(f"{len(names)} foods and {len(drinks)} drinks of water")
 
 

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M10 22 C6 14 16 9 24 10 L42 10 C51 9 59 15 54 23 C53 25 53 26 53 28 L53 49 C53 52.5 51 54 48 54 L16 54 C13 54 11 52.5 11 49 L11 28 C11 26 11 24 10 22 Z" fill="#8A5220"/>
+  <path d="M13.5 21 C10.5 15.5 18 12.5 24 13 L42 13 C48 12.5 54 16 51 21.5 C50 23.5 50 26 50 28 L50 48 C50 50 49 51 47 51 L17 51 C15 51 14 50 14 48 L14 28 C14 26 14.5 23 13.5 21 Z" fill="#E3A552"/>
+  <path d="M13 26 C13 18 22 17 28 18 C36 15 49 17 50 25 C54 31 51 41 46 44 C38 48 22 48 17 43 C10 39 10 31 13 26 Z" fill="#C9402A"/>
+  <ellipse cx="21" cy="25" rx="5" ry="3.5" fill="#F0874A" transform="rotate(20 21 25)"/>
+  <path d="M18.6 23.8 L21.4 23.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(20 21 25)"/>
+  <ellipse cx="33" cy="22" rx="5" ry="3.5" fill="#F0874A" transform="rotate(-14 33 22)"/>
+  <path d="M30.6 20.8 L33.4 20.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-14 33 22)"/>
+  <ellipse cx="43" cy="27" rx="5" ry="3.5" fill="#F0874A" transform="rotate(30 43 27)"/>
+  <path d="M40.6 25.8 L43.4 25.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(30 43 27)"/>
+  <ellipse cx="26" cy="33" rx="5" ry="3.5" fill="#F0874A" transform="rotate(-24 26 33)"/>
+  <path d="M23.6 31.8 L26.4 31.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-24 26 33)"/>
+  <ellipse cx="37" cy="34" rx="5" ry="3.5" fill="#F0874A" transform="rotate(12 37 34)"/>
+  <path d="M34.6 32.8 L37.4 32.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(12 37 34)"/>
+  <ellipse cx="18" cy="37" rx="5" ry="3.5" fill="#F0874A" transform="rotate(10 18 37)"/>
+  <path d="M15.6 35.8 L18.4 35.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(10 18 37)"/>
+  <ellipse cx="45" cy="37" rx="5" ry="3.5" fill="#F0874A" transform="rotate(-20 45 37)"/>
+  <path d="M42.6 35.8 L45.4 35.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-20 45 37)"/>
+  <ellipse cx="30" cy="42" rx="5" ry="3.5" fill="#F0874A" transform="rotate(6 30 42)"/>
+  <path d="M27.6 40.8 L30.4 40.4" fill="none" stroke="#FFC08A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="rotate(6 30 42)"/>
+</svg>

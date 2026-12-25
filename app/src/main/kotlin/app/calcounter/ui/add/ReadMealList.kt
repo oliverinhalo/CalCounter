@@ -150,7 +150,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     when (item) {
         is ReadItem.Found -> {
             val portion = item.portion
-            FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, source = item.amountSource(), onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
+            FoodLine(portion.food.title(), pictureOf(portion), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, source = item.amountSource(), onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
         }
         is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), "Calories only", kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
@@ -209,7 +209,7 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
     val change = { changed: Portion -> actions.correct(item, item.copy(portion = changed, isAmountGuessed = false, isSizeFromPack = false)) }
     val measures by produceState(listOf(portion.measure), portion.food, portion.state) { value = actions.measures(portion.food, portion.state) }
     var amount by remember(portion.food.key) { mutableStateOf(Amounts.format(portion.quantity)) }
-    FoodLine(portion.food.title(), pictureOf(portion.food), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOther, clickLabel = "Choose another food")
+    FoodLine(portion.food.title(), pictureOf(portion), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, onClick = onOther, clickLabel = "Choose another food")
     portion.food.doubtText()?.let { Note("$it Check yours.", Modifier.padding(start = Gutter, end = Gutter, bottom = 12.dp)) }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(14.dp)) {
         if (portion.food.states.size > 1) {

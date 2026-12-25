@@ -564,6 +564,12 @@ class ScreenshotTest {
     fun portionRaw() = shoot("portion-raw") { PortionContent(chickenFromThePan, true, PortionNavigation({}, {}, {}), PortionActions()) }
 
     @Test
+    fun portionSteakRaw() = shoot("portion-steak-raw") { PortionContent(portion("sirloin steak", StateKind.Uncooked, "g", "227"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun portionSteakGrilled() = shoot("portion-steak-grilled") { PortionContent(portion("sirloin steak", StateKind.Cooked, "g", "170"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
     fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }
 
     /** Above the keyboard. */

@@ -1,9 +1,12 @@
 package app.calcounter.ui.food
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -36,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +54,7 @@ import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
+import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasurePrecision
@@ -66,7 +72,6 @@ import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.ExtraNutrients
 import app.calcounter.ui.components.FigureField
-import app.calcounter.ui.components.FoodPlate
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LocalPlateFlight
@@ -76,6 +81,7 @@ import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PanelScreen
+import app.calcounter.ui.components.Plate
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.RulerDial
 import app.calcounter.ui.components.Screen
@@ -85,6 +91,7 @@ import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.TextInset
 import app.calcounter.ui.components.TitleBar
+import app.calcounter.ui.components.drawable
 import app.calcounter.ui.components.isWindowLow
 import app.calcounter.ui.components.landingPlace
 import app.calcounter.ui.components.pictureOf
@@ -191,10 +198,16 @@ private fun ColumnScope.FoodHeader(state: PortionState, favourite: Boolean, navi
             if (favourite) "Remove from favourites" else "Add to favourites", { actions.setFavourite(!favourite) },
         )
     }
-    if (!isWindowLow) PlateAndName(Modifier.weight(1f), { if (!look.isMinimal) FoodPlate(pictureOf(food), Modifier.landingPlace()) }) {
+    if (!isWindowLow) PlateAndName(Modifier.weight(1f), { if (!look.isMinimal) PlateOfState(pictureOf(food, state.state), Modifier.landingPlace()) }) {
         Text(food.title(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(food.energyText(state.state), style = MaterialTheme.typography.bodyMedium, color = look.onPanelMuted)
     }
+}
+
+/** What lies on it changes with the weight that is meant: a raw steak browns when "Grilled" is tapped. */
+@Composable
+private fun PlateOfState(picture: FoodPicture, modifier: Modifier) = Plate(modifier) {
+    Crossfade(picture, Modifier.fillMaxSize(0.7f), tween(350), label = "food") { Image(painterResource(it.drawable), null, Modifier.fillMaxSize()) }
 }
 
 private val PlateBesideName = 76.dp

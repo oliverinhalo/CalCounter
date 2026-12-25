@@ -2,6 +2,14 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.38.0
+
+You can see at a glance whether the raw or the cooked weight is meant.
+
+- **Raw and cooked look different.** A raw steak is red and a grilled one is brown, dry rice comes in a sack and boiled rice in a bowl. The picture beside a weight always shows the food as it was weighed, in the diary, the search and saved meals.
+- **Tap "Grilled", and the steak on the plate browns.** So you notice straight away if "Raw" was still chosen.
+- **Fifty more foods have a picture of their own,** such as jacket potatoes, beans on toast, cheesecake, feta and fish cakes. Eggs come whole, fried, boiled or scrambled, just as you had them.
+
 ## 1.37.0
 
 What goes with your meal is one tap away, and the suggestions make more sense.

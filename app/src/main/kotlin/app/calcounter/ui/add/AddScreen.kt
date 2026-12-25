@@ -408,7 +408,7 @@ private fun Room(fits: Fits) {
 
 @Composable
 private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> Unit) =
-    FoodLine(entry.name, pictureOf(entry.name), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, onClick = onOpen, clickLabel = "Change amount") {
+    FoodLine(entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, onClick = onOpen, clickLabel = "Change amount") {
         LogButton("Add ${entry.name}, ${entry.amountText()}", onAdd)
     }
 

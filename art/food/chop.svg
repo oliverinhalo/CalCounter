@@ -2,8 +2,8 @@
   <path d="M39 40 L51 53" fill="none" stroke="#FBEBCB" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="53.5" cy="51.5" r="3.8" fill="#FBEBCB"/>
   <circle cx="50.5" cy="55" r="3.8" fill="#FBEBCB"/>
-  <path d="M10 27 C8 15 19 7 30 9 C43 11 49 21 47 32 C46 41 38 46 29 44 C17 42 11 36 10 27 Z" fill="#F7D9CF"/>
-  <path d="M14 26.500 C13 17.500 21 11.500 30 13 C40 14.500 45 22 43.500 31 C42.500 38 36 42 29.500 40.500 C19 38.500 15 33.500 14 26.500 Z" fill="#C9555B"/>
-  <path d="M17 24 C18 18.500 24 15.500 30 16.500 C36 17.500 40 21 41 26 C34 29.500 23 30.500 17 24 Z" fill="#E07A7C"/>
-  <path d="M27 24 C25 28 29 31 33 30 M22 32 C25 35 29 36.500 33 36" fill="none" stroke="#F7D9CF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10 27 C8 15 19 7 30 9 C43 11 49 21 47 32 C46 41 38 46 29 44 C17 42 11 36 10 27 Z" fill="#7A421F"/>
+  <path d="M14 26.500 C13 17.500 21 11.500 30 13 C40 14.500 45 22 43.500 31 C42.500 38 36 42 29.500 40.500 C19 38.500 15 33.500 14 26.500 Z" fill="#B26A35"/>
+  <path d="M17 24 C18 18.500 24 15.500 30 16.500 C36 17.500 40 21 41 26 C34 29.500 23 30.500 17 24 Z" fill="#D08A4C"/>
+  <path d="M27 24 C25 28 29 31 33 30 M22 32 C25 35 29 36.500 33 36" fill="none" stroke="#7A421F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

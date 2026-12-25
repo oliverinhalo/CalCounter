@@ -202,7 +202,7 @@ private fun Item(item: SavedMealItemEntity, onOpen: () -> Unit, onRemove: () -> 
         else -> countText(item.quantity, item.measureLabel)
     }
     FoodLine(
-        item.name, pictureOf(item.name), listOfNotNull(amount, item.stateLabel?.lowercaseFirst()).joinToString(" "),
+        item.name, pictureOf(item.name, item.stateLabel), listOfNotNull(amount, item.stateLabel?.lowercaseFirst()).joinToString(" "),
         kcal = item.nutrients.kcal, onClick = onOpen, clickLabel = "Change the amount",
     ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { IconAction(R.drawable.ic_close, "Remove ${item.name}", onRemove) } }
 }

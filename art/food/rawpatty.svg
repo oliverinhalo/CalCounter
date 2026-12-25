@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M8 20 L8 26 C8 37 46 37 46 26 L46 20 Z" fill="#B63E48"/>
+  <ellipse cx="27" cy="20" rx="19" ry="9.5" fill="#DE6A6C"/>
+  <path d="M19 21 L22 19 M28 24 L31 23 M32 17 L35 18 M26 19 L28 18.6 M38 22 L39.5 21.2" fill="none" stroke="#F9C3BC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 17 C17 14.4 21 13.4 25 13.3" fill="none" stroke="#F9C3BC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15 31 L18 32 M29 32.6 L32 32.3 M40 29.6 L42 28.4" fill="none" stroke="#F9C3BC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 36 L18 42 C18 53 56 53 56 42 L56 36 Z" fill="#B63E48"/>
+  <ellipse cx="37" cy="36" rx="19" ry="9.5" fill="#DE6A6C"/>
+  <path d="M29 37 L32 35 M38 40 L41 39 M42 33 L45 34 M36 35 L38 34.6 M48 38 L49.5 37.2" fill="none" stroke="#F9C3BC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 33 C27 30.4 31 29.4 35 29.3" fill="none" stroke="#F9C3BC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M25 47 L28 48 M39 48.6 L42 48.3 M50 45.6 L52 44.4" fill="none" stroke="#F9C3BC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
