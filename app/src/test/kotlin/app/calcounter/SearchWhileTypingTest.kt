@@ -44,6 +44,12 @@ class SearchWhileTypingTest {
     }
 
     @Test
+    fun `everything that is said with an amount is a food of its own`() {
+        val unknown = MostEaten.byMeasure.flatMap { (measure, names) -> names.map { measure to it } }.filter { (_, name) -> runBlocking { foods.get(name.key) } == null }
+        assertEquals("", unknown.joinToString("\n") { (measure, name) -> "$measure: ${name.key}" })
+    }
+
+    @Test
     fun `a few letters are enough for what most people eat`() {
         val expected = mapOf(
             "chi" to "Chicken breast, skinless", "chick" to "Chicken thighs, skinless", "por" to "Porridge oats", "pork" to "Pork belly", "bee" to "Beef mince, 12% fat",

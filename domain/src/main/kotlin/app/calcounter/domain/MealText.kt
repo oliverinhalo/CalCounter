@@ -9,8 +9,11 @@ internal const val SHARING = "sharing"
  * Such as "200 g", "2 large", "half a tin" or "a handful". The [unit] is singular, and [grams] are only known for weights and volumes.
  *
  * @property isFew whether the [number] of three was only said as "a few".
+ * @property isPoured whether the [grams] were said as millilitres, litres or pints.
  */
-data class SaidAmount(val number: Double? = null, val unit: String? = null, val size: String? = null, val grams: Double? = null, val isFew: Boolean = false) {
+data class SaidAmount(
+    val number: Double? = null, val unit: String? = null, val size: String? = null, val grams: Double? = null, val isFew: Boolean = false, val isPoured: Boolean = false,
+) {
     val isEmpty: Boolean get() = number == null && unit == null && size == null && grams == null
 }
 
@@ -46,6 +49,7 @@ object MealText {
     private const val FEWEST_BARE_GRAMS = 20
     private const val MOST_BARE_PIECES = 12
     private const val HEINZ_57 = 57.0
+    private const val ANY_FOOD = "food"
 
     private val numberWords = mapOf(
         "a" to 1.0, "an" to 1.0, "one" to 1.0, "two" to 2.0, "three" to 3.0, "four" to 4.0, "five" to 5.0, "six" to 6.0, "seven" to 7.0,
@@ -61,6 +65,9 @@ object MealText {
         "l" to 1000.0, "litre" to 1000.0, "litres" to 1000.0, "liter" to 1000.0, "liters" to 1000.0,
         "pint" to PINT, "pints" to PINT,
     )
+    private val poured = setOf("ml", "mls", "millilitre", "millilitres", "cl", "l", "litre", "litres", "liter", "liters", "pint", "pints")
+
+    private fun weighing(number: Double, unit: String) = SaidAmount(grams = rounded(number * gramsOrMillilitres.getValue(unit)), isPoured = unit in poured)
 
     private val energy = setOf("kcal", "kcals", "cal", "cals", "calorie", "calories")
 
@@ -133,8 +140,40 @@ object MealText {
 
     fun read(text: String): List<Mention> =
         CookingWords.joined(SmallTalk.removedFrom(tidy(text))).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
+            .let(::withWeightsBehindTheirFoods)
             .flatMap(::splitAtAmounts)
             .flatMap { phrase -> splitRun(withoutIntroduction(phrase)).mapIndexedNotNull { index, said -> mention(said, isRunOn = index > 0) } }
+
+    /** "Chicken breast, 200 g" is one food. */
+    private fun withWeightsBehindTheirFoods(phrases: List<String>): List<String> = phrases.fold(emptyList()) { before, phrase ->
+        val hasNoWeightYet = before.lastOrNull()?.split(softBreaks)?.last()?.let(::food)?.amount?.isEmpty == true
+        if (hasNoWeightYet && amountAlone(phrase)?.grams != null) before.dropLast(1) + "${before.last()} $phrase" else before + phrase
+    }
+
+    /** @return how much of something [text] says, if it doesn't say of what: "200 g" or "a glass of". Two wedges are potato wedges. */
+    fun amountAlone(text: String): SaidAmount? {
+        val said = tidy(text).trim()
+        val lastWord = said.substringAfterLast(' ')
+        val isNameBegun = lastWord.length == 1 && !said.endsWith("half a") && !said.endsWith("of a")
+        val saysHowMuch = said.any { it.isDigit() } || ' ' in said && !isNameBegun
+        if (!saysHowMuch || CommonNames.likeliestKeys(listOf(lastWord)).isNotEmpty()) return null
+        val (amount, rest) = leading("$said $ANY_FOOD")
+        return amount.takeIf { rest == ANY_FOOD && !it.isEmpty }
+    }
+
+    /** @return what [text] says without how much of it, or null if that is all it says. */
+    internal fun withoutAmount(text: String): String? = if (amountAlone(text) == null) leading(text).second else null
+
+    /** @return the name of the food that [text] ends with. */
+    internal fun lastFood(text: String): String? = read(text).lastOrNull()?.let { it.food(it.partCount - 1)?.name }
+
+    /** @return [text] with the unit at its end in full, as in "2 sl" or "200 m". */
+    internal fun withUnitInFull(text: String): String? {
+        val (number, begun) = tidy(text).replace(stuckTogether, "$1 $2").trim().let { it.substringBeforeLast(' ', "") to it.substringAfterLast(' ') }
+        val before = if (number == "a" || number == "an") SaidAmount(1.0) else amountAlone(number)?.takeIf { it.unit == null && it.grams == null } ?: return null
+        if (begun == "m") return "$number ml".takeIf { before.number != null && before.number >= FEWEST_BARE_GRAMS }
+        return (gramsOrMillilitres.keys + unitsBySpelling.keys).firstOrNull { begun.length > 1 && it.startsWith(begun) }?.let { "$number $it" }
+    }
 
     /** However many foods [text] could be. */
     fun readAsOneFood(text: String): SaidFood? = food(withoutIntroduction(SmallTalk.removedFrom(tidy(text))))
@@ -212,8 +251,9 @@ object MealText {
             return SaidFood("$name$rest".trim(), SaidAmount(1.0, size = Amounts.format(numberWords[eggs] ?: number(eggs) ?: 2.0)))
         }
         kcalIn(text)?.let { return it }
+        if (amountAlone(text) != null) return null
         val (first, rest) = leading(text)
-        if (rest.length < 2) return SaidFood(text)
+        if (rest.isEmpty()) return SaidFood(text)
         if (!first.isEmpty) return SaidFood(rest, first)
         val (last, before) = trailing(text)
         return if (!last.isEmpty && before.length >= 2) SaidFood(before, last) else SaidFood(text)
@@ -247,17 +287,17 @@ object MealText {
         val hasNumber = used > 0
         if (number != null) weightOfOne.matchEntire(words.joinToString(" "))?.let { match ->
             val (each, unit, rest) = match.destructured
-            val grams = gramsOrMillilitres[unit] ?: return@let
-            return SaidAmount(grams = rounded(number * (number(each) ?: 0.5) * grams)) to withoutOf(withoutContainer(rest))
+            if (unit !in gramsOrMillilitres) return@let
+            return weighing(number * (number(each) ?: 0.5), unit) to withoutOf(withoutContainer(rest))
         }
         val next = words.first()
-        gramsOrMillilitres[next]?.takeIf { hasNumber || words.getOrNull(1) == "of" }?.let { grams ->
+        if (next in gramsOrMillilitres && (hasNumber || words.getOrNull(1) == "of")) {
             val rest = withoutContainer(withoutOf(words.drop(1)))
             val count = number ?: fewestOf(next)
-            val amount = SaidAmount(count, "pint".takeIf { grams == PINT }, grams = rounded(count * grams))
-            return if (rest.isEmpty()) nothing else (if (amount.unit == null) amount.copy(number = null) else amount) to rest
+            val amount = weighing(count, next)
+            return if (rest.isEmpty()) nothing else (if (next.startsWith("pint")) amount.copy(number = count, unit = "pint") else amount) to rest
         }
-        if (next == "fl" && words.getOrNull(1) in setOf("oz", "ounce", "ounces")) return SaidAmount(grams = rounded((number ?: 1.0) * 28.4)) to withoutOf(words.drop(2))
+        if (next == "fl" && words.getOrNull(1) in setOf("oz", "ounce", "ounces")) return SaidAmount(grams = rounded((number ?: 1.0) * 28.4), isPoured = true) to withoutOf(words.drop(2))
         val isAmount = words.first().firstOrNull()?.isLetter() == true
         val name = words.joinToString(" ")
         if (!isAmount) return if (number != null && namesStartingWithNumber.matches(name)) SaidAmount(number) to name else nothing
@@ -306,12 +346,12 @@ object MealText {
         val words = listOf(first, second).map { it.trim() }.filter { it.isNotEmpty() }
         val size = words.firstNotNullOfOrNull { sizes[it] }
         val rest = words.filter { it !in sizes }
-        val exact = rest.singleOrNull()?.let { gramsOrMillilitres[it] }
+        val exact = rest.singleOrNull()?.takeIf { it in gramsOrMillilitres }
         val isWeight = number >= FEWEST_BARE_GRAMS && number != HEINZ_57
         val isCount = digits.first().isDigit() && number <= MOST_BARE_PIECES
         return when {
-            exact != null && size == null -> SaidAmount(grams = rounded(number * exact)) to food
-            size == null && rest.size == 2 && rest[0] in gramsOrMillilitres && rest[1] in unitsBySpelling -> SaidAmount(grams = rounded(number * gramsOrMillilitres.getValue(rest[0]))) to food
+            exact != null && size == null -> weighing(number, exact) to food
+            size == null && rest.size == 2 && rest[0] in gramsOrMillilitres && rest[1] in unitsBySpelling -> weighing(number, rest[0]) to food
             rest.size == 1 && rest.single() in unitsBySpelling -> SaidAmount(number, unitsBySpelling[rest.single()], size) to food
             rest.isEmpty() && (times.isNotEmpty() || size != null) -> SaidAmount(number, size = size) to food
             rest.isEmpty() && isWeight -> SaidAmount(grams = number) to food

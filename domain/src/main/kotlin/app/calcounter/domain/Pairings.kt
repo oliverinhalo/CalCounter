@@ -29,6 +29,8 @@ object Pairings {
 
     private const val WEIGHT_OF_HABIT_ALONE = 0.5
     private const val LEAST_CHANCE = 0.12
+    private const val LESS_PER_PLACE = 0.1
+    private const val SHARE_OF_A_LESS_USUAL_KIND = 0.5
 
     private const val ENOUGH_MEALS_FOR_TWO_OF_A_KIND = 0.5
 
@@ -40,36 +42,55 @@ object Pairings {
         plateOldestFirst: List<PlateItem>, mealId: Long, today: Long, history: List<PastMeal>,
         feedback: Map<String, SuggestionRecord> = emptyMap(), limit: Int = 4,
     ): List<Prediction> {
-        val plate = plateOldestFirst.distinctBy { it.key }
-        val lastAdded = plateOldestFirst.lastOrNull() ?: return emptyList()
-        val past = history.map { Weighed(it, 0.5.pow(max(0L, today - it.day) / HALF_LIFE_DAYS)) }
-        val onPlate = plate.map { it.key }.toSet()
-        val groupsOnPlate = plate.mapNotNull { FoodGroup.of(it.name) }.toSet()
+        if (plateOldestFirst.isEmpty()) return emptyList()
+        val past = weighed(history, today)
+        val plate = Plate(plateOldestFirst, past, WEIGHT_OF_EARLIER_ITEMS)
 
         val habit = habits(past, mealId)
         val newestNames = history.sortedBy { it.day }.flatMap { it.items }.associate { it.key to it.name }
-        val sides = groupsOnPlate.flatMap { it.sides.keys }.associate { FoodGroup.key(it) to it.replace('-', ' ') }
-        val candidates = (sides + newestNames).filterKeys { it !in onPlate }
+        val candidates = plate.usualSides + newestNames
 
-        val links = plate.map { item ->
-            Link(item, past, weight = if (item.key == lastAdded.key) 1.0 else WEIGHT_OF_EARLIER_ITEMS)
-        }
         return candidates.mapNotNull { (key, name) ->
-            val group = FoodGroup.of(name)
-            val isSecondOfItsKind = links.any { it.group != null && it.group == group && it.together(key) < ENOUGH_MEALS_FOR_TWO_OF_A_KIND }
-            if (isSecondOfItsKind) return@mapNotNull null
             val trust = feedback[key]?.let { ((it.timesTaken + FREE_PASSES) / (it.timesShown + FREE_PASSES)).coerceIn(LEAST_TRUST, 1.0) } ?: 1.0
-            val chanceOfNone = links.fold(1.0) { product, link ->
-                val guess = max(link.group?.likelihoodOf(key, group) ?: 0.0, WEIGHT_OF_HABIT_ALONE * (habit[key] ?: 0.0))
-                product * (1 - link.weight * link.probability(key, guess * trust))
-            }
-            Candidate(Prediction(key, 1 - chanceOfNone, links.maxOf { it.mealsWith(key) }), group)
+            plate.chanceOf(PlateItem(key, name), habit[key] ?: 0.0, trust)?.let { Candidate(Prediction(key, it, plate.mealsWith(key)), FoodGroup.of(name)) }
         }
-            .filter { it.prediction.chance >= LEAST_CHANCE }
             .sortedWith(compareByDescending<Candidate> { it.prediction.chance }.thenByDescending { it.prediction.timesTogether }.thenBy { it.prediction.key })
             .likeliestOfEachKind()
             .take(limit)
             .map { it.prediction }
+    }
+
+    /**
+     * @param candidatesMostEatenFirst which settles what the plate leaves open: couscous goes with chicken as well as chips do, but is eaten less.
+     * @return the one that goes best with the food on the plate, or null when none of them usually does.
+     */
+    fun likeliest(candidatesMostEatenFirst: List<PlateItem>, plateOldestFirst: List<PlateItem>, today: Long, history: List<PastMeal>): PlateItem? {
+        val plate = Plate(plateOldestFirst, weighed(history, today), weightOfEarlierItems = 1.0)
+        val likely = candidatesMostEatenFirst.mapNotNull { item -> plate.chanceOf(item, shareOfALessUsualKind = SHARE_OF_A_LESS_USUAL_KIND)?.let { item to it } }
+        return likely.withIndex().maxByOrNull { (place, found) -> found.second / (1 + place * LESS_PER_PLACE) }?.value?.first
+    }
+
+    private fun weighed(history: List<PastMeal>, today: Long) = history.map { Weighed(it, 0.5.pow(max(0L, today - it.day) / HALF_LIFE_DAYS)) }
+
+    private class Plate(itemsOldestFirst: List<PlateItem>, past: List<Weighed>, weightOfEarlierItems: Double) {
+        private val links = itemsOldestFirst.distinctBy { it.key }.map { item -> Link(item, past, weight = if (item.key == itemsOldestFirst.last().key) 1.0 else weightOfEarlierItems) }
+        private val keys = links.map { it.key }.toSet()
+
+        val usualSides: Map<String, String> = links.mapNotNull { it.group }.toSet().flatMap { it.sides.keys }.associate { FoodGroup.key(it) to it.replace('-', ' ') }
+
+        fun mealsWith(key: String): Int = links.maxOf { it.mealsWith(key) }
+
+        /** @return null when it's unlikely, or there already. */
+        fun chanceOf(food: PlateItem, habit: Double = 0.0, trust: Double = 1.0, shareOfALessUsualKind: Double = 1.0): Double? {
+            val group = FoodGroup.of(food.name)
+            val isSecondOfItsKind = links.any { it.group != null && it.group == group && it.together(food.key) < ENOUGH_MEALS_FOR_TWO_OF_A_KIND }
+            if (food.key in keys || isSecondOfItsKind) return null
+            val chanceOfNone = links.fold(1.0) { product, link ->
+                val guess = max(link.group?.likelihoodOf(food.key, group, shareOfALessUsualKind) ?: 0.0, WEIGHT_OF_HABIT_ALONE * habit)
+                product * (1 - link.weight * link.probability(food.key, guess * trust))
+            }
+            return (1 - chanceOfNone).takeIf { it >= LEAST_CHANCE }
+        }
     }
 
     private class Candidate(val prediction: Prediction, val group: FoodGroup?)
@@ -91,6 +112,7 @@ object Pairings {
     }
 
     private class Link(item: PlateItem, past: List<Weighed>, val weight: Double) {
+        val key = item.key
         val group = FoodGroup.of(item.name)
         private var meals = 0.0
         private val with = HashMap<String, Double>()
@@ -176,13 +198,13 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     Chicken(
         "chicken|turkey",
         sides = mapOf(
-            "white-rice-basmati" to .4, "broccoli" to .35, "tortilla-wrap" to .22, "sweet-potato" to .2, "red-pepper" to .2, "new-potatoes" to .18, "green-beans" to .15,
-            "lettuce" to .15, "mayonnaise" to .13,
+            "white-rice-basmati" to .4, "broccoli" to .35, "tortilla-wrap" to .22, "sweet-potato" to .2, "red-pepper" to .2, "oven-chips" to .19, "new-potatoes" to .18,
+            "green-beans" to .15, "lettuce" to .15, "mayonnaise" to .13,
         ),
     ),
     Fish(
         "salmon fillets?|cod|haddock|sea ?bass|trout|plaice|pollock|basa|tuna steaks?|mackerel fillets?", except = "smoked",
-        sides = mapOf("broccoli" to .35, "new-potatoes" to .33, "white-rice-basmati" to .3, "asparagus" to .22, "green-beans" to .22, "peas-frozen" to .2, "spinach" to .13),
+        sides = mapOf("broccoli" to .35, "new-potatoes" to .33, "white-rice-basmati" to .3, "asparagus" to .22, "green-beans" to .22, "peas-frozen" to .2, "oven-chips" to .19, "spinach" to .13),
     ),
     SmokedFish("smoked (salmon|trout|mackerel)", sides = mapOf("bagel" to .35, "soft-cheese-full-fat" to .35, "egg" to .35, "wholemeal-bread-sliced" to .2, "avocado" to .15)),
     Tuna("tuna", sides = mapOf("mayonnaise" to .42, "sweetcorn-canned" to .3, "wholemeal-bread-sliced" to .3, "jacket-potato" to .22, "cucumber" to .18, "white-pasta" to .15)),
@@ -194,7 +216,7 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     Noodles("noodles?|ramen|udon", sides = mapOf("soy-sauce" to .4, "chicken-breast-skinless" to .3, "egg" to .25, "red-pepper" to .25, "king-prawns" to .18, "mangetout" to .15)),
     Egg(
         "eggs?", except = "chocolate|easter|creme|scotch|mayonnaise|pasta|fried rice",
-        sides = mapOf("white-bread-sliced" to .42, "butter" to .3, "back-bacon" to .27, "avocado" to .2, "baked-beans" to .18, "mushrooms" to .15, "cheddar-cheese" to .15, "tomatoes" to .13),
+        sides = mapOf("white-bread-sliced" to .42, "butter" to .3, "back-bacon" to .27, "avocado" to .2, "pork-sausages" to .19, "baked-beans" to .18, "mushrooms" to .15, "cheddar-cheese" to .15, "tomatoes" to .13),
     ),
     PastaSauce("pasta sauce|pesto|carbonara|napoletana", sides = mapOf("white-pasta" to .55, "parmesan" to .3, "chicken-breast-skinless" to .22, "beef-mince-lean-5-fat" to .2, "garlic-bread" to .2)),
     Pasta(
@@ -217,7 +239,7 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     ),
     Spreadable("bagels?|crumpets?|muffins?|scones?|croissants?", sides = mapOf("butter" to .5, "soft-cheese-full-fat" to .28, "jam" to .28, "peanut-butter" to .13, "coffee-with-semi-skimmed-milk" to .15)),
     Bread(
-        "bread|toast|baguettes?|ciabatta|sourdough|rolls?|baps?|loaf", except = "crumbs?|sausage|spring|swiss|egg|garlic|fig|ginger|crisp",
+        "bread|toast|baguettes?|ciabatta|sourdough|rolls?|baps?|loaf", except = "crumbs?|sausage|spring|swiss|egg|garlic|fig|ginger|crisp|on toast",
         sides = mapOf("butter" to .55, "egg" to .25, "jam" to .22, "cheddar-cheese" to .22, "peanut-butter" to .18, "ham" to .18, "baked-beans" to .17, "avocado" to .12),
     ),
     GarlicBread("garlic bread"),
@@ -233,8 +255,8 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
     Salad("lettuce|salad leaves|rocket|watercress|salad", except = "cream|potato|pasta", sides = mapOf("cherry-tomatoes" to .4, "cucumber" to .4, "chicken-breast-skinless" to .2, "olive-oil" to .2, "feta" to .18, "avocado" to .15)),
     Halloumi("halloumi", sides = mapOf("tortilla-wrap" to .25, "lettuce" to .25, "cherry-tomatoes" to .22, "pitta-bread-white" to .2, "couscous" to .2)),
     MeatFree("tofu|tempeh|quorn|seitan", sides = mapOf("white-rice-basmati" to .35, "egg-noodles" to .25, "broccoli" to .25, "soy-sauce" to .28, "red-pepper" to .22)),
-    HotDrink("tea|coffee|latte|cappuccino|flat white|americano", except = "cakes?|bread|ice cream", sides = mapOf("digestive-biscuits" to .24, "white-sugar" to .16, "banana" to .12)),
-    Cheese("cheddar|edam|gouda|red leicester|cheese", except = "cake|sauce|pizza|cream|soft|cottage|macaroni|parmesan", sides = mapOf("white-bread-sliced" to .32, "ham" to .22, "butter" to .2, "apple" to .15, "tomatoes" to .14)),
+    HotDrink("tea|coffee|latte|cappuccino|flat white|americano", except = "cakes?|bread|ice cream", sides = mapOf("digestive-biscuits" to .24, "white-sugar" to .16, "croissant" to .13, "banana" to .12)),
+    Cheese("cheddar|edam|gouda|red leicester|cheese", except = "cake|sauce|pizza|cream|soft|cottage|macaroni|parmesan|on toast", sides = mapOf("white-bread-sliced" to .32, "ham" to .22, "butter" to .2, "apple" to .15, "tomatoes" to .14)),
 
     // These have no sides, and only keep two of a kind from being suggested together.
     Milk("milk", except = "chocolate|shake|tea|coffee|powder"),
@@ -250,7 +272,9 @@ enum class FoodGroup(words: String, except: String? = null, val sides: Map<Strin
         buildMap { sides.forEach { (slug, chance) -> of(slug.replace('-', ' '))?.let { merge(it, chance, ::maxOf) } } }
     }
 
-    internal fun likelihoodOf(key: String, group: FoodGroup?): Double = sides[key.removePrefix(PREFIX)] ?: sidesByKind[group] ?: 0.0
+    /** @param shareOfALessUsualKind for couscous, which is a grain like rice, but not the one that is named here. */
+    internal fun likelihoodOf(key: String, group: FoodGroup?, shareOfALessUsualKind: Double): Double =
+        sides[key.removePrefix(PREFIX)] ?: ((sidesByKind[group] ?: 0.0) * shareOfALessUsualKind)
 
     companion object {
         private const val PREFIX = "cofid:"

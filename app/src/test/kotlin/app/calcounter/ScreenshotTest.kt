@@ -102,6 +102,7 @@ import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Recipe
+import app.calcounter.domain.SaidAmount
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.SeenFood
@@ -484,6 +485,20 @@ class ScreenshotTest {
         }
         shoot("search") {
             AddContent(Target(today.toEpochDay(), 2), slots, SearchState(said.name, said.name, results = hits), ShelfState(), null, 0.0, false, addNavigation, AddActions())
+        }
+    }
+
+    @Test
+    fun searchAmount() {
+        val said = SaidFood("", SaidAmount(grams = 180.0))
+        val hits = runBlocking {
+            val found = app.typedMealReader.search(said.amount, entries)
+            found.foods.map { Hit(it, app.mealReader.portion(it, said, asked = null)) }
+        }
+        shoot("search-amount") {
+            AddContent(
+                Target(today.toEpochDay(), 2), slots, SearchState("180", "180", said = said, results = hits, saysOnlyHowMuch = true), ShelfState(), null, 0.0, false, addNavigation, AddActions(),
+            )
         }
     }
 

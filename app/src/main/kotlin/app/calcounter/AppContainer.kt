@@ -12,6 +12,7 @@ import app.calcounter.data.FoodRepository
 import app.calcounter.data.GoalCheck
 import app.calcounter.data.MealReader
 import app.calcounter.data.SavedMealRepository
+import app.calcounter.data.TypedMealReader
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.health.HealthConnection
@@ -72,6 +73,7 @@ class AppContainer(
     val savedMeals = SavedMealRepository(database.savedMeals())
     val foods by lazy { FoodRepository(database, catalog, OpenFoodFacts(http), savedMeals) }
     val mealReader by lazy { MealReader(foods, settings) }
+    val typedMealReader by lazy { TypedMealReader(mealReader, foods, predictor) }
     val voiceLog by lazy { VoiceLog(this) }
     val predictor by lazy { FoodPredictor(database, foods, settings) }
     val whatFits by lazy { FitFinder(database, foods, savedMeals, settings) }

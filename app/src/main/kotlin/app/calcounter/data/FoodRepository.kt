@@ -28,11 +28,11 @@ import app.calcounter.domain.SearchCandidate
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.Synonyms
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /**
  * @property askedStates by food key, such as "grilled" for salmon after a search for "grilled salmon".
@@ -99,12 +99,16 @@ class FoodRepository(
         val habits = uses.values.filter { it.times >= FEWEST_TIMES_FOR_A_HABIT }.sortedByDescending { it.times }.map { it to SearchText.words("${it.name} ${it.brand.orEmpty()}") }
             .filter { (_, name) -> words.all { word -> name.any { it.startsWith(word) } } }.take(HABITS_EXPECTED)
             .mapNotNull { (use, name) -> get(use.foodKey)?.let { Expected(it, hasLastWord(name)) } }
-        val everyday = MostEaten.beginningWith(words).take(EVERYDAY_FOODS_EXPECTED).mapNotNull { name ->
-            catalog.get(name.key)?.let { food ->
-                Expected(food, hasLastWord(name.words), Condition.split(name.words)?.let { (condition, _) -> Condition.stateOf(food, condition) })
-            }
-        }
+        val everyday = MostEaten.beginningWith(words).take(EVERYDAY_FOODS_EXPECTED).mapNotNull { name -> catalog.get(name.key)?.let { Expected(it, hasLastWord(name.words), it.stateIn(name)) } }
         return (habits + everyday).distinctBy { it.food.key }
+    }
+
+    /** Toast is bread, but toasted. */
+    private fun Food.stateIn(name: MostEaten.Name): FoodState? = Condition.split(name.words)?.let { (condition, _) -> Condition.stateOf(this, condition) }
+
+    suspend fun everyday(names: List<MostEaten.Name>): SearchResults = withContext(Dispatchers.Default) {
+        val found = names.mapNotNull { name -> catalog.get(name.key)?.let { it to it.stateIn(name) } }.distinctBy { (food, _) -> food.key }
+        SearchResults(found.map { (food, _) -> food }, askedStates = found.mapNotNull { (food, state) -> state?.let { food.key to it } }.toMap())
     }
 
     private suspend fun find(words: List<String>, uses: Map<String, FoodUse>): SearchResults {

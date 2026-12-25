@@ -70,6 +70,22 @@ class PairingsTest {
         assertFalse("off:5000" in predict(listOf(chicken, chips), meals(4, chicken, ownChips)))
     }
 
+    private fun likeliest(typed: String, plate: PlateItem, history: List<PastMeal> = emptyList()): String? {
+        val names = MostEaten.beginningWith(listOf(typed)).map { PlateItem(it.key, it.words.joinToString(" ")) }
+        return Pairings.likeliest(listOf(slaw, ownChips) + names, listOf(plate), today, history)?.name
+    }
+
+    @Test
+    fun `half a name becomes what goes with the plate`() {
+        val steak = PlateItem("cofid:sirloin-steak-lean", "Sirloin steak, lean")
+        val pasta = PlateItem("cofid:white-pasta", "White pasta")
+        assertEquals("chips", likeliest("c", steak))
+        assertEquals("pasta sauce", likeliest("p", pasta))
+        assertEquals("parmesan", likeliest("par", pasta))
+        assertEquals("Mum's slaw", likeliest("c", steak, meals(6, steak, slaw)))
+        assertEquals(null, Pairings.likeliest(listOf(PlateItem("cofid:lager", "Lager")), listOf(steak), today, emptyList()))
+    }
+
     @Test
     fun `the whole plate counts`() {
         val result = Pairings.predict(listOf(chicken, wrap), dinner, today, emptyList())

@@ -16,6 +16,7 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
+import app.calcounter.domain.HalfTyped
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
@@ -76,6 +77,7 @@ data class SearchState(
     val corrected: String? = null,
     val online: List<Food> = emptyList(),
     val onlineStatus: OnlineStatus = OnlineStatus.Idle,
+    val saysOnlyHowMuch: Boolean = false,
 ) {
     val isBlank: Boolean get() = query.isBlank()
 }
@@ -193,12 +195,17 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     }
 
     private suspend fun answer(query: String): SearchState {
-        val read = if (query == searchedAsOneFood) emptyList() else app.mealReader.read(query, inRecipe)
+        HalfTyped.amountAlone(query)?.let { amount ->
+            val said = SaidFood(name = "", amount)
+            val found = app.typedMealReader.search(amount, shelves.value.usual)
+            return SearchState(query, query, said = said, results = withPortions(found.foods, said, found.askedStates), saysOnlyHowMuch = true)
+        }
+        val read = if (query == searchedAsOneFood) emptyList() else app.typedMealReader.read(query, inRecipe)
         if (read.size > 1 || read.singleOrNull() is ReadItem.Calories) {
             return SearchState(query, query, meal = ReadMeal(read.filter { it.said !in removed }.map { corrections[it.said] ?: it }))
         }
         val said = read.singleOrNull()?.said ?: SaidFood(query)
-        val found = app.mealReader.search(said.name)
+        val found = app.typedMealReader.search(said)
         val hits = withPortions(found.foods, said, found.askedStates).map { it.copy(kinds = found.kindsByStaple[it.food.key].orEmpty()) }
         return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, said, hits, corrected = found.correctedQuery)
     }

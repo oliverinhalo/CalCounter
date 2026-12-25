@@ -285,6 +285,19 @@ class AppFlowTest : AppTest() {
     }
 
     @Test
+    fun `a weight by itself lists what is usually weighed, with that weight`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextInput("180g")
+            tap(hasContentDescription("Add Chicken breast, skinless, 180 g", substring = true))
+            await("diary change") { diary().isNotEmpty() }
+            assertEquals("Chicken breast, skinless" to 180.0, diary().single().let { it.name to it.grams })
+        }
+    }
+
+    @Test
     fun `opening a result keeps the amount and state that were typed`() {
         skipSetup()
         launch().use {
