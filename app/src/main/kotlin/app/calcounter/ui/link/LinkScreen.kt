@@ -173,9 +173,9 @@ fun LinkContent(
     Screen("From ${state.link.shop}", onBack) {
         Column(Modifier.padding(top = 14.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
             if (state.gaveUp) {
-                Text("No nutrition table or recipe found on this page yet", Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.titleMedium)
+                Text("No nutrition or recipe found yet", Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "If the site is asking you something, answer it below. Opening the nutrition section on the page also helps.",
+                    "Answer the site's question, or open its nutrition section.",
                     Modifier.padding(horizontal = PageGutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {

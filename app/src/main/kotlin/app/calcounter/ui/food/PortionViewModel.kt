@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
+import app.calcounter.data.MealContents
 import app.calcounter.data.Portion
+import app.calcounter.data.SavedMealRepository.Companion.toFood
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.db.CookingRecord
 import app.calcounter.data.db.DiaryEntryEntity
@@ -28,11 +30,12 @@ import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Piece
-import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.meantBy
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
+import app.calcounter.ui.foods
+import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +66,8 @@ data class PortionState(
     val cooking: CookingChoices? = null,
     /** Null for an ingredient. */
     val kcalLeftBefore: Double? = null,
+    /** Null for anything but a saved meal. */
+    val contents: MealContents? = null,
 ) {
     val isChange: Boolean get() = entryToChange != null || ingredientToChange != null
     val quantity: Double? get() = Amounts.sum(amount)
@@ -74,6 +79,9 @@ data class PortionState(
 
     val cookingOfThisAmount: Cooking? get() = cooking?.plan?.at(rawGrams)
     val portion: Portion? get() = withoutAdditions?.copy(cooking = cookingOfThisAmount ?: Cooking())
+
+    /** What this much of a saved meal is made of. */
+    val foodsInPortion: List<DiaryEntryEntity>? get() = contents?.let { contents -> portion?.let { contents.inPortion(it.grams) } }
 
     val kcalLeftAfter: Double? get() = kcalLeftBefore?.let { before -> portion?.let { before - it.nutrients.kcal } }
 
@@ -149,9 +157,12 @@ class PortionViewModel(
                 val plan = if (ingredient == null) (startingAmount?.cooking ?: previous?.cooking)?.toPlan() else null
                 CookingChoices(type, plan, pastNewestFirst = app.foods.cookedBeforeNewestFirst(type), pantry = pantry.await())
             }
+            val contents = app.foods.contentsOf(key)
             val amount = ingredient?.let(StartingAmount::of) ?: entry?.let(StartingAmount::of) ?: startingAmount ?: previous?.let(StartingAmount::of)
             state = PortionScreenState.Ready(
-                start(food, amount, resolved).copy(entryToChange = entry, ingredientToChange = ingredient, meals = app.diary.meals(), cooking = cooking, kcalLeftBefore = kcalLeftBefore.await()),
+                start(food, amount, resolved).copy(
+                    entryToChange = entry, ingredientToChange = ingredient, meals = app.diary.meals(), cooking = cooking, kcalLeftBefore = kcalLeftBefore.await(), contents = contents,
+                ),
             )
             app.foods.observeCalibrations(key).collect { calibrations -> edit { it.with(calibrations = calibrations) } }
         }
@@ -250,10 +261,7 @@ class PortionViewModel(
     fun save(then: () -> Unit) {
         val current = (state as? PortionScreenState.Ready)?.value ?: return
         val portion = current.portion ?: return
-        if (isClosing) return
-        isClosing = true
-        // Outlives this screen, which closes straight away.
-        app.scope.launch {
+        close(then) {
             val entry = current.entryToChange
             val ingredient = current.ingredientToChange
             when {
@@ -262,18 +270,43 @@ class PortionViewModel(
                 else -> writer.add(portion, current.target)
             }
         }
+    }
+
+    /** Leaves each food of a saved meal to be changed by itself, while the meal stays as it was saved. */
+    fun saveSeparately(then: () -> Unit) {
+        val current = (state as? PortionScreenState.Ready)?.value ?: return
+        val separate = current.foodsInPortion ?: return
+        close(then) {
+            val entry = current.entryToChange
+            val ingredient = current.ingredientToChange
+            when {
+                entry != null -> {
+                    val ids = app.diary.replace(entry.copy(mealId = current.target.mealId), separate)
+                    app.messages.show("Split ${entry.name} into ${foods(separate.size)}", "Undo") {
+                        app.diary.undoDelete(entry)
+                        app.diary.deleteAll(ids, LocalDate.ofEpochDay(entry.date))
+                    }
+                }
+                ingredient != null -> app.savedMeals.replaceItem(ingredient.mealId, ingredient.id, separate.flatMap { it.toIngredients() })
+                else -> writer.addAll(separate, current.target)
+            }
+        }
+    }
+
+    /** @param work outlives this screen, which closes straight away. */
+    private fun close(then: () -> Unit, work: suspend () -> Unit) {
+        if (isClosing) return
+        isClosing = true
+        app.scope.launch { work() }
         then()
     }
 
     fun delete(then: () -> Unit) {
         val entry = (state as? PortionScreenState.Ready)?.value?.entryToChange ?: return
-        if (isClosing) return
-        isClosing = true
-        app.scope.launch {
+        close(then) {
             app.diary.delete(entry)
             app.messages.show("Removed ${entry.name}", "Undo") { app.diary.undoDelete(entry) }
         }
-        then()
     }
 
     /** For entries whose food has since been deleted. */
@@ -286,14 +319,6 @@ class PortionViewModel(
             servingGrams = one.takeIf { measureId == Measure.SERVING },
             isWeightKnown = knownGrams != null,
         )
-    }
-
-    private fun SavedMealItemEntity.toFood(): Food {
-        val one = if (grams > 0) grams / quantity else 100.0
-        val per100 = nutrients.toDomain() * (100 / (one * quantity))
-        val food = Food(foodKey, name, brand, states = listOf(FoodState(stateLabel, StateKind.AsEaten, per100, provenance = Provenance.Personal)), isWeightKnown = grams > 0)
-        val isWeighed = MeasureCatalog.forFood(food, food.defaultState).any { it.label == measureLabel }
-        return if (isWeighed) food else food.copy(pieces = listOf(Piece(measureLabel, one)))
     }
 
     private companion object {

@@ -1,6 +1,17 @@
 package app.calcounter.domain
 
-enum class StateKind { AsEaten, Uncooked, Cooked, WithMilk }
+enum class StateKind {
+    AsEaten, Uncooked, Cooked, WithMilk;
+
+    companion object {
+        /** For a food that is gone, of which only the [label] is left. */
+        fun ofLabel(label: String?): StateKind = when (label) {
+            null -> AsEaten
+            "Raw", "Dry" -> Uncooked
+            else -> Cooked
+        }
+    }
+}
 
 /** Shown to the user, so an estimate is never mistaken for a fact. */
 enum class Provenance { Measured, Label, Converted, Estimated, Personal, Menu, TypicalRecipe }

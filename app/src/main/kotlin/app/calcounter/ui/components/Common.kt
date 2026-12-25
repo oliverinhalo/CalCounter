@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.calcounter.R
@@ -163,9 +164,13 @@ fun Chevron(isOpen: Boolean, modifier: Modifier = Modifier, tint: Color = Materi
     AppIcon(R.drawable.ic_expand_more, null, modifier.size(20.dp).rotate(turn), tint)
 }
 
-/** A row of a card that opens to show what belongs to it. */
+/**
+ * A row of a card that opens to show what belongs to it.
+ *
+ * @param sides none for rows of food, which stand in by themselves.
+ */
 @Composable
-fun FoldedRow(title: String, body: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun FoldedRow(title: String, body: String? = null, sides: Dp = Gutter, content: @Composable ColumnScope.() -> Unit) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.animateContentSize(spring(stiffness = 500f))) {
         Row(
@@ -175,7 +180,7 @@ fun FoldedRow(title: String, body: String? = null, content: @Composable ColumnSc
             Words(title, body)
             Chevron(isOpen)
         }
-        if (isOpen) Column(Modifier.padding(horizontal = Gutter).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), content = content)
+        if (isOpen) Column(Modifier.padding(horizontal = sides).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), content = content)
     }
 }
 

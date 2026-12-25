@@ -115,6 +115,13 @@ class DiaryRepository(
         changed(entry.date)
     }
 
+    /** The new ones stand where the old one stood. */
+    suspend fun replace(entry: DiaryEntryEntity, by: List<DiaryEntryEntity>): List<Long> {
+        val ids = diary.replace(entry.id, by.map { it.copy(id = 0, date = entry.date, mealId = entry.mealId, loggedAt = entry.loggedAt) })
+        changed(entry.date)
+        return ids
+    }
+
     suspend fun deleteAll(ids: List<Long>, ofDate: LocalDate) {
         diary.deleteAll(ids)
         changed(ofDate.toEpochDay())

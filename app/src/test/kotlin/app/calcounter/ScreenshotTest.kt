@@ -59,6 +59,7 @@ import app.calcounter.data.BodyDay
 import app.calcounter.data.Fits
 import app.calcounter.data.GoalCheck
 import app.calcounter.data.GoalOffer
+import app.calcounter.data.MealContents
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
@@ -101,7 +102,6 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
-import app.calcounter.domain.Tare
 import app.calcounter.domain.Recipe
 import app.calcounter.domain.SaidAmount
 import app.calcounter.domain.SaidFood
@@ -110,6 +110,7 @@ import app.calcounter.domain.SeenFood
 import app.calcounter.domain.Sex
 import app.calcounter.domain.SharedLink
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.Tare
 import app.calcounter.domain.TextBox
 import app.calcounter.domain.WeightUnit
 import app.calcounter.domain.total
@@ -175,6 +176,7 @@ import app.calcounter.ui.meals.RecipePhotoState
 import app.calcounter.ui.meals.RecipeState
 import app.calcounter.ui.meals.SavedMealActions
 import app.calcounter.ui.meals.SavedMealContent
+import app.calcounter.ui.meals.SavedMealState
 import app.calcounter.ui.photo.PhotoActions
 import app.calcounter.ui.photo.PhotoContent
 import app.calcounter.ui.photo.PhotoState
@@ -480,7 +482,7 @@ class ScreenshotTest {
     private fun shootCooking(name: String, state: PortionState) = shoot(name) { Column(Modifier.padding(top = 24.dp)) { CookingSection(state, CookingActions()) } }
 
     @Test
-    fun cookingChange() = shoot("cooking-change", first = { tap("Stainless steel pan") }) { PortionContent(chickenFromThePan, false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun cookingChange() = shoot("cooking-change", first = { tap("Stainless steel pan") }) { PortionContent(chickenFromThePan, false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
     fun cookingSteak() = shootCooking(
@@ -529,7 +531,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun portionOfAnyKind() = shoot("portion-any-kind") { PortionContent(portion("apple", null, "medium", "1"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionOfAnyKind() = shoot("portion-any-kind") { PortionContent(portion("apple", null, "medium", "1"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     private fun hit(food: Food, grams: Double) = Hit(food, Portion(food, food.defaultState, MeasureCatalog.forFood(food, food.defaultState).first { it.isWeight }, grams))
 
@@ -542,16 +544,16 @@ class ScreenshotTest {
     }
 
     @Test
-    fun portionFromMenu() = shoot("portion-menu") { PortionContent(portion(menu("mcdonalds-chicken-mcnuggets"), null, "mcnugget", "6"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionFromMenu() = shoot("portion-menu") { PortionContent(portion(menu("mcdonalds-chicken-mcnuggets"), null, "mcnugget", "6"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
-    fun portionDoubtful() = shoot("portion-doubtful") { PortionContent(portion(doubtfulMars, null, "g", "45"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionDoubtful() = shoot("portion-doubtful") { PortionContent(portion(doubtfulMars, null, "g", "45"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
     fun portionWithMilk() {
         val latte = runBlocking { catalog.get(FoodCatalog.STAPLE + "latte-or-cappuccino")!! }
         val withOatMilk = portion(latte, null, "large cup", "1").let { it.copy(state = latte.state("Oat milk")) }
-        shoot("portion-milk") { PortionContent(withOatMilk, false, PortionNavigation({}, {}, {}), PortionActions()) }
+        shoot("portion-milk") { PortionContent(withOatMilk, false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
     }
 
     @Test
@@ -564,33 +566,40 @@ class ScreenshotTest {
     }
 
     @Test
-    fun portionRaw() = shoot("portion-raw") { PortionContent(chickenFromThePan, true, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionRaw() = shoot("portion-raw") { PortionContent(chickenFromThePan, true, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
-    fun portionSteakRaw() = shoot("portion-steak-raw") { PortionContent(portion("sirloin steak", StateKind.Uncooked, "g", "227"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionOfSavedMeal() {
+        val contents = MealContents(entries.subList(3, 6), chickenAndRice.finishedGrams)
+        val meal = portion(chickenAndRice.toFood()!!, null, "Serving", "1").copy(contents = contents)
+        shoot("portion-meal", first = { tap("What's in it") }) { PortionContent(meal, false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
+    }
 
     @Test
-    fun portionSteakGrilled() = shoot("portion-steak-grilled") { PortionContent(portion("sirloin steak", StateKind.Cooked, "g", "170"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionSteakRaw() = shoot("portion-steak-raw") { PortionContent(portion("sirloin steak", StateKind.Uncooked, "g", "227"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
+
+    @Test
+    fun portionSteakGrilled() = shoot("portion-steak-grilled") { PortionContent(portion("sirloin steak", StateKind.Cooked, "g", "170"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
     fun portionInThePan() = shoot("portion-pan", typing = true) {
         CompositionLocalProvider(LocalTares provides Tares(listOf(Tare(380.0, true), Tare(1120.0, true), Tare(212.0, true))) {}) {
-            PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250"), false, PortionNavigation({}, {}, {}), PortionActions())
+            PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250"), false, PortionNavigation({}, {}, {}, {}), PortionActions())
         }
     }
 
     @Test
-    fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     /** Above the keyboard. */
     @Test
     fun portionToChange() = shoot("portion-change") {
         val change = portion("white rice, basmati", StateKind.Cooked, "g", "210").copy(entryToChange = entries.first { it.name.contains("rice") })
-        Box(Modifier.padding(bottom = 310.dp)) { PortionContent(change, false, PortionNavigation({}, {}, {}), PortionActions()) }
+        Box(Modifier.padding(bottom = 310.dp)) { PortionContent(change, false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
     }
 
     @Test
-    fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+    fun portionSpoon() = shoot("portion-spoon") { PortionContent(portion("white rice, basmati", StateKind.Cooked, "large serving spoon", "2"), false, PortionNavigation({}, {}, {}, {}), PortionActions()) }
 
     @Test
     fun editor() = shoot("editor") {
@@ -625,8 +634,12 @@ class ScreenshotTest {
 
     @Test
     fun savedMeal() = shoot("saved-meal") {
-        SavedMealContent(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toIngredients() }.mapIndexed { i, item -> item.copy(id = i.toLong()) }), SavedMealActions())
+        SavedMealContent(SavedMealState(chickenAndRice, entries.subList(3, 6)), SavedMealActions())
     }
+
+    private val chickenAndRice = SavedMeal(
+        SavedMealEntity(1, "Chicken and rice", 2.0, null, 0), entries.subList(3, 6).flatMap { it.toIngredients() }.mapIndexed { i, item -> item.copy(id = i.toLong()) },
+    )
 
     @Test
     fun trackers() = shoot("trackers") {
@@ -684,6 +697,12 @@ class ScreenshotTest {
 
     @Test
     fun trends() = shoot("trends") { TrendsContent(trendsState(Span.Month, Settings(goalKcal = 2000, otherDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), otherDaysKcal = 2500)), BodyActions(), {}, {}, {}) }
+
+    @Test
+    fun trendsWithoutFood() = shoot("trends-empty") { TrendsContent(TrendsState(Span.Week, today, emptyList(), Settings()), BodyActions(), {}, {}, {}) }
+
+    @Test
+    fun trendsUnderGoal() = shoot("trends-under") { TrendsContent(trendsState(Span.Week, Settings(goalKcal = 2200)), BodyActions(), {}, {}, {}) }
 
     @Test
     fun trendsWeight() = shoot("trends-weight") {
@@ -957,7 +976,7 @@ class ScreenshotTest {
 
     @Test
     fun photoProblem() = shoot("photo-problem") {
-        PhotoContent(PhotoState(packs, null, "The phone's model is busy. Try again in a moment.", "crisps"), "crisps, chocolate", snacks(), PhotoActions(), ReadActions())
+        PhotoContent(PhotoState(packs, null, "The phone's model is busy right now.", "crisps"), "crisps, chocolate", snacks(), PhotoActions(), ReadActions())
     }
 
     @Test

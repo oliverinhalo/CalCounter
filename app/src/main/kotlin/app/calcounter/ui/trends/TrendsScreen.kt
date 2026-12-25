@@ -80,7 +80,6 @@ import app.calcounter.ui.components.MacroGoals
 import app.calcounter.ui.components.Note
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
-import app.calcounter.ui.components.TextCard
 import app.calcounter.ui.components.majorStep
 import app.calcounter.ui.energy
 import app.calcounter.ui.label
@@ -167,7 +166,7 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
     var showsAllDays by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.days.isEmpty()) {
-            item { EmptyState("No food logged in this time", "Your daily energy and averages appear here once you've logged some.") }
+            item { EmptyState("No food logged in this time", "What you eat each day shows here.") }
         } else {
             item {
                 Card {
@@ -201,10 +200,13 @@ fun TrendsContent(state: TrendsState, body: BodyActions, onSpan: (Span) -> Unit,
 private const val DAYS_SHOWN = 7
 
 @Composable
-private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = TextCard("This week") {
+private fun WeekCard(week: WeekBalance, isLastDay: Boolean) = Card {
     val perDay = week.kcalPerDayLeft
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (week.isEven) "On your goal so far" else "${energy(abs(week.kcalUnderGoal))} ${if (week.kcalUnderGoal > 0) "under" else "over"} your goal so far", style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp), Arrangement.spacedBy(4.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text("This week", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text(if (week.isEven) "On your goal" else "${energy(abs(week.kcalUnderGoal))} ${if (week.kcalUnderGoal > 0) "under" else "over"} your goal", style = MaterialTheme.typography.bodyLarge)
+        }
         if (!week.isEven) Note(
             when {
                 perDay == null -> "That's not worth making up for, so keep to your usual goal."

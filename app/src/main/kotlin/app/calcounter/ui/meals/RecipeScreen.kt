@@ -42,16 +42,12 @@ import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.NumberField
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PrimaryButton
-import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.Screen
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.components.rememberTyping
 import app.calcounter.ui.energy
-import app.calcounter.ui.number
-import app.calcounter.ui.theme.Figures
-import app.calcounter.ui.theme.LocalEnergyUnit
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -139,13 +135,9 @@ fun RecipeContent(state: RecipeState, meal: ReadMeal, actions: RecipeActions) = 
 @Composable
 private fun Summary(state: RecipeState, meal: ReadMeal, actions: RecipeActions) = FormCard {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val unit = LocalEnergyUnit.current
     AppField(state.name, actions.setName, "Name", Modifier.fillMaxWidth(), isError = state.name.isBlank(), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
     NumberField(state.servings, actions.setServings, "Servings", Modifier.fillMaxWidth(), isError = state.count == null, imeAction = ImeAction.Done)
-    Row {
-        RollingFigure(unit.number(meal.kcal / (state.count ?: 1.0)), Figures.Large, Modifier.alignByBaseline())
-        Text("${unit.label} a serving", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = muted)
-    }
+    EnergyOfServing(meal.kcal / (state.count ?: 1.0))
     if (state.pageKcal != null) Text("The recipe itself says ${energy(state.pageKcal)}.", style = MaterialTheme.typography.bodyMedium, color = muted)
 }
 

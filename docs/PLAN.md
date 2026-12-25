@@ -56,6 +56,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Photo estimate with weight range (on-device Gemini Nano, or Claude with own key)
 - [x] Share a link from Ocado and other shops
 - [x] Custom foods, saved meals, recipes with cooked pot weight
+- [x] What a saved meal is made of while logging it, and its foods logged separately to change just one
 - [x] Recents, favourites, copy a day
 - [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
 - [x] The same for a meal that is being typed, above the button that adds it. A dish has its own sides, and one main and one starch are enough (`Part`, `FoodGroup`)

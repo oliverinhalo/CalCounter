@@ -75,7 +75,7 @@ data class Tag(val label: String, val kind: StateKind)
 @Composable
 fun FoodLine(
     name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, source: String? = null, note: String? = null,
-    besideAmount: (@Composable () -> Unit)? = null, onClick: () -> Unit, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
+    besideAmount: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
@@ -83,13 +83,15 @@ fun FoodLine(
     var plate by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
         modifier.fillMaxWidth()
-            .combinedClickable(
-                onClickLabel = clickLabel.takeIf { chosen == null }, role = if (chosen == null) Role.Button else Role.Checkbox,
-                onLongClickLabel = if (onLongClick != null && chosen == null) "More options" else null, onLongClick = onLongClick,
-                onClick = {
-                    plate?.takeIf { it.isAttached }?.let { flight?.tapped(picture, it) }
-                    onClick()
-                },
+            .then(
+                if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.combinedClickable(
+                    onClickLabel = clickLabel.takeIf { chosen == null }, role = if (chosen == null) Role.Button else Role.Checkbox,
+                    onLongClickLabel = if (onLongClick != null && chosen == null) "More options" else null, onLongClick = onLongClick,
+                    onClick = {
+                        plate?.takeIf { it.isAttached }?.let { flight?.tapped(picture, it) }
+                        onClick()
+                    },
+                ),
             )
             .semantics { if (chosen != null) toggleableState = ToggleableState(chosen) }
             .heightIn(min = if (minimal) 48.dp else 64.dp)

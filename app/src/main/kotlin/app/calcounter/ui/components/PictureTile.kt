@@ -32,10 +32,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.calcounter.ui.theme.LocalLook
 
-/** Tiles of the same size, three to a row where they fit. */
+/** Tiles of the same size, with [most] to a row where they fit. */
 @Composable
-fun <T> TileGrid(items: List<T>, modifier: Modifier = Modifier, tile: @Composable (T, Modifier) -> Unit) {
-    val columns = if (isRoomTight()) 2 else 3
+fun <T> TileGrid(items: List<T>, modifier: Modifier = Modifier, most: Int = 3, tile: @Composable (T, Modifier) -> Unit) {
+    val columns = if (isRoomTight()) 2 else most
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         items.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
@@ -52,9 +52,10 @@ fun <T> TileGrid(items: List<T>, modifier: Modifier = Modifier, tile: @Composabl
  * @param chosen null for a tile that does something at once instead of being one of several choices.
  */
 @Composable
-fun PictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null, chosen: Boolean? = null, picture: @Composable () -> Unit) {
+fun PictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null, chosen: Boolean? = null, picture: (@Composable () -> Unit)? = null) {
     val colours = MaterialTheme.colorScheme
     val isPlain = LocalLook.current.isMinimal
+    val shown = picture.takeUnless { isPlain }
     val shape = MaterialTheme.shapes.medium
     val interaction = remember { MutableInteractionSource() }
     val fill by animateColorAsState(if (chosen == true) colours.primary else if (isPlain) colours.surface else colours.surfaceContainerHigh, label = "tile")
@@ -64,10 +65,10 @@ fun PictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     Column(
         modifier.pressScale(interaction).clip(shape).background(fill).then(if (isPlain && chosen != true) Modifier.border(1.dp, colours.outlineVariant, shape) else Modifier)
             .then(action).heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 10.dp),
-        Arrangement.Center, Alignment.CenterHorizontally,
+        if (shown == null) Arrangement.Center else Arrangement.Top, Alignment.CenterHorizontally,
     ) {
-        if (!isPlain) CompositionLocalProvider(LocalContentColor provides ink, content = picture)
-        Text(label, if (isPlain) Modifier else Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
+        if (shown != null) CompositionLocalProvider(LocalContentColor provides ink, content = shown)
+        Text(label, if (shown == null) Modifier else Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = if (chosen == true) ink else colours.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

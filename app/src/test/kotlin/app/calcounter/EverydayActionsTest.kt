@@ -71,7 +71,6 @@ class EverydayActionsTest : AppTest() {
             await("one food more") { foods() == listOf("Banana", "Porridge oats") }
             tap(hasContentDescription("Back"))
 
-            scrollListTo(hasText("How much it makes"))
             type("2", "Servings")
             type("400-150", "Cooked weight")
             await("the weight") { saved().single().entity.run { servings to cookedGrams } == 2.0 to 250.0 }
@@ -87,6 +86,46 @@ class EverydayActionsTest : AppTest() {
             tap("Undo")
             await("the same meal") { saved().singleOrNull()?.key == meal }
             assertEquals(3, diary().size)
+        }
+    }
+
+    @Test
+    fun `a saved meal is logged as separate foods, or split up later`() {
+        skipSetup()
+        logged("cofid:banana", "cofid:almonds", day = today.minusDays(3))
+        val eaten = runBlocking { app.diary.observeDay(today.minusDays(3)).first() }
+        runBlocking { app.savedMeals.saveFromDiary("Snack plate", eaten) }
+        val names = { diary().map { it.name } }
+        val tapInside = { text: String ->
+            see(text)
+            compose.onNode(hasText(text)).performScrollTo()
+            tap(text)
+        }
+        launch().use {
+            tap("Meals")
+            tap("Snack plate")
+            tap("Log this meal")
+            tapInside("What's in it")
+            tapInside("Add as separate foods")
+            await("both foods") { names() == listOf("Banana", "Almonds") }
+            assertEquals(eaten.map { it.nutrients }, diary().map { it.nutrients })
+            see("Add food")
+            tap("Undo")
+            await("an empty diary") { diary().isEmpty() }
+
+            tap("Meals")
+            tap("Snack plate")
+            tap("Log this meal")
+            tap(addButton)
+            await("the meal") { names() == listOf("Snack plate") }
+            tap(hasContentDescription("Back"))
+            tap("Diary")
+            tap("Snack plate")
+            tapInside("What's in it")
+            tapInside("Split into separate foods")
+            await("both foods instead") { names() == listOf("Banana", "Almonds") }
+            tap("Undo")
+            await("the meal again") { names() == listOf("Snack plate") }
         }
     }
 

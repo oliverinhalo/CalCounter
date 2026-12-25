@@ -2,17 +2,19 @@ package app.calcounter.ui.diary
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -33,14 +37,15 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.ui.components.ActionName
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.BottomSheet
-import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.Panel
+import app.calcounter.ui.components.PictureTile
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.TileGrid
 import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.diary.PlaceSheet
 import app.calcounter.ui.energy
@@ -50,6 +55,7 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.ceil
 import kotlinx.coroutines.flow.Flow
 
 class Selection(val entries: List<DiaryEntryEntity>, private val onChange: (List<Long>?) -> Unit) {
@@ -135,7 +141,7 @@ private fun RowScope.BarAction(@DrawableRes icon: Int, label: String, enabled: B
     }
 }
 
-private val shares = listOf("A quarter" to 0.25, "A third" to 1 / 3.0, "Half" to 0.5, "Two thirds" to 2 / 3.0, "Three quarters" to 0.75, "One and a half times" to 1.5, "Double" to 2.0)
+private val shares = listOf("A quarter" to 0.25, "A third" to 1 / 3.0, "Half" to 0.5, "Two thirds" to 2 / 3.0, "Three quarters" to 0.75, "1½ times" to 1.5, "Double" to 2.0, "Triple" to 3.0)
 
 @Composable
 fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
@@ -143,13 +149,29 @@ fun ColumnScope.ScaleSheet(selection: Selection, onScale: (Double) -> Unit) {
     var scaled by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
         Text("How much was it really?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            shares.forEach { (name, factor) ->
-                ChoiceChip(name, false, {
-                    if (!scaled) onScale(factor)
-                    scaled = true
-                }, energy(selection.kcal * factor))
+        TileGrid(shares, most = 4) { (name, factor), modifier ->
+            val scale = {
+                if (!scaled) onScale(factor)
+                scaled = true
             }
+            PictureTile(name, scale, modifier, energy(selection.kcal * factor)) { SharePicture(factor) }
+        }
+    }
+}
+
+/** As many plates as it takes, the last one filled as far as it goes. */
+@Composable
+private fun SharePicture(factor: Double) {
+    val plates = ceil(factor).toInt()
+    val colours = MaterialTheme.colorScheme
+    Canvas(Modifier.height(30.dp).width(64.dp)) {
+        val gap = 3.dp.toPx()
+        val side = minOf(size.height, (size.width - gap * (plates - 1)) / plates)
+        val left = (size.width - plates * side - (plates - 1) * gap) / 2
+        repeat(plates) { plate ->
+            val corner = Offset(left + plate * (side + gap), (size.height - side) / 2)
+            drawCircle(colours.surfaceContainerHighest, side / 2, corner + Offset(side / 2, side / 2))
+            drawArc(colours.primary, startAngle = -90f, sweepAngle = 360 * (factor - plate).coerceAtMost(1.0).toFloat(), useCenter = true, corner, Size(side, side))
         }
     }
 }
@@ -176,13 +198,11 @@ fun ColumnScope.PlaceSheet(count: Int, state: DiaryState, daysOf: (YearMonth) ->
     }
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
         Text("Move or copy ${foods(count)}", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            days.forEach { ChoiceChip(it.label(state.today), it == day, { day = it }) }
-            ChoiceChip("Other day", false, { picking = true })
+        TileGrid(days + null) { option, modifier ->
+            if (option == null) PictureTile("Other day", { picking = true }, modifier) else PictureTile(option.label(state.today), { day = option }, modifier, chosen = option == day)
         }
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip("Same meal", mealId == null, { mealId = null })
-            state.meals.forEach { meal -> ChoiceChip(meal.slot.name, mealId == meal.slot.id, { mealId = meal.slot.id }) }
+        TileGrid(listOf(null) + state.meals.map { it.slot }, Modifier.padding(top = 6.dp)) { slot, modifier ->
+            PictureTile(slot?.name ?: "Same meal", { mealId = slot?.id }, modifier, chosen = mealId == slot?.id)
         }
         Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
             SecondaryButton("Copy", { place(true) }, Modifier.weight(1f).asTallAsPrimary())

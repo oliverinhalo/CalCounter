@@ -51,6 +51,7 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.SavedMealRepository
+import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.domain.Amounts
 import app.calcounter.domain.Food
@@ -61,6 +62,7 @@ import app.calcounter.domain.MeasurePrecision
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
+import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppDialog
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
@@ -72,6 +74,8 @@ import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.ExtraNutrients
 import app.calcounter.ui.components.FigureField
+import app.calcounter.ui.components.FoldedRow
+import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LocalPlateFlight
@@ -85,6 +89,7 @@ import app.calcounter.ui.components.Plate
 import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.RulerDial
 import app.calcounter.ui.components.Screen
+import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.SumKeys
 import app.calcounter.ui.components.TextAction
@@ -96,9 +101,11 @@ import app.calcounter.ui.components.isWindowLow
 import app.calcounter.ui.components.landingPlace
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.resultOfSumOrNull
+import app.calcounter.ui.components.tags
 import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
 import app.calcounter.ui.energyText
+import app.calcounter.ui.foodNames
 import app.calcounter.ui.inShort
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
@@ -110,8 +117,10 @@ import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
+import java.time.LocalDate
 
-data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val editFood: (Food) -> Unit)
+/** @property toDiary for when the foods that were just added are likely to be changed there. */
+data class PortionNavigation(val back: () -> Unit, val saved: () -> Unit, val toDiary: (LocalDate) -> Unit, val editFood: (Food) -> Unit)
 
 data class PortionActions(
     val setState: (FoodState) -> Unit = {},
@@ -123,6 +132,7 @@ data class PortionActions(
     val setFavourite: (Boolean) -> Unit = {},
     val calibrate: (Measure, Double?) -> Unit = { _, _ -> },
     val save: () -> Unit = {},
+    val saveSeparately: () -> Unit = {},
     val delete: () -> Unit = {},
     val cooking: CookingActions = CookingActions(),
 )
@@ -139,7 +149,12 @@ fun PortionScreen(viewModel: PortionViewModel, navigation: PortionNavigation) {
             current.value, favourite, navigation,
             PortionActions(
                 viewModel::setState, viewModel::convertToOtherState, viewModel::countInGrams, viewModel::setAmount, viewModel::setMeasure, viewModel::setMeal,
-                viewModel::setFavourite, viewModel::calibrate, { viewModel.save(navigation.saved) }, { viewModel.delete(navigation.saved) },
+                viewModel::setFavourite, viewModel::calibrate, { viewModel.save(navigation.saved) },
+                {
+                    val target = current.value.target
+                    viewModel.saveSeparately(if (target.isDiary && !current.value.isChange) ({ navigation.toDiary(target.day) }) else navigation.saved)
+                },
+                { viewModel.delete(navigation.saved) },
                 CookingActions(viewModel::setMethod, viewModel::setSplash, viewModel::setFat, viewModel::removeFat, viewModel::setAddition, viewModel::findSauces),
             ),
         )
@@ -153,8 +168,8 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
     var hasOpened by rememberSaveable { mutableStateOf(false) }
     val isWindowLow = isWindowLow()
     LaunchedEffect(Unit) {
-        // Whoever opens a food they had before has usually come to change how much it was.
-        if (state.isChange && !hasOpened && !isWindowLow) amount.requestFocus()
+        // Whoever opens a food they had before has usually come to change how much it was. In a meal it may be just one of the foods.
+        if (state.isChange && state.contents == null && !hasOpened && !isWindowLow) amount.requestFocus()
         hasOpened = true
     }
     PanelScreen({ FoodHeader(state, favourite, navigation, actions) }, Modifier.imePadding(), bottom = { SaveBar(state, actions) }, fillsUp = !isWindowLow) {
@@ -173,6 +188,7 @@ fun PortionContent(state: PortionState, favourite: Boolean, navigation: PortionN
                 }
             }
             if (state.cooking != null) Card { CookingSection(state, actions.cooking) }
+            state.foodsInPortion?.let { Card { Contents(it, state.isChange, actions.saveSeparately) } }
             Card { Nutrition(state) }
         }
     }
@@ -322,6 +338,15 @@ private fun CalibrationDialog(measure: Measure, isLiquid: Boolean, isCalibrated:
         Text("Weigh one with this food, or several and divide. It's remembered.")
         SumField(text, { text = it }, "Weight", Modifier.fillMaxWidth(), if (isLiquid) "ml" else "g")
         if (isCalibrated) TextAction("Go back to the typical weight", { onSave(null) })
+    }
+}
+
+@Composable
+private fun Contents(foods: List<DiaryEntryEntity>, isChange: Boolean, onSeparate: () -> Unit) = FoldedRow("What's in it", foods.foodNames(), sides = 0.dp) {
+    Column { foods.forEach { FoodLine(it.name, pictureOf(it.name, it.stateLabel), it.amountText(), tags = it.tags(), kcal = it.nutrients.kcal) } }
+    Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(10.dp)) {
+        Note("Had more or less of one? As separate foods, each can be changed.")
+        SecondaryButton(if (isChange) "Split into separate foods" else "Add as separate foods", onSeparate, Modifier.fillMaxWidth())
     }
 }
 

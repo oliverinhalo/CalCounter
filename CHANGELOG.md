@@ -2,6 +2,17 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.42.0
+
+See what's in a saved meal while you log it, and change it for just this once.
+
+- **See what's in a saved meal while you log it.** "What's in it" lists every food in the amount you're having.
+- **More chicken than usual today? Add the meal as separate foods,** and change only the one that's different. A meal that's already in the diary can be split too. The saved meal stays as it is.
+- **Calories a serving at the top of a saved meal,** next to how many servings it makes. Its foods now say Raw or Cooked, like in the diary.
+- **"How much was it really?" has a picture for each choice,** from a quarter to triple.
+- **Move or copy food from tidy rows of days and meals.**
+- **Fewer words on Trends, photos, shared pages and exercise.**
+
 ## 1.41.0
 
 Your saved meals look like what's on the plate, and they come with a name.

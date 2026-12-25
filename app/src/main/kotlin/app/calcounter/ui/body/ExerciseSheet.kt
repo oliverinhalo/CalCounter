@@ -146,7 +146,7 @@ private fun ColumnScope.ExerciseFields(exercise: ExerciseEntity?, weightKg: Doub
             { NumberField(energy, { typedEnergy = it }, "Energy", it, unit.label, isError = energy.isNotBlank() && kcal == null, imeAction = ImeAction.Done) },
         )
         Text(
-            if (weightKg == null) "Worked out for someone of 75 kg. Log your weight to make it yours." else "Worked out for your weight. Type over it if you know better.",
+            if (weightKg == null) "Worked out for someone of 75 kg. Log your weight to make it yours." else "Worked out for your weight. You can change it.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

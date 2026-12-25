@@ -1,5 +1,6 @@
 package app.calcounter.data
 
+import app.calcounter.data.SavedMealRepository.Companion.toFood
 import app.calcounter.data.catalog.CatalogHit
 import app.calcounter.data.catalog.FoodCatalog
 import app.calcounter.data.db.CalibrationEntity
@@ -8,6 +9,7 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.FavouriteEntity
 import app.calcounter.data.db.FoodUse
 import app.calcounter.data.db.OwnFoodEntity
+import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.remote.OpenFoodFacts
 import app.calcounter.domain.Brands
@@ -47,6 +49,11 @@ data class SearchResults(
     val kindsByStaple: Map<String, List<Food>> = emptyMap(),
     val hasOnlyNearMatches: Boolean = false,
 )
+
+/** @property grams what the whole meal weighs, or counts as where nobody knows. */
+data class MealContents(val foods: List<DiaryEntryEntity>, val grams: Double) {
+    fun inPortion(portionGrams: Double): List<DiaryEntryEntity> = foods.map { it.scaled(portionGrams / grams) }
+}
 
 class FoodRepository(
     private val database: DiaryDatabase,
@@ -196,6 +203,24 @@ class FoodRepository(
             val portion = foods[entry.foodKey]?.asLoggedIn(entry, ownSizes[entry.foodKey].orEmpty()) ?: return@map entry
             portion.toEntry(LocalDate.ofEpochDay(entry.date), entry.mealId, entry.loggedAt).copy(id = entry.id)
         }
+    }
+
+    /** Null for anything but a saved meal. */
+    suspend fun contentsOf(key: String): MealContents? = savedMeals.withKey(key)?.let { MealContents(asEntries(it.items), it.finishedGrams) }
+
+    /** One for each, as if it had been logged by itself. */
+    suspend fun asEntries(ingredients: List<SavedMealItemEntity>): List<DiaryEntryEntity> = withContext(Dispatchers.Default) {
+        val foods = getAll(ingredients.map { it.foodKey }.distinct())
+        ingredients.map { it.asEntry(foods[it.foodKey]) }
+    }
+
+    private fun SavedMealItemEntity.asEntry(known: Food?): DiaryEntryEntity {
+        if (QuickCalories.isQuick(foodKey)) return QuickCalories.entry(name, nutrients.toDomain(), LocalDate.EPOCH, mealId = 0)
+        val food = known?.takeIf { food -> food.states.any { it.label == stateLabel } } ?: toFood()
+        val state = food.state(stateLabel)
+        val measures = MeasureCatalog.forFood(food, state)
+        val portion = Portion.again(food, state, measures, measures.find { it.label == measureLabel }?.id.orEmpty(), quantity, grams)
+        return portion.toEntry(LocalDate.EPOCH, mealId = 0).copy(grams = grams, nutrients = nutrients)
     }
 
     /** @throws java.io.IOException when it isn't on the phone and there is no connection. */

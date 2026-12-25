@@ -161,7 +161,9 @@ fun Food.title(): String {
 fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
     if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInSentence(today)}"
 
-fun MealOffer.foodNames(): String = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
+fun MealOffer.foodNames(): String = entries.foodNames()
+
+fun List<DiaryEntryEntity>.foodNames(): String = joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
 
 /** After the foods that say most about it, in the order they were added: "Chicken breast, white rice and broccoli". */
 fun nameForMealOf(kcalByFood: List<Pair<String, Double>>): String {

@@ -6,6 +6,7 @@ import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMealRepository
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
 import app.calcounter.data.catalog.FoodCatalog
@@ -177,6 +178,30 @@ class DiaryTest {
         val items = meals.get(meal)!!.items
         assertEquals(listOf(276.0, 106.0), items.map { it.nutrients.kcal })
         assertEquals(60.0, items.first().grams)
+    }
+
+    @Test
+    fun `half a saved meal is made of half of everything in it`() = runBlocking {
+        foods.save(flapjack)
+        val sauce = QuickCalories.entry("Sauce", Nutrients(80.0, 1.0, 9.0, 4.0), today, 2)
+        val eaten = listOf(servings(flapjack, 2.0).toEntry(today, 2), portion(100.0).toEntry(today, 2), portion(150.0, state = 1).toEntry(today, 2), sauce)
+        val key = SavedMealRepository.PREFIX + meals.saveFromDiary("Tea", eaten)
+        val halves = {
+            val contents = runBlocking { foods.contentsOf(key)!! }
+            contents.inPortion(contents.grams / 2)
+        }
+
+        val half = halves()
+        assertEquals(eaten.map { it.nutrients.kcal / 2 }, half.map { it.nutrients.kcal })
+        assertEquals(listOf(30.0, 50.0, 75.0, 0.0), half.map { it.grams })
+        assertEquals(listOf(1.0, 50.0, 75.0, 1.0), half.map { it.quantity })
+        assertEquals(listOf(Measure.SERVING, Measure.GRAMS, Measure.GRAMS, sauce.measureId), half.map { it.measureId })
+        assertEquals(listOf(StateKind.AsEaten, StateKind.Uncooked, StateKind.Cooked, StateKind.AsEaten), half.map { it.stateKind })
+        assertNull(foods.contentsOf(chicken.key))
+
+        foods.deleteOwn(flapjack.key)
+        val afterwards = halves().first()
+        assertEquals(half.first().run { listOf(name, grams, quantity, nutrients) }, afterwards.run { listOf(name, grams, quantity, nutrients) })
     }
 
     @Test

@@ -116,6 +116,12 @@ interface DiaryDao {
 
     @Query("SELECT DISTINCT date FROM diary_entry WHERE mealId = :mealId")
     suspend fun datesOfMeal(mealId: Long): List<Long>
+
+    @Transaction
+    suspend fun replace(id: Long, by: List<DiaryEntryEntity>): List<Long> {
+        delete(id)
+        return insertAll(by)
+    }
 }
 
 @Dao
