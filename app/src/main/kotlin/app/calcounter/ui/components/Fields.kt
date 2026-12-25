@@ -87,14 +87,17 @@ fun rememberTyping(value: String, onChange: (String) -> Unit, longest: Int = 300
     return typing
 }
 
+/** @param isSuggestion what's in it was suggested, so the first letter typed replaces all of it. */
 @Composable
 fun AppField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, suffix: String? = null, supporting: String? = null, isError: Boolean = false,
     typing: Typing = rememberTyping(value, onChange), secret: Boolean = false, lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
+    isSuggestion: Boolean = false,
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), onAction: KeyboardActionHandler? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    LaunchedEffect(focused) { if (focused && isSuggestion) typing.box.edit { selectAll() } }
     val colours = MaterialTheme.colorScheme
     val edge by animateColorAsState(if (isError) colours.error else if (focused) colours.primary else Color.Transparent, label = "edge")
     val style = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface)

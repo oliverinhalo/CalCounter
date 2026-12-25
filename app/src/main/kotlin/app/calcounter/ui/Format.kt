@@ -18,6 +18,7 @@ import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.WhatFits
 import app.calcounter.ui.theme.LocalEnergyUnit
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -161,6 +162,12 @@ fun offerTitle(offer: MealOffer, meal: String, today: LocalDate): String =
     if (offer.isUsual) "Usual ${meal.lowercaseFirst()}" else "$meal from ${offer.date.labelInSentence(today)}"
 
 fun MealOffer.foodNames(): String = entries.joinToString(", ") { it.name.shortName() }.replaceFirstChar { it.uppercase(Locale.UK) }
+
+/** After the foods that say most about it, in the order they were added: "Chicken breast, white rice and broccoli". */
+fun nameForMealOf(kcalByFood: List<Pair<String, Double>>): String {
+    val main = kcalByFood.filter { (name, _) -> WhatFits.isEatenByItself(name) }.ifEmpty { kcalByFood }.sortedByDescending { (_, kcal) -> kcal }.distinctBy { (name, _) -> name }.take(3)
+    return kcalByFood.filter { it in main }.map { (name, _) -> name.shortName() }.distinct().inWords().replaceFirstChar { it.uppercase(Locale.UK) }
+}
 
 fun String.shortName() = substringBefore(',').lowercaseFirst()
 

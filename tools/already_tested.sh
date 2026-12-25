@@ -4,10 +4,24 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-passed=0
-if branch=$(git rev-parse -q --verify "HEAD^2") && git diff --quiet "$branch" HEAD; then
-    released=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .published_at) &&
-        passed=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs" -f head_sha="$branch" -f status=success -f created=">=$released" --jq .total_count) ||
-        passed=0
+runs="repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs"
+
+results_since() {
+    gh api -X GET "$runs" -f head_sha="$branch" --jq ".workflow_runs[] | select(.created_at >= \"$1\") | .conclusion // \"none\""
+}
+
+tested=false
+if branch=$(git rev-parse -q --verify "HEAD^2") && git diff --quiet "$branch" HEAD &&
+    released=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .published_at); then
+    # GitHub can take a while to list a run that has just ended as passed.
+    for wait in 0 15 30; do
+        sleep "$wait"
+        results=$(results_since "$released") || break
+        if grep -qx success <<< "$results"; then
+            tested=true
+            break
+        fi
+        grep -qx none <<< "$results" || break
+    done
 fi
-[[ $passed -gt 0 ]] && echo "tested=true" || echo "tested=false"
+echo "tested=$tested"

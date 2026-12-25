@@ -59,6 +59,7 @@ import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.countText
 import app.calcounter.ui.diary.QuickCaloriesSheet
 import app.calcounter.ui.lowercaseFirst
+import app.calcounter.ui.nameForMealOf
 import app.calcounter.ui.number
 import app.calcounter.ui.theme.Figures
 import app.calcounter.ui.theme.LocalEnergyUnit
@@ -105,10 +106,23 @@ class SavedMealViewModel(private val app: AppContainer, private val id: Long) : 
         then()
     }
 
-    fun deleteIfLeftEmpty() {
-        app.scope.launch {
-            val meal = app.savedMeals.get(id) ?: return@launch
-            if (meal.items.isEmpty() && meal.entity.name.isBlank()) app.savedMeals.delete(id)
+    /** A meal left without a name is named after its ingredients. Without those, it's not kept. */
+    private suspend fun finish() = app.savedMeals.change(id) { meal ->
+        when {
+            meal.entity.name.isNotBlank() -> meal
+            meal.items.isEmpty() -> null
+            else -> meal.copy(entity = meal.entity.copy(name = nameForMealOf(meal.items.map { it.name to it.nutrients.kcal })))
+        }
+    }
+
+    fun leave() {
+        app.scope.launch { finish() }
+    }
+
+    fun finishAndThen(then: () -> Unit) {
+        viewModelScope.launch {
+            finish()
+            then()
         }
     }
 }
@@ -123,7 +137,7 @@ data class SavedMealActions(
 fun SavedMealScreen(viewModel: SavedMealViewModel, onBack: () -> Unit, onAddItem: () -> Unit, onChangeItem: (SavedMealItemEntity) -> Unit, onLog: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val leave = {
-        viewModel.deleteIfLeftEmpty()
+        viewModel.leave()
         onBack()
     }
     BackHandler(onBack = leave)
@@ -132,7 +146,7 @@ fun SavedMealScreen(viewModel: SavedMealViewModel, onBack: () -> Unit, onAddItem
             meal,
             SavedMealActions(
                 viewModel::setName, viewModel::setServings, viewModel::setCookedGrams, viewModel::remove, onChangeItem, viewModel::changeCalories,
-                { viewModel.delete(onBack) }, onAddItem, { onLog(meal.key) }, leave,
+                { viewModel.delete(onBack) }, onAddItem, { viewModel.finishAndThen { onLog(meal.key) } }, leave,
             ),
         )
     }
@@ -144,13 +158,14 @@ fun SavedMealContent(meal: SavedMeal, actions: SavedMealActions) {
     var servings by rememberSaveable { mutableStateOf(Amounts.format(meal.entity.servings)) }
     var cooked by rememberSaveable { mutableStateOf(meal.entity.cookedGrams?.let(Amounts::format).orEmpty()) }
     var changingCalories by remember { mutableStateOf<SavedMealItemEntity?>(null) }
-    LaunchedEffect(name) { if (name.trim() != meal.entity.name) actions.setName(name) }
+    // Logging a meal without a name gives it one, which is there on the way back.
+    LaunchedEffect(Unit) { if (name.isBlank()) name = meal.entity.name }
     Screen(
         "Saved meal", actions.back, Modifier.imePadding(), actions = { IconAction(R.drawable.ic_delete, "Delete this meal", actions.delete) },
         bottom = { if (meal.items.isNotEmpty()) PrimaryButton("Log this meal", actions.log, Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 10.dp)) },
     ) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)) {
-            item(key = "name") { FormCard { AppField(name, { name = it }, "Name", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)) } }
+            item(key = "name") { FormCard { AppField(name, { name = it; actions.setName(it) }, "Name", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)) } }
             item(key = "title") { SectionTitle("Ingredients", Modifier.padding(top = 8.dp)) }
             if (meal.items.isEmpty()) item(key = "empty") { EmptyState("What goes in it?", "Add each ingredient with the weight you use. Raw and cooked weights both work.") }
             itemsIndexed(meal.items, key = { _, item -> item.id }) { index, item ->

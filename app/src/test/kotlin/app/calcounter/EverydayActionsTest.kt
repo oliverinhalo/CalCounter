@@ -50,7 +50,9 @@ class EverydayActionsTest : AppTest() {
         launch().use {
             tap(hasContentDescription("Breakfast options"))
             tap("Save as a meal")
-            type("Snack plate", "Name")
+            see("Banana and almonds")
+            tap(hasText("Banana and almonds"))
+            compose.onNode(hasSetTextAction()).performTextInput("Snack plate")
             tap(hasText("Save") and hasClickAction())
             await("the meal") { saved().isNotEmpty() }
 
@@ -85,6 +87,44 @@ class EverydayActionsTest : AppTest() {
             tap("Undo")
             await("the same meal") { saved().singleOrNull()?.key == meal }
             assertEquals(3, diary().size)
+        }
+    }
+
+    @Test
+    fun `a new meal without a name is named after what is in it`() {
+        skipSetup()
+        val names = { runBlocking { app.savedMeals.observe().first() }.map { it.entity.name } }
+        val add = { food: String ->
+            tap("Add ingredient")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement(food.lowercase())
+            tap(food)
+            tap(addButton)
+            tap(hasContentDescription("Back"))
+        }
+        launch().use {
+            tap("Meals")
+            tap("New meal")
+            add("Banana")
+            add("Almonds")
+            tap("Log this meal")
+            tap(addButton)
+            await("the logged meal") { diary().singleOrNull()?.name == "Banana and almonds" }
+            see(hasText("Banana and almonds") and hasSetTextAction())
+
+            type("", "Name")
+            await("no name") { names() == listOf("") }
+            tap(hasContentDescription("Remove Almonds"))
+            see("Log this meal")
+            tap(hasContentDescription("Back"))
+            await("the new name") { names() == listOf("Banana") }
+
+            tap(hasContentDescription("New meal or food"))
+            tap("New meal")
+            see("What goes in it?")
+            await("the empty meal") { names().size == 2 }
+            tap(hasContentDescription("Back"))
+            await("only the one with food") { names() == listOf("Banana") }
         }
     }
 

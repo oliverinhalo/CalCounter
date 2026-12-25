@@ -32,7 +32,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -61,6 +63,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,6 +122,7 @@ import app.calcounter.ui.foodNames
 import app.calcounter.ui.label
 import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
+import app.calcounter.ui.nameForMealOf
 import app.calcounter.ui.number
 import app.calcounter.ui.offerTitle
 import app.calcounter.ui.shortName
@@ -377,18 +382,22 @@ private fun MealHeader(meal: DiaryMeal, state: DiaryState, actions: DiaryActions
         if (meal.entries.isNotEmpty()) Text(energy(meal.total.kcal), Modifier.padding(end = 4.dp), style = Figures.Tiny, color = muted)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { IconAction(R.drawable.ic_add, "Add to ${meal.slot.name}", onAdd) }
     }
-    if (naming) {
-        NameDialog(
-            title = "Save as a meal", initial = "", confirm = "Save", onDismiss = { naming = false },
-            onConfirm = { naming = false; actions.saveAsMeal(it, meal.entries) },
-        )
+    if (naming) SaveMealDialog(meal.entries, { naming = false }) { name ->
+        naming = false
+        actions.saveAsMeal(name, meal.entries)
     }
 }
 
 @Composable
-fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(initial) }
-    AppDialog(title, confirm, { onConfirm(name.trim()) }, onDismiss, enabled = name.isNotBlank()) { AppField(name, { name = it }, "Name", Modifier.fillMaxWidth()) }
+fun SaveMealDialog(entries: List<DiaryEntryEntity>, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(nameForMealOf(entries.map { it.name to it.nutrients.kcal })) }
+    val save = { if (name.isNotBlank()) onSave(name.trim()) }
+    AppDialog("Save as a meal", "Save", save, onDismiss, enabled = name.isNotBlank()) {
+        AppField(
+            name, { name = it }, "Name", Modifier.fillMaxWidth(), lines = TextFieldLineLimits.MultiLine(maxHeightInLines = 3), isSuggestion = true,
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onAction = { save() },
+        )
+    }
 }
 
 @Composable

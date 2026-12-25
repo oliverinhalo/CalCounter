@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.41.0
+
+Your saved meals look like what's on the plate, and they come with a name.
+
+- **Chilli is a bowl of chilli,** not a chilli pepper. Saved meals and recipes show the dish they're named after: a Sunday roast, fish and chips, sausage and mash, steak and chips, a stew, spaghetti bolognese or a rice bowl.
+- **Save a meal without typing.** "Save as a meal" suggests a name from what's in it, such as "Chicken breast, white rice and broccoli". Start typing to call it something else.
+- **No more "Unnamed meal".** A new meal you leave without a name is named after its ingredients.
+- **"1 of 4 servings"** says what the calories beside a meal are for. That was "One serving, makes 4".
+
 ## 1.40.0
 
 Less to read, and fewer taps to choose what you want.

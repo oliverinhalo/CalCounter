@@ -101,7 +101,8 @@ def draw(source, prefix):
 
 def main():
     names = sorted(p.stem for p in SOURCE.glob("*.svg"))
-    enums = {"FoodKind": entries_of("FoodKind", "FoodKind.kt"), "OwnPicture": entries_of("OwnPicture", "FoodPicture.kt"), "StatePicture": entries_of("StatePicture", "StatePicture.kt")}
+    enums = {"FoodKind": entries_of("FoodKind", "FoodKind.kt"), "OwnPicture": entries_of("OwnPicture", "FoodPicture.kt"),
+             "DishPicture": entries_of("DishPicture", "DishPicture.kt"), "StatePicture": entries_of("StatePicture", "StatePicture.kt")}
     if twice := [name for name, times in Counter(chain(*enums.values())).items() if times > 1]:
         raise SystemExit(f"In more than one list of pictures: {sorted(twice)}")
     if missing := set(chain(*enums.values())) ^ set(names):

@@ -615,7 +615,9 @@ class ScreenshotTest {
 
     @Test
     fun library() = shoot("library") {
-        LibraryContent(LibraryState(listOf(SavedMeal(SavedMealEntity(1, "Chicken and rice", 2.0, 620.0, 0), entries.take(5).flatMap { it.toIngredients() })), listOf(food("banana"))), LibraryNavigation({}, {}, {}), {}) {}
+        val meals = listOf("Chilli" to 6, "Fish and chips" to 2, "Sunday roast" to 5, "Work lunch" to 3)
+            .mapIndexed { id, (name, foods) -> SavedMeal(SavedMealEntity(id + 1L, name, 2.0, 620.0, 0), entries.take(foods).flatMap { it.toIngredients() }) }
+        LibraryContent(LibraryState(meals, listOf(food("banana"))), LibraryNavigation({}, {}, {}), {}) {}
     }
 
     @Test
