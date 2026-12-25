@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.36.0
+
+The search follows a whole meal while you type it.
+
+- **"Steak and c" is chips already,** and "toast with j" is jam. The last word becomes what goes with the food before it, first of all what you have together most often.
+- **Type only an amount, and pick the food.** "200g" lists what people weigh, such as chicken breast and rice, and "a glass of" what they drink. What you log like that comes first. Before, it found products with that number in their name.
+- **What you've typed stays while you go on.** At "steak in the ov" the list jumped to oven chips, and "porridge wi" lost the porridge.
+- **The amount can come after a comma:** "chicken breast, 200g" is one food.
+
 ## 1.35.0
 
 A few letters are enough to find what you eat.

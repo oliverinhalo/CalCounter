@@ -256,6 +256,7 @@ object CommonNames {
         name("bean", "baked-beans kidney-beans green-beans")
         name("chip", "oven-chips chips-chip-shop fries-fast-food")
         name("fry, french fry", "fries-fast-food oven-chips")
+        name("wedge, potato wedge", "potato-wedges")
         name("potato", "potatoes-white new-potatoes jacket-potato mashed-potato")
         name("baked potato", "jacket-potato")
         name("mash", "mashed-potato")

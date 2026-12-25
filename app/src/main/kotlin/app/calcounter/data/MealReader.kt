@@ -329,7 +329,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return !found.hasOnlyNearMatches && (food.key in found.everydayKeys || !FoodRanker.isOtherDish(SearchText.queryWords(name), food.name))
     }
 
-    private suspend fun isEverydayName(name: String): Boolean {
+    suspend fun isEverydayName(name: String): Boolean {
         val words = SearchText.queryWords(name)
         if (CommonNames.likeliestKeys(words).isNotEmpty()) return true
         val found = search(name)
@@ -344,14 +344,18 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return isNamed && (food.key in found.everydayKeys && FoodRanker.isThatKind(words, food.name) || foods.lastUse(food.key) != null)
     }
 
-    suspend fun choose(item: ReadItem, food: Food, inRecipe: Boolean = false): ReadItem.Found {
+    /**
+     * @param state the one that was meant, unless [item] says it itself.
+     * @param before as in [portion].
+     */
+    suspend fun choose(item: ReadItem, food: Food, inRecipe: Boolean = false, state: FoodState? = null, before: ReadItem? = null): ReadItem.Found {
         val others = when (item) {
             is ReadItem.Found -> listOf(item.portion.food) + item.othersLikeliestFirst
             is ReadItem.Unknown -> item.nearest
             is ReadItem.Calories -> emptyList()
         }
-        val asked = search(item.said.name).askedStates[food.key]
-        val found = if (inRecipe) measured(food, item.said, asked) else ReadItem.Found(item.said, portion(food, item.said, asked), emptyList())
+        val asked = search(item.said.name).askedStates[food.key] ?: state
+        val found = if (inRecipe) measured(food, item.said, asked) else ReadItem.Found(item.said, portion(food, item.said, asked, before as? ReadItem.Found), emptyList())
         return found.copy(othersLikeliestFirst = others.filter { it.key != food.key })
     }
 

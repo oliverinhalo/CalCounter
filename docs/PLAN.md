@@ -38,6 +38,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 
 - [x] Diary with meals, daily totals and goals
 - [x] Offline search with ranking and spelling correction, which knows from the first letters what is eaten most (`MostEaten`)
+- [x] The search follows a meal while it is typed: the last word becomes what goes with the food before it, and an amount alone lists what is usually had like that (`TypedMealReader`, `HalfTyped`)
 - [x] Whole meals from one typed or spoken line, with amounts, also by names such as "full English" or "Christmas dinner with all the trimmings"
 - [x] A usual helping for every food that was never logged, where a serving printed on the pack only counts if it is believable
 - [x] Food of 20 restaurant chains with the chains' own figures, in the sizes they sell

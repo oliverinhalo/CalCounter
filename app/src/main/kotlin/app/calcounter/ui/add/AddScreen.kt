@@ -413,7 +413,7 @@ private fun LazyListScope.results(search: SearchState, actions: AddActions, onNe
             CardPiece(index, search.online.size) { FoodRow(food, { actions.open(food, null) }) }
         }
     }
-    item(key = "more") {
+    if (!search.saysOnlyHowMuch) item(key = "more") {
         Column(Modifier.padding(top = 12.dp)) {
             Card {
                 OnlineRow(search, actions.online)

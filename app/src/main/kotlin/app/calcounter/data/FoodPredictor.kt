@@ -5,9 +5,11 @@ import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.MostEaten
 import app.calcounter.domain.Pairings
 import app.calcounter.domain.PastMeal
 import app.calcounter.domain.PlateItem
+import app.calcounter.domain.SearchText
 import app.calcounter.domain.SuggestionRecord
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -25,9 +27,7 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
         val last = foodsInMeal.lastOrNull()
         val preferences = settings.current()
         if (last == null || !preferences.suggestFoods) return@withContext null.also { onScreen = null }
-        val history = database.diary().eatenSince(date.toEpochDay() - REMEMBERED_DAYS).groupBy { it.date to it.mealId }
-            .filterKeys { it != date.toEpochDay() to mealId }
-            .map { (meal, items) -> PastMeal(meal.first, meal.second, items.filter { !QuickCalories.isQuick(it.foodKey) }.flatMap { withCooking(it.foodKey, it.name, it.cooking, setOf(AdditionRole.Sauce)) }) }
+        val history = mealsBefore(date).filterNot { it.day == date.toEpochDay() && it.mealId == mealId }
         val feedback = database.suggestions().after(last.foodKey).associate { it.candidate to SuggestionRecord(it.shown, it.taken) }
         val plate = foodsInMeal.flatMap { withCooking(it.foodKey, it.name, it.cooking, AdditionRole.entries.toSet()) }
         val likely = Pairings.predict(plate, mealId, date.toEpochDay(), history, feedback, CONSIDERED)
@@ -37,6 +37,24 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
             SuggestedFood(entry, prediction.timesTogether)
         }.take(SHOWN)
         Suggestions(date, mealId, last, found).takeIf { found.isNotEmpty() }.also { onScreen = it }
+    }
+
+    private suspend fun mealsBefore(date: LocalDate): List<PastMeal> = database.diary().eatenSince(date.toEpochDay() - REMEMBERED_DAYS).groupBy { it.date to it.mealId }
+        .map { (meal, items) -> PastMeal(meal.first, meal.second, items.filter { !QuickCalories.isQuick(it.foodKey) }.flatMap { withCooking(it.foodKey, it.name, it.cooking, setOf(AdditionRole.Sauce)) }) }
+
+    private class Asked(val plate: List<PlateItem>, val on: LocalDate, val history: List<PastMeal>)
+
+    /** The plate stays the same while the next food is being typed. */
+    private var lastAsked: Asked? = null
+
+    /** @return the key of the food that goes best with the plate among those whose names begin with [words], or null if none usually does. */
+    suspend fun likeliestNamed(words: List<String>, plateOldestFirst: List<PlateItem>): String? = withContext(Dispatchers.Default) {
+        val today = LocalDate.now()
+        val history = (lastAsked?.takeIf { it.plate == plateOldestFirst && it.on == today } ?: Asked(plateOldestFirst, today, mealsBefore(today)).also { lastAsked = it }).history
+        val eatenBefore = history.flatMap { it.items }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+            .filter { item -> SearchText.words(item.name).let { name -> words.all { word -> name.any { it.startsWith(word) } } } }
+        val everyday = MostEaten.beginningWith(words).map { PlateItem(it.key, it.words.joinToString(" ")) }
+        Pairings.likeliest((eatenBefore + everyday).distinctBy { it.key }, plateOldestFirst, today.toEpochDay(), history)?.key
     }
 
     suspend fun learnBeforeLogging(date: LocalDate, mealId: Long, foodKeys: List<String>) {

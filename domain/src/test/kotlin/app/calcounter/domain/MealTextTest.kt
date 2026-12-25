@@ -42,6 +42,12 @@ class MealTextTest {
     )
 
     @Test
+    fun `an amount by itself belongs to the food before it, or to none`() = check(
+        "chicken breast, 200g" to "200 g|chicken breast", "chicken breast, 200g, rice, 150 g" to "200 g|chicken breast; 150 g|rice", "2 eggs, 200g" to "2|eggs", "2 eggs, 200g chips" to "2|eggs; 200 g|chips",
+        "200g" to "", "a glass of" to "", "200g c" to "200 g|c", "a slice of t" to "1 slice|t",
+    )
+
+    @Test
     fun `names that only look like amounts stay whole`() = check(
         "whole milk" to "whole milk", "double cream" to "double cream", "half fat creme fraiche" to "half fat creme fraiche", "7up" to "7up", "7 up" to "7 up", "2 7up" to "2|7up", "5% fat mince" to "5% fat mince",
         "fage total 0%" to "fage total 0%", "heinz 57" to "heinz 57", "pot noodle" to "pot noodle", "1 pot noodle" to "1|pot noodle", "big mac" to "big mac", "2 big macs" to "2|big macs", "50/50 bread" to "50/50 bread",
