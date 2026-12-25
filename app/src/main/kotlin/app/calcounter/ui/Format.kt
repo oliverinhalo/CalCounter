@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import app.calcounter.data.MealOffer
 import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.isQuick
@@ -71,7 +72,16 @@ fun amountText(quantity: Double, measureId: String, measureLabel: String, knownG
 
 fun countText(quantity: Double, measureLabel: String): String = if (abs(quantity - 1) < 1e-6) measureLabel else "${Amounts.format(quantity)} × ${measureLabel.lowercaseFirst()}"
 
-fun DiaryEntryEntity.amountText() = if (isQuick) "Calories only" else amountText(quantity, measureId, measureLabel.withoutState(stateKind), knownGrams, isLiquid)
+const val CALORIES_ONLY = "Calories only"
+const val REST_GUESSED = "Protein, carbs and fat guessed"
+
+private fun DiaryEntryEntity.whatIsKnown() = when {
+    nutrients.protein + nutrients.carbs + nutrients.fat <= 0 -> CALORIES_ONLY
+    QuickCalories.of(this).isRestGuessed -> REST_GUESSED
+    else -> "Your own figures"
+}
+
+fun DiaryEntryEntity.amountText() = if (isQuick) whatIsKnown() else amountText(quantity, measureId, measureLabel.withoutState(stateKind), knownGrams, isLiquid)
 
 fun Portion.amountText() = amountText(quantity, measure.id, measure.label.withoutState(state.kind), knownGrams, food.isLiquid)
 
@@ -86,7 +96,7 @@ fun Portion.stateIfItMatters(): String? = state.label?.takeIf { state.kind != St
 
 fun DiaryEntryEntity.cookingText(): String? {
     val cooking = cooking?.toPlan()?.cooking ?: return null
-    val withoutSeasoning = cooking.additions.filter { it.role != AdditionRole.Salt && it.role != AdditionRole.Pepper }.map { "${it.name} ${Amounts.format(it.grams)} g" }
+    val withoutSeasoning = cooking.additions.filter { it.role != AdditionRole.Salt && it.role != AdditionRole.Pepper }.map { "${it.name} ${it.amount}" }
     return (listOfNotNull(cooking.method?.label) + withoutSeasoning).joinToString(", ") { it.lowercaseFirst() }.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { null }
 }
 

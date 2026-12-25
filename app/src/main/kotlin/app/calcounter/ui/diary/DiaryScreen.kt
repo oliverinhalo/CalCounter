@@ -74,7 +74,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.GoalOffer
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffer
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
@@ -168,7 +170,7 @@ data class DiaryActions(
     val toggleRemaining: () -> Unit = {},
     val add: (DiaryEntryEntity, Long) -> Unit = { _, _ -> },
     val take: (MealOffer) -> Unit = {},
-    val changeCalories: (DiaryEntryEntity, String, Nutrients) -> Unit = { _, _, _ -> },
+    val changeCalories: (DiaryEntryEntity, KnownCalories) -> Unit = { _, _ -> },
     val setView: (ViewStyle) -> Unit = {},
     val deleteAll: (List<DiaryEntryEntity>) -> Unit = {},
     val place: (List<DiaryEntryEntity>, Place) -> Unit = { _, _ -> },
@@ -220,9 +222,9 @@ fun DiaryContent(
         }
     }
     changing?.let { entry ->
-        QuickCaloriesSheet({ changing = null }, entry.name, entry.nutrients.toDomain(), "Save calories", onDelete = { changing = null; actions.delete(entry) }) { name, nutrients ->
+        QuickCaloriesSheet({ changing = null }, QuickCalories.of(entry), "Save calories", onDelete = { changing = null; actions.delete(entry) }) { known ->
             changing = null
-            actions.changeCalories(entry, name, nutrients)
+            actions.changeCalories(entry, known)
         }
     }
 }
@@ -416,7 +418,7 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
     ) {
         Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
             FoodLine(
-                entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
+                entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText() + if (entry.provenance == Provenance.Estimated && !entry.isQuick) ", estimate" else "",
                 Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
                 tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(),
                 onClick = { if (selection == null) onOpen() else selection.toggle(entry) }, clickLabel = "Edit", chosen = selection?.let { entry in it.entries },

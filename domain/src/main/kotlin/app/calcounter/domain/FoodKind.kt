@@ -70,7 +70,7 @@ enum class FoodKind(private val names: String, private val categories: String = 
     Jam("jam|marmalade|jelly|lemon curd|conserve|chutney|cranberry sauce|passion fruit curd|relish", hints = "curd"),
     Honey("honey|syrup|treacle|agave|molasses", "S"),
     Sugar("sugar|sweetener|stevia|icing|sprinkle"),
-    Oil("oil|vinegar", "OC", hints = "balsamic"),
+    Oil("oil|vinegar|cooking spray", "OC", hints = "balsamic"),
     Ketchup("ketchup|chilli sauce|sriracha|hot sauce|barbecue sauce|brown sauce|sweet chilli sauce"),
     Sauce("sauce|gravy|dressing|pesto|soy sauce|marinade|curry sauce|pasta sauce|paste|stock|marmite|dip|cream|single cream|double cream|whipping cream|yeast extract|vegemite|glaze|harissa|gochujang", "W"),
     Mayo("mayonnaise|salad cream|tartare sauce|aioli|ranch|mustard|horseradish|horse radish"),

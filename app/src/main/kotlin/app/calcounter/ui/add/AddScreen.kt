@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calcounter.R
 import app.calcounter.data.Fits
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
@@ -131,7 +133,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val fits by viewModel.fits.collectAsStateWithLifecycle()
     // The network is only used by itself when there is next to nothing on the phone.
     LaunchedEffect(search.answeredQuery) {
-        if (search.answeredQuery.length < 3 || search.answeredQuery != search.query || search.meal != null || search.results.size >= 3) return@LaunchedEffect
+        if (search.answeredQuery.length < 3 || search.answeredQuery != search.query || search.meal != null || search.results.size >= 3 || search.placeWithoutMenu != null) return@LaunchedEffect
         // Open Food Facts allows ten searches a minute, so wait until the typing stops.
         delay(ONLINE_PAUSE_MS)
         viewModel.searchOnline()
@@ -162,7 +164,7 @@ data class AddActions(
     val toggleKinds: (Hit) -> Unit = {},
     val logMeal: () -> Unit = {},
     val searchAsOneFood: () -> Unit = {},
-    val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
+    val logCalories: (KnownCalories) -> Unit = {},
     val take: (MealOffer) -> Unit = {},
     val items: ReadActions = ReadActions(),
     val addToTyped: (DiaryEntryEntity, Boolean) -> Unit = { _, _ -> },
@@ -175,7 +177,7 @@ fun AddContent(
     goesWithTyped: Suggestions? = null,
 ) {
     var shelf by rememberSaveable { mutableStateOf(startOn) }
-    var calories by remember { mutableStateOf<QuickCaloriesStart?>(null) }
+    var calories by remember { mutableStateOf<KnownCalories?>(null) }
     val energyUnit = LocalEnergyUnit.current
     val list = rememberLazyListState()
     LaunchedEffect(search.answeredQuery) { list.scrollToItem(0) }
@@ -187,7 +189,7 @@ fun AddContent(
         panel = {
             TargetBar(target, meals, navigation.back, actions.setMeal) {
                 if (mealKcal > 0) RollingFigure(energy(mealKcal), Figures.Tiny)
-                MoreWays(target, onCalories = { calories = QuickCaloriesStart() }, onNewFood = { navigation.newFood(target, "") })
+                MoreWays(target, onCalories = { calories = NothingKnown }, onNewFood = { navigation.newFood(target, "") })
             }
         },
         Modifier.imePadding(),
@@ -199,13 +201,13 @@ fun AddContent(
         staying = { SearchField(search.query, actions.query, actions.hear, focusSearch, onScan = { navigation.scan(target) }, onPhoto = { navigation.photo(target) }.takeIf { target.isDiary }) },
     ) {
         if (meal != null) {
-            ReadMealList(meal, actions.items, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
+            ReadMealList(meal, actions.items, above = { remark(search) }, below = { item { TextAction("Search for this as one food", actions.searchAsOneFood, Modifier.padding(horizontal = CardMargin)) } })
             return@PanelScreen
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             if (search.isBlank) {
                 mealOffers(offers, meals.find { it.id == target.mealId }?.name.orEmpty(), actions.take)
-                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickCaloriesStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
+                val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickCalories.of(entry) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
                 item(key = "shelves") {
                     // An ingredient doesn't have to fit a day.
@@ -221,7 +223,7 @@ fun AddContent(
             } else {
                 val number = search.food.toIntOrNull()?.takeIf { target.isDiary && it in LIKELY_CALORIES }
                 if (number != null) justCalories("$number ${energyUnit.label}") {
-                    actions.logCalories("", Nutrients(number / energyUnit.value(1.0), 0.0, 0.0, 0.0))
+                    actions.logCalories(NothingKnown.copy(nutrients = Nutrients(number / energyUnit.value(1.0), 0.0, 0.0, 0.0)))
                     actions.query("")
                 }
                 results(search, actions) { navigation.newFood(target, search.food) }
@@ -229,9 +231,9 @@ fun AddContent(
         }
     }
     calories?.let { start ->
-        QuickCaloriesSheet({ calories = null }, start.name, start.nutrients) { name, nutrients ->
+        QuickCaloriesSheet({ calories = null }, start) { known ->
             calories = null
-            actions.logCalories(name, nutrients)
+            actions.logCalories(known)
         }
     }
 }
@@ -246,7 +248,7 @@ private fun GoesWithTyped(suggestions: Suggestions, meal: ReadMeal, onChange: (D
     }
 }
 
-private data class QuickCaloriesStart(val name: String = "", val nutrients: Nutrients? = null)
+private val NothingKnown = KnownCalories("", Nutrients.Zero)
 
 private val LIKELY_CALORIES = 20..5000
 
@@ -415,12 +417,21 @@ private fun UsualRow(entry: DiaryEntryEntity, onOpen: () -> Unit, onAdd: () -> U
 
 private data class ResultRow(val hit: Hit, val isListedUnderItsFood: Boolean = false)
 
-private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
-    if (search.corrected != null) {
-        item(key = "corrected") {
-            Text("Showing results for “${search.corrected}”", Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun LazyListScope.remark(search: SearchState) {
+    val place = search.placeWithoutMenu
+    val text = when {
+        place != null && search.results.isEmpty() && search.meal == null -> "No $place menu here. Type what you had, like “burger”."
+        place != null -> "No $place menu here, so this is typical. Know the calories? Type “burger 840 kcal”."
+        search.corrected != null -> "Showing results for “${search.corrected}”"
+        else -> return
     }
+    item(key = "remark") {
+        Text(text, Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun LazyListScope.results(search: SearchState, actions: AddActions, onNewFood: () -> Unit) {
+    remark(search)
     val rows = search.results.flatMap { hit -> listOf(ResultRow(hit)) + hit.openKinds.map { ResultRow(it, isListedUnderItsFood = true) } }.distinctBy { it.hit.food.key }
     itemsIndexed(rows, key = { _, row -> row.hit.food.key }, contentType = { _, _ -> "food" }) { index, (hit, isListedUnderItsFood) ->
         CardPiece(index, rows.size) {

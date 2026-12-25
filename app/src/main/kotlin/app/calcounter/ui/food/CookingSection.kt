@@ -199,13 +199,13 @@ private fun Seasoning(choices: CookingChoices, cooking: Cooking, row: @Composabl
     var isOpen by rememberSaveable { mutableStateOf(false) }
     val both = listOf(AdditionRole.Salt to CookingGuide.SALT, AdditionRole.Pepper to CookingGuide.PEPPER).mapNotNull { (role, key) -> cooking.find(role) ?: choices.pantry[key]?.asAddition(role, 0.0) }
     val used = both.filter { it.grams > 0 }
-    Expander(if (used.isEmpty()) "No salt or pepper" else used.joinToString(", ") { "${it.name} ${Amounts.format(it.grams)} g" }, isOpen, { isOpen = !isOpen })
+    Expander(if (used.isEmpty()) "No salt or pepper" else used.joinToString(", ") { "${it.name} ${it.amount}" }, isOpen, { isOpen = !isOpen })
     if (isOpen) both.forEach { row(it) }
 }
 
-private val AdditionRole.step: Double
-    get() = when (this) {
-        AdditionRole.Fat -> 1.0
+private val Addition.step: Double
+    get() = when (role) {
+        AdditionRole.Fat -> if (isSprayed) CookingGuide.GRAMS_OF_A_SPRAY else 1.0
         AdditionRole.Baste, AdditionRole.Sauce -> 5.0
         AdditionRole.Salt -> 0.2
         AdditionRole.Pepper -> 0.1
@@ -216,8 +216,8 @@ private fun AdditionName(text: String, modifier: Modifier = Modifier) = Text(tex
 
 @Composable
 private fun AdditionRow(addition: Addition, onChange: (Addition) -> Unit, onType: () -> Unit, name: @Composable () -> Unit) {
-    val step = addition.role.step
-    val amount = if (addition.grams > 0) "${Amounts.format(addition.grams)} g" else "None"
+    val step = addition.step
+    val amount = if (addition.grams > 0) addition.amount else "None"
     Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { name() }
         IconAction(R.drawable.ic_remove, "Less ${addition.name.lowercaseFirst()}", { onChange(addition.copy(grams = (addition.grams - step).coerceAtLeast(0.0))) }, enabled = addition.grams > 0)
@@ -251,8 +251,9 @@ private fun Extras(choices: CookingChoices, cooking: Cooking, onAdd: (Addition) 
     }
 }
 
-private val AdditionRole.byEye: List<Pair<String, Double>>
-    get() = when (this) {
+private val Addition.byEye: List<Pair<String, Double>>
+    get() = when (role) {
+        AdditionRole.Fat if isSprayed -> listOf(1, 5, 10).map { sprays -> copy(grams = sprays * CookingGuide.GRAMS_OF_A_SPRAY) }.map { it.amount to it.grams }
         AdditionRole.Fat -> listOf("Spray" to 1.0, "Teaspoon" to 4.5, "Tablespoon" to 14.0)
         AdditionRole.Baste -> listOf("Small knob" to 10.0, "Large knob" to 20.0)
         AdditionRole.Salt -> listOf("Pinch" to 0.4, "¼ teaspoon" to 1.5)
@@ -267,7 +268,7 @@ private fun AmountDialog(addition: Addition, onDismiss: () -> Unit, onSave: (Dou
     AppDialog(addition.name, "Save amount", { grams?.let(onSave) }, onDismiss, enabled = grams != null, dismiss = "Leave it out", onDismissAction = { onSave(0.0) }) {
         SumField(text, { text = it }, "For your portion", Modifier.fillMaxWidth(), "g")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            addition.role.byEye.forEach { (label, amount) -> ChoiceChip(label, false, { onSave(amount) }, "${Amounts.format(amount)} g") }
+            addition.byEye.forEach { (label, amount) -> ChoiceChip(label, false, { onSave(amount) }, "${Amounts.format(amount)} g") }
         }
     }
 }

@@ -37,13 +37,38 @@ object CommonNames {
         name("beer", "lager bitter premium-lager stout-guinness ale-strong alcohol-free-lager")
         name("ale, pale ale", "bitter ale-strong")
         name("ipa, craft beer", "ale-strong bitter")
-        name("guinness, stout", "stout-guinness")
+        name("guinness, stout, murphys, beamish, hop house 13", "stout-guinness")
+        name("carling, fosters, carlsberg, coors, amstel, tennents, bud light, becks, grolsch, pravha", "lager premium-lager")
+        name(
+            "stella, stella artois, heineken, peroni, moretti, birra moretti, madri, san miguel, cobra, cobra beer, corona, budweiser, bud, kronenbourg, kronenbourg 1664, estrella, estrella damm, asahi, tiger beer, " +
+                "cruzcampo, camden hells, staropramen, red stripe, sol beer, desperados, modelo, kingfisher, singha, chang beer, menabrea, poretti, pilsner, pilsner urquell, brooklyn lager, lost lager, brewdog lost lager",
+            "premium-lager lager",
+        )
+        name(
+            "london pride, doom bar, greene king ipa, john smiths, boddingtons, tetleys, newcastle brown ale, newcastle brown, spitfire, ghost ship, timothy taylor, timothy taylor landlord, landlord, tribute, real ale, golden ale, " +
+                "amber ale, brown ale, mild ale",
+            "bitter ale-strong",
+        )
+        name("old speckled hen, hobgoblin, abbot ale, proper job, punk ipa, brewdog punk ipa, brewdog, neck oil, beavertown neck oil, gamma ray, hazy jane, brewdog hazy jane, session ipa, hazy ipa, new england ipa, wheat beer, erdinger", "ale-strong bitter")
+        name("alcohol free beer, alcohol free lager, non alcoholic beer, heineken 0 0, guinness 0 0, peroni 0 0, birra moretti 0 0, moretti 0 0, becks blue, corona cero, lucky saint, nanny state, brewdog nanny state", "alcohol-free-lager")
+        name("strongbow, thatchers, thatchers gold, thatchers haze, inchs, inchs cider, aspall, aspalls, scrumpy, dry cider, apple cider", "cider-dry cider-sweet")
+        name("strongbow dark fruit, dark fruit, dark fruits, kopparberg, old mout, rekorderlig, bulmers, magners, fruit cider, pear cider, perry, strawberry and lime cider, berry cider", "cider-sweet cider-dry")
+        name(
+            "gordons, gordons gin, beefeater, beefeater gin, bombay sapphire, tanqueray, hendricks, hendricks gin, whitley neill, pink gin, smirnoff, absolut, absolut vodka, grey goose, ciroc, au vodka, jack daniels, jd, jim beam, jameson, " +
+                "bells whisky, famous grouse, johnnie walker, glenfiddich, scotch whisky, malt whisky, single malt, captain morgan, bacardi, havana club, kraken, sailor jerry, spiced rum, dark rum, white rum, hennessy, courvoisier, jose cuervo",
+            "spirits-40",
+        )
+        name("malibu, southern comfort, tia maria, kahlua, archers, peach schnapps, sourz, tequila rose, sloe gin", "liqueurs-low-medium-strength")
+        name("yellow tail, echo falls, hardys, barefoot, blossom hill, casillero del diablo, mcguigan, campo viejo, 19 crimes, jam shed, trivento, wolf blass, jacobs creek, rioja, malbec, merlot, shiraz, cabernet sauvignon, pinot noir, chianti", "red-wine")
+        name("oyster bay, villa maria, sauvignon blanc, pinot grigio, chardonnay, chablis, chenin blanc, albarino, picpoul", "white-wine-dry")
+        name("whispering angel, echo falls rose, zinfandel, zinfandel rose, provence rose", "wine-rose-medium")
         name("cider", "cider-dry cider-sweet")
         name("wine", "red-wine white-wine-dry sparkling-white-wine wine-rose-medium")
         name("mulled wine, gluhwein", "mulled-wine")
         name("prosecco, champagne, cava, fizz, babycham", "sparkling-white-wine")
         name("vodka, gin, rum, whisky, brandy, tequila, spirit, bourbon, shot", "spirits-40")
         name("juice, fruit juice", "orange-juice apple-juice pineapple-juice-unsweetened cranberry-fruit-juice-drink tomato-juice")
+        name("pineapple juice", "pineapple-juice-unsweetened")
         name("protein shake, whey shake", "protein-shake protein-shake-made-with-milk protein-shake-made-with-water")
         name("shake", "protein-shake milkshake-thick protein-shake-made-with-milk protein-shake-made-with-water")
         name("protein shake with milk, whey with milk", "protein-shake-made-with-milk")
@@ -345,6 +370,7 @@ object CommonNames {
         name("hake, hake fillet", "hake-flesh-only")
         name("scallop, king scallop", "scallops")
         name("squid", "squid")
+        name("squid ring", "squid calamari-coated-in-batter")
         name("turkey mince, minced turkey", "turkey-mince")
         name("duck, roast duck", "duck-meat-only duck-meat-fat-and-skin crispy-duck")
         name("haggis", "haggis")
@@ -484,6 +510,11 @@ object CommonNames {
         name("noodle", "egg-noodles rice-noodles")
         name("tortellini, ravioli, filled pasta, tortelloni", "pasta-egg-fresh-filled-with-cheese-only pasta-egg-fresh-filled-with-meat")
         name("oil, cooking oil", "olive-oil vegetable-oil sunflower-oil")
+        name(
+            "frylight, fry light, cooking spray, frylight spray, fry light spray, frylight cooking spray, fry light cooking spray, frylight oil, spray oil, oil spray, spray light, cooking oil spray, " +
+                "olive oil spray, olive oil cooking spray, sunflower oil spray, sunflower oil cooking spray, rapeseed oil spray, vegetable oil spray, coconut oil spray, avocado oil spray, low calorie spray",
+            "cooking-spray-1-cal",
+        )
         name("mayonnaise", "mayonnaise mayonnaise-reduced-fat")
         name("ketchup, tomato sauce, red sauce", "tomato-ketchup")
         name("pasta sauce, tomato pasta sauce", "tomato-pasta-sauce")
@@ -864,7 +895,13 @@ object CommonNames {
         name("macaroon", "macaroon-homemade")
         name("welsh cake", "welsh-cakes-homemade")
         name("brandy snap", "brandy-snaps-homemade")
-        for (filling in listOf("chicken", "beef", "pork", "steak", "lamb", "carnitas", "barbacoa")) {
+        name("fried chicken sandwich, crispy chicken sandwich, southern fried chicken sandwich, spicy chicken sandwich", "chicken-burger-takeaway")
+        name("takeaway curry, curry takeaway", "chicken-curry chicken-tikka-masala chicken-korma vegetable-curry")
+        name("steak and ale pie, beef and ale pie, beef pie", "steak-pie")
+        name("calamari, salt and pepper squid, fried squid, calamari ring", "calamari-coated-in-batter squid")
+        name("garlic mushroom", "garlic-mushrooms-not-coated-homemade")
+        name("shackburger, shack burger", "cheeseburger-homemade-or-pub cheeseburger-takeaway")
+        for (filling in listOf("chicken", "beef", "pork", "steak", "lamb", "carnitas", "barbacoa", "fried chicken", "crunchy", "soft", "hard shell")) {
             name("$filling burrito", "burrito bean-burrito")
             name("$filling burrito bowl", "burrito-bowl")
             name("$filling taco", "taco fish-taco")
@@ -1016,7 +1053,7 @@ object CommonNames {
         name("kedgeree", "kedgeree-homemade")
         name("liver and onions", "liver-and-onions-homemade")
         name("liver and bacon", "liver-and-bacon-homemade")
-        name("mushroom risotto, cheese risotto", "risotto")
+        name("mushroom risotto, cheese risotto, seafood risotto, prawn risotto", "risotto")
         name("tomato pasta, pasta with tomato sauce, pasta and tomato sauce, pasta in tomato sauce, spaghetti with tomato sauce, pasta pomodoro, pasta arrabbiata", "pasta-with-tomato-sauce")
         name("pesto pasta, pasta with pesto, pasta and pesto, pasta pesto", "pasta-with-pesto")
         name("tuna pasta, tuna mayo pasta, pasta with tuna, tuna and sweetcorn pasta", "tuna-pasta")
@@ -1224,6 +1261,11 @@ object CommonNames {
     private const val SHOPS = "tesco|sainsbury'?s|boots|asda|morrisons|co-?op|waitrose|greggs|subway|superdrug|m ?(?:&|and|n) ?s|marks (?:&|and) spencers?|wh ?smith|spar|lidl|aldi|iceland"
     private const val CRISPS_AND_DRINK = "packet of crisps, bottle of coke"
 
+    private const val GINS = "gordon'?s|beefeater|bombay sapphire|tanqueray|hendrick'?s"
+    private const val MIXED_WITH_COKE = "jack daniel'?s?|jd|jim beam|captain morgan'?s?|bacardi|havana club|kraken|malibu|southern comfort|smirnoff|absolut"
+
+    private const val KINDS_OF_OIL = "(?:cooking|low|calorie|light|olive|sunflower|rapeseed|vegetable|coconut|avocado)"
+
     internal const val OMELETTE = "((?:(?:cheese|ham|bacon|mushroom|onion|tomato|spinach|plain|and|&) )*omelet(?:te)?s?)"
     private const val START_OF_FOOD = "(?<=^|, |\\b(?:and|an?|my|the|with|had|\\d|two|three) )"
     private const val AND = "(?:(?:and|&|n|'n'?) )"
@@ -1251,9 +1293,14 @@ object CommonNames {
         Regex("${START_OF_FOOD}(?:99|ninety[- ]nine)s?(?: (?:ice creams?|cones?|cornets?))?(?:(?: with)?(?: an?)? flakes?)?(?=$|,| and )") to "flake cone",
         Regex("\\b(?:mr )?(?:whippy|ice cream)(?: cone| cornet)? with an? flake\\b") to "flake cone",
         Regex("(?<!\\bcadburys? )\\broses\\b(?=$|,| and )") to "cadbury roses",
+        Regex("\\bbelly pork\\b") to "pork belly",
         Regex("(?<=^|, |\\b(?:and|with) )pickles\\b(?=$|,| and )") to "gherkins",
         Regex("\\bsqueeze of (?:fresh )?(lemon|lime)\\b(?: juice\\b)?") to "teaspoon of $1 juice",
         Regex("\\b(?:share|sharing|sharer|family)(?:[- ]size)?(?: size)? (?=bags?\\b)") to "sharing ",
+        Regex("\\b(?:1|one)[- ]?cal(?:orie)?s? (?:[a-z]+ ){0,3}?(?:oil sprays?|sprays?|oil)(?: oil)?\\b") to "cooking spray",
+        Regex("\\bfry ?light (?:$KINDS_OF_OIL )*(?:oil )?(?:cooking )?spray\\b") to "frylight",
+        Regex("\\bspray(s?) (?:of )?(?:$KINDS_OF_OIL )*(?:fry ?light|oil|cooking spray|spray)\\b") to "cooking spray$1",
+        Regex("\\b(?:squirty|spray) cream\\b|\\bcream spray\\b") to "squirty cream",
         Regex("\\b1/4 pounder") to "quarter pounder",
         Regex("\\b(?:\\d|three|five|mixed) bean chill?i\\b") to "bean chilli",
         Regex("\\bfamily pack of ") to "",
@@ -1270,6 +1317,7 @@ object CommonNames {
         Regex("^rice $AND?peas$") to "caribbean rice and peas",
         Regex("\\b(jerk|goat|oxtail|mutton|plantain)\\b([^,]*?)(?: (?:with|and))? rice $AND?peas\\b") to "$1$2, caribbean rice and peas",
         Regex("\\b(?:bangers|sausages?),? $AND?mash\\b") to "sausages, mash",
+        Regex("\\b(?:moules? $AND?frites|mussels $AND?(?:fries|frites))\\b") to "mussels in white wine sauce, fries",
         Regex("\\bcheese (?:and|&|n|'n'?) (?:biscuits|crackers)\\b") to "cheese, crackers",
         Regex("\\bcookies (?:and|&|n|'n'?) cream\\b") to "cookies cream",
         Regex("\\bspaghetti (?:(?:and|&|with) )?meatballs\\b") to "spaghetti, meatballs",
@@ -1296,8 +1344,9 @@ object CommonNames {
         Regex("(?<!\\b(?:cheese|egg|avocado|avo)) on ((?:(?:white|brown|wholemeal|granary|seeded|sourdough) )?)toast\\b") to ", 2 slices of $1toast",
         Regex("\\bfish (?:(?:and|&|n|'n'?|with) chips|supper)\\b|\\bchippy tea\\b") to "chip shop fish, chip shop chips",
         Regex("\\b(doner|donner|kebab|shish|kebab meat|doner meat|donner meat|saveloy|battered sausage) (?:and|&|n|with) chips\\b") to "$1, chip shop chips",
-        Regex("\\bgin (and|&|n) tonic\\b|\\bg ?(&|and|n) ?t\\b") to "gin, 150ml tonic water",
-        Regex("\\b(vodka|rum|whisky|bourbon) (and|&|n) (coke|cola|lemonade)\\b") to "$1, 150ml $3",
+        Regex("\\b(gin|vodka|$GINS)(?: gin)? $AND((?:slimline |diet )?tonic)(?: water)?\\b") to "$1, 150ml $2 water",
+        Regex("\\bg ?(?:&|and|n) ?t\\b") to "gin, 150ml tonic water",
+        Regex("\\b(vodka|rum|whisky|bourbon|$MIXED_WITH_COKE)(?: (?:vodka|rum|whiske?y))? $AND((?:diet )?(?:coke|cola|pepsi|lemonade)(?: zero)?|ginger ale|(?:orange|cranberry|pineapple) juice)\\b") to "$1, 150ml $2",
         Regex("\\bmac (and|&|n|'n'?) cheese\\b") to "macaroni cheese",
         Regex("\\bpb ?(&|and) ?j\\b") to "peanut butter, jam",
         Regex("\\bchips (?:and|&|n|with|in) (curry sauce|gravy)\\b") to "chip shop chips, $1",
@@ -1335,6 +1384,8 @@ object CommonNames {
         Regex("$ONE(?:(?:$SHOPS) )?meal deals?\\b") to "sandwich, $CRISPS_AND_DRINK",
         Regex("$ONE$SUNDAY_ROAST$WITH_TRIMMINGS?$NOT_PART_OF_A_NAME") to "roast chicken, $TRIMMINGS",
         Regex("${ONE}cheese ?board$NOT_PART_OF_A_NAME") to "cheese, crackers, grapes",
+        Regex("^(?:an? indian|(?:an? )?indian takeaway)$") to "chicken tikka masala, pilau rice, half a naan",
+        Regex("^(?:an? chinese|(?:an? )?chinese takeaway)$") to "sweet and sour chicken, egg fried rice, prawn crackers",
         Regex("\\b(?:eggy bread|french toast)\\b") to "white bread, egg, butter",
         Regex("$ONE(?:piece|bit) of fruit\\b") to "apple",
         Regex("\\bpieces of fruit\\b") to "apples",

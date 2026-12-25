@@ -64,10 +64,26 @@ class CookingTest {
     @Test
     fun `amounts the user settled on follow the weight, sauces don't`() {
         val steel = CookingMethod.StainlessSteel
-        assertEquals(9.0, CookingGuide.rescale(AdditionRole.Fat, steel, 9.0, 150.0, 150.0))
-        assertEquals(1.6, CookingGuide.rescale(AdditionRole.Salt, steel, 0.8, 150.0, 300.0))
-        assertEquals(20.0, CookingGuide.rescale(AdditionRole.Sauce, steel, 20.0, 150.0, 300.0))
-        assertEquals(9.0, CookingGuide.rescale(AdditionRole.Fat, steel, 9.0, 0.0, 300.0))
+        fun rescaled(role: AdditionRole, grams: Double, from: Double, to: Double) = CookingGuide.rescale(Addition(role, "", "", Nutrients.Zero, grams), steel, from, to)
+        assertEquals(9.0, rescaled(AdditionRole.Fat, 9.0, 150.0, 150.0))
+        assertEquals(1.6, rescaled(AdditionRole.Salt, 0.8, 150.0, 300.0))
+        assertEquals(20.0, rescaled(AdditionRole.Sauce, 20.0, 150.0, 300.0))
+        assertEquals(9.0, rescaled(AdditionRole.Fat, 9.0, 0.0, 300.0))
+    }
+
+    @Test
+    fun `cooking spray is counted in sprays, and never stands in for a spoonful of oil gram for gram`() {
+        val steel = CookingMethod.StainlessSteel
+        fun chosen(key: String, instead: Addition?) =
+            CookingGuide.gramsOfChosenFat(key, CookedAs.Poultry, steel, raw, 150.0, Cooking(steel, additions = listOfNotNull(instead)))
+        fun fat(key: String, grams: Double) = Addition(AdditionRole.Fat, key, key, Nutrients.Zero, grams)
+        fun rescaled(sprays: Int, to: Double) = fat(CookingGuide.SPRAY, sprays * CookingGuide.GRAMS_OF_A_SPRAY).let { it.copy(grams = CookingGuide.rescale(it, steel, 150.0, to)).amount }
+
+        val oil = suggest(AdditionRole.Fat, steel, 150.0, CookedAs.Poultry)
+        assertEquals("5 sprays", fat(CookingGuide.SPRAY, chosen(CookingGuide.SPRAY, fat("cofid:olive-oil", oil))).amount)
+        assertEquals(oil, chosen("cofid:olive-oil", fat(CookingGuide.SPRAY, 1.0)))
+        assertEquals(12.0, chosen(CookingGuide.BUTTER, fat("cofid:olive-oil", 12.0)))
+        assertEquals(listOf("1 spray", "3 sprays", "10 sprays"), listOf(rescaled(1, 20.0), rescaled(3, 150.0), rescaled(6, 300.0)))
     }
 
     @Test

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
 import app.calcounter.domain.Amounts
@@ -46,9 +47,10 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
-import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.meantBy
+import app.calcounter.ui.CALORIES_ONLY
+import app.calcounter.ui.REST_GUESSED
 import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.BottomSheet
@@ -152,7 +154,7 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
             val portion = item.portion
             FoodLine(portion.food.title(), pictureOf(portion), portion.amountText(), tags = portion.tags(), kcal = portion.nutrients.kcal, source = item.amountSource(), onClick = onOpen, clickLabel = "Change") { remove(portion.food.name) }
         }
-        is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), "Calories only", kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
+        is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), if (item.isRestGuessed) REST_GUESSED else CALORIES_ONLY, kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 64.dp).padding(start = Gutter, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -193,8 +195,8 @@ fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () 
         Unit
     }
     when {
-        item is ReadItem.Calories -> QuickCaloriesForm(item.name, Nutrients(item.kcal, 0.0, 0.0, 0.0), LocalEnergyUnit.current, action = "Save calories", justEnergy = true) { name, nutrients ->
-            actions.correct(item, item.copy(name = name.ifEmpty { item.name }, kcal = nutrients.kcal))
+        item is ReadItem.Calories -> QuickCaloriesForm(KnownCalories(item.name, item.nutrients), LocalEnergyUnit.current, action = "Save calories", justEnergy = true) { known ->
+            actions.correct(item, item.copy(name = known.name.ifEmpty { item.name }).having(known.nutrients.kcal))
             onDone()
         }
         item is ReadItem.Found && !looking -> AmountEditor(item, actions, { looking = true }, onDone)

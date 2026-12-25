@@ -111,7 +111,7 @@ class Backup(private val database: DiaryDatabase, private val settings: Settings
         }
 
         private fun describe(cooking: Cooking): String = listOfNotNull(
-            cooking.method?.label, "Splash of water".takeIf { cooking.splash }, *cooking.additions.map { "${it.name} ${Amounts.format(it.grams)} g" }.toTypedArray(),
+            cooking.method?.label, "Splash of water".takeIf { cooking.splash }, *cooking.additions.map { "${it.name} ${it.amount}" }.toTypedArray(),
         ).joinToString("; ")
 
         private fun quoted(text: String): String {

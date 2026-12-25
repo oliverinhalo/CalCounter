@@ -215,7 +215,7 @@ class FoodRepository(
     }
 
     private fun SavedMealItemEntity.asEntry(known: Food?): DiaryEntryEntity {
-        if (QuickCalories.isQuick(foodKey)) return QuickCalories.entry(name, nutrients.toDomain(), LocalDate.EPOCH, mealId = 0)
+        if (QuickCalories.isQuick(foodKey)) return QuickCalories.entry(QuickCalories.of(this), LocalDate.EPOCH, mealId = 0)
         val food = known?.takeIf { food -> food.states.any { it.label == stateLabel } } ?: toFood()
         val state = food.state(stateLabel)
         val measures = MeasureCatalog.forFood(food, state)

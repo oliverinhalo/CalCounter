@@ -4,6 +4,7 @@ import app.calcounter.data.FoodRepository.Companion.asLoggedIn
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.AdditionRole
+import app.calcounter.domain.CaloriesInText
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.Condition
 import app.calcounter.domain.CookedAs
@@ -13,6 +14,7 @@ import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Counted
 import app.calcounter.domain.CutsOfMeat
+import app.calcounter.domain.EatingOut
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodRanker
@@ -26,6 +28,7 @@ import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Mention
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidAmount
+import app.calcounter.domain.SaidCalories
 import app.calcounter.domain.SaidCooking
 import app.calcounter.domain.SaidFood
 import app.calcounter.domain.SaidMeasure
@@ -39,19 +42,29 @@ import java.util.Locale
 
 sealed interface ReadItem {
     val said: SaidFood
+    val nutrients: Nutrients?
 
     data class Found(
         override val said: SaidFood, val portion: Portion, val othersLikeliestFirst: List<Food>, val isAmountGuessed: Boolean = false, val isSafeToLogUnseen: Boolean = true,
         val isSizeFromPack: Boolean = false,
-    ) : ReadItem
+    ) : ReadItem {
+        override val nutrients: Nutrients get() = portion.nutrients
+    }
 
-    data class Calories(override val said: SaidFood, val name: String, val kcal: Double) : ReadItem
+    /** From a menu, which says nothing about protein, carbs and fat. They're typical for such a dish, or zero if it isn't known. */
+    data class Calories(override val said: SaidFood, val name: String, override val nutrients: Nutrients) : ReadItem {
+        val isRestGuessed: Boolean get() = nutrients.protein + nutrients.carbs + nutrients.fat > 0
 
-    data class Unknown(override val said: SaidFood, val nearest: List<Food> = emptyList()) : ReadItem
+        fun having(kcal: Double): Calories = copy(nutrients = nutrients.having(kcal))
+    }
+
+    data class Unknown(override val said: SaidFood, val nearest: List<Food> = emptyList()) : ReadItem {
+        override val nutrients: Nutrients? get() = null
+    }
 
     fun toEntry(date: LocalDate, mealId: Long, now: Long): DiaryEntryEntity? = when (this) {
         is Found -> portion.toEntry(date, mealId, now)
-        is Calories -> QuickCalories.entry(name, Nutrients(kcal, 0.0, 0.0, 0.0), date, mealId, now)
+        is Calories -> QuickCalories.entry(KnownCalories(name, nutrients, isRestGuessed), date, mealId, now)
         is Unknown -> null
     }
 }
@@ -65,6 +78,47 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     }
 
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
+        val line = CaloriesInText.read(text)
+        val items = mutableListOf<ReadItem>()
+        for (said in line.counted) {
+            val (reading, typical) = likeliest(said)
+            items += readFoods(reading.before, inRecipe)
+            items += withCalories(said.kcal, SaidFood(reading.dish, kcal = said.kcal, timesSaidBefore = items.count { it.said.name == reading.dish && it.said.kcal == said.kcal }), typical)
+        }
+        return items + readFoods(line.after, inRecipe)
+    }
+
+    /** "Steak, chips and peas 950 kcal" is one dish, because chips and peas alone never have that many. */
+    private suspend fun likeliest(said: SaidCalories): Pair<SaidCalories.Reading, Nutrients?> {
+        fun timesTooMuch(typical: Nutrients) = maxOf(said.kcal / typical.kcal, typical.kcal / said.kcal)
+        val last = said.readings.first()
+        val typicalOfLast = typical(last.dish)
+        if (typicalOfLast == null || said.readings.size == 1 || timesTooMuch(typicalOfLast) <= CLEARLY_TOO_MUCH) return last to typicalOfLast
+        val longer = said.readings.drop(1).take(MOST_SIDES).mapNotNull { reading -> typical(reading.dish)?.let { reading to it } }.minByOrNull { (_, typical) -> timesTooMuch(typical) }
+        return longer?.takeIf { (_, typical) -> timesTooMuch(typical) * CLEARLY_CLOSER < timesTooMuch(typicalOfLast) } ?: (last to typicalOfLast)
+    }
+
+    private suspend fun typical(dish: String): Nutrients? {
+        if (EatingOut.isJustACourse(EatingOut.orderIn(dish)?.food ?: dish)) return null
+        val foods = readFoods(dish, inRecipe = false)
+        val found = foods.filterIsInstance<ReadItem.Found>()
+        return if (found.size == foods.size) found.map { it.nutrients }.reduceOrNull(Nutrients::plus)?.takeIf { it.kcal > 0 } else null
+    }
+
+    private fun withCalories(kcal: Double, said: SaidFood, typical: Nutrients?): ReadItem.Calories {
+        // A coffee with 300 kcal isn't the usual one.
+        val alike = typical?.takeIf { kcal / it.kcal in 1 / MOST_TIMES_THE_TYPICAL..MOST_TIMES_THE_TYPICAL }
+        val name = said.name.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { QuickCalories.DEFAULT_NAME }
+        return ReadItem.Calories(said, name, alike ?: Nutrients(kcal, 0.0, 0.0, 0.0)).having(kcal)
+    }
+
+    private suspend fun readFoods(text: String, inRecipe: Boolean): List<ReadItem> {
+        val order = if (inRecipe) null else EatingOut.orderIn(text)
+        if (order == null) return readFoodsFromAnywhere(text, inRecipe)
+        return readFoodsFromAnywhere(order.food, inRecipe).map { if (order.chain != null && it is ReadItem.Found) it.copy(isSafeToLogUnseen = false) else it }
+    }
+
+    private suspend fun readFoodsFromAnywhere(text: String, inRecipe: Boolean): List<ReadItem> {
         val items = mutableListOf<ReadItem>()
         val inFull = CommonNames.inFull(text)
         val foodsSaid = withBrandsInFrontOfAmounts(MealText.read(inFull.text)).flatMap { splitIntoFoods(it, inRecipe) }
@@ -73,7 +127,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         for ((index, words) in eaten.withIndex()) {
             if (!inRecipe && addToCookingOfLastFood(items, words)) continue
             val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
-            val item = if (inRecipe && said.kcal == null) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
+            val item = if (inRecipe) findAsIngredient(IngredientText.of(said)) else findAsEaten(said, items.lastOrNull())
             val isGuess = inFull.isGuess || index in guessedDrinks
             items += if (isGuess && item is ReadItem.Found) item.copy(isSafeToLogUnseen = false) else item
         }
@@ -93,7 +147,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
                 eaten += food
                 continue
             }
-            val drink = said.getOrNull(index)?.takeIf { it.kcal == null && search(it.name).foods.firstOrNull()?.let(MealOrder::isDrink) == true }
+            val drink = said.getOrNull(index)?.takeIf { search(it.name).foods.firstOrNull()?.let(MealOrder::isDrink) == true }
             if (drink != null) index++
             eaten += listOf(order.main, order.fries(fries), order.drink(drink))
             if (drink == null) guessedDrinks += eaten.lastIndex
@@ -168,7 +222,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     }
 
     private suspend fun madeBy(said: SaidFood, mention: Mention): Mention? {
-        if (!said.amount.isEmpty || said.kcal != null) return null
+        if (!said.amount.isEmpty) return null
         val made = mention.madeBy(said.name) ?: return null
         val name = made.food(untilPart = 1)?.name ?: return null
         val words = SearchText.queryWords(name)
@@ -186,7 +240,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
 
     /** "Tomato, aubergine & basil pasta sauce" is what a jar says. Shops sell "chicken and rice" too, but whoever says that has cooked both. */
     private suspend fun oneIfNamedOnPack(whole: SaidFood?, foods: List<SaidFood>): List<SaidFood> {
-        if (whole == null || whole.kcal != null || foods.size < 2) return foods
+        if (whole == null || foods.size < 2) return foods
         val name = whole.nameWithCooking ?: whole.name
         val named = search(name).foods.take(CONSIDERED).filter { isFullName(name, it) }
         val isOne = named.any(::isOwn) || named.isNotEmpty() && foods.any { !isEverydayName(it.name) }
@@ -209,7 +263,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     /** Speech comes without commas: "crisps chocolate sausage roll". */
     private suspend fun splitRunTogether(said: SaidFood): List<SaidFood> {
         val words = said.name.split(' ')
-        if (words.size !in 2..MOST_WORDS_RUN_TOGETHER || said.kcal != null || said.cooking != null || isNameOfOneFood(said.name)) return listOf(said)
+        if (words.size !in 2..MOST_WORDS_RUN_TOGETHER || said.cooking != null || isNameOfOneFood(said.name)) return listOf(said)
         val foods = mutableListOf<SaidFood>()
         var from = 0
         while (from < words.size) {
@@ -312,11 +366,15 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return isNamedLikeThat && FoodRanker.hasEveryWord(words, product.name)
     }
 
-    private suspend fun findAsEaten(words: SaidFood, before: ReadItem?): ReadItem {
+    /** A doughnut from Krispy Kreme may be one of theirs. From a place that isn't known, any doughnut will do. */
+    private suspend fun withoutPlace(said: SaidFood): SaidFood {
+        val (food, place) = EatingOut.foodAndPlace(said.name)?.takeUnless { isKnown(said.name) } ?: return said
+        return said.copy(name = "$place $food".takeIf { place in foods.brands() && isKnown(it) } ?: food)
+    }
+
+    private suspend fun findAsEaten(wordsWithPlace: SaidFood, before: ReadItem?): ReadItem {
+        val words = withoutPlace(wordsWithPlace)
         val said = words.nameWithCooking?.takeIf { isEverydayName(it) }?.let { words.copy(name = it, cooking = null) } ?: cookedAtHome(words) ?: words
-        said.kcal?.let { kcal ->
-            return ReadItem.Calories(said, said.name.replaceFirstChar { it.uppercase(Locale.UK) }.ifEmpty { QuickCalories.DEFAULT_NAME }, kcal)
-        }
         val nameWithoutBrand = if (isKnown(said.name)) null else everydayNameWithoutBrand(said.name)
         val name = nameWithoutBrand ?: said.name
         val found = search(name)
@@ -416,7 +474,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val fat = pantry[key] ?: foods.get(key) ?: return this
         val state = fat.defaultState
         val grams = SaidMeasure.find(fat, state, named.amount, named.name, measures(fat, state))?.grams
-            ?: CookingGuide.gramsOfChosenFat(type, method, portion.state, portion.rawGrams, this)
+            ?: CookingGuide.gramsOfChosenFat(key, type, method, portion.state, portion.rawGrams, this)
         return with(fat.asAddition(AdditionRole.Fat, grams))
     }
 
@@ -430,6 +488,10 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         const val CONSIDERED = 12
         const val OTHERS = 12
         const val MOST_WORDS_RUN_TOGETHER = 10
+        const val CLEARLY_TOO_MUCH = 1.5
+        const val CLEARLY_CLOSER = 1.2
+        const val MOST_TIMES_THE_TYPICAL = 6.0
+        const val MOST_SIDES = 5
         val joiners = setOf("and", "with")
         val namedByWhatIsInThem = setOf(
             FoodKind.Sandwich, FoodKind.Wrap, FoodKind.Roll, FoodKind.Bagel, FoodKind.Burger, FoodKind.Pizza, FoodKind.Pie, FoodKind.Soup, FoodKind.Salad, FoodKind.Curry,

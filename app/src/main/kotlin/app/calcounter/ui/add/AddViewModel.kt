@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.Fits
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
@@ -15,10 +16,10 @@ import app.calcounter.data.ReadItem
 import app.calcounter.data.Suggestions
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.MealSlotEntity
+import app.calcounter.domain.EatingOut
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.HalfTyped
-import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
@@ -62,12 +63,7 @@ data class ReadMeal(val items: List<ReadItem>) {
     val kcal: Double get() = known.sumOf { it.kcal }
 }
 
-val ReadItem.kcal: Double
-    get() = when (this) {
-        is ReadItem.Found -> portion.nutrients.kcal
-        is ReadItem.Calories -> kcal
-        is ReadItem.Unknown -> 0.0
-    }
+val ReadItem.kcal: Double get() = nutrients?.kcal ?: 0.0
 
 data class SearchState(
     val query: String = "",
@@ -80,6 +76,7 @@ data class SearchState(
     val online: List<Food> = emptyList(),
     val onlineStatus: OnlineStatus = OnlineStatus.Idle,
     val saysOnlyHowMuch: Boolean = false,
+    val placeWithoutMenu: String? = null,
 ) {
     val isBlank: Boolean get() = query.isBlank()
 }
@@ -213,15 +210,18 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             val found = app.typedMealReader.search(amount, shelves.value.usual)
             return SearchState(query, query, said = said, results = withPortions(found.foods, said, found.askedStates), saysOnlyHowMuch = true)
         }
+        val order = if (inRecipe) null else EatingOut.orderIn(query)
+        if (order?.chain != null && order.food.isEmpty()) return SearchState(query, query, placeWithoutMenu = order.chain)
         val read = if (query == searchedAsOneFood) emptyList() else app.typedMealReader.read(query, inRecipe)
         val alongside = tapped.values.filter { food -> read.none { it is ReadItem.Found && it.portion.food.key == food.portion.food.key } }
         if (read.size > 1 || read.singleOrNull() is ReadItem.Calories || (read.isNotEmpty() && alongside.isNotEmpty())) {
-            return SearchState(query, query, meal = ReadMeal((read + alongside).filter { it.said !in removed }.map { corrections[it.said] ?: it }))
+            val meal = ReadMeal((read + alongside).filter { it.said !in removed }.map { corrections[it.said] ?: it })
+            return SearchState(query, query, meal = meal, placeWithoutMenu = order?.chain.takeIf { meal.found.isNotEmpty() })
         }
         val said = read.singleOrNull()?.said ?: SaidFood(query)
         val found = app.typedMealReader.search(said)
         val hits = withPortions(found.foods, said, found.askedStates).map { it.copy(kinds = found.kindsByStaple[it.food.key].orEmpty()) }
-        return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, said, hits, corrected = found.correctedQuery)
+        return SearchState(query, query, if (said.amount.isEmpty) query.trim() else said.name, said, hits, corrected = found.correctedQuery, placeWithoutMenu = order?.chain)
     }
 
     private suspend fun withPortions(foods: List<Food>, said: SaidFood, states: Map<String, FoodState> = emptyMap()): List<Hit> =
@@ -319,8 +319,8 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         save { addAll(offer.entries, it) }
     }
 
-    fun logCalories(name: String, nutrients: Nutrients) {
-        save { add(QuickCalories.entry(name, nutrients, it.day, it.mealId), it) }
+    fun logCalories(known: KnownCalories) {
+        save { add(QuickCalories.entry(known, it.day, it.mealId), it) }
     }
 
     /** Finishes even when the screen closes straight after the tap. */

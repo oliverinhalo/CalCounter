@@ -15,8 +15,10 @@ import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingMethod
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodGroup
+import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.KnownPieces
+import app.calcounter.domain.MostEaten
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchText
@@ -57,6 +59,15 @@ class CatalogTest {
         val drinks = "water cola lemonade orange-juice tea-with-semi-skimmed-milk latte-or-cappuccino hot-chocolate bubble-tea lager premium-lager bitter stout-guinness red-wine mojito aperol-spritz pornstar-martini"
         assertEquals(emptyList(), drinks.split(' ').filterNot { slug -> runBlocking { foods.get(FoodCatalog.STAPLE + slug) }!!.isLiquid })
         assertEquals(false, runBlocking { foods.get(FoodCatalog.STAPLE + "cocoa-powder") }!!.isLiquid)
+    }
+
+    @Test
+    fun `solid food is counted in grams`() {
+        val solids = "cheeseburger-homemade-or-pub fish-burger halloumi-burger veggie-burger-in-a-bun egg-white-omelette rice-noodles udon-noodles instant-noodles pot-noodle creatine protein-powder"
+        assertEquals(emptyList(), solids.split(' ').filter { slug -> runBlocking { foods.get(FoodCatalog.STAPLE + slug) }!!.isLiquid })
+        val solidKinds = listOf(FoodKind.Burger, FoodKind.Noodles, FoodKind.Pasta, FoodKind.Rice, FoodKind.Egg, FoodKind.Chicken, FoodKind.Fish, FoodKind.Sandwich, FoodKind.Bread, FoodKind.Cake)
+        val named = MostEaten.names.mapNotNull { runBlocking { foods.get(it.key) } }.filter { it.isLiquid && FoodKind.of(it.name, it.category) in solidKinds }
+        assertEquals(emptyList(), named.map { it.name })
     }
 
     @Test

@@ -110,7 +110,7 @@ object UsualHelping {
         several(2, "strawberry-ice-cream mint-choc-chip-ice-cream honeycomb-ice-cream cookie-dough-ice-cream")
         several(3, "american-pancakes macarons coconut-rings sponge-fingers medjool-dates chocolate-truffles parma-ham pastrami mortadella sherbet-lemons mint-humbugs")
         several(4, "sea-salt-crackers chicken-pakora bresaola garlic-sausage dark-chocolate-brazil-nuts pickled-beetroot-sliced mint-imperials")
-        several(5, "tempura-prawns beef-meatballs pork-meatballs chocolate-honeycomb")
+        several(5, "cooking-spray-1-cal tempura-prawns beef-meatballs pork-meatballs chocolate-honeycomb")
         several(6, "chicken-meatballs fruit-and-nut-chocolate hazelnut-chocolate kalamata-olives")
         several(8, "black-olives cola-bottles")
         several(10, "mini-eggs")

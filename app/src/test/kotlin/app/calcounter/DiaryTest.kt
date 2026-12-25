@@ -5,6 +5,7 @@ import app.calcounter.data.Backup
 import app.calcounter.data.DiaryRepository
 import app.calcounter.data.FoodPredictor
 import app.calcounter.data.FoodRepository
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffers
 import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
@@ -182,6 +183,13 @@ class DiaryTest {
         val items = meals.get(meal)!!.items
         assertEquals(listOf(276.0, 106.0), items.map { it.nutrients.kcal })
         assertEquals(60.0, items.first().grams)
+    }
+
+    @Test
+    fun `figures that were guessed are still called a guess in a saved meal`() = runBlocking {
+        val known = listOf(KnownCalories("Fish and chips", Nutrients(1240.0, 40.0, 130.0, 60.0), isRestGuessed = true), KnownCalories("Sauce", Nutrients(80.0, 1.0, 9.0, 4.0)))
+        val id = meals.saveFromDiary("Friday", known.map { QuickCalories.entry(it, today, 2) })
+        assertEquals(known, foods.contentsOf(SavedMealRepository.PREFIX + id)!!.foods.map { QuickCalories.of(it) })
     }
 
     @Test

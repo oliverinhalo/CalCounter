@@ -2,6 +2,17 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.45.0
+
+Eating out counts in one line, with or without a menu.
+
+- **Type a dish with the calories from the menu:** "fish and chips 1240 kcal" is one dish with exactly that, and not fish plus 1,240. Its protein, carbs and fat are guessed from the typical dish, and the diary says so until you type your own. "Burger 850 kcal and a coke" is the burger plus a coke, and "2 slices of pizza, 300 kcal each" is 600.
+- **Food from places without a menu here is found.** "Five Guys cheeseburger", "curry from Dishoom" or "burger at the pub" shows the typical dish, and one line says that it isn't the restaurant's own figure. The 20 chains with a menu in the app still bring their own.
+- **Order at the bar by brand:** a pint of Madri, a Strongbow, a Gordon's and slimline tonic or a JD and coke.
+- **Cooking spray counts in sprays.** Frylight used to start with 15 g and 76 kcal. Now it's five sprays and 5 kcal, and you can choose it for the pan instead of oil or butter.
+- **Burgers and noodles are weighed in grams.** Homemade burgers, instant noodles, rice noodles and udon showed ml. Their calories were right.
+- **New foods:** crème brûlée, cupcakes and cooking spray.
+
 ## 1.44.0
 
 Search for a food by its name, and the food comes first instead of one shop's.

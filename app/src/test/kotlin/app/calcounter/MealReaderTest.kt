@@ -20,6 +20,7 @@ import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -48,7 +49,7 @@ class MealReaderTest {
             val amount = if (measure.isWeight) "${Amounts.grams(grams)} g" else "${Amounts.format(quantity)} ${measure.label.lowercase()} of"
             "$amount ${food.name.lowercase()}" + if (food.hasCookingChoice || state.label == "Toasted") " (${state.label?.lowercase()})" else ""
         }
-        is ReadItem.Calories -> "${Amounts.format(kcal)} kcal $name"
+        is ReadItem.Calories -> "${Amounts.format(nutrients.kcal)} kcal $name"
         is ReadItem.Unknown -> "? ${said.name}"
     }
 
@@ -344,6 +345,66 @@ class MealReaderTest {
         assertEquals(650.0, entry.nutrients.kcal)
         assertEquals("Lunch out", entry.name)
     }
+
+    @Test
+    fun `cooking spray is counted in sprays`() {
+        check(
+            "frylight" to "5 spray of cooking spray, 1 cal", "10 sprays of olive oil" to "10 spray of cooking spray, 1 cal", "one cal spray" to "1 spray of cooking spray, 1 cal",
+            "a tablespoon of olive oil" to "1 tablespoon of olive oil",
+        )
+        val eggs = assertIs<ReadItem.Found>(read("2 eggs fried in 10 sprays of frylight").single()).portion
+        assertEquals("10 sprays", eggs.cooking!!.find(AdditionRole.Fat)!!.amount)
+        assertEquals("5 sprays", assertIs<ReadItem.Found>(read("chicken breast fried in frylight").single()).portion.cooking!!.find(AdditionRole.Fat)!!.amount)
+    }
+
+    private fun caloriesIn(text: String) = assertIs<ReadItem.Calories>(read(text).last())
+
+    @Test
+    fun `calories from a menu bring what is typical for the dish`() {
+        val typed = caloriesIn("fish and chips 1240 kcal")
+        assertTrue(typed.isRestGuessed)
+        assertEquals(1240.0, typed.nutrients.kcal)
+        assertEquals(1240.0, with(typed.nutrients) { protein * 4 + carbs * 4 + fat * 9 }, absoluteTolerance = 150.0)
+        val entry = assertNotNull(typed.toEntry(LocalDate.of(2026, 12, 25), 2, 0))
+        assertEquals("Protein, carbs and fat guessed", entry.amountText())
+        assertEquals(620.0 to typed.nutrients.protein / 2, typed.having(620.0).nutrients.run { kcal to protein })
+    }
+
+    @Test
+    fun `what a dish without a name is made of isn't guessed`() {
+        for (text in listOf("dinner 900 kcal", "dinner at the pub 900 kcal", "flurble 300 kcal", "coffee 300 kcal", "cake 0 kcal")) {
+            val typed = caloriesIn(text)
+            assertFalse(typed.isRestGuessed, text)
+            assertEquals("Calories only", assertNotNull(typed.toEntry(LocalDate.of(2026, 12, 25), 2, 0)).amountText())
+        }
+        assertEquals(250.0, caloriesIn("cake 0 kcal").having(250.0).nutrients.kcal)
+    }
+
+    @Test
+    fun `the calories tell how much of the line is the dish`() = check(
+        "steak, chips and peas 950 kcal" to "950 kcal Steak, chips and peas",
+        "a burger, a coke 139 kcal" to "1 burger of burger in a bun; 139 kcal Coke",
+        "2 eggs, 200ml milk, cake 800 kcal" to "2 medium egg of egg (raw); 200 g milk, semi-skimmed; 800 kcal Cake",
+        "burger 850 kcal and fries 400 kcal and a coke" to "850 kcal Burger; 400 kcal Fries; 1 can of cola",
+    )
+
+    @Test
+    fun `food from a place without a menu here is found by its own name`() {
+        check(
+            "five guys cheeseburger" to "1 burger of cheeseburger, homemade or pub",
+            "curry at the local indian" to "1 medium portion of chicken curry",
+            "doughnut from joes bakery van" to "1 doughnut of doughnut, jam",
+            "big mac at the airport" to "1 portion of big mac",
+        )
+        assertEquals(listOf(false, true), listOf("five guys cheeseburger", "cheeseburger").map { assertIs<ReadItem.Found>(read(it).single()).isSafeToLogUnseen })
+    }
+
+    @Test
+    fun `drinks are found by the name on the pump`() = check(
+        "pint of carling" to "1 pint of lager", "2 pints of madri" to "2 pint of premium lager", "doom bar" to "1 pint of bitter", "bottle of kopparberg" to "1 bottle of cider, sweet",
+        "jack daniels and coke" to "1 single of spirits, 40%; 150 g cola", "gordons and slimline tonic" to "1 single of spirits, 40%; 150 g slimline tonic water", "glass of rioja" to "1 medium glass of red wine",
+        "guinness 0.0" to "1 bottle of alcohol-free lager",
+    )
 
     @Test
     fun `a food nobody knows is never guessed`() {
