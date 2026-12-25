@@ -148,6 +148,16 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `sold by many and listed in no food table`() = check(
+        """
+        passata 25-60, red leicester 100-150, halloumi fries 200-400, microwave rice 150-200, a pack of microwave rice 300-400, half a pack of microwave rice 150-200, choc ice 120-200
+        american pancakes 200-350, turkey burger 130-220, rhubarb crumble 300-480, yum yum 180-300, macarons 120-220, jelly beans 80-150, root beer 100-180, gochujang 20-60
+        black bean sauce 40-120, croutons 40-90, a few croutons 20-80, crispy onions 50-120, pretzels 100-150, beef meatballs 250-450, 2 dumplings 170-280, dumplings 170-280
+        crackers and cheese 220-320, cottage cheese with pineapple 160-240, chilli con carne with rice 400-600
+        """,
+    )
+
+    @Test
     fun `counted by the piece`() = check(
         """
         2 hash browns 130-230, 2 potato waffles 180-240, 6 gyoza 180-330, 8 dough balls 220-350, 6 chicken nuggets 240-330, 3 birds eye fish fingers 150-210, 3 pigs in blankets 130-240
@@ -184,5 +194,34 @@ class EverydayFoodsTest {
         beer 150-240, pint of lager 150-240, wine 120-160, prosecco 80-110, vodka 50-60, gin and tonic 80-150, cider 180-270, baileys 130-180
         sugar 15-20, honey 40-70, jam 35-60, marmalade 35-60, peanut butter 85-130, nutella 75-120, mayonnaise 90-120, ketchup 10-25, olive oil 40-130, gravy 15-50, pesto 90-150, soy sauce 3-15
         """,
+    )
+
+    private fun checkFirst(foodByName: Map<String, String>) {
+        val first = foodByName.mapValues { (name, _) -> runBlocking { foods.search(name) }.foods.first().let { listOfNotNull(it.brand, it.name).joinToString(" ") } }
+        assertEquals(foodByName, first)
+    }
+
+    @Test
+    fun `a name that many shops use begins with the food and not with one shop`() = checkFirst(
+        mapOf(
+            "fusilli" to "White pasta", "penne" to "White pasta", "passata" to "Passata", "macarons" to "Macarons", "pastrami" to "Pastrami",
+            "gochujang" to "Gochujang", "pretzels" to "Pretzels", "tart" to "Custard tart", "pakora" to "Vegetable pakora", "back bacon" to "Back bacon",
+        ),
+    )
+
+    @Test
+    fun `british organic or sliced it is the same food`() = checkFirst(
+        mapOf(
+            "british chicken breast fillets" to "Chicken breast, skinless", "organic bananas" to "Banana", "scottish salmon fillets" to "Salmon fillet",
+            "thick cut back bacon" to "Back bacon", "wafer thin ham" to "Ham", "sliced mushrooms" to "Mushrooms", "tuna in water" to "Tuna in brine, drained",
+        ),
+    )
+
+    @Test
+    fun `fresh isn't always the usual one`() = checkFirst(
+        mapOf(
+            "chilli" to "Chilli con carne", "fresh chilli" to "Red chilli", "tuna" to "Tuna in brine, drained", "fresh tuna" to "Tuna steak",
+            "peas" to "Peas, frozen", "fresh peas" to "Peas, fresh", "mint" to "Peppermints", "fresh mint" to "Mint, fresh",
+        ),
     )
 }

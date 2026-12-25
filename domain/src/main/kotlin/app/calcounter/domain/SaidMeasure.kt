@@ -6,7 +6,7 @@ data class Counted(val measure: Measure, val quantity: Double) {
 
 object SaidMeasure {
     private val wordsForTheSame = mapOf(
-        "tin" to setOf("tin", "can"), "pack" to setOf("pack", "bag", "packet", "sachet", "box", "carton", "tube", "block", "punnet"), "pot" to setOf("pot", "tub", "punnet"),
+        "tin" to setOf("tin", "can"), "pack" to setOf("pack", "bag", "packet", "sachet", "box", "carton", "tube", "block", "punnet", "pouch"), "pot" to setOf("pot", "tub", "punnet"),
         "slice" to setOf("slice", "rasher"), "rasher" to setOf("rasher", "slice"), "stick" to setOf("stick", "bar"), "bar" to setOf("bar", "stick"),
         "bottle" to setOf("bottle"), "jar" to setOf("jar"), "carton" to setOf("carton", "pack"), "measure" to setOf("measure", "single", "shot"),
         "shot" to setOf("single", "measure", "espresso", "shot"), "portion" to setOf("portion", "serving"), "cup" to setOf("cup"), "mug" to setOf("mug", "cup"),

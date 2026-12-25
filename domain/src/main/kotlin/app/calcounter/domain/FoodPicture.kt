@@ -97,7 +97,7 @@ enum class OwnPicture(internal val names: String) : FoodPicture {
     Pesto("pesto"),
     Quiche("quiche"),
     CustardTart("tart"),
-    Pasty("pasty|steak bake|chicken bake|onion bake|beef bake"),
+    Pasty("pasty|steak bake|steak slice|chicken bake|onion bake|beef bake"),
     SausageRoll("sausage roll"),
     MincePie("mince pie"),
     Crumble("crumble|apple crumble"),
