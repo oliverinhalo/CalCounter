@@ -62,7 +62,7 @@ fun UpdateContent(update: AppUpdate, step: UpdateStep, onInstall: () -> Unit) = 
     }
     Text(
         when (step) {
-            UpdateStep.HandedToAndroid -> "Android asks you to confirm. If it says that CalCounter can't install apps, tap Settings there and allow it. If you closed that, tap the button again."
+            UpdateStep.HandedToAndroid -> "Android asks you to confirm. If it says that CalCounter can't install apps, tap Settings there and allow it."
             UpdateStep.Failed -> "That didn't work. Check that you're online and try again, or download it in your browser."
             else -> "Your diary, foods and settings stay as they are."
         },

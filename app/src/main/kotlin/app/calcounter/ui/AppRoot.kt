@@ -67,14 +67,17 @@ import app.calcounter.MainActivity
 import app.calcounter.R
 import app.calcounter.domain.Recipe
 import app.calcounter.domain.SharedLink
+import app.calcounter.domain.Tare
 import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.AddScreen
 import app.calcounter.ui.add.AddViewModel
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.LocalPlateFlight
+import app.calcounter.ui.components.LocalTares
 import app.calcounter.ui.components.Notice
 import app.calcounter.ui.components.PlateFlight
 import app.calcounter.ui.components.PlateInTheAir
+import app.calcounter.ui.components.Tares
 import app.calcounter.ui.diary.DiaryNavigation
 import app.calcounter.ui.diary.DiaryScreen
 import app.calcounter.ui.diary.DiaryViewModel
@@ -121,6 +124,8 @@ import app.calcounter.voice.VoiceActivity
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.time.LocalDate
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -191,6 +196,12 @@ private fun NavController.editor(target: Target, draft: FoodDraft = FoodDraft(),
     openOnce(EditorRoute(key, Json.encodeToString(draft), thenLog, target.date, target.mealId, target.savedMealId, entryId))
 
 @Composable
+private fun taresOf(app: AppContainer): Tares {
+    val known by remember { app.settings.settings.map { it.tares }.distinctUntilChanged() }.collectAsStateWithLifecycle(emptyList())
+    return remember(known) { Tares(known) { typed -> app.scope.launch { app.settings.update { it.copy(tares = Tare.learn(it.tares, typed)) } } } }
+}
+
+@Composable
 fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Unit) {
     val nav = rememberNavController()
     val navigator = viewModel { Navigator() }
@@ -206,7 +217,7 @@ fun AppRoot(app: AppContainer, request: LaunchRequest?, onRequestTaken: () -> Un
     val bottomInset = if (isCamera) WindowInsets(0) else WindowInsets.navigationBars
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(bottomInset)) {
-            CompositionLocalProvider(LocalPlateFlight provides flight) { Screens(app, nav, navigator::go) }
+            CompositionLocalProvider(LocalPlateFlight provides flight, LocalTares provides taresOf(app)) { Screens(app, nav, navigator::go) }
             PlateInTheAir(flight)
             navigator.Use(nav)
             // After Screens, because the navigation graph only exists once that has been composed.

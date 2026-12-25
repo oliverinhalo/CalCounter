@@ -163,7 +163,7 @@ private fun EnergyUnit.typed(kcal: Double) = "${value(kcal).roundToInt()}"
 fun RecordedExercise(exercise: ExerciseEntity) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     Text(exercise.kind.label, Modifier.padding(horizontal = Gutter).padding(top = 6.dp), style = MaterialTheme.typography.titleLarge)
     Text(
-        "${exercise.minutes} minutes, ${energy(exercise.kcal)}. Recorded by ${exercise.source}, so change it there if it isn't right.",
+        "${exercise.minutes} minutes, ${energy(exercise.kcal)}. From ${exercise.source}, so change it there.",
         Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

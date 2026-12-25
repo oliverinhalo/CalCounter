@@ -396,7 +396,7 @@ private fun Room(fits: Fits) {
     val left = when {
         fits.isUsedUp -> "Nothing is left for $day, but these are small."
         fits.mealsToCome.isEmpty() -> "That's all that is left for $day."
-        else -> "${energy(fits.kcalLeftToday)} left for $day, with some kept for ${fits.mealsToCome.map { it.name.lowercaseFirst() }.inWords()}."
+        else -> "The rest is kept for ${fits.mealsToCome.map { it.name.lowercaseFirst() }.inWords()}."
     }
     val protein = if (fits.missingProtein >= 5 && !fits.isUsedUp) " ${Amounts.wholeNumber(fits.missingProtein)} g of protein to go." else ""
     Column(Modifier.fillMaxWidth().padding(horizontal = if (LocalLook.current.isMinimal) Gutter else PageGutter).padding(top = 4.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {

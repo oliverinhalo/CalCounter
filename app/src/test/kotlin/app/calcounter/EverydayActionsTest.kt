@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -17,7 +18,9 @@ import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.domain.Activity
 import app.calcounter.domain.Nutrients
+import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
+import app.calcounter.domain.WeightUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -352,6 +355,32 @@ class EverydayActionsTest : AppTest() {
     }
 
     @Test
+    fun `losing or gaining starts at a usual pace, which can be changed`() {
+        skipSetup()
+        runBlocking {
+            app.settings.update { it.copy(sex = Sex.Male, birthYear = LocalDate.now().year - 30, heightCm = 180.0, activity = Activity.Moderate, weightUnit = WeightUnit.Kilograms) }
+            app.body.logWeight(LocalDate.now(), 80.0)
+        }
+        launch().use {
+            tap("Settings")
+            tap("Daily goals")
+            tap("Work it out for me")
+            see("You eat what you burn.")
+            awaitNo("0.5 kg a week")
+            tap("Lose weight")
+            see(isSelected() and hasText("0.5 kg a week"))
+            see("That's 550 kcal a day less than you burn.")
+            tap("0.75 kg a week")
+            tap("Lose weight")
+            see(isSelected() and hasText("0.75 kg a week"))
+            tap("Gain weight")
+            see("That's 275 kcal a day more than you burn.")
+            tap("Save goals")
+            await("the goal") { runBlocking { app.settings.current() }.run { pace == Pace.GainSlowly && goalKcal == 3030 } }
+        }
+    }
+
+    @Test
     fun `exercise is never both in the goal and added to it without a warning`() {
         skipSetup()
         runBlocking {
@@ -362,7 +391,7 @@ class EverydayActionsTest : AppTest() {
             tap("Settings")
             tap("Daily goals")
             tap("Work it out for me")
-            tap("You burn about 2,759 kcal a day")
+            tap("You burn about 2,760 kcal a day")
             see("At rest it's 1,780 kcal, and the rest comes from how active you are.")
             tap("Save goals")
             see(hasText("2,760 kcal", substring = true))
@@ -373,13 +402,54 @@ class EverydayActionsTest : AppTest() {
             tap(hasContentDescription("Back"))
             tap("Daily goals")
             tap("Work it out for me")
-            see("Leave out your exercise, because that is added to your goal on the day.")
+            see("Leave out your exercise. It's added on the day.")
             awaitNo("Exercise 3 to 5 days")
             tap("On my feet a bit")
             tap("Save goals")
             see(hasText("2,450 kcal", substring = true))
             tap("Water, exercise and weight")
             see(hasText("Burn 300 kcal, eat 300 kcal more that day.", substring = true))
+        }
+    }
+
+    @Test
+    fun `the pan is taken off in one tap next time`() {
+        skipSetup()
+        val weight = hasContentDescription("Weight in grams")
+        fun weigh(typed: String) {
+            tap(weight)
+            compose.onNode(weight).performTextReplacement(typed)
+        }
+        launch().use {
+            find("cooked basmati rice", "White rice, basmati")
+            weigh("1250−380")
+            awaitNo("Less your pan")
+            tap(addButton)
+            await("the rice") { diary().singleOrNull()?.grams == 870.0 }
+
+            tap(hasContentDescription("Back"))
+            find("cooked basmati rice", "White rice, basmati")
+            weigh("300")
+            awaitNo("Less your pan")
+            weigh("980")
+            see("Less your pan")
+            tap("380 g")
+            see(hasText("= 600 g", substring = true))
+            awaitNo("Less your pan")
+            tap(addButton)
+            await("less the pan") { diary().map { it.grams } == listOf(870.0, 600.0) }
+        }
+    }
+
+    @Test
+    fun `sums and shared food in the search are worked out`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement("1250-380g cooked rice, 500g mince between 4")
+            tap(hasText("Add 2 foods", substring = true))
+            await("the share") { diary().map { it.grams } == listOf(870.0, 125.0) }
         }
     }
 }

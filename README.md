@@ -37,7 +37,7 @@ Turn on **Back up every day** under Settings, **Backup**, too, and choose Google
 - **What fits:** meals and foods that suit the energy and protein you have left, with room kept for later meals.
 - **Recipes** from a photo of the page, a shared link or pasted ingredients, worked out per serving.
 - **Several barcodes in a row**, for everything on the table at once.
-- **Sums in every weight,** such as 1250−380 for a pot without its pan.
+- **Sums in every weight,** such as 1250−380 for a pot without its pan. Your pans are remembered and taken off in one tap. In the search, "500g mince between 4" works too.
 - **Move, copy, halve or delete** many foods together: press and hold one in the diary.
 - **A photo with a word of help:** say "crisps, chocolate, sausage roll", and the photo adds the brands and sizes that it shows. Without help it tries by itself.
 - **Scan** a barcode or label, or **share** a product from a shop's app.

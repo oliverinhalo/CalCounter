@@ -31,12 +31,29 @@ object HalfTyped {
 
     private fun String.isLongerThan(beginning: String) = length > beginning.length && startsWith(beginning)
 
-    /** @return how much of something [typed] says before it says of what. A bare 150 is on its way to 150 g, as nobody counts that many. */
+    /** @return how much of something [typed] says before it says of what, also in the middle of a sum. A bare 150 is on its way to 150 g, as nobody counts that many. */
     fun amountAlone(typed: String): SaidAmount? {
-        val said = typed.trim().lowercase()
+        val said = SaidSums.withoutSignAtEnd(typed.trim().lowercase())
         val amount = MealText.amountAlone(said) ?: withOfBegun(said) ?: unitBegun(said)?.let(MealText::amountAlone) ?: return null
         val isBareWeight = amount.unit == null && amount.grams == null && (amount.number ?: 0.0) > MOST_COUNTED
         return if (isBareWeight) SaidAmount(grams = amount.number) else amount
+    }
+
+    private val numbers = SaidSums.numberWords.keys
+    private val sharing = listOf("between", "among", "amongst", "shared between", "shared by", "split between", "divided between", "divided by")
+        .flatMap { join -> numbers.flatMap { listOf("$join $it", "$join the $it") } }
+
+    /** "500 g mince betw" and "500 g mince between 4 pe" are on their way to "500 g mince between 4 people". A banana split isn't shared. */
+    fun withoutSharersBegun(typed: String): String {
+        val words = typed.trim().lowercase().split(' ')
+        for (count in 4 downTo 1) {
+            val begun = words.takeLast(count).joinToString(" ")
+            val before = words.dropLast(count).joinToString(" ")
+            val beginsToShare = begun.length >= SHORTEST_BEGUN_JOIN && !"split".startsWith(begun) && sharing.any { it.isLongerThan(begun) }
+            val beginsToSayWho = SaidSums.sharers.any { it.isLongerThan(begun) } && SaidSums.endsWithSharers(before)
+            if (beginsToShare && MealText.lastFood(before) != null || beginsToSayWho) return before
+        }
+        return typed
     }
 
     private val lastPart = Regex("^(.+)(,| and| with| on) *(.+)$")
@@ -56,4 +73,5 @@ object HalfTyped {
     private fun unitBegun(typed: String): String? = MealText.withUnitInFull(typed)?.takeIf { it.endsWith(" ml") || MostEaten.beginningWith(listOf(typed.substringAfterLast(' '))).isEmpty() }
 
     private const val MOST_COUNTED = 12
+    private const val SHORTEST_BEGUN_JOIN = 4
 }

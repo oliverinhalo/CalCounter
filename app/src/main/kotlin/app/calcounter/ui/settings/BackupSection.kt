@@ -23,15 +23,17 @@ internal val BACKUP_TYPES = arrayOf("application/json", "application/octet-strea
 @Composable
 fun Backup(settings: Settings, actions: SettingsActions) {
     Card {
-        SwitchRow("Back up every day", settings.backupFile != null, actions.backUpDaily, icon = R.drawable.ic_sync, body = "Into one file that you choose. In Google Drive it's safe even if you lose the phone.")
+        SwitchRow("Back up every day", settings.backupFile != null, actions.backUpDaily, icon = R.drawable.ic_sync, body = "To Google Drive, or another place you choose.")
         if (settings.backupFile != null) {
             RowLine()
             val file = settings.backupFile.toUri()
             if (settings.backupFailed) {
                 ActionRow(
                     "The last backup didn't work", actions.backUpNow, icon = R.drawable.ic_cloud_off,
-                    body = "${place(file).replaceFirstChar { it.uppercase(Locale.UK) }} has the one from ${momentText(settings.lastBackup)}. Tap to try again. To choose another file, turn the switch off and on.",
+                    body = "${place(file).replaceFirstChar { it.uppercase(Locale.UK) }} has the one from ${momentText(settings.lastBackup)}. Tap to try again.",
                 )
+                RowLine()
+                ActionRow("Choose another file", { actions.backUpDaily(true) }, icon = R.drawable.ic_edit)
             } else {
                 val warning = if (isOnThisPhone(file)) " It would be lost with the phone, so Google Drive is safer." else ""
                 ActionRow("Saved ${momentText(settings.lastBackup)}", actions.backUpNow, icon = R.drawable.ic_check, body = "${if (isOnThisPhone(file)) "On" else "In"} ${place(file)}. Tap to save it again now.$warning")
@@ -39,7 +41,7 @@ fun Backup(settings: Settings, actions: SettingsActions) {
         }
     }
     Card {
-        ActionRow("Save a copy now", actions.backup, icon = R.drawable.ic_upload, body = "Everything in one file, to keep or for another phone.")
+        ActionRow("Save a copy now", actions.backup, icon = R.drawable.ic_upload, body = "Everything in one file.")
         RowLine()
         ActionRow("Restore a backup", actions.restore, icon = R.drawable.ic_download, body = "Replaces everything in the app.")
         RowLine()

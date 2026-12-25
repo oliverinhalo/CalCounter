@@ -277,7 +277,7 @@ private fun Amount(state: PortionState, actions: PortionActions, figure: FocusRe
             Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
             if (weighs != null && !state.food.comesInOwnSizes) TextAction("Set weight", onSetWeight)
         }
-        AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
+        AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter), isWeight = weight) }
         val typedGrams = state.probablyGrams
         val equivalent = state.equivalent
         if (typedGrams != null) {
@@ -319,7 +319,7 @@ private fun CalibrationDialog(measure: Measure, isLiquid: Boolean, isCalibrated:
     var text by rememberSaveable { mutableStateOf(Amounts.format(measure.grams)) }
     val grams = Amounts.sum(text)?.takeIf { it <= 5000 }
     AppDialog("Your ${measure.label.lowercaseFirst()}", "Save weight", { onSave(grams) }, onDismiss, enabled = grams != null) {
-        Text("Weigh one with this food, or several and divide. It will be used every time you choose this measure for it.")
+        Text("Weigh one with this food, or several and divide. It's remembered.")
         SumField(text, { text = it }, "Weight", Modifier.fillMaxWidth(), if (isLiquid) "ml" else "g")
         if (isCalibrated) TextAction("Go back to the typical weight", { onSave(null) })
     }

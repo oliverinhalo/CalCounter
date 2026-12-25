@@ -53,6 +53,7 @@ import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
+import app.calcounter.ui.components.FoldedRow
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.Labelled
 import app.calcounter.ui.components.Note
@@ -66,6 +67,7 @@ import app.calcounter.ui.components.ToggleChip
 import app.calcounter.ui.components.ValueSlider
 import app.calcounter.ui.energy
 import app.calcounter.ui.inWords
+import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.theme.Look
 import java.time.LocalTime
 import kotlin.math.roundToInt
@@ -176,17 +178,21 @@ private fun Photos(state: SettingsState, actions: SettingsActions, onEnterKey: (
             }
             Note(
                 if (settings.photoEngine == PhotoEngine.OnDevice) "Free and private. It works best when you say what's in the photo."
-                else "More accurate. Photos go to Anthropic with your own API key, which is billed for each one. Some models keep requests for up to 30 days.",
+                else "More accurate. Photos go to Anthropic, and each one is billed to your own API key.",
             )
         }
-        if (settings.photoEngine == PhotoEngine.Claude) {
-            Labelled("Which Claude") {
-                FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-                    ClaudeModel.entries.forEach { model -> ChoiceChip(model.label, model == settings.claudeModel, { change { it.copy(claudeModel = model) } }) }
-                }
-                Note(settings.claudeModel.note)
+    }
+    RowLine()
+    if (settings.photoEngine == PhotoEngine.Claude) {
+        FoldedRow("Which Claude", "${settings.claudeModel.label}, ${settings.claudeModel.note.lowercaseFirst()}.") {
+            FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                ClaudeModel.entries.forEach { model -> ChoiceChip(model.label, model == settings.claudeModel, { change { it.copy(claudeModel = model) } }) }
             }
+            Note("Anthropic keeps photos sent to some models for up to 30 days.")
         }
+        RowLine()
+    }
+    Padded {
         Labelled("Your dinner plate is ${settings.plateCm} cm across", "It shows how big the food on it is.") {
             ValueSlider(
                 settings.plateCm.toFloat(), { value -> change { it.copy(plateCm = value.roundToInt()) } }, 18f..34f, steps = 15,
@@ -242,9 +248,9 @@ private fun Health(state: SettingsState, onLink: (HealthLink, Boolean) -> Unit) 
         Note("Shared through Health Connect, the part of Android where health apps meet.", Modifier.padding(horizontal = PageGutter))
         return
     }
-    PaddedCard {
-        Labelled("In Samsung Health") {
-            Note("Open Settings, then Health Connect, and allow ${on.map { it.samsungName }.inWords()}.")
+    Card {
+        FoldedRow("To see it in Samsung Health", "What to allow there${if (HealthLink.Meals in on) ", and where to log food" else ""}.") {
+            Note("Open its Settings, then Health Connect, and allow ${on.map { it.samsungName }.inWords()}.")
             if (HealthLink.Meals in on) Note("Log food in only one of the two apps, or days are counted twice.")
             if (HealthLink.Body in on) Note("Samsung doesn't say that it takes over water, so that may only show in other apps.")
         }

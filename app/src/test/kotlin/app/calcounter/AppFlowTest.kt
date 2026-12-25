@@ -826,7 +826,8 @@ class AppFlowTest : AppTest() {
             see("Choose the one that fits a normal week. Between two, take the lower one.")
             tap("Male")
             tap("Mostly sitting")
-            tap("Lose 1.1 lb a week")
+            tap("Lose weight")
+            see("That's 550 kcal a day less than you burn.")
             tap("Start tracking")
             see("Add food")
             val (settings, weight) = runBlocking { app.settings.current() to app.body.latestWeight() }

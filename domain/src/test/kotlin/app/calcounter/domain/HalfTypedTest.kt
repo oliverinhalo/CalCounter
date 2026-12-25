@@ -44,6 +44,7 @@ class HalfTypedTest {
             "2" to "2", "12" to "12", "15" to "15 g", "150" to "150 g", "150g" to "150 g", "150 gram" to "150 g", "200 m" to "200 ml", "200ml" to "200 ml", "1.5 l" to "1500 ml", "2 sl" to "2 slice",
             "2 slices o" to "2 slice", "2 slices of" to "2 slice", "a gl" to "1 glass", "a glass of" to "1 glass", "a large glass of" to "1 large glass", "a han" to "1 handful", "half a" to "0.5", "half of a" to "0.5",
             "a pint" to "1 pint 568 ml", "a pint of" to "1 pint 568 ml", "2 pints" to "2 pint 1136 ml",
+            "1250-" to "1250 g", "1250g −" to "1250 g", "1250 minus" to "1250 g", "1250-380" to "870 g", "1250-380-" to "870 g",
         )
         for ((typed, amount) in amounts) assertEquals(amount, amount(typed), typed)
         for (typed in listOf("", "a", "a g", "half", "glass", "an a", "quarter p", "2 e", "2 sc", "150g c", "7up", "2 mil", "2 wedges", "2 eggs", "coke zero", "2 m")) assertNull(amount(typed), typed)
@@ -55,6 +56,14 @@ class HalfTypedTest {
         assertEquals("eggs, toast", HalfTyped.withoutAmountBegun("eggs, toast, a gl"))
         assertEquals("eggs and toast", HalfTyped.withoutAmountBegun("eggs and toast with 200g"))
         for (typed in listOf("eggs, 200g", "eggs and 2 slices of t", "eggs and to", "2 sl")) assertEquals(typed, HalfTyped.withoutAmountBegun(typed))
+    }
+
+    @Test
+    fun `who shares it can be typed letter by letter`() {
+        val begun = listOf("500g mince betw", "500g mince between", "500g mince between the", "500g mince shar", "500g mince shared betw", "500g mince split b", "500g mince split between the fo", "500g mince divided by")
+        for (typed in begun) assertEquals("500g mince", HalfTyped.withoutSharersBegun(typed), typed)
+        for (typed in listOf("500g mince between 4 pe", "500g mince between 4 o")) assertEquals("500g mince between 4", HalfTyped.withoutSharersBegun(typed), typed)
+        for (typed in listOf("banana split", "crisps sharing bag", "betw", "ham sha", "500g mince between 4")) assertEquals(typed, HalfTyped.withoutSharersBegun(typed))
     }
 
     @Test
