@@ -22,21 +22,25 @@ data class Suggestions(val date: LocalDate, val mealId: Long, val goesWith: Diar
 class FoodPredictor(private val database: DiaryDatabase, private val foods: FoodRepository, private val settings: SettingsStore) {
     @Volatile private var onScreen: Suggestions? = null
 
-    suspend fun suggest(date: LocalDate, mealId: Long, inMealOldestFirst: List<DiaryEntryEntity>): Suggestions? = withContext(Dispatchers.Default) {
+    /** @param inMealOldestFirst what was logged. [learnBeforeLogging] remembers whether what was suggested comes next. */
+    suspend fun suggest(date: LocalDate, mealId: Long, inMealOldestFirst: List<DiaryEntryEntity>): Suggestions? =
+        whatGoesWith(date, mealId, inMealOldestFirst, isOneMeal = false).also { onScreen = it }
+
+    suspend fun whatGoesWith(date: LocalDate, mealId: Long, inMealOldestFirst: List<DiaryEntryEntity>, isOneMeal: Boolean = true): Suggestions? = withContext(Dispatchers.Default) {
         val foodsInMeal = inMealOldestFirst.filter { !it.isQuick }
         val last = foodsInMeal.lastOrNull()
         val preferences = settings.current()
-        if (last == null || !preferences.suggestFoods) return@withContext null.also { onScreen = null }
+        if (last == null || !preferences.suggestFoods) return@withContext null
         val history = mealsBefore(date).filterNot { it.day == date.toEpochDay() && it.mealId == mealId }
         val feedback = database.suggestions().after(last.foodKey).associate { it.candidate to SuggestionRecord(it.shown, it.taken) }
         val plate = foodsInMeal.flatMap { withCooking(it.foodKey, it.name, it.cooking, AdditionRole.entries.toSet()) }
-        val likely = Pairings.predict(plate, mealId, date.toEpochDay(), history, feedback, CONSIDERED)
+        val likely = Pairings.predict(plate, mealId, date.toEpochDay(), history, feedback, CONSIDERED, isOneMeal)
         val found = likely.mapNotNull { prediction ->
             val food = foods.get(prediction.key) ?: return@mapNotNull null
             val entry = foods.lastUse(food.key)?.let { foods.asTheyAreNow(listOf(it)).single() } ?: Portion.initial(food, preferences.preferredState).toEntry(date, mealId)
             SuggestedFood(entry, prediction.timesTogether)
         }.take(SHOWN)
-        Suggestions(date, mealId, last, found).takeIf { found.isNotEmpty() }.also { onScreen = it }
+        Suggestions(date, mealId, last, found).takeIf { found.isNotEmpty() }
     }
 
     private suspend fun mealsBefore(date: LocalDate): List<PastMeal> = database.diary().eatenSince(date.toEpochDay() - REMEMBERED_DAYS).groupBy { it.date to it.mealId }
@@ -60,9 +64,10 @@ class FoodPredictor(private val database: DiaryDatabase, private val foods: Food
     suspend fun learnBeforeLogging(date: LocalDate, mealId: Long, foodKeys: List<String>) {
         val shown = onScreen?.takeIf { it.date == date && it.mealId == mealId } ?: return
         onScreen = null
-        val offered = shown.foods.map { it.entry.foodKey }
-        database.suggestions().record(shown.goesWith.foodKey, offered, foodKeys.firstOrNull { it in offered } ?: foodKeys.first())
+        learn(shown, foodKeys)
     }
+
+    suspend fun learn(shown: Suggestions, foodKeys: List<String>) = database.suggestions().record(shown.goesWith.foodKey, shown.foods.map { it.entry.foodKey }, foodKeys.toSet())
 
     private companion object {
         const val REMEMBERED_DAYS = 180

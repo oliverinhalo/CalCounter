@@ -50,6 +50,17 @@ class PairingsTest {
     }
 
     @Test
+    fun `a brand of a side counts as that side`() {
+        val fishFingers = PlateItem("off:1", "Birds Eye Fish Fingers")
+        val gardenPeas = PlateItem("off:2", "Birds Eye Garden Peas")
+        assertTrue("cofid:peas-frozen" in predict(listOf(fishFingers, chips)))
+        assertFalse("cofid:peas-frozen" in predict(listOf(fishFingers, gardenPeas)))
+        val afterThreeMeals = predict(listOf(fishFingers), meals(3, fishFingers, gardenPeas))
+        assertEquals("off:2", afterThreeMeals.first())
+        assertFalse("cofid:peas-frozen" in afterThreeMeals)
+    }
+
+    @Test
     fun `a similar food passes on what was learned`() {
         val nuggets = PlateItem("off:77", "Birds Eye Chicken Nuggets")
         assertEquals("own:slaw", predict(listOf(chicken), meals(8, nuggets, slaw)).first())
@@ -130,12 +141,46 @@ class PairingsTest {
     fun `names fall into the right group`() {
         val expected = mapOf(
             "Breaded chicken" to FoodGroup.BreadedChicken, "Tesco Southern Fried Chicken Fillets" to FoodGroup.BreadedChicken, "Chicken breast, skinless" to FoodGroup.Chicken,
-            "Roast chicken, meat only" to FoodGroup.Roast, "Tortilla chips" to FoodGroup.Wrap, "Oven chips" to FoodGroup.Chips, "Egg noodles" to FoodGroup.Noodles, "Egg" to FoodGroup.Egg,
-            "Egg fried rice, takeaway" to FoodGroup.Rice, "White bread, sliced" to FoodGroup.Bread, "Garlic bread" to FoodGroup.GarlicBread, "Peanut butter" to null, "Butter" to FoodGroup.Butter,
+            "Roast chicken, meat only" to FoodGroup.Roast, "Tortilla chips" to FoodGroup.Crisps, "Oven chips" to FoodGroup.Chips, "Egg noodles" to FoodGroup.Noodles, "Egg" to FoodGroup.Egg,
+            "Egg fried rice, takeaway" to FoodGroup.Rice, "White bread, sliced" to FoodGroup.Bread, "Garlic bread" to FoodGroup.GarlicBread, "Peanut butter" to FoodGroup.NutButter, "Butter" to FoodGroup.Butter,
             "Milk chocolate" to null, "Tea with semi-skimmed milk" to FoodGroup.HotDrink, "Smoked salmon" to FoodGroup.SmokedFish, "Tuna in brine, drained" to FoodGroup.Tuna, "Tuna steak" to FoodGroup.Fish,
-            "Sweet potato" to FoodGroup.SweetPotato, "Potato crisps" to null, "Beef burger" to FoodGroup.Burger, "Beef mince, lean 5% fat" to FoodGroup.Mince, "Rump steak, lean" to FoodGroup.RedMeat,
+            "Sweet potato" to FoodGroup.SweetPotato, "Potato crisps" to FoodGroup.Crisps, "Beef burger" to FoodGroup.Burger, "Beef mince, lean 5% fat" to FoodGroup.Mince, "Rump steak, lean" to FoodGroup.RedMeat,
         )
-        expected.forEach { (name, group) -> assertEquals(group.takeUnless { name == "Tortilla chips" }, FoodGroup.of(name), name) }
+        expected.forEach { (name, group) -> assertEquals(group, FoodGroup.of(name), name) }
+    }
+
+    @Test
+    fun `a dish is not taken for what is in it`() {
+        val expected = mapOf(
+            "Spaghetti bolognese" to FoodGroup.PastaDish, "Bolognese sauce" to FoodGroup.Bolognese, "Spaghetti" to FoodGroup.Pasta, "Pasta with tomato sauce" to FoodGroup.PastaDish, "Tomato pasta sauce" to FoodGroup.PastaSauce,
+            "Chicken curry" to FoodGroup.Curry, "Curry sauce" to FoodGroup.CurrySauce, "Thai green curry, chicken" to FoodGroup.AsianCurry, "Chicken biryani" to FoodGroup.RiceDish, "Chicken stir fry" to FoodGroup.StirFry,
+            "Ham sandwich, buttered white bread" to FoodGroup.Sandwich, "Chicken Caesar wrap" to FoodGroup.Sandwich, "Tortilla wrap" to FoodGroup.Wrap, "Bacon bagel" to FoodGroup.Sandwich, "Bagel" to FoodGroup.Bagel,
+            "Fajita, chicken, in a wrap" to FoodGroup.Mexican, "Chicken fajita filling" to FoodGroup.Chicken, "Chilli con carne" to FoodGroup.Chilli, "Shepherd's pie" to FoodGroup.PotatoToppedPie, "Steak pie" to FoodGroup.Pie,
+            "Apple pie" to FoodGroup.Dessert, "Burger in a bun" to FoodGroup.BurgerInBun, "Sausage casserole" to FoodGroup.Stew, "Sausage roll" to FoodGroup.ColdPastry, "Avocado on toast" to FoodGroup.OnToast,
+            "Chicken Caesar salad" to FoodGroup.MealSalad, "Lettuce" to FoodGroup.Salad, "Doner kebab in pitta with salad" to FoodGroup.Kebab, "Blueberry muffin" to FoodGroup.Cake, "English muffin" to FoodGroup.Spreadable,
+        )
+        expected.forEach { (name, group) -> assertEquals(group, FoodGroup.of(name), name) }
+    }
+
+    private fun together(vararg names: String) =
+        Pairings.predict(names.map { PlateItem("cofid:$it", it) }, dinner, today, emptyList(), isOneMeal = true).map { it.key.removePrefix("cofid:") }
+
+    @Test
+    fun `a whole dish needs none of its ingredients`() {
+        assertEquals(listOf("parmesan", "mixed-side-salad-no-dressing"), together("Spaghetti bolognese", "Garlic bread"))
+        assertEquals(listOf("naan", "pakora-bhajia-onion-homemade", "chutney-mango-sweet", "raita-homemade"), together("Chicken curry", "White rice, basmati"))
+        assertEquals(listOf("apple", "cola", "banana"), together("Ham sandwich", "Potato crisps"))
+        assertEquals(listOf("carrots", "broccoli", "green-beans", "baked-beans"), together("Shepherd's pie", "Peas, frozen"))
+    }
+
+    @Test
+    fun `a meal with a main gets no second one, unless that is what is eaten`() {
+        assertFalse("pork-sausages" in together("Sirloin steak, lean", "Mashed potato"))
+        assertTrue("pork-sausages" in together("Mashed potato"))
+        val steak = PlateItem("cofid:steak", "Sirloin steak, lean")
+        val mash = PlateItem("cofid:mash", "Mashed potato")
+        val sausages = PlateItem("cofid:pork-sausages", "Pork sausages")
+        assertEquals("cofid:pork-sausages", predict(listOf(steak, mash), meals(6, steak, mash, sausages)).first())
     }
 
     @Test

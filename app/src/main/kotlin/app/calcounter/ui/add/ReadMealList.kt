@@ -174,9 +174,10 @@ private fun ReadItem.Found.amountSource(): String? = when {
 }
 
 @Composable
-fun LogMealButton(meal: ReadMeal, onLog: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = CardMargin, vertical = 10.dp)) {
-        PrimaryButton("Add ${foods(meal.known.size)}, ${energy(meal.kcal)}", onLog, Modifier.fillMaxWidth(), enabled = meal.known.isNotEmpty())
+fun LogMealButton(meal: ReadMeal, onLog: () -> Unit, above: @Composable () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        above()
+        PrimaryButton("Add ${foods(meal.known.size)}, ${energy(meal.kcal)}", onLog, Modifier.fillMaxWidth().padding(horizontal = CardMargin, vertical = 10.dp), enabled = meal.known.isNotEmpty())
     }
 }
 

@@ -2,6 +2,16 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.37.0
+
+What goes with your meal is one tap away, and the suggestions make more sense.
+
+- **Type a meal, then tap what else is on the plate.** Above "Add" are up to four foods that usually go with it: gravy for sausages and mash, or a fried egg if that's what you always have. Tap once more to take one off again.
+- **Dishes get real sides.** A curry with rice brings up naan and mango chutney, and spaghetti bolognese brings up parmesan and garlic bread. Before, they were offered raw chicken and more spaghetti.
+- **No second main or second starch.** Steak and mash is no longer offered sausages, unless you often have them together.
+- **Any brand counts.** After Birds Eye peas, it won't suggest peas.
+- **Butter on a cracker counts half as much as on toast:** 3.5 g instead of 7 g each.
+
 ## 1.36.0
 
 The search follows a whole meal while you type it.

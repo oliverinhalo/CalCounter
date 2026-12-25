@@ -3,6 +3,7 @@ package app.calcounter.ui.add
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
@@ -57,6 +58,7 @@ data class Hit(val food: Food, val portion: Portion? = null, val kinds: List<Foo
 data class ReadMeal(val items: List<ReadItem>) {
     /** Words that weren't recognised are never guessed at. */
     val known: List<ReadItem> get() = items.filter { it !is ReadItem.Unknown }
+    val found: List<ReadItem.Found> get() = items.filterIsInstance<ReadItem.Found>()
     val kcal: Double get() = known.sumOf { it.kcal }
 }
 
@@ -121,6 +123,13 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     val suggestions: StateFlow<Suggestions?> = targetWithEntries.mapLatest { (target, entries) -> app.predictor.suggest(target.day, target.mealId, entries) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** For a meal that is being typed. Foods that are taken from here don't count, as the others would move under a finger about to tap. */
+    val goesWithTyped: StateFlow<Suggestions?> =
+        combine(targetWithEntries, snapshotFlow { search.meal?.found.orEmpty().filter { it.said !in tapped }.map { it.portion } }.distinctUntilChanged(), ::Pair).mapLatest { (logged, typed) ->
+            val (target, entries) = logged
+            if (typed.isEmpty() || !target.isDiary) null else app.predictor.whatGoesWith(target.day, target.mealId, entries + typed.map { it.toEntry(target.day, target.mealId) })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val shelves: StateFlow<ShelfState> = resolved.filterNotNull().flatMapLatest { mealId ->
         combine(
             app.diary.observeUsual(mealId).inSteadyOrder(),
@@ -142,6 +151,15 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     val offer: StateFlow<MealOffer?> = targetWithEntries.map { (target, entries) -> target.takeIf { it.isDiary && it.mealId != 0L && entries.isEmpty() } }
         .distinctUntilChanged().mapLatest { target -> target?.let { app.diary.usualMealOrYesterdays(it.mealId, it.day) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** By the words they belong to, so that they outlast more typing. */
+    private val corrections = mutableMapOf<SaidFood, ReadItem>()
+    private val removed = mutableSetOf<SaidFood>()
+
+    /** Foods of the meal that weren't typed. */
+    private val tapped = mutableMapOf<SaidFood, ReadItem.Found>()
+
+    private var searchedAsOneFood: String? = null
 
     /** The offer taken last, so that a double tap doesn't log the meal twice. After an undo it is offered anew. */
     private var taken: MealOffer? = null
@@ -172,12 +190,6 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         }
     }
 
-    /** By the words they belong to, so that they outlast more typing. */
-    private val corrections = mutableMapOf<SaidFood, ReadItem>()
-    private val removed = mutableSetOf<SaidFood>()
-
-    private var searchedAsOneFood: String? = null
-
     /** Runs on every keystroke. A search takes milliseconds, so waiting for a pause would only make it feel slower. */
     fun onQuery(query: String) {
         searching?.cancel()
@@ -187,6 +199,7 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         if (search.isBlank) {
             corrections.clear()
             removed.clear()
+            tapped.clear()
             searchedAsOneFood = null
             search = SearchState(query)
             return
@@ -201,8 +214,9 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
             return SearchState(query, query, said = said, results = withPortions(found.foods, said, found.askedStates), saysOnlyHowMuch = true)
         }
         val read = if (query == searchedAsOneFood) emptyList() else app.typedMealReader.read(query, inRecipe)
-        if (read.size > 1 || read.singleOrNull() is ReadItem.Calories) {
-            return SearchState(query, query, meal = ReadMeal(read.filter { it.said !in removed }.map { corrections[it.said] ?: it }))
+        val alongside = tapped.values.filter { food -> read.none { it is ReadItem.Found && it.portion.food.key == food.portion.food.key } }
+        if (read.size > 1 || read.singleOrNull() is ReadItem.Calories || (read.isNotEmpty() && alongside.isNotEmpty())) {
+            return SearchState(query, query, meal = ReadMeal((read + alongside).filter { it.said !in removed }.map { corrections[it.said] ?: it }))
         }
         val said = read.singleOrNull()?.said ?: SaidFood(query)
         val found = app.typedMealReader.search(said)
@@ -241,12 +255,33 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         if (left.isEmpty()) onQuery("") else search = search.copy(meal = ReadMeal(left))
     }
 
+    fun addToTyped(suggested: DiaryEntryEntity, isWanted: Boolean) {
+        val there = search.meal?.found?.find { it.portion.food.key == suggested.foodKey }
+        if (!isWanted) there?.let(::remove)
+        if (!isWanted || there != null) return
+        viewModelScope.launch {
+            val food = app.foods.get(suggested.foodKey) ?: return@launch
+            val said = SaidFood(food.name)
+            val portion = app.mealReader.portion(food, said, null, before = search.meal?.found?.lastOrNull())
+            val meal = search.meal?.takeIf { meal -> meal.found.none { it.portion.food.key == food.key } } ?: return@launch
+            val item = ReadItem.Found(said, portion, emptyList())
+            corrections -= said
+            removed -= said
+            tapped[said] = item
+            search = search.copy(meal = ReadMeal(meal.items + item))
+        }
+    }
+
     fun logMeal() {
         val target = _target.value
         val now = System.currentTimeMillis()
         val entries = search.meal?.known.orEmpty().mapNotNull { it.toEntry(target.day, target.mealId, now) }
         if (entries.isEmpty()) return
-        save(target) { addAll(entries, it) }
+        val suggested = goesWithTyped.value?.takeIf { shown -> entries.any { it.foodKey == shown.goesWith.foodKey } }
+        save(target) {
+            if (suggested != null) app.predictor.learn(suggested, entries.map { it.foodKey })
+            addAll(entries, it)
+        }
         onQuery("")
     }
 

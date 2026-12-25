@@ -55,16 +55,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -208,7 +211,7 @@ internal fun shares(width: Int, texts: List<IntRange>): List<Int> {
 
 /** One line to swipe through, in which the [chosen] one stays in sight. */
 @Composable
-fun <T> ChipRow(options: List<T>, chosen: T?, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}, chip: @Composable (T) -> Unit) {
+fun <T> ChipRow(options: List<T>, chosen: T?, modifier: Modifier = Modifier, sides: Dp = Gutter, end: @Composable RowScope.() -> Unit = {}, chip: @Composable (T) -> Unit) {
     val scroll = rememberScrollState()
     val peek = with(LocalDensity.current) { ChipPeek.roundToPx() }
     var place by remember { mutableStateOf<IntRange?>(null) }
@@ -216,7 +219,7 @@ fun <T> ChipRow(options: List<T>, chosen: T?, modifier: Modifier = Modifier, end
         val (left, right) = place?.let { it.first to it.last } ?: return@LaunchedEffect
         if (left < scroll.value || right > scroll.value + scroll.viewportSize) scroll.scrollTo((left - peek).coerceAtLeast(0))
     }
-    Row(modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = Gutter).selectableGroup(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = sides).selectableGroup(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         options.forEach { option ->
             val placed = if (option != chosen) Modifier else Modifier.onPlaced { chip ->
                 val left = chip.positionInParent().x.roundToInt()
@@ -243,11 +246,27 @@ fun ToggleChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Chip(te
 fun AddChip(text: String, detail: String?, onClick: () -> Unit) =
     Chip(text, false, Modifier.clickable(onClickLabel = "Add", role = Role.Button, onClick = onClick), detail) { AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
 
+/** Adds something and takes it back. It keeps its place, or a second tap would add the one beside it. */
 @Composable
-private fun Chip(text: String, selected: Boolean, action: Modifier, detail: String? = null, start: @Composable () -> Unit = {}) {
+fun OfferChip(text: String, isAdded: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val change = { wanted: Boolean ->
+        if (wanted) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onChange(wanted)
+    }
+    val colours = MaterialTheme.colorScheme
+    Chip(text, isAdded, Modifier.toggleable(isAdded, role = Role.Checkbox, onValueChange = change), restingFill = colours.surface) {
+        AppIcon(if (isAdded) R.drawable.ic_check else R.drawable.ic_add, null, Modifier.size(18.dp), tint = if (isAdded) colours.onPrimary else colours.primary)
+    }
+}
+
+@Composable
+private fun Chip(
+    text: String, selected: Boolean, action: Modifier, detail: String? = null, restingFill: Color = MaterialTheme.colorScheme.surfaceContainerHigh, start: @Composable () -> Unit = {},
+) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
-    val fill by animateColorAsState(if (selected) colours.primary else if (LocalLook.current.isMinimal) colours.surface else colours.surfaceContainerHigh, label = "chip")
+    val fill by animateColorAsState(if (selected) colours.primary else if (LocalLook.current.isMinimal) colours.surface else restingFill, label = "chip")
     val ink by animateColorAsState(if (selected) colours.onPrimary else colours.onSurface, label = "chip text")
     val edge = if (LocalLook.current.isMinimal && !selected) Modifier.border(1.dp, colours.outlineVariant, shape) else Modifier
     Row(

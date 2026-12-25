@@ -253,12 +253,12 @@ interface SuggestionDao {
     suspend fun upsert(rows: List<SuggestionEntity>)
 
     @Transaction
-    suspend fun record(trigger: String, shown: List<String>, taken: String) {
+    suspend fun record(trigger: String, shown: List<String>, taken: Set<String>) {
         val known = after(trigger).associateBy { it.candidate }
         upsert(
             shown.map { key ->
                 val before = known[key] ?: SuggestionEntity(trigger, key, 0, 0)
-                before.copy(shown = before.shown + 1, taken = before.taken + if (key == taken) 1 else 0)
+                before.copy(shown = before.shown + 1, taken = before.taken + if (key in taken) 1 else 0)
             },
         )
     }

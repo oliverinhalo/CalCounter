@@ -14,7 +14,8 @@ object SaidMeasure {
         "head" to setOf("head", "bulb", "whole"), "bulb" to setOf("bulb", "head"), "block" to setOf("block", "pack"),
     )
 
-    private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake", "cracker", "oatcake", "crispbread")
+    private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake")
+    private val butteredThinly = setOf("cracker", "oatcake", "crispbread")
 
     private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "portion", "tablespoon")
     private val servedBySpoon = setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
@@ -261,7 +262,11 @@ object SaidMeasure {
 
     /** Butter for each slice of toast, or milk for a bowl of cereal, when no amount is given. */
     fun alongside(food: Food, state: FoodState, measures: List<Measure>, before: Food, beforeCounted: Counted): Counted? {
-        val slices = beforeCounted.quantity.takeIf { beforeCounted.measure.words.any { it in buttered } }
+        val slices = when {
+            beforeCounted.measure.words.any { it in buttered } -> beforeCounted.quantity
+            beforeCounted.measure.words.any { it in butteredThinly } -> beforeCounted.quantity / CRACKERS_LIKE_A_SLICE
+            else -> null
+        }
         val perSlice = measures.firstOrNull { it.isPiece && "per slice" in it.label.lowercase() }
         if (slices != null && perSlice != null) return Counted(perSlice, slices)
         val isCereal = before.category == "AI"
@@ -269,6 +274,7 @@ object SaidMeasure {
         return null
     }
 
+    private const val CRACKERS_LIKE_A_SLICE = 2
     private const val CEREAL_MILK = 125.0
     private const val SMALLEST_SHARING_BAG = 80.0
     private const val SHARING_BAG = 150.0
