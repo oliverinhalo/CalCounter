@@ -18,6 +18,7 @@ import app.calcounter.ui.add.AddNavigation
 import app.calcounter.ui.add.SearchState
 import app.calcounter.ui.add.ShelfState
 import app.calcounter.ui.inWords
+import app.calcounter.ui.nameForMealOf
 import app.calcounter.ui.theme.CalCounterTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,5 +63,13 @@ class AddScreenTest {
         assertEquals("lunch", listOf("lunch").inWords())
         assertEquals("lunch and dinner", listOf("lunch", "dinner").inWords())
         assertEquals("lunch, snacks and dinner", listOf("lunch", "snacks", "dinner").inWords())
+    }
+
+    @Test
+    fun `a meal is named after the foods that say most about it`() {
+        fun name(vararg foods: Pair<String, Double>) = nameForMealOf(foods.toList())
+        assertEquals("Chicken breast, white rice and broccoli", name("Chicken breast, skinless" to 270.0, "White rice, basmati" to 222.0, "Broccoli" to 23.0, "Olive oil" to 120.0))
+        assertEquals("Porridge oats and banana", name("Salt" to 0.0, "Porridge oats" to 190.0, "Banana" to 90.0, "Banana" to 90.0))
+        assertEquals("BBQ sauce", name("BBQ sauce" to 30.0))
     }
 }

@@ -74,9 +74,16 @@ class SavedMealRepository(private val dao: SavedMealDao) {
     suspend fun saveFromDiary(name: String, entries: List<DiaryEntryEntity>): Long =
         save(SavedMealEntity(name = name, servings = 1.0, cookedGrams = null, updatedAt = 0), entries.flatMap { it.toIngredients() })
 
-    /** One at a time, so that none is lost when a name is still being stored as an ingredient changes. */
-    suspend fun change(id: Long, edit: (SavedMeal) -> SavedMeal) {
-        changing.withLock { get(id)?.let(edit)?.let { save(it.entity, it.items) } }
+    /**
+     * One at a time, so that none is lost when a name is still being stored as an ingredient changes.
+     * @param edit gives null for a meal that's not to be kept.
+     */
+    suspend fun change(id: Long, edit: (SavedMeal) -> SavedMeal?) {
+        changing.withLock {
+            val meal = get(id) ?: return
+            val changed = edit(meal)
+            if (changed == null) dao.remove(id) else if (changed != meal) save(changed.entity, changed.items)
+        }
     }
 
     suspend fun addItems(id: Long, items: List<SavedMealItemEntity>, before: Int = Int.MAX_VALUE) =

@@ -6,7 +6,7 @@ sealed interface FoodPicture {
         /** @param state the label of the condition it is weighed in. Without one, its name may still say that it's raw or how it was cooked. */
         fun of(name: String, category: String = "X", state: String? = null): FoodPicture {
             val food = FoodKind.recognise(name, category)
-            return StatePicture.of(OwnPicture.of(food) ?: food.kind, state ?: name)
+            return DishPicture.of(name, food.kind) ?: StatePicture.of(OwnPicture.of(food) ?: food.kind, state ?: name)
         }
     }
 }
@@ -139,7 +139,6 @@ enum class OwnPicture(internal val names: String) : FoodPicture {
     WhiteWine("white wine"),
     Fizz("prosecco|champagne|cava|sparkling wine|sparkling white wine|bucks fizz|bellini"),
     Cocktail("cocktail|martini|daiquiri|margarita|cosmopolitan|spritz|mojito|pina colada|mai tai|tequila sunrise|sex on the beach|woo woo|long island iced tea|bloody mary"),
-    Breakfast("fried breakfast|full english"),
     ;
 
     companion object {

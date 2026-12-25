@@ -120,9 +120,9 @@ private fun MealRow(meal: SavedMeal, onOpen: () -> Unit, onLog: (Food) -> Unit) 
     val name = meal.entity.name.ifBlank { "Unnamed meal" }
     val food = meal.toFood()
     FoodLine(
-        name, pictureOf(name), if (food == null) "No ingredients yet" else "One serving, ${servings(meal.entity.servings)}", kcal = meal.perServing.kcal.takeIf { food != null },
+        name, pictureOf(name), if (food == null) "No ingredients yet" else oneServingOf(meal.entity.servings), kcal = meal.perServing.kcal.takeIf { food != null },
         onClick = onOpen, clickLabel = "Open", end = food?.let { { LogButton("Log $name") { onLog(it) } } },
     )
 }
 
-internal fun servings(count: Double) = if (count == 1.0) "makes 1" else "makes ${Amounts.format(count)}"
+private fun oneServingOf(servings: Double) = if (servings == 1.0) "One serving" else "1 of ${Amounts.format(servings)} servings"

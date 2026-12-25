@@ -135,6 +135,8 @@ enum class FoodKind(private val names: String, private val categories: String = 
             return claims.groupBy({ it.first }, { it.second }).mapValues { (_, kinds) -> kinds.first() }
         }
 
+        internal fun mainPart(name: String): String = " ${name.lowercase()} ".split(joiners).first()
+
         internal fun plain(text: String): List<String> = SearchText.words(text).map(Synonyms::canonical)
 
         fun of(name: String, category: String = "X"): FoodKind = recognise(name, category).kind

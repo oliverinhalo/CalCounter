@@ -36,8 +36,22 @@ class FoodPictureTest {
     }
 
     @Test
+    fun `a meal looks like the dish it's named after`() {
+        val expected = mapOf(
+            "Chilli" to DishPicture.ChilliConCarne, "Mum's chilli" to DishPicture.ChilliConCarne, "Three bean chilli with rice" to DishPicture.ChilliConCarne, "Chilli, vegetable, homemade" to DishPicture.ChilliConCarne,
+            "Red chilli" to FoodKind.Chilli, "Fresh green chillies" to FoodKind.Chilli, "Chilli flakes" to FoodKind.Seasoning, "Chilli sauce" to FoodKind.Ketchup, "Chilli Heatwave" to FoodKind.Chilli,
+            "Spag bol" to DishPicture.Bolognese, "Spaghetti bolognese" to DishPicture.Bolognese, "Bolognese sauce" to FoodKind.Mince, "Tomato and chilli" to FoodKind.Tomato,
+            "Sunday roast" to DishPicture.RoastDinner, "Christmas dinner" to DishPicture.RoastDinner, "Roast beef" to OwnPicture.Roast, "Fry up" to DishPicture.Breakfast, "English breakfast tea" to FoodKind.Tea,
+            "Fish & chips" to DishPicture.FishAndChips, "Fish and chips with mushy peas" to DishPicture.FishAndChips, "Chips" to FoodKind.Chips, "Steak and chips" to DishPicture.SteakAndChips,
+            "Bangers and mash" to DishPicture.SausageAndMash, "Beef stew" to DishPicture.Stew, "Sausage casserole mix" to FoodKind.Curry, "Burrito bowl" to DishPicture.RiceBowl, "Burrito" to FoodKind.Wrap,
+        )
+        assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
+    }
+
+    @Test
     fun `every name leads to its picture`() {
-        val lost = OwnPicture.entries.flatMap { picture -> picture.names.split('|').filter { FoodPicture.of(it) != picture } }
+        val names = OwnPicture.entries.associateWith { it.names } + DishPicture.entries.associateWith { it.names }
+        val lost = names.flatMap { (picture, itsNames) -> itsNames.split('|').filter { FoodPicture.of(it) != picture } }
         assertEquals(emptyList(), lost)
     }
 

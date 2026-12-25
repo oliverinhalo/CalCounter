@@ -116,7 +116,7 @@ internal fun SelectionActions(selection: Selection, state: DiaryState, actions: 
             selection.end()
         }
     }
-    if (naming) NameDialog("Save as a meal", "", "Save", { naming = false }) { name ->
+    if (naming) SaveMealDialog(selection.entries, { naming = false }) { name ->
         naming = false
         actions.saveAsMeal(name, selection.entries)
         selection.end()

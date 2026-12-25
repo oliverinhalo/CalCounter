@@ -1,6 +1,7 @@
 package app.calcounter.ui.components
 
 import app.calcounter.R
+import app.calcounter.domain.DishPicture
 import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.OwnPicture
@@ -11,6 +12,7 @@ val FoodPicture.drawable: Int
     get() = when (this) {
         is FoodKind -> drawingOf(this)
         is OwnPicture -> drawingOf(this)
+        is DishPicture -> drawingOf(this)
         is StatePicture -> drawingOf(this)
     }
 
@@ -129,7 +131,6 @@ private fun drawingOf(food: OwnPicture): Int = when (food) {
     OwnPicture.Beetroot -> R.drawable.food_beetroot
     OwnPicture.BlackPudding -> R.drawable.food_blackpudding
     OwnPicture.BoiledEgg -> R.drawable.food_boiledegg
-    OwnPicture.Breakfast -> R.drawable.food_breakfast
     OwnPicture.Brie -> R.drawable.food_brie
     OwnPicture.Brownie -> R.drawable.food_brownie
     OwnPicture.BubbleTea -> R.drawable.food_bubbletea
@@ -247,6 +248,19 @@ private fun drawingOf(food: OwnPicture): Int = when (food) {
     OwnPicture.WhiteWine -> R.drawable.food_whitewine
     OwnPicture.YellowPepper -> R.drawable.food_yellowpepper
     OwnPicture.Yorkshire -> R.drawable.food_yorkshire
+}
+
+@Suppress("CyclomaticComplexMethod")
+private fun drawingOf(food: DishPicture): Int = when (food) {
+    DishPicture.Bolognese -> R.drawable.food_bolognese
+    DishPicture.Breakfast -> R.drawable.food_breakfast
+    DishPicture.ChilliConCarne -> R.drawable.food_chilliconcarne
+    DishPicture.FishAndChips -> R.drawable.food_fishandchips
+    DishPicture.RiceBowl -> R.drawable.food_ricebowl
+    DishPicture.RoastDinner -> R.drawable.food_roastdinner
+    DishPicture.SausageAndMash -> R.drawable.food_sausageandmash
+    DishPicture.SteakAndChips -> R.drawable.food_steakandchips
+    DishPicture.Stew -> R.drawable.food_stew
 }
 
 @Suppress("CyclomaticComplexMethod")
