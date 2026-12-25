@@ -15,8 +15,24 @@ class FoodPictureTest {
             "Doner kebab in pitta with salad" to FoodKind.Wrap, "Pitta bread, white" to OwnPicture.Naan, "Peppercorn cream sauce" to FoodKind.Sauce, "Double cream" to OwnPicture.Cream,
             "Iced latte with syrup" to OwnPicture.IcedCoffee, "Latte with syrup" to OwnPicture.Latte, "Coffee, black" to FoodKind.Coffee, "Prawn crackers" to FoodKind.Crisps, "Gyoza" to OwnPicture.Dumpling,
             "Fizzy Bears" to OwnPicture.GummyBears, "Marshmallows" to FoodKind.Sweets, "Vegetable medley" to FoodKind.Vegetables, "Vegetable soup" to FoodKind.Soup, "Colin the Caterpillar" to OwnPicture.Caterpillar,
+            "Tuna in brine, drained" to OwnPicture.TinnedFish, "Tuna steak" to FoodKind.Fish, "Cod in batter, chip shop" to OwnPicture.BatteredFish, "Salmon fish cakes" to OwnPicture.FishCake, "Baked beans on toast" to OwnPicture.BeansOnToast,
+            "Scrambled eggs on toast" to OwnPicture.EggsOnToast, "Cheese on toast" to OwnPicture.CheeseOnToast, "Grapes, green" to OwnPicture.GreenGrapes, "Grapes, red" to FoodKind.Grapes, "Orange squash" to FoodKind.Juice,
+            "Ribeye steak" to FoodKind.Steak, "Spare ribs, barbecue style" to OwnPicture.Ribs, "Smoked salmon and cream cheese bagel" to FoodKind.Bagel, "Macaroni cheese" to OwnPicture.MacaroniCheese, "Dough balls" to OwnPicture.Baguette,
         )
         assertEquals(emptyMap(), expected.mapNotNull { (name, picture) -> FoodPicture.of(name).takeIf { it != picture }?.let { name to it } }.toMap())
+    }
+
+    @Test
+    fun `the picture tells which weight is meant`() {
+        val expected = mapOf(
+            ("Rump steak, lean" to "Raw") to StatePicture.RawSteak, ("Rump steak, lean" to "Grilled") to FoodKind.Steak, ("White pasta" to "Dry") to StatePicture.DryPasta, ("White pasta" to "Boiled") to FoodKind.Pasta,
+            ("Chicken breast, skinless" to "Raw") to StatePicture.RawChickenBreast, ("Chicken breast, skinless" to "Grilled") to OwnPicture.ChickenBreast, ("Egg" to "Raw") to StatePicture.WholeEgg, ("Egg" to "Boiled") to OwnPicture.BoiledEgg,
+            ("Egg" to "Dry-fried") to FoodKind.Egg, ("Egg" to "Scrambled, no milk") to OwnPicture.ScrambledEgg, ("Potatoes, white" to "Raw") to FoodKind.Potato, ("Potatoes, white" to "Baked with skin") to OwnPicture.JacketPotato,
+            ("Potatoes, white" to "Roasted in oil") to OwnPicture.RoastPotatoes, ("Potatoes, white" to "Boiled") to StatePicture.BoiledPotatoes, ("Beef burger" to "Raw") to StatePicture.RawPatty, ("Beef burger" to "Grilled") to StatePicture.Patty,
+            ("Flame grilled burger" to null) to FoodKind.Burger, ("White bread, sliced" to "Toasted") to OwnPicture.Toast, ("White bread, sliced" to "Fresh") to FoodKind.Bread, ("Raw king prawns" to null) to StatePicture.RawPrawn,
+            ("Smoked salmon" to null) to StatePicture.RawSalmon, ("Sun-dried tomato pasta" to null) to FoodKind.Pasta, ("Dried spaghetti" to "Boiled") to FoodKind.Pasta, ("Porridge oats" to "Made with water") to FoodKind.Oats,
+        )
+        assertEquals(emptyMap(), expected.mapNotNull { (food, picture) -> FoodPicture.of(food.first, state = food.second).takeIf { it != picture }?.let { food to it } }.toMap())
     }
 
     @Test

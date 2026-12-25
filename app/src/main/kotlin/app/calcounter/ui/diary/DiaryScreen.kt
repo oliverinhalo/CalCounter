@@ -406,7 +406,7 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
     ) {
         Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
             FoodLine(
-                entry.name, pictureOf(entry.name), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
+                entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText() + if (entry.provenance == Provenance.Estimated) ", estimate" else "",
                 Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Delete") { actions.delete(entry); true }) },
                 tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(),
                 onClick = { if (selection == null) onOpen() else selection.toggle(entry) }, clickLabel = "Edit", chosen = selection?.let { entry in it.entries },
@@ -479,7 +479,7 @@ private fun GoesWith(suggestions: Suggestions, onAdd: (DiaryEntryEntity) -> Unit
                         .semantics { contentDescription = "Add ${entry.name}, ${entry.amountText()}" }.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
                     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                 ) {
-                    FoodPlate(pictureOf(entry.name), size = 38.dp)
+                    FoodPlate(pictureOf(entry.name, entry.stateLabel), size = 38.dp)
                     Column {
                         Text(entry.name.substringBefore(','), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         Text(listOfNotNull(entry.knownGrams?.let { weightText(it, entry.isLiquid) }, energy(entry.nutrients.kcal)).joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

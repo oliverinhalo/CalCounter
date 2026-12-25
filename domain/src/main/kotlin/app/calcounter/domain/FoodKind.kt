@@ -3,7 +3,7 @@ package app.calcounter.domain
 /** @property hints words that only count when nothing else in the name says what it is, and nor does its shelf in the shop */
 enum class FoodKind(private val names: String, private val categories: String = "", private val hints: String = "") : FoodPicture {
     Chicken("chicken|turkey|poultry|drumstick|thigh|wing|poussin|duck|goose|kfc", "MC"),
-    Breaded("nugget|mcnugget|goujon|kiev|breaded chicken|chicken dipper|popcorn chicken|chicken strip|chicken tender|schnitzel|scampi|croquette|croqueta|falafel|hash brown|bhaji|pakora|onion ring|chicken ball|arancini|mozzarella stick", hints = "tender|southern fried|crispy strip"),
+    Breaded("nugget|mcnugget|goujon|kiev|breaded chicken|chicken dipper|popcorn chicken|chicken strip|chicken tender|schnitzel|scampi|croquette|croqueta|falafel|hash brown|bhaji|pakora|onion ring|chicken ball|arancini|mozzarella stick|mozzarella dipper|potato smile", hints = "tender|southern fried|crispy strip"),
     Steak("steak|beef|lamb|pork|gammon|chop|brisket|veal|venison|joint|rib|liver|kidney|roast|doner meat|jerky|biltong", "MA"),
     Mince("mince|minced beef|quorn piece|bolognese sauce|chilli con carne|beef chilli|meatball|haggis|faggot|kofta"),
     Burger("burger|big mac|whopper|cheeseburger|hamburger|patty|quarter pounder|royale|mccrispy|mcspicy|mcplant|big tasty|mayo chicken|bacon king|stacker|zinger"),
@@ -15,7 +15,7 @@ enum class FoodKind(private val names: String, private val categories: String = 
     Egg("egg|egg white|egg yolk|omelette|frittata|shakshuka", "C"),
     Milk("milk|oat drink|almond drink|soya drink|kefir", "BA BC"),
     Yogurt("yogurt|fromage frais|skyr|quark|custard|creme fraiche|tzatziki|raita|rice pudding|protein pudding|mousse|angel delight|panna cotta|creme brulee|creme dessert|blancmange|kvarg", "BN BR", hints = "dessert|greek style"),
-    Cheese("cheese|cheddar|mozzarella|feta|halloumi|brie|camembert|edam|gouda|parmesan|stilton|gruyere|paneer|ricotta|mascarpone|babybel|red leicester|reggiano|manchego|gorgonzola|emmental|roquefort|burrata|pecorino", "BL", hints = "mature|extra mature|melt"),
+    Cheese("cheese|cheddar|mozzarella|feta|halloumi|brie|camembert|edam|gouda|parmesan|stilton|gruyere|paneer|ricotta|mascarpone|babybel|red leicester|reggiano|manchego|gorgonzola|emmental|roquefort|burrata|pecorino|welsh rarebit", "BL", hints = "mature|extra mature|melt"),
     Butter("butter|spread|margarine|lard|ghee|suet", "OA"),
     Bread("bread|toast|loaf|ciabatta|focaccia|sourdough|yorkshire pudding|crumpet|teacake|breadcrumb|stuffing|crispbread|melba toast|prawn toast|bloomer|ryvita", "AF", hints = "farmhouse|wholemeal|multigrain|seeded"),
     Ham("ham|prosciutto|pastrami|corned beef|turkey slice|chicken slice|luncheon meat|spam|parma ham|jamon|bresaola|mortadella", hints = "serrano|iberico|antipasto|antipasti"),
@@ -24,14 +24,14 @@ enum class FoodKind(private val names: String, private val categories: String = 
     Bagel("bagel|doughnut|pretzel"),
     Croissant("croissant|pain au chocolat|pain au chocolate|danish pastry|danish|pastry|brioche swirl|cinnamon swirl"),
     Rice("rice|risotto|biryani|couscous|quinoa|bulgur|paella|pilau|grain|kedgeree|wheat|bibimbap|idli|cous cous|polenta|pearl barley|pot barley|freekeh|buckwheat|semolina|millet", "AC"),
-    Pasta("pasta|spaghetti|penne|fusilli|macaroni|macaroni cheese|lasagne|mac and cheese|mac n cheese|mac cheese|pasta bake|orzo|rigatoni|fettuccine|pappardelle|farfalle|conchiglie|ravioli|tortellini|tagliatelle|carbonara|cannelloni|gnocchi|mezzelune|girasoli|spaghetti bolognese|linguine|moussaka", "AD"),
+    Pasta("pasta|spaghetti|penne|fusilli|macaroni|macaroni cheese|lasagne|mac and cheese|mac n cheese|mac cheese|pasta bake|orzo|rigatoni|fettuccine|pappardelle|farfalle|conchiglie|ravioli|tortellini|tortelloni|spaghetti hoop|tagliatelle|carbonara|cannelloni|gnocchi|mezzelune|girasoli|spaghetti bolognese|linguine|moussaka", "AD"),
     Noodles("noodle|chow mein|ramen|pad thai|pot noodle|udon|vermicelli|singapore noodle|instant noodle"),
     Oats("oat|porridge|porridge oat|overnight oat|flour|cornflour|cornstarch|bran", "AA"),
-    Cereal("cereal|cornflake|flake|granola|muesli|weetabix|biscuit weetabix|wheat biscuit|shreddie|hoop|crisped rice|shredded wheat|cheerio|krispie|coco pop|malted wheat|frostie|special k|crunchy nut|honey monster|honey monster puff", "AI"),
+    Cereal("cereal|cornflake|flake|granola|muesli|weetabix|oatibix|biscuit weetabix|wheat biscuit|shreddie|hoop|crisped rice|shredded wheat|cheerio|krispie|coco pop|malted wheat|frostie|special k|crunchy nut|honey monster|honey monster puff", "AI"),
     Potato("potato|mash|jacket potato|mashed potato|gratin|dauphinoise|rosti|parsnip|swede|turnip|yam|cassava|plantain|roastie", "DA"),
     SweetPotato("sweet potato|butternut squash|pumpkin"),
     Chips("chip|fry|fries|wedge|waffle fry|potato waffle|curly fry", "DAP"),
-    Crisps("crisp|tortilla chip|dorito|pringle|popcorn|prawn cracker|quaver|wotsit|nacho|mini cheddar|poppadom crisp|corn snack|hula hoop|monster munch|pom bear|cheeto|snack a jack|veggie straw|cheese puff|bombay mix", "SN", hints = "puff|popped|party mix|seaweed"),
+    Crisps("crisp|tortilla chip|dorito|pringle|popcorn|prawn cracker|quaver|wotsit|nacho|mini cheddar|poppadom crisp|corn snack|hula hoop|monster munch|pom bear|cheeto|snack a jack|veggie straw|cheese puff|bombay mix|potato snack", "SN", hints = "puff|popped|party mix|seaweed"),
     Broccoli("broccoli|tenderstem|kale|pak choi|spring green|bok choy"),
     Cauliflower("cauliflower"),
     Vegetables("mixed vegetable|vegetable medley", hints = "vegetable|veg"),
@@ -92,7 +92,7 @@ enum class FoodKind(private val names: String, private val categories: String = 
     Biscuit("biscuit|cookie|digestive|shortbread|oatcake|rice cake|corn cake|cracker|flapjack|hobnob|custard cream|ginger nut|jaffa cake|rich tea|breadstick|wafer|bourbon|biscotti|rusk|viennese whirl|gingerbread|gingerbread man|lebkuchen|shortcake|oreo|macaron|macaroon|madeleine|amaretti|speculoos|party ring", "AM", hints = "millionaire|biscoff"),
     Cake("cake|muffin|brownie|cheesecake|sponge|gateau|cupcake|swiss roll|panettone|stollen|blueberry muffin|chocolate muffin|trifle|tiramisu|profiterole|eclair|meringue|banana bread|yule log|chocolate log|battenberg|cruffin|chouxnut|churro|eton mess|almond slice|angel slice|lemon slice|country slice|bakewell slice|caramel slice|custard slice|cherry slice|chocolate slice|french fancy|fondant fancy|cherry bakewell|chocolate mini roll|rocky road|caterpillar|yum yum|traybake|blondie|lamington|tiffin|pavlova|roulade", "AN AS"),
     IceCream("ice cream|ice cream sandwich|sorbet|gelato|ice lolly|magnum|cornetto|frozen yogurt|ice cream bar|sundae|mcflurry|gelado|sorbetto|krushems|icecream|ice pop|freeze pop", "BP", hints = "lolly"),
-    Sweets("sweet|gum|gum jelly|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig|gummy|gummy bear|pastille|fruit pastille|turkish delight|honeycomb|sherbet|bonbon|nougat|mochi|pick and mix", "SEC", hints = "mallow|bubblegum|fizzy|sour|bear|worm|chew"),
+    Sweets("sweet|gum|gum jelly|haribo|marshmallow|toffee|fudge|mint sweet|jelly baby|wine gum|liquorice|candy|lollipop|skittles|percy pig|gummy|gummy bear|jelly tot|pastille|fruit pastille|turkish delight|honeycomb|sherbet|bonbon|nougat|mochi|pick and mix", "SEC", hints = "mallow|bubblegum|fizzy|sour|bear|worm|chew"),
     Bar("bar|protein bar|cereal bar|granola bar|nakd|graze|energy bar|fruit bar|protein ball|energy ball", hints = "protein bite"),
     Tofu("tofu|tempeh|seitan|quorn|bean curd|soybean curd"),
     Beans("bean|beanz|baked bean|kidney bean|butter bean|black bean", "DB"),
@@ -149,7 +149,8 @@ enum class FoodKind(private val names: String, private val categories: String = 
             if (sub.containsMatchIn(text)) return Recognised(Roll)
             val dish = if (list.containsMatchIn(text)) lastMatch(text)?.takeIf { it.kind in dishesNamedAfterAList } else null
             val mainPart = text.split(joiners).first()
-            return dish ?: lastMatch(mainPart.replace(flavouredWith, " ")) ?: lastMatch(mainPart) ?: lastMatch(text) ?: ofCategory(category)
+            val main = lastMatch(mainPart.replace(flavouredWith, " ")) ?: lastMatch(mainPart)
+            return dish ?: main?.followedBy(text.removePrefix(mainPart)) ?: lastMatch(text) ?: ofCategory(category)
                 ?: lastMatch(mainPart, byHint) ?: lastMatch(text, byHint) ?: Recognised(Plate)
         }
 
@@ -170,5 +171,12 @@ enum class FoodKind(private val names: String, private val categories: String = 
     }
 }
 
-/** @property namedBy which of the [words] said so; none if it was told another way */
-internal class Recognised(val kind: FoodKind, val words: List<String> = emptyList(), val namedBy: IntRange = IntRange.EMPTY)
+/**
+ * @property namedBy which of the [words] said so; none if it was told another way
+ * @property rest what follows after them, such as "in brine"
+ */
+internal class Recognised(val kind: FoodKind, private val words: List<String> = emptyList(), val namedBy: IntRange = IntRange.EMPTY, private val rest: String = "") {
+    val allWords: List<String> by lazy { words + FoodKind.plain(rest) }
+
+    fun followedBy(rest: String) = Recognised(kind, words, namedBy, rest)
+}

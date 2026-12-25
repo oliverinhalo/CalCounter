@@ -25,7 +25,7 @@ fun FoodRow(
     besideAmount: (@Composable () -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     if (portion != null) {
-        FoodLine(food.title(), pictureOf(food), portion.amountText(), modifier, portion.tags(), portion.nutrients.kcal, besideAmount = besideAmount, onClick = onClick, clickLabel = "Change amount") {
+        FoodLine(food.title(), pictureOf(portion), portion.amountText(), modifier, portion.tags(), portion.nutrients.kcal, besideAmount = besideAmount, onClick = onClick, clickLabel = "Change amount") {
             if (onLog != null) LogButton("Add ${food.name}, ${portion.amountText()}") { onLog(portion) }
             end?.invoke(this)
         }

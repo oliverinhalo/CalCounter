@@ -4,12 +4,14 @@ import app.calcounter.R
 import app.calcounter.domain.FoodKind
 import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.OwnPicture
+import app.calcounter.domain.StatePicture
 
 // Written by tools/build_art.py.
 val FoodPicture.drawable: Int
     get() = when (this) {
         is FoodKind -> drawingOf(this)
         is OwnPicture -> drawingOf(this)
+        is StatePicture -> drawingOf(this)
     }
 
 @Suppress("CyclomaticComplexMethod")
@@ -120,21 +122,37 @@ private fun drawingOf(food: FoodKind): Int = when (food) {
 
 @Suppress("CyclomaticComplexMethod")
 private fun drawingOf(food: OwnPicture): Int = when (food) {
+    OwnPicture.AvocadoOnToast -> R.drawable.food_avocadoontoast
     OwnPicture.Baguette -> R.drawable.food_baguette
+    OwnPicture.BatteredFish -> R.drawable.food_batteredfish
+    OwnPicture.BeansOnToast -> R.drawable.food_beansontoast
     OwnPicture.Beetroot -> R.drawable.food_beetroot
+    OwnPicture.BlackPudding -> R.drawable.food_blackpudding
+    OwnPicture.BoiledEgg -> R.drawable.food_boiledegg
     OwnPicture.Breakfast -> R.drawable.food_breakfast
+    OwnPicture.Brie -> R.drawable.food_brie
     OwnPicture.Brownie -> R.drawable.food_brownie
     OwnPicture.BubbleTea -> R.drawable.food_bubbletea
+    OwnPicture.Butternut -> R.drawable.food_butternut
     OwnPicture.Caterpillar -> R.drawable.food_caterpillar
+    OwnPicture.Celery -> R.drawable.food_celery
+    OwnPicture.Cheesecake -> R.drawable.food_cheesecake
+    OwnPicture.CheeseOnToast -> R.drawable.food_cheeseontoast
     OwnPicture.Cherry -> R.drawable.food_cherry
+    OwnPicture.CherryTomatoes -> R.drawable.food_cherrytomatoes
     OwnPicture.ChickenBreast -> R.drawable.food_chickenbreast
+    OwnPicture.ChickenWings -> R.drawable.food_chickenwings
     OwnPicture.ChocIce -> R.drawable.food_chocice
     OwnPicture.Chop -> R.drawable.food_chop
     OwnPicture.ChristmasPudding -> R.drawable.food_christmaspudding
     OwnPicture.CinnamonSwirl -> R.drawable.food_cinnamonswirl
     OwnPicture.Cocktail -> R.drawable.food_cocktail
+    OwnPicture.Coconut -> R.drawable.food_coconut
+    OwnPicture.CottagePie -> R.drawable.food_cottagepie
+    OwnPicture.Courgette -> R.drawable.food_courgette
     OwnPicture.Cracker -> R.drawable.food_cracker
     OwnPicture.Cream -> R.drawable.food_cream
+    OwnPicture.Crumble -> R.drawable.food_crumble
     OwnPicture.Crumpet -> R.drawable.food_crumpet
     OwnPicture.Cupcake -> R.drawable.food_cupcake
     OwnPicture.CustardCream -> R.drawable.food_custardcream
@@ -143,18 +161,30 @@ private fun drawingOf(food: OwnPicture): Int = when (food) {
     OwnPicture.Doughnut -> R.drawable.food_doughnut
     OwnPicture.DriedFruit -> R.drawable.food_driedfruit
     OwnPicture.Dumpling -> R.drawable.food_dumpling
+    OwnPicture.Eclair -> R.drawable.food_eclair
+    OwnPicture.EggsOnToast -> R.drawable.food_eggsontoast
     OwnPicture.EnergyDrink -> R.drawable.food_energydrink
+    OwnPicture.Feta -> R.drawable.food_feta
+    OwnPicture.FishCake -> R.drawable.food_fishcake
+    OwnPicture.FishFillet -> R.drawable.food_fishfillet
     OwnPicture.FishFingers -> R.drawable.food_fishfingers
     OwnPicture.Fizz -> R.drawable.food_fizz
     OwnPicture.Flapjack -> R.drawable.food_flapjack
     OwnPicture.Flour -> R.drawable.food_flour
     OwnPicture.Gingerbread -> R.drawable.food_gingerbread
     OwnPicture.Gravy -> R.drawable.food_gravy
+    OwnPicture.GreenGrapes -> R.drawable.food_greengrapes
+    OwnPicture.GreenPepper -> R.drawable.food_greenpepper
     OwnPicture.GreenTea -> R.drawable.food_greentea
     OwnPicture.GummyBears -> R.drawable.food_gummybears
+    OwnPicture.Halloumi -> R.drawable.food_halloumi
+    OwnPicture.Hamburger -> R.drawable.food_hamburger
     OwnPicture.HotChocolate -> R.drawable.food_hotchocolate
+    OwnPicture.HotCrossBun -> R.drawable.food_hotcrossbun
     OwnPicture.HotDog -> R.drawable.food_hotdog
     OwnPicture.IcedCoffee -> R.drawable.food_icedcoffee
+    OwnPicture.JacketPotato -> R.drawable.food_jacketpotato
+    OwnPicture.Jelly -> R.drawable.food_jelly
     OwnPicture.Kiwi -> R.drawable.food_kiwi
     OwnPicture.Lasagne -> R.drawable.food_lasagne
     OwnPicture.Latte -> R.drawable.food_latte
@@ -162,37 +192,81 @@ private fun drawingOf(food: OwnPicture): Int = when (food) {
     OwnPicture.Lemonade -> R.drawable.food_lemonade
     OwnPicture.Lime -> R.drawable.food_lime
     OwnPicture.Lolly -> R.drawable.food_lolly
+    OwnPicture.MacaroniCheese -> R.drawable.food_macaronicheese
+    OwnPicture.Maki -> R.drawable.food_maki
     OwnPicture.Mash -> R.drawable.food_mash
+    OwnPicture.Meatballs -> R.drawable.food_meatballs
     OwnPicture.Milkshake -> R.drawable.food_milkshake
+    OwnPicture.Millionaires -> R.drawable.food_millionaires
     OwnPicture.MincePie -> R.drawable.food_mincepie
+    OwnPicture.Mozzarella -> R.drawable.food_mozzarella
     OwnPicture.Muffin -> R.drawable.food_muffin
     OwnPicture.Naan -> R.drawable.food_naan
     OwnPicture.Nachos -> R.drawable.food_nachos
+    OwnPicture.NutRoast -> R.drawable.food_nutroast
     OwnPicture.Olive -> R.drawable.food_olive
+    OwnPicture.Omelette -> R.drawable.food_omelette
+    OwnPicture.OnionRings -> R.drawable.food_onionrings
     OwnPicture.Orangeade -> R.drawable.food_orangeade
     OwnPicture.Pancakes -> R.drawable.food_pancakes
     OwnPicture.Parsnip -> R.drawable.food_parsnip
     OwnPicture.Pasty -> R.drawable.food_pasty
     OwnPicture.Peanut -> R.drawable.food_peanut
+    OwnPicture.Pesto -> R.drawable.food_pesto
     OwnPicture.Plum -> R.drawable.food_plum
     OwnPicture.Popcorn -> R.drawable.food_popcorn
+    OwnPicture.Profiteroles -> R.drawable.food_profiteroles
     OwnPicture.ProteinPowder -> R.drawable.food_proteinpowder
     OwnPicture.Quiche -> R.drawable.food_quiche
+    OwnPicture.Ribs -> R.drawable.food_ribs
     OwnPicture.RiceCake -> R.drawable.food_ricecake
+    OwnPicture.RicePudding -> R.drawable.food_ricepudding
     OwnPicture.Roast -> R.drawable.food_roast
     OwnPicture.RoastChicken -> R.drawable.food_roastchicken
+    OwnPicture.RoastPotatoes -> R.drawable.food_roastpotatoes
+    OwnPicture.Salami -> R.drawable.food_salami
     OwnPicture.Samosa -> R.drawable.food_samosa
     OwnPicture.SausageRoll -> R.drawable.food_sausageroll
     OwnPicture.Scone -> R.drawable.food_scone
     OwnPicture.ScotchEgg -> R.drawable.food_scotchegg
+    OwnPicture.ScrambledEgg -> R.drawable.food_scrambledegg
     OwnPicture.Skewer -> R.drawable.food_skewer
     OwnPicture.Smoothie -> R.drawable.food_smoothie
+    OwnPicture.SoftCheese -> R.drawable.food_softcheese
     OwnPicture.SpringRoll -> R.drawable.food_springroll
     OwnPicture.Sprout -> R.drawable.food_sprout
+    OwnPicture.Stuffing -> R.drawable.food_stuffing
     OwnPicture.SwissRoll -> R.drawable.food_swissroll
     OwnPicture.Taco -> R.drawable.food_taco
+    OwnPicture.Teacake -> R.drawable.food_teacake
+    OwnPicture.TinnedFish -> R.drawable.food_tinnedfish
+    OwnPicture.Toast -> R.drawable.food_toast
     OwnPicture.Trifle -> R.drawable.food_trifle
     OwnPicture.Waffle -> R.drawable.food_waffle
+    OwnPicture.WheatBiscuits -> R.drawable.food_wheatbiscuits
     OwnPicture.WhiteWine -> R.drawable.food_whitewine
+    OwnPicture.YellowPepper -> R.drawable.food_yellowpepper
     OwnPicture.Yorkshire -> R.drawable.food_yorkshire
+}
+
+@Suppress("CyclomaticComplexMethod")
+private fun drawingOf(food: StatePicture): Int = when (food) {
+    StatePicture.BoiledPotatoes -> R.drawable.food_boiledpotatoes
+    StatePicture.DryNoodles -> R.drawable.food_drynoodles
+    StatePicture.DryOats -> R.drawable.food_dryoats
+    StatePicture.DryPasta -> R.drawable.food_drypasta
+    StatePicture.DryPulses -> R.drawable.food_drypulses
+    StatePicture.DryRice -> R.drawable.food_dryrice
+    StatePicture.Patty -> R.drawable.food_patty
+    StatePicture.RawBacon -> R.drawable.food_rawbacon
+    StatePicture.RawChicken -> R.drawable.food_rawchicken
+    StatePicture.RawChickenBreast -> R.drawable.food_rawchickenbreast
+    StatePicture.RawChop -> R.drawable.food_rawchop
+    StatePicture.RawMince -> R.drawable.food_rawmince
+    StatePicture.RawPatty -> R.drawable.food_rawpatty
+    StatePicture.RawPrawn -> R.drawable.food_rawprawn
+    StatePicture.RawSalmon -> R.drawable.food_rawsalmon
+    StatePicture.RawSausage -> R.drawable.food_rawsausage
+    StatePicture.RawSteak -> R.drawable.food_rawsteak
+    StatePicture.WholeEgg -> R.drawable.food_wholeegg
 }

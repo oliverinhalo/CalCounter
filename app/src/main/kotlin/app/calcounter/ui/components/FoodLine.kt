@@ -45,6 +45,7 @@ import app.calcounter.data.Portion
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodPicture
+import app.calcounter.domain.FoodState
 import app.calcounter.domain.StateKind
 import app.calcounter.ui.energy
 import app.calcounter.ui.number
@@ -54,10 +55,13 @@ import app.calcounter.ui.theme.LocalLook
 import kotlinx.coroutines.delay
 
 @Composable
-fun pictureOf(food: Food): FoodPicture = remember(food.name, food.category) { FoodPicture.of(food.name, food.category) }
+fun pictureOf(food: Food, state: FoodState = food.defaultState): FoodPicture = remember(food.name, food.category, state.label) { FoodPicture.of(food.name, food.category, state.label) }
 
 @Composable
-fun pictureOf(name: String): FoodPicture = remember(name) { FoodPicture.of(name) }
+fun pictureOf(portion: Portion): FoodPicture = pictureOf(portion.food, portion.state)
+
+@Composable
+fun pictureOf(name: String, state: String? = null): FoodPicture = remember(name, state) { FoodPicture.of(name, state = state) }
 
 data class Tag(val label: String, val kind: StateKind)
 

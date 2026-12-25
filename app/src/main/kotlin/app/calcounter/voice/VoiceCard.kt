@@ -102,7 +102,7 @@ private fun ColumnScope.Added(logged: Logged, settings: Settings, actions: Voice
     if (logged is LoggedFood) {
         LazyColumn(Modifier.weight(1f, fill = false)) {
             items(logged.entries) { entry ->
-                FoodLine(entry.name, pictureOf(entry.name), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(), onClick = change ?: actions.openDiary, clickLabel = if (change != null) "Change" else "Open diary")
+                FoodLine(entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(), onClick = change ?: actions.openDiary, clickLabel = if (change != null) "Change" else "Open diary")
             }
         }
     }
