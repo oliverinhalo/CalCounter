@@ -291,9 +291,9 @@ class DiaryTest {
         settings.update { it.copy(goalKcal = 1850) }
         val backup = Backup(database, settings, context.contentResolver)
         diary.add(fried.toEntry(today.minusDays(1), 2))
-        database.suggestions().record("a", listOf("b"), taken = "b")
+        database.suggestions().record("a", listOf("b"), taken = setOf("b"))
         val saved = backup.export()
-        database.suggestions().record("a", listOf("b"), taken = "c")
+        database.suggestions().record("a", listOf("b"), taken = setOf("c"))
         diary.delete(diary.observeDay(today).first().single())
         settings.update { it.copy(goalKcal = 1000) }
         backup.import(saved)
@@ -333,8 +333,8 @@ class DiaryTest {
 
     @Test
     fun `suggestions count how often they were shown and taken`() = runBlocking {
-        database.suggestions().record("cofid:egg", listOf("a", "b"), taken = "b")
-        database.suggestions().record("cofid:egg", listOf("b"), taken = "c")
+        database.suggestions().record("cofid:egg", listOf("a", "b"), taken = setOf("b"))
+        database.suggestions().record("cofid:egg", listOf("b"), taken = setOf("c"))
         assertEquals(mapOf("a" to (1 to 0), "b" to (2 to 1)), database.suggestions().after("cofid:egg").associate { it.candidate to (it.shown to it.taken) })
     }
 

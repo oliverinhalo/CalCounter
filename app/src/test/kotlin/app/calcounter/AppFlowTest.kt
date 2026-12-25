@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -198,6 +199,34 @@ class AppFlowTest : AppTest() {
             await("diary") { compose.onAllNodes(hasText("Add food")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(chicken.cooking, diary().first().cooking)
             assertEquals(chicken.nutrients.kcal, diary().first().nutrients.kcal, 1e-6)
+        }
+    }
+
+    @Test
+    fun `what goes with a typed meal is added to it in one tap, and stays while the typing goes on`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            val field = compose.onNode(hasSetTextAction())
+            field.performTextReplacement("180g grilled chicken, oven chips")
+            val broccoli = hasText("Broccoli") and isToggleable()
+            await("what goes with it") { compose.onAllNodes(broccoli).fetchSemanticsNodes().isNotEmpty() }
+            tap(broccoli)
+            see(hasText("Add 3 foods", substring = true))
+            see(broccoli and isOn())
+            tap(broccoli)
+            see(hasText("Add 2 foods", substring = true))
+            tap(broccoli)
+            see(hasText("Add 3 foods", substring = true))
+
+            field.performTextReplacement("180g grilled chicken, oven chips, peas")
+            see(hasText("Add 4 foods", substring = true))
+            field.performTextReplacement("180g grilled chicken, oven chips, 80g broccoli")
+            see(hasText("Add 3 foods", substring = true))
+            tap(hasText("Add 3 foods", substring = true))
+            await("diary change") { diary().size == 3 }
+            assertEquals(listOf("Chicken breast, skinless", "Oven chips", "Broccoli"), diary().map { it.name })
+            assertEquals(80.0, diary().last().grams)
         }
     }
 

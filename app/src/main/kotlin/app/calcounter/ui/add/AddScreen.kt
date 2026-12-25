@@ -69,6 +69,7 @@ import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.Chevron
+import app.calcounter.ui.components.ChipRow
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
@@ -77,12 +78,14 @@ import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
+import app.calcounter.ui.components.OfferChip
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.PanelScreen
 import app.calcounter.ui.components.RollingFigure
 import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.SectionTitle
 import app.calcounter.ui.components.TextAction
+import app.calcounter.ui.components.isWindowLow
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.rememberTyping
 import app.calcounter.ui.components.tags
@@ -123,6 +126,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val goesWithTyped by viewModel.goesWithTyped.collectAsStateWithLifecycle()
     val offer by viewModel.offer.collectAsStateWithLifecycle()
     val fits by viewModel.fits.collectAsStateWithLifecycle()
     // The network is only used by itself when there is next to nothing on the phone.
@@ -138,9 +142,9 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
             query = viewModel::onQuery, hear = viewModel::hear, setMeal = viewModel::setMeal, online = viewModel::searchOnline, logAgain = viewModel::logAgain, logFromShelf = viewModel::logFromShelf, log = viewModel::log,
             open = { food, portion -> viewModel.open(food, portion, navigation.portion) }, toggleKinds = viewModel::toggleKinds, logMeal = viewModel::logMeal, searchAsOneFood = viewModel::searchAsOneFood,
             logCalories = viewModel::logCalories, take = viewModel::take,
-            items = viewModel.items,
+            items = viewModel.items, addToTyped = viewModel::addToTyped,
         ),
-        offer, fits,
+        offer, fits, goesWithTyped = goesWithTyped,
     )
 }
 
@@ -161,12 +165,14 @@ data class AddActions(
     val logCalories: (String, Nutrients) -> Unit = { _, _ -> },
     val take: (MealOffer) -> Unit = {},
     val items: ReadActions = ReadActions(),
+    val addToTyped: (DiaryEntryEntity, Boolean) -> Unit = { _, _ -> },
 )
 
 @Composable
 fun AddContent(
     target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, suggestions: Suggestions?, mealKcal: Double,
     focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null, fits: Fits? = null, startOn: Shelf = Shelf.Usual,
+    goesWithTyped: Suggestions? = null,
 ) {
     var shelf by rememberSaveable { mutableStateOf(startOn) }
     var calories by remember { mutableStateOf<QuickCaloriesStart?>(null) }
@@ -185,7 +191,11 @@ fun AddContent(
             }
         },
         Modifier.imePadding(),
-        bottom = { if (meal != null) LogMealButton(meal, actions.logMeal) },
+        bottom = {
+            if (meal != null) LogMealButton(meal, actions.logMeal) {
+                if (goesWithTyped != null && !isWindowLow()) GoesWithTyped(goesWithTyped, meal, actions.addToTyped)
+            }
+        },
         staying = { SearchField(search.query, actions.query, actions.hear, focusSearch, onScan = { navigation.scan(target) }, onPhoto = { navigation.photo(target) }.takeIf { target.isDiary }) },
     ) {
         if (meal != null) {
@@ -223,6 +233,16 @@ fun AddContent(
             calories = null
             actions.logCalories(name, nutrients)
         }
+    }
+}
+
+@Composable
+private fun GoesWithTyped(suggestions: Suggestions, meal: ReadMeal, onChange: (DiaryEntryEntity, Boolean) -> Unit) {
+    val there = meal.found.map { it.portion.food.key }.toSet()
+    // What goes with the food before this one is still shown until it's known what goes with both.
+    if (suggestions.goesWith.foodKey !in there) return
+    ChipRow(suggestions.foods.map { it.entry }, null, Modifier.padding(top = 10.dp), sides = CardMargin) { food ->
+        OfferChip(food.name.substringBefore(','), food.foodKey in there, { isWanted -> onChange(food, isWanted) })
     }
 }
 

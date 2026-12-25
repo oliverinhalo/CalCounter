@@ -418,6 +418,18 @@ class ScreenshotTest {
         }
     }
 
+    @Test
+    fun addMealSides() {
+        val items = listOf(found("Chicken breast, skinless", 180.0), found("Peas, frozen", 80.0), found("Oven chips", 150.0))
+        val text = "180g grilled chicken, peas"
+        shoot("add-meal-sides") {
+            AddContent(
+                Target(today.toEpochDay(), 3), slots, SearchState(text, text, meal = ReadMeal(items)), ShelfState(ready = true), null, 0.0, false, addNavigation, AddActions(),
+                goesWithTyped = suggestions(3, entry("peas, frozen", 3, 80.0)),
+            )
+        }
+    }
+
     private val doubtfulMars by lazy { runBlocking { catalog.get(FoodCatalog.PRODUCT + "5000159563574")!! } }
 
     private fun found(name: String, grams: Double, kind: StateKind = StateKind.Cooked): ReadItem.Found {

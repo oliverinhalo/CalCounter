@@ -58,6 +58,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Custom foods, saved meals, recipes with cooked pot weight
 - [x] Recents, favourites, copy a day
 - [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
+- [x] The same for a meal that is being typed, above the button that adds it. A dish has its own sides, and one main and one starch are enough (`Part`, `FoodGroup`)
 - [x] Cooking methods with oil, salt, pepper, basting butter and sauces in proportion to the uncooked weight
 - [x] Health Connect sync (Samsung Health and Google read from it)
 - [x] Customisable goals, meals, units, theme, and a full or minimal view

@@ -248,6 +248,7 @@ class MealReaderTest {
         "large chips" to "225 g oven chips",
         "biscuits" to "2 biscuit of digestive biscuits",
         "cheese and crackers" to "30 g cheddar cheese; 4 cracker of cream crackers",
+        "4 crackers with butter" to "4 cracker of cream crackers; 2 thin spread per slice of butter",
         "devils on horseback" to "3 piece of devils on horseback",
         "baked camembert" to "1 half of camembert, baked",
         "jug of pimms" to "1 jug of pimm's and lemonade",
