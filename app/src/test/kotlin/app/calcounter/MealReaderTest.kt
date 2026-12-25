@@ -16,6 +16,7 @@ import app.calcounter.domain.StateKind
 import app.calcounter.ui.amountText
 import java.io.File
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -490,5 +491,14 @@ class MealReaderTest {
         assertEquals(listOf("300 g white rice, long grain (dry)", "100 g kohl rabi (raw)", "? flurble"), read.items.map { it.short() })
         assertEquals(listOf(false, true), read.items.filterIsInstance<ReadItem.Found>().map { it.isAmountGuessed })
         assertEquals(listOf("salt", "boiling water"), read.withoutEnergyWorthCounting)
+    }
+
+    @Test
+    fun `whatever is typed or said is read, and never fails`() {
+        val random = Random(20_261_225)
+        val parts = listOf("ryż", "寿司", "коко", "карамел", "🍎", "é", "with", "some", "of", "the", "in my", "and", "for", "a", "half", "2", "80%", "roast", "fried", "pie", "sandwich", "chicken", "chi", "milk", "pan", "small", ",", "+", "'s")
+        val typed = listOf("фізі коко карамел", "коко and карамел", "寿司 と 茶", "with some", "for the") + List(400) { List(random.nextInt(1, 6)) { parts.random(random) }.joinToString(" ") }
+        val failures = typed.mapNotNull { said -> runCatching { read(said) }.exceptionOrNull()?.let { "“$said”: $it at ${it.stackTrace.first { line -> "calcounter" in line.className }}" } }
+        assertEquals("", failures.joinToString("\n"))
     }
 }

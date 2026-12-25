@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.35.0
+
+A few letters are enough to find what you eat.
+
+- **The search knows what you're about to type.** "chi" brings up chicken breast and "sau" sausages, before anything rare that begins the same. What you log often comes first of all.
+- **"Roast pot…" is roast potatoes already:** a name that says how it's cooked chooses that for you, before you've finished it.
+- **New everyday foods:** oat milk, almond milk, hash browns, instant noodles, Pot Noodle, udon noodles, rye bread and kimchi. Before, you had to choose between brands.
+- **Other alphabets no longer stop the search.** Two words in Cyrillic or Japanese only brought up "Something didn't work".
+
 ## 1.34.0
 
 Less on the screen while you say how much you had, and one tap less when you weigh your food.

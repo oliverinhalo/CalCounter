@@ -6,6 +6,7 @@ import app.calcounter.data.db.CalibrationEntity
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.FavouriteEntity
+import app.calcounter.data.db.FoodUse
 import app.calcounter.data.db.OwnFoodEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.remote.OpenFoodFacts
@@ -16,14 +17,17 @@ import app.calcounter.domain.CookedAs
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingPlan
 import app.calcounter.domain.CookingRules
+import app.calcounter.domain.Expectation
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodRanker
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.MeasureCatalog
+import app.calcounter.domain.MostEaten
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.SearchCandidate
 import app.calcounter.domain.SearchText
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.Synonyms
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -55,12 +59,12 @@ class FoodRepository(
     suspend fun search(query: String): SearchResults = withContext(Dispatchers.Default) {
         val words = SearchText.queryWords(query)
         if (words.isEmpty()) return@withContext SearchResults(emptyList())
-        val uses = database.diary().useCounts().associate { it.foodKey to it.times }
+        val uses = database.diary().useCounts().associateBy { it.foodKey }
         val whole = find(words, uses)
         val (condition, rest) = Condition.split(words) ?: return@withContext whole
         val plain = find(rest, uses)
         val meant = CommonNames.likeliestKeys(rest)
-        val states = LinkedHashMap<String, FoodState>()
+        val states = LinkedHashMap(whole.askedStates)
         fun List<Food>.measuredLikeThat() = filter { food -> Condition.stateOf(food, condition)?.let { states[food.key] = it } != null }
 
         val measured = plain.foods.filter { FoodRanker.hasEveryWord(rest, it.name) || it.key in meant }.measuredLikeThat()
@@ -85,10 +89,30 @@ class FoodRepository(
         return CommonNames.likeliestKeys(words).isNotEmpty() || first.key in everydayKeys && FoodRanker.hasEveryWord(words, first.name) && FoodRanker.isThatKind(words, first.name)
     }
 
-    private suspend fun find(words: List<String>, uses: Map<String, Int>): SearchResults {
+    private class Expected(val food: Food, val isWordFinished: Boolean, val state: FoodState? = null)
+
+    /** What the words are probably the beginning of: what's eaten often on this phone, then what most people eat. */
+    private suspend fun expectedFrom(words: List<String>, uses: Map<String, FoodUse>): List<Expected> {
+        val lastWord = Synonyms.canonical(words.last())
+        fun hasLastWord(name: List<String>) = name.any { Synonyms.canonical(it) == lastWord }
+
+        val habits = uses.values.filter { it.times >= FEWEST_TIMES_FOR_A_HABIT }.sortedByDescending { it.times }.map { it to SearchText.words("${it.name} ${it.brand.orEmpty()}") }
+            .filter { (_, name) -> words.all { word -> name.any { it.startsWith(word) } } }.take(HABITS_EXPECTED)
+            .mapNotNull { (use, name) -> get(use.foodKey)?.let { Expected(it, hasLastWord(name)) } }
+        val everyday = MostEaten.beginningWith(words).take(EVERYDAY_FOODS_EXPECTED).mapNotNull { name ->
+            catalog.get(name.key)?.let { food ->
+                Expected(food, hasLastWord(name.words), Condition.split(name.words)?.let { (condition, _) -> Condition.stateOf(food, condition) })
+            }
+        }
+        return (habits + everyday).distinctBy { it.food.key }
+    }
+
+    private suspend fun find(words: List<String>, uses: Map<String, FoodUse>): SearchResults {
         val catalogue = catalog.search(words)
         val rankingWords = catalogue.corrected ?: words
         val common = CommonNames.likeliestKeys(rankingWords)
+        val expected = expectedFrom(rankingWords, uses)
+        val expectations = expected.withIndex().associate { (place, it) -> it.food.key to Expectation(place, isBehindFoodsOfThatName = !it.isWordFinished && common.isEmpty()) }
 
         val personal = (database.foods().allOwn().map { it.toFood() } + savedMeals.asFoods()).filter { food ->
             val text = SearchText.words("${food.name} ${food.brand.orEmpty()}")
@@ -97,13 +121,15 @@ class FoodRepository(
         val hasEveryday = common.isNotEmpty() || catalogue.hits.any { it.likelihood >= 1.0 && FoodRanker.hasEveryWord(rankingWords, it.food.name) }
         // Somebody's "Cheese" without a brand helps nobody who can have the everyday one. It's still found by its barcode.
         val hits = if (hasEveryday) catalogue.hits.filterNot { it.food.barcode != null && it.food.brand.isNullOrBlank() && it.food.key !in uses && it.food.saysNoMoreThan(rankingWords) } else catalogue.hits
-        val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + hits.map { it.food to it.likelihood }
+        val candidates = common.mapNotNull { catalog.get(it) }.map { it to 1.0 } + personal.map { it to LIKELIHOOD_OF_OWN_FOOD } + hits.map { it.food to it.likelihood } +
+            expected.map { it.food to if (it.food.barcode == null) 1.0 else LIKELIHOOD_OF_A_HABIT }
         val wantedBrand = brandsIn(rankingWords, catalogue.hits)
         val usualEnergy = FoodRanker.usualEnergy(catalogue.hits.map { it.food }.filter { it.barcode != null && FoodRanker.hasEveryWord(rankingWords, it.name) }.map { it.defaultState.per100.kcal })
         val ranked = candidates
             .distinctBy { it.first.key }
             .map { (food, likelihood) ->
-                val candidate = SearchCandidate(food.name, food.brand, likelihood, uses[food.key] ?: 0, common.indexOf(food.key).takeIf { it >= 0 })
+                val placeInCommonNames = common.indexOf(food.key).takeIf { it >= 0 }
+                val candidate = SearchCandidate(food.name, food.brand, likelihood, uses[food.key]?.times ?: 0, placeInCommonNames, expectations[food.key])
                 val isOddOneOut = wantedBrand.isEmpty() && food.barcode != null && food.key !in uses && food.defaultState.per100.kcal !in usualEnergy
                 food to FoodRanker.score(rankingWords, candidate) - if (isOddOneOut) LESS_FOR_AN_ODD_ONE_OUT else 0.0
             }
@@ -121,9 +147,10 @@ class FoodRepository(
         return SearchResults(
             foods = moveRegularToTop(foods, rankingWords, common, uses),
             correctedQuery = catalogue.corrected?.joinToString(" "),
+            askedStates = expected.mapNotNull { (it.state ?: return@mapNotNull null).let { state -> it.food.key to state } }.toMap(),
             everydayKeys = everydayKeys + grouped.kindsByStaple.keys,
             kindsByStaple = grouped.kindsByStaple,
-            hasOnlyNearMatches = catalogue.hasOnlyNearMatches && common.isEmpty() && personal.isEmpty(),
+            hasOnlyNearMatches = catalogue.hasOnlyNearMatches && common.isEmpty() && personal.isEmpty() && expected.isEmpty(),
         )
     }
 
@@ -133,9 +160,9 @@ class FoodRepository(
         return hits.mapNotNull { hit -> staples[hit.stapleKey]?.let { hit.food.key to it } }.toMap()
     }
 
-    private fun moveRegularToTop(ranked: List<Food>, words: List<String>, common: List<String>, uses: Map<String, Int>): List<Food> {
+    private fun moveRegularToTop(ranked: List<Food>, words: List<String>, common: List<String>, uses: Map<String, FoodUse>): List<Food> {
         if (common.isEmpty()) return ranked
-        fun times(key: String) = uses[key] ?: 0
+        fun times(key: String) = uses[key]?.times ?: 0
         val regular = ranked.filter { it.category != MIXED_DISH && FoodRanker.hasEveryWord(words, "${it.name} ${it.brand.orEmpty()}") }.maxByOrNull { times(it.key) } ?: return ranked
         val isRegular = times(regular.key) >= FEWEST_TIMES_FOR_A_HABIT && times(regular.key) > common.maxOf(::times)
         return if (isRegular) listOf(regular) + (ranked - regular) else ranked
@@ -219,6 +246,9 @@ class FoodRepository(
         private const val LIKELIHOOD_OF_OWN_FOOD = 1.0
         private const val LESS_FOR_AN_ODD_ONE_OUT = 2.0
         private const val FEWEST_TIMES_FOR_A_HABIT = 2
+        private const val LIKELIHOOD_OF_A_HABIT = 0.9
+        private const val HABITS_EXPECTED = 3
+        private const val EVERYDAY_FOODS_EXPECTED = 8
         private const val REMEMBERED_COOKING = 200
         private const val MIXED_DISH = "MR"
         private const val RESULT_LIMIT = 80

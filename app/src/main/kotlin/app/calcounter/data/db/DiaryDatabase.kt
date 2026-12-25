@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
 
 data class DayTotal(val date: Long, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
 
-data class FoodUse(val foodKey: String, val times: Int)
+data class FoodUse(val foodKey: String, val name: String, val brand: String?, val times: Int)
 
 data class MealLogged(val date: Long, val firstAt: Long)
 
@@ -64,7 +64,7 @@ interface DiaryDao {
     @androidx.room.RewriteQueriesToDropUnusedColumns
     fun observeUsual(mealId: Long, now: Long, limit: Int): Flow<List<DiaryEntryEntity>>
 
-    @Query("SELECT foodKey, COUNT(*) AS times FROM diary_entry GROUP BY foodKey")
+    @Query("SELECT foodKey, name, brand, COUNT(*) AS times FROM diary_entry GROUP BY foodKey")
     suspend fun useCounts(): List<FoodUse>
 
     @Query(
