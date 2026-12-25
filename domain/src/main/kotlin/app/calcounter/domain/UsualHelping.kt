@@ -47,7 +47,7 @@ object UsualHelping {
         grams(90, "roast-pork-leg", "Roasted")
         grams(100, "king-prawns", "Raw")
         grams(80, "prawns-small-cooked")
-        grams(50, "smoked-salmon")
+        grams(50, "smoked-salmon gingerbread-homemade")
         grams(120, "scrambled-egg-with-milk custard")
         grams(100, "falafel curry-sauce pavlova-with-fruit-and-cream")
         grams(60, "luncheon-meat-chinese")

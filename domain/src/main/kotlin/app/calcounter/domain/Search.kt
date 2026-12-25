@@ -13,6 +13,8 @@ object SearchText {
     /** Written in every way on packs, and typed in every way too. tools/add_menus.py stores them just as they're read here. */
     private val shops = Regex("(?:\\bco[- ]?op(?:erative)?|\\b(?:m ?(?:&|and|n) ?s|marks ?(?:&|and) ?spencers?))\\b(?: food\\b)?")
 
+    private val homeMade = Regex("\\bhome[- ]made\\b")
+
     /** Every letter that is typed compares the names of the same few hundred foods again. */
     private val wordsRead = ConcurrentHashMap<String, List<String>>()
 
@@ -23,17 +25,22 @@ object SearchText {
 
     private fun read(text: String): List<String> =
         Normalizer.normalize(text.lowercase().replace(apostrophes, ""), Normalizer.Form.NFD)
-            .replace(marks, "").replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
+            .replace(marks, "").replace(homeMade, HOMEMADE).replace(shops) { if (it.value.startsWith("co")) "coop" else "marks spencer" }
             .replace("&", " and ").let { plain -> word.findAll(plain).map { it.value }.toList() }
 
     /** Pret A Manger's food is found by "Pret". */
-    private val wordsWithoutMeaning = setOf("a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "by", "manger")
+    private val wordsWithoutMeaning = setOf(
+        "a", "an", "the", "of", "with", "and", "in", "some", "my", "for", "by", "manger", "leftover", "leftovers", "yesterdays",
+    )
     private val initials = mapOf("bk" to listOf("burger", "king"))
     private const val MOST_TEXTS_KEPT = 4000
 
+    /** Only the first word of what's typed can do without it. Some everyday foods end with it, such as "Banana bread, homemade". */
+    private const val HOMEMADE = "homemade"
+
     fun queryWords(query: String): List<String> {
         val all = words(query).flatMap { initials[it] ?: listOf(it) }
-        return all.filterNot { it in wordsWithoutMeaning }.ifEmpty { all }
+        return all.filterNot { it in wordsWithoutMeaning }.dropWhile { it == HOMEMADE }.ifEmpty { all }
     }
 }
 

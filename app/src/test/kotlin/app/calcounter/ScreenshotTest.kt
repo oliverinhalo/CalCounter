@@ -61,6 +61,7 @@ import app.calcounter.data.GoalCheck
 import app.calcounter.data.GoalOffer
 import app.calcounter.data.MealContents
 import app.calcounter.data.MealOffer
+import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
 import app.calcounter.data.ReadItem
@@ -73,6 +74,7 @@ import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.ExerciseEntity
+import app.calcounter.data.db.FoodTotal
 import app.calcounter.data.db.MealKind
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.SavedMealEntity
@@ -83,6 +85,7 @@ import app.calcounter.data.health.HealthState
 import app.calcounter.data.photo.PhotoEstimator
 import app.calcounter.data.photo.PhotoFoods
 import app.calcounter.data.remote.AppUpdate
+import app.calcounter.data.scaled
 import app.calcounter.data.settings.EnergyUnit
 import app.calcounter.data.settings.PhotoEngine
 import app.calcounter.data.settings.Settings
@@ -136,6 +139,7 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
 import app.calcounter.ui.body.WaterPlan
 import app.calcounter.ui.body.WeightForm
+import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.LocalTares
 import app.calcounter.ui.components.Tares
 import app.calcounter.ui.diary.DayEnergy
@@ -203,6 +207,7 @@ import app.calcounter.ui.theme.CalCounterTheme
 import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.trends.NeedCard
 import app.calcounter.ui.trends.Span
+import app.calcounter.ui.trends.TopFoods
 import app.calcounter.ui.trends.TrendsContent
 import app.calcounter.ui.trends.TrendsState
 import app.calcounter.ui.trends.WeightCard
@@ -362,11 +367,16 @@ class ScreenshotTest {
         )
     }
 
+    private val leftoverChilli by lazy {
+        val dish = SavedMeal(SavedMealEntity(1, "Chilli", 4.0, 1650.0, 0), entries.subList(3, 6).flatMap { it.scaled(4.0).toIngredients() }).toFood()!!
+        MealOffer(2, OfferKind.Leftover, today.minusDays(1), listOf(Portion.initial(dish, StateKind.AsEaten).toEntry(today, 2)))
+    }
+
     @Test
     fun diaryEmpty() = shoot("diary-empty") {
         DiaryContent(
             DiaryState(today, today, slots.map { DiaryMeal(it, emptyList()) }, Settings(goalKcal = 2150), week), DiaryActions(), DiaryNavigation({ _, _, _ -> }, {}, {}, {}),
-            offers = mapOf(1L to MealOffer(1, true, today.minusDays(1), entries.take(3)), 2L to MealOffer(2, false, today.minusDays(1), entries.subList(3, 6))),
+            offers = mapOf(1L to MealOffer(1, OfferKind.Usual, today.minusDays(1), entries.take(3)), 2L to leftoverChilli, 3L to MealOffer(3, OfferKind.Earlier, today.minusDays(1), entries.subList(3, 6))),
         )
     }
 
@@ -394,7 +404,7 @@ class ScreenshotTest {
     fun add() = shoot("add") {
         AddContent(
             Target(today.toEpochDay(), 2), slots, SearchState(), ShelfState(entries, ready = true), null, 0.0, false, addNavigation, AddActions(),
-            MealOffer(2, true, today.minusDays(1), entries.subList(3, 6)),
+            listOf(MealOffer(2, OfferKind.Usual, today.minusDays(1), entries.subList(3, 6)), leftoverChilli),
         )
     }
 
@@ -409,7 +419,7 @@ class ScreenshotTest {
         val foods = listOf(entry("greek yogurt", 3, 150.0), entry("king prawns", 3, 120.0), entry("banana", 3, 1.0, "medium"), entry("broccoli", 3, 80.0))
         AddContent(
             Target(today.toEpochDay(), 3), slots, SearchState(), ShelfState(entries, ready = true), null, 0.0, false, addNavigation, AddActions(),
-            fits = Fits(today, slots.first { it.id == 3L }, 912.0, 744.0, 41.0, slots.filter { it.name == "Snacks" }, listOf(MealOffer(3, false, today.minusDays(3), entries.subList(3, 6)), MealOffer(3, false, today.minusDays(9), entries.subList(2, 5))), foods, emptyList()),
+            fits = Fits(today, slots.first { it.id == 3L }, 912.0, 744.0, 41.0, slots.filter { it.name == "Snacks" }, listOf(MealOffer(3, OfferKind.Earlier, today.minusDays(3), entries.subList(3, 6)), MealOffer(3, OfferKind.Earlier, today.minusDays(9), entries.subList(2, 5))), foods, emptyList()),
             startOn = Shelf.Fits,
         )
     }
@@ -687,16 +697,26 @@ class ScreenshotTest {
     }
 
     /** Four weeks of slowly losing weight, seen through a kilogram of noise. */
+    private val topFoods = listOf(
+        "Chicken breast, skinless" to 6900.0, "White rice, basmati" to 5200.0, "Porridge oats" to 4800.0, "Chilli" to 3500.0, "Oven chips" to 3100.0, "Milk, semi-skimmed" to 2600.0,
+        "Almonds" to 2400.0, "Sausage sandwich, buttered white bread" to 2300.0, "Banana" to 1900.0, "Greek-style yogurt" to 1500.0, "Digestive biscuits, chocolate" to 1200.0,
+    ).map { (name, kcal) -> FoodTotal(name, kcal) }
+
     private fun trendsState(span: Span, settings: Settings): TrendsState {
         val days = (0L until span.days).filter { it != 11L }.map { DayTotal(today.toEpochDay() - it, 1950 + 320 * sin(it * 1.7), 120.0, 210.0, 65.0) }.reversed()
         val weighIns = (0L until span.days + 20L).filter { it % 4 != 1L }.map { WeighInEntity(today.toEpochDay() - it, 78.2 + it * 0.06 + 0.7 * sin(it * 2.3), 0) }.reversed()
         val kcalByDay = days.associate { it.date to it.kcal }
         val need = EnergyNeed.measure(weighIns.map { it.toDomain() }, kcalByDay, today.toEpochDay())
-        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need, EnergyNeed.settledFrom(kcalByDay))
+        return TrendsState(span, today, days, settings, weighIns, days.map { WaterEntity(it.date, 1800) }, listOf(run, weights), need, EnergyNeed.settledFrom(kcalByDay), topFoods)
     }
 
     @Test
     fun trends() = shoot("trends") { TrendsContent(trendsState(Span.Month, Settings(goalKcal = 2000, otherDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), otherDaysKcal = 2500)), BodyActions(), {}, {}, {}) }
+
+    @Test
+    fun trendsFoods() = shoot("trends-foods", first = { tap("Most energy from") }) {
+        Column(Modifier.padding(top = 20.dp).verticalScroll(rememberScrollState())) { Card { TopFoods(topFoods) } }
+    }
 
     @Test
     fun trendsWithoutFood() = shoot("trends-empty") { TrendsContent(TrendsState(Span.Week, today, emptyList(), Settings()), BodyActions(), {}, {}, {}) }
@@ -803,7 +823,7 @@ class ScreenshotTest {
     @Test
     fun widget() {
         val context = RuntimeEnvironment.getApplication()
-        val usual = MealOffer(1, isUsual = true, today.minusDays(1), entries.filter { it.mealId == 1L })
+        val usual = MealOffer(1, OfferKind.Usual, today.minusDays(1), entries.filter { it.mealId == 1L })
         val day = TodayWidget.Day(entries.take(2).map { it.nutrients.toDomain() }.total(), 0.0, slots[0], usual)
         val sizes = listOf("row" to TodayWidget.OneRow, "bar" to TodayWidget.Bar, "low" to TodayWidget.Low, "middle" to TodayWidget.Middle, "tall" to TodayWidget.Tall)
             .flatMap { (name, least) -> listOf(name to least.copy(width = 290.dp), "$name-narrow" to least.copy(width = 230.dp), "$name-narrowest" to least) }

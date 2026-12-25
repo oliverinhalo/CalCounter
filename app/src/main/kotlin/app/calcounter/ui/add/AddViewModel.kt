@@ -148,9 +148,9 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
     val fits: StateFlow<Fits?> = _target.flatMapLatest { target -> if (target.isDiary && target.mealId != 0L) app.whatFits.observe(target.day, target.mealId) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val offer: StateFlow<MealOffer?> = targetWithEntries.map { (target, entries) -> target.takeIf { it.isDiary && it.mealId != 0L && entries.isEmpty() } }
-        .distinctUntilChanged().mapLatest { target -> target?.let { app.diary.usualMealOrYesterdays(it.mealId, it.day) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val offers: StateFlow<List<MealOffer>> = targetWithEntries.map { (target, entries) -> target.takeIf { it.isDiary && it.mealId != 0L && entries.isEmpty() } }
+        .distinctUntilChanged().mapLatest { target -> target?.let { app.mealOffers.forEmptyMeal(it.mealId, it.day) }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** By the words they belong to, so that they outlast more typing. */
     private val corrections = mutableMapOf<SaidFood, ReadItem>()

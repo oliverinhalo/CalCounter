@@ -7,12 +7,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
+import app.calcounter.data.SavedMealRepository.Companion.toIngredients
+import app.calcounter.data.db.MealKind
+import app.calcounter.data.db.SavedMealEntity
 import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.db.WeighInEntity
 import app.calcounter.data.db.toColumns
@@ -20,6 +25,7 @@ import app.calcounter.domain.Activity
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
+import app.calcounter.domain.StateKind
 import app.calcounter.domain.WeightUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -126,6 +132,23 @@ class EverydayActionsTest : AppTest() {
             await("both foods instead") { names() == listOf("Banana", "Almonds") }
             tap("Undo")
             await("the meal again") { names() == listOf("Snack plate") }
+        }
+    }
+
+    @Test
+    fun `what is left of yesterday's dish is added in one tap`() {
+        skipSetup()
+        logged("cofid:chilli-con-carne", day = today.minusDays(3))
+        runBlocking {
+            val ingredients = app.diary.observeDay(today.minusDays(3)).first().flatMap { it.toIngredients() }
+            val dish = app.savedMeals.withKey("meal:" + app.savedMeals.save(SavedMealEntity(name = "Friday chilli", servings = 4.0, cookedGrams = null, updatedAt = 0), ingredients))!!.toFood()!!
+            val dinner = app.diary.meals().first { it.kind == MealKind.Dinner }
+            app.diary.add(Portion.initial(dish, StateKind.AsEaten).toEntry(today.minusDays(1), dinner.id))
+        }
+        launch().use {
+            see("Friday chilli from yesterday")
+            compose.onAllNodes(hasContentDescription("Add friday chilli from yesterday", substring = true)).onFirst().performScrollTo().performClick()
+            await("the leftovers") { diary().map { it.name } == listOf("Friday chilli") }
         }
     }
 

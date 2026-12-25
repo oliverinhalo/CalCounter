@@ -127,7 +127,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
     val mealKcal by viewModel.mealKcal.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val goesWithTyped by viewModel.goesWithTyped.collectAsStateWithLifecycle()
-    val offer by viewModel.offer.collectAsStateWithLifecycle()
+    val offers by viewModel.offers.collectAsStateWithLifecycle()
     val fits by viewModel.fits.collectAsStateWithLifecycle()
     // The network is only used by itself when there is next to nothing on the phone.
     LaunchedEffect(search.answeredQuery) {
@@ -144,7 +144,7 @@ fun AddScreen(viewModel: AddViewModel, focusSearch: Boolean, navigation: AddNavi
             logCalories = viewModel::logCalories, take = viewModel::take,
             items = viewModel.items, addToTyped = viewModel::addToTyped,
         ),
-        offer, fits, goesWithTyped = goesWithTyped,
+        offers, fits, goesWithTyped = goesWithTyped,
     )
 }
 
@@ -171,7 +171,7 @@ data class AddActions(
 @Composable
 fun AddContent(
     target: Target, meals: List<MealSlotEntity>, search: SearchState, shelves: ShelfState, suggestions: Suggestions?, mealKcal: Double,
-    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offer: MealOffer? = null, fits: Fits? = null, startOn: Shelf = Shelf.Usual,
+    focusSearch: Boolean, navigation: AddNavigation, actions: AddActions, offers: List<MealOffer> = emptyList(), fits: Fits? = null, startOn: Shelf = Shelf.Usual,
     goesWithTyped: Suggestions? = null,
 ) {
     var shelf by rememberSaveable { mutableStateOf(startOn) }
@@ -204,7 +204,7 @@ fun AddContent(
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
             if (search.isBlank) {
-                if (offer != null) usualMeal(offer, meals.find { it.id == offer.mealId }?.name.orEmpty(), actions.take)
+                mealOffers(offers, meals.find { it.id == target.mealId }?.name.orEmpty(), actions.take)
                 val open = { entry: DiaryEntryEntity -> if (entry.isQuick) calories = QuickCaloriesStart(entry.name, entry.nutrients.toDomain()) else navigation.portion(target, entry.foodKey, StartingAmount.of(entry)) }
                 if (suggestions != null) goesWith(suggestions, open, actions.logAgain)
                 item(key = "shelves") {
@@ -334,9 +334,10 @@ private fun LazyListScope.justCalories(energy: String, onAdd: () -> Unit) = item
     Column(Modifier.padding(bottom = 12.dp)) { Card { ActionRow("Add $energy", onAdd, body = "Just the calories, without a food", icon = R.drawable.ic_bolt) } }
 }
 
-private fun LazyListScope.usualMeal(offer: MealOffer, meal: String, onTake: (MealOffer) -> Unit) = item(key = "usual-meal") {
-    Card { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } }
-}
+private fun LazyListScope.mealOffers(offers: List<MealOffer>, meal: String, onTake: (MealOffer) -> Unit) =
+    itemsIndexed(offers, key = { _, offer -> "${offer.kind} ${offer.entries.first().foodKey}" }) { index, offer ->
+        CardPiece(index, offers.size) { OfferRow(offer, meal, LocalDate.now()) { onTake(offer) } }
+    }
 
 private fun LazyListScope.goesWith(suggestions: Suggestions, onOpen: (DiaryEntryEntity) -> Unit, onAdd: (DiaryEntryEntity) -> Unit) {
     item(key = "goes-with") { SectionTitle("Goes with ${suggestions.goesWith.name.shortName()}", Modifier.padding(top = 4.dp)) }

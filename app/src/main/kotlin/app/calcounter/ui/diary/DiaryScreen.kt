@@ -117,6 +117,7 @@ import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.components.usualPlateSize
 import app.calcounter.ui.cookingText
+import app.calcounter.ui.detail
 import app.calcounter.ui.energy
 import app.calcounter.ui.foodNames
 import app.calcounter.ui.label
@@ -435,7 +436,7 @@ private fun EntryRow(entry: DiaryEntryEntity, state: DiaryState, actions: DiaryA
 }
 
 @Composable
-fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.foodNames().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
+fun OfferRow(offer: MealOffer, meal: String, today: LocalDate, onTake: () -> Unit) = offer.detail().let { MealRow(offer, offerTitle(offer, meal, today), it, it.lowercaseFirst(), onTake) }
 
 @Composable
 fun PastMealRow(offer: MealOffer, today: LocalDate, onTake: () -> Unit) = MealRow(offer, offer.foodNames(), offer.date.label(today), offer.date.labelInSentence(today), onTake)

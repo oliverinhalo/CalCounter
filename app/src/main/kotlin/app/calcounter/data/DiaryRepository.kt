@@ -4,6 +4,7 @@ import app.calcounter.data.db.CookingRecord
 import app.calcounter.data.db.DayTotal
 import app.calcounter.data.db.DiaryDatabase
 import app.calcounter.data.db.DiaryEntryEntity
+import app.calcounter.data.db.FoodTotal
 import app.calcounter.data.db.MealSlotEntity
 import app.calcounter.data.db.toColumns
 import app.calcounter.data.health.HealthLink
@@ -18,7 +19,6 @@ import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.StateKind
 import app.calcounter.domain.UsualHelping
-import app.calcounter.domain.UsualMeals
 import app.calcounter.domain.weighing
 import java.time.Instant
 import java.time.LocalDate
@@ -59,10 +59,6 @@ data class Portion(val food: Food, val state: FoodState, val measure: Measure, v
     }
 }
 
-data class MealOffer(val mealId: Long, val isUsual: Boolean, val date: LocalDate, val entries: List<DiaryEntryEntity>) {
-    val kcal: Double = entries.sumOf { it.nutrients.kcal }
-}
-
 /** @property asTheyAreNow gives entries that are logged once more the figures their food has by now. */
 class DiaryRepository(
     private val database: DiaryDatabase, private val health: HealthSync, private val asTheyAreNow: suspend (List<DiaryEntryEntity>) -> List<DiaryEntryEntity>,
@@ -76,6 +72,9 @@ class DiaryRepository(
         diary.observeUsual(mealId, System.currentTimeMillis(), limit)
 
     fun observeTotals(from: LocalDate, to: LocalDate): Flow<List<DayTotal>> = diary.observeTotals(from.toEpochDay(), to.toEpochDay())
+
+    /** The one that gave the most energy first. */
+    fun observeByFood(from: LocalDate, to: LocalDate): Flow<List<FoodTotal>> = diary.observeByFood(from.toEpochDay(), to.toEpochDay())
 
     suspend fun entry(id: Long): DiaryEntryEntity? = diary.entry(id)
 
@@ -127,16 +126,6 @@ class DiaryRepository(
         changed(ofDate.toEpochDay())
     }
 
-    suspend fun usualMealOrYesterdays(mealId: Long, date: LocalDate): MealOffer? {
-        val meals = diary.pastMeals(mealId, date.toEpochDay() - REMEMBERED_MEALS_DAYS, date.toEpochDay()).groupBy { it.date }.values.toList()
-        val usual = UsualMeals.mostTypical(meals.map { meal -> meal.map { it.foodKey }.toSet() })?.let { meals[it] }
-        val chosen = usual ?: meals.firstOrNull()?.takeIf { it.first().date == date.toEpochDay() - 1 } ?: return null
-        return MealOffer(mealId, usual != null, LocalDate.ofEpochDay(chosen.first().date), asTheyAreNow(chosen))
-    }
-
-    suspend fun mealOf(date: LocalDate, mealId: Long): MealOffer? =
-        entriesOf(date, mealId).takeIf { it.isNotEmpty() }?.let { MealOffer(mealId, isUsual = false, date, asTheyAreNow(it)) }
-
     /** In minutes after midnight. Days that were filled in later say nothing about when a meal gets logged. */
     suspend fun minutesLoggedAt(mealId: Long, before: LocalDate): List<Int> =
         diary.mealLogged(mealId, before.toEpochDay() - REMEMBERED_TIMES_DAYS, before.toEpochDay()).mapNotNull { (date, at) ->
@@ -180,7 +169,6 @@ class DiaryRepository(
     }
 
     companion object {
-        private const val REMEMBERED_MEALS_DAYS = 60
         private const val REMEMBERED_TIMES_DAYS = 28
 
         fun nearestMeal(meals: List<MealSlotEntity>, time: LocalTime): MealSlotEntity? =

@@ -58,6 +58,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Custom foods, saved meals, recipes with cooked pot weight
 - [x] What a saved meal is made of while logging it, and its foods logged separately to change just one
 - [x] Recents, favourites, copy a day
+- [x] Leftovers of a dish for several servings, offered until it should be finished
 - [x] Suggestions for what goes with the last food, from curated pairs and the diary, which learn from being taken or passed over
 - [x] The same for a meal that is being typed, above the button that adds it. A dish has its own sides, and one main and one starch are enough (`Part`, `FoodGroup`)
 - [x] Cooking methods with oil, salt, pepper, basting butter and sauces in proportion to the uncooked weight
@@ -75,6 +76,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Body weight and trend, water, and exercise by hand or from Health Connect
 - [x] Energy use measured from the diary and the weight trend, and a goal set from it, without the first week, when it's mostly water that changes
 - [x] The foods behind a day's protein, carbs, fat, fibre, sugars, saturates and salt
+- [x] The foods that gave the most energy in a week, a month or three
 - [x] A month at a glance, which is also how a day is chosen
 - [x] Several diary entries changed at once
 - [x] Recipes from a link

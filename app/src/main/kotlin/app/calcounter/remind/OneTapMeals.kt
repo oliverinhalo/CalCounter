@@ -26,7 +26,7 @@ class OneTapMeals(private val app: AppContainer, private val onExpired: suspend 
     suspend fun logOnce(mealId: Long, day: LocalDate): LoggedMeal? = turn.withLock {
         val meal = app.diary.meals().find { it.id == mealId } ?: return null
         if (app.diary.observeDay(day).first().any { it.mealId == mealId }) return null
-        val offer = app.diary.usualMealOrYesterdays(mealId, day) ?: return null
+        val offer = app.mealOffers.forEmptyMeal(mealId, day).firstOrNull() ?: return null
         LoggedMeal(meal, offer, day, TargetWriter(app).logWithoutMessage(offer.entries, day, meal)).also(::offerUndoForAWhile)
     }
 

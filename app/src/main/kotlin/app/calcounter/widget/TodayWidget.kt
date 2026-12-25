@@ -84,7 +84,7 @@ class TodayWidget : GlanceAppWidget() {
         val today = LocalDate.now()
         val days = combine(app.diary.observeDay(today), app.body.observeDay(today), app.diary.observeMeals()) { entries, body, meals ->
             val emptyMeal = DiaryRepository.nearestMeal(meals, LocalTime.now())?.takeIf { meal -> entries.none { it.mealId == meal.id } }
-            Day(entries.map { it.nutrients.toDomain() }.total(), body.exerciseKcal, emptyMeal, emptyMeal?.let { app.diary.usualMealOrYesterdays(it.id, today) })
+            Day(entries.map { it.nutrients.toDomain() }.total(), body.exerciseKcal, emptyMeal, emptyMeal?.let { app.mealOffers.forEmptyMeal(it.id, today).firstOrNull() })
         }
         val firstDay = days.first()
         val firstSettings = app.settings.current()

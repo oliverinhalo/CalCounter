@@ -21,7 +21,7 @@ import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.FoodPicture
 import app.calcounter.domain.MealReminder
 import app.calcounter.ui.components.drawable
-import app.calcounter.ui.foodNames
+import app.calcounter.ui.detail
 import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.offerTitle
@@ -125,12 +125,12 @@ class MealReminders(private val app: AppContainer, private val now: () -> LocalD
     private suspend fun mealsLogged(day: LocalDate): Set<Long> = app.diary.observeDay(day).first().map { it.mealId }.toSet()
 
     private suspend fun ask(meal: MealSlotEntity, day: LocalDate, settings: Settings) {
-        val offer = app.diary.usualMealOrYesterdays(meal.id, day)
+        val offer = app.mealOffers.forEmptyMeal(meal.id, day).firstOrNull()
         val note = note(meal, day, settings, offer).setTimeoutAfter(TimeUnit.HOURS.toMillis(SHOWN_HOURS)).setContentTitle("Nothing logged for ${meal.name.lowercaseFirst()} yet")
         if (offer == null) {
             note.setContentText("Tap to add what you had.")
         } else {
-            val what = "${offerTitle(offer, meal.name, day)}, ${settings.energyUnit.text(offer.kcal)}: ${offer.foodNames().lowercaseFirst()}"
+            val what = "${offerTitle(offer, meal.name, day)}, ${settings.energyUnit.text(offer.kcal)}: ${offer.detail().lowercaseFirst()}"
             note.setContentText(what).setStyle(NotificationCompat.BigTextStyle().bigText(what))
                 .addAction(0, "Add it", broadcast(meal, Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_ADD_FROM_REMINDER).about(meal, day)))
         }

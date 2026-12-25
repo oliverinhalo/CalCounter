@@ -103,7 +103,7 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
 
     val offersForEmptyMeals: StateFlow<Map<Long, MealOffer>> = state.filterNotNull()
         .map { state -> state.date to state.meals.filter { it.entries.isEmpty() }.map { it.slot.id } }.distinctUntilChanged()
-        .mapLatest { (day, meals) -> meals.mapNotNull { diary.usualMealOrYesterdays(it, day) }.associateBy { it.mealId } }
+        .mapLatest { (day, meals) -> meals.mapNotNull { app.mealOffers.forEmptyMeal(it, day).firstOrNull() }.associateBy { it.mealId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val suggestions: StateFlow<Suggestions?> = state.map { it?.takeIf { state -> state.date == state.today }?.mealInProgress() }.distinctUntilChanged()

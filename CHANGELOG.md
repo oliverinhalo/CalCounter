@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.43.0
+
+Leftovers in one tap, and the foods that count most.
+
+- **Leftovers are ready to add.** Log a serving of a dish that makes several, and "Chilli from yesterday" is offered for lunch and dinner on the next four days, until it's finished. It's in the diary, on the add page, in the widget and in reminders. Your usual meal still comes first.
+- **See which foods give you the most energy.** Trends has one new line. Tap it for the eight that count most, with their share of all you ate.
+- **"Leftover curry" and "homemade chilli" find curry and chilli.** Before, they began with a curry kit and a Quorn chilli.
+- **Search for banana bread, scotch broth or welsh cakes, and the plain food comes first.** It used to be one brand's.
+
 ## 1.42.0
 
 See what's in a saved meal while you log it, and change it for just this once.
