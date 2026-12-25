@@ -2,6 +2,15 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.39.0
+
+Weigh the whole pan, or share the whole pack: the app does the sum.
+
+- **Your pan is taken off in one tap.** Weigh dinner in the pan and type 1250−380 once. From then on "Less your pan 380 g" is there whenever you type a weight, for up to three pans or plates you use.
+- **Sums work in the search too:** "1250-380g rice" is 870 g of rice, and "120+80g pasta" is 200 g.
+- **Say how many shared it.** "500g mince between 4" counts 125 g for you, and "a pizza and a bottle of wine between 2" counts half of each.
+- **"2-3 biscuits" counts as 3,** and "150-200g chips" as 200 g. So a range never comes out too low.
+
 ## 1.38.0
 
 You can see at a glance whether the raw or the cooked weight is meant.

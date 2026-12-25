@@ -129,7 +129,7 @@ object MealText {
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
     private val andAHalf = Regex("^a (half|quarter)\\b")
     private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
-    private val introductions = Regex("^(?:i (?:just )?(?:had|ate|drank)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
+    private val introductions = Regex("^(?:(?:i|we) (?:just )?(?:had|ate|drank|shared)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
     private val unitAndAHalfOf = Regex("\\b(?:an?|one|1) ([a-z]+) and a half of\\b")
 
@@ -138,8 +138,10 @@ object MealText {
             .replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
             .replace(drinkBeforeShot, "$2 of $1")
 
+    private fun workedOut(text: String) = SaidSums.workedOut(tidy(text))
+
     fun read(text: String): List<Mention> =
-        CookingWords.joined(SmallTalk.removedFrom(tidy(text))).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
+        CookingWords.joined(SmallTalk.removedFrom(workedOut(text))).split(hardBreaks).map { it.replace(listMarks, "").replace(spaces, " ").trim(' ', '.', '!', '?', '-', '–', ':') }
             .let(::withWeightsBehindTheirFoods)
             .flatMap(::splitAtAmounts)
             .flatMap { phrase -> splitRun(withoutIntroduction(phrase)).mapIndexedNotNull { index, said -> mention(said, isRunOn = index > 0) } }
@@ -152,7 +154,7 @@ object MealText {
 
     /** @return how much of something [text] says, if it doesn't say of what: "200 g" or "a glass of". Two wedges are potato wedges. */
     fun amountAlone(text: String): SaidAmount? {
-        val said = tidy(text).trim()
+        val said = workedOut(text).trim()
         val lastWord = said.substringAfterLast(' ')
         val isNameBegun = lastWord.length == 1 && !said.endsWith("half a") && !said.endsWith("of a")
         val saysHowMuch = said.any { it.isDigit() } || ' ' in said && !isNameBegun
@@ -176,7 +178,7 @@ object MealText {
     }
 
     /** However many foods [text] could be. */
-    fun readAsOneFood(text: String): SaidFood? = food(withoutIntroduction(SmallTalk.removedFrom(tidy(text))))
+    fun readAsOneFood(text: String): SaidFood? = food(withoutIntroduction(SmallTalk.removedFrom(workedOut(text))))
 
     internal fun withNameAfterAmount(name: String, phrase: String): String? {
         val (amount, food) = leading(phrase)
@@ -363,7 +365,7 @@ object MealText {
     private val fractions = Regex("[½¼¾⅓⅔]|[1-9]/[2-9]")
 
     /** @return the number that [words] start with, such as "1 1/2", "half a dozen" or "a couple of", and how many of them it took. */
-    private fun numberAt(words: List<String>): Pair<Double?, Int> {
+    internal fun numberAt(words: List<String>): Pair<Double?, Int> {
         val first = words.first()
         val second = words.getOrNull(1)
         val articleBelongsToNumber = first == "a" && second in setOf("couple", "few", "half", "quarter", "third", "dozen") ||

@@ -14,7 +14,7 @@ import app.calcounter.domain.StateKind
 /** Reads a meal after every letter. What has only begun is guessed from what it could become, and from the food before it. */
 class TypedMealReader(private val reader: MealReader, private val foods: FoodRepository, private val predictor: FoodPredictor) {
     suspend fun read(typed: String, inRecipe: Boolean = false): List<ReadItem> {
-        val said = withoutJoinBegun(HalfTyped.withoutCookingBegun(HalfTyped.withoutAmountBegun(typed)))
+        val said = withoutJoinBegun(HalfTyped.withoutCookingBegun(HalfTyped.withoutAmountBegun(HalfTyped.withoutSharersBegun(typed))))
         val items = reader.read(said, inRecipe)
         return if (said == typed && !inRecipe) withWhatGoesWithTheRest(items) else items
     }

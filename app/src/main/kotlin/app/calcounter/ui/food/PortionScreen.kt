@@ -277,7 +277,7 @@ private fun Amount(state: PortionState, actions: PortionActions, figure: FocusRe
             Text(listOfNotNull(sum, weighs).joinToString("   "), style = Figures.Tiny, color = muted)
             if (weighs != null && !state.food.comesInOwnSizes) TextAction("Set weight", onSetWeight)
         }
-        AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
+        AnimatedVisibility(typing) { SumKeys(state.amount, actions.setAmount, Modifier.fillMaxWidth().padding(horizontal = Gutter), isWeight = weight) }
         val typedGrams = state.probablyGrams
         val equivalent = state.equivalent
         if (typedGrams != null) {

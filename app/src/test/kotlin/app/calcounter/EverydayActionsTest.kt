@@ -382,4 +382,45 @@ class EverydayActionsTest : AppTest() {
             see(hasText("Burn 300 kcal, eat 300 kcal more that day.", substring = true))
         }
     }
+
+    @Test
+    fun `the pan is taken off in one tap next time`() {
+        skipSetup()
+        val weight = hasContentDescription("Weight in grams")
+        fun weigh(typed: String) {
+            tap(weight)
+            compose.onNode(weight).performTextReplacement(typed)
+        }
+        launch().use {
+            find("cooked basmati rice", "White rice, basmati")
+            weigh("1250−380")
+            awaitNo("Less your pan")
+            tap(addButton)
+            await("the rice") { diary().singleOrNull()?.grams == 870.0 }
+
+            tap(hasContentDescription("Back"))
+            find("cooked basmati rice", "White rice, basmati")
+            weigh("300")
+            awaitNo("Less your pan")
+            weigh("980")
+            see("Less your pan")
+            tap("380 g")
+            see(hasText("= 600 g", substring = true))
+            awaitNo("Less your pan")
+            tap(addButton)
+            await("less the pan") { diary().map { it.grams } == listOf(870.0, 600.0) }
+        }
+    }
+
+    @Test
+    fun `sums and shared food in the search are worked out`() {
+        skipSetup()
+        launch().use {
+            tap("Add food")
+            see(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement("1250-380g cooked rice, 500g mince between 4")
+            tap(hasText("Add 2 foods", substring = true))
+            await("the share") { diary().map { it.grams } == listOf(870.0, 125.0) }
+        }
+    }
 }

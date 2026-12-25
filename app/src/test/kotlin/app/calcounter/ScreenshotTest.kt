@@ -101,6 +101,7 @@ import app.calcounter.domain.Food
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
+import app.calcounter.domain.Tare
 import app.calcounter.domain.Recipe
 import app.calcounter.domain.SaidAmount
 import app.calcounter.domain.SaidFood
@@ -134,6 +135,8 @@ import app.calcounter.ui.body.TrackerCard
 import app.calcounter.ui.body.WaterForm
 import app.calcounter.ui.body.WaterPlan
 import app.calcounter.ui.body.WeightForm
+import app.calcounter.ui.components.LocalTares
+import app.calcounter.ui.components.Tares
 import app.calcounter.ui.diary.DayEnergy
 import app.calcounter.ui.diary.DayNutrient
 import app.calcounter.ui.diary.DayNutrients
@@ -568,6 +571,13 @@ class ScreenshotTest {
 
     @Test
     fun portionSteakGrilled() = shoot("portion-steak-grilled") { PortionContent(portion("sirloin steak", StateKind.Cooked, "g", "170"), false, PortionNavigation({}, {}, {}), PortionActions()) }
+
+    @Test
+    fun portionInThePan() = shoot("portion-pan", typing = true) {
+        CompositionLocalProvider(LocalTares provides Tares(listOf(Tare(380.0, true), Tare(1120.0, true), Tare(212.0, true))) {}) {
+            PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250"), false, PortionNavigation({}, {}, {}), PortionActions())
+        }
+    }
 
     @Test
     fun portionSum() = shoot("portion-sum", typing = true) { PortionContent(portion("white rice, basmati", StateKind.Cooked, "g", "1250−380"), false, PortionNavigation({}, {}, {}), PortionActions()) }

@@ -28,7 +28,7 @@ object Amounts {
 
     /** Also works out "1250−380" for a pot without its pan, "3×35" and "250/3". */
     fun sum(text: String): Double? {
-        val plain = text.replace('−', '-').replace('×', '*').replace('÷', '/').replace(unfinishedOperator, "").trim()
+        val plain = inPlainSigns(text)
         parse(plain)?.let { return it }
         val parts = terms.findAll(plain).toList()
         if (parts.sumOf { it.value.length } != plain.length) return null
@@ -40,6 +40,12 @@ object Amounts {
         }
         return total.takeIf { it > 0 && it.isFinite() }
     }
+
+    /** The 380 and the 45 of "1250−380−45". */
+    fun takenOff(text: String): List<Double> =
+        if (sum(text) == null) emptyList() else terms.findAll(inPlainSigns(text)).filter { it.groupValues[1] == "-" }.mapNotNull { parse(it.groupValues[2]) }.toList()
+
+    private fun inPlainSigns(text: String) = text.replace('−', '-').replace('×', '*').replace('÷', '/').replace(unfinishedOperator, "").trim()
 
     private fun product(term: String): Double? {
         parse(term)?.let { return it }

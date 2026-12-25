@@ -19,6 +19,7 @@ import app.calcounter.domain.Goals
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.Tare
 import app.calcounter.domain.WeightUnit
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -87,6 +88,8 @@ data class Settings(
     val photoEngine: PhotoEngine = PhotoEngine.OnDevice,
     val claudeModel: ClaudeModel = ClaudeModel.Opus,
     val plateCm: Int = 27,
+    /** What food was weighed in, with the one used last first. */
+    val tares: List<Tare> = emptyList(),
     val trackers: Set<Tracker> = Tracker.entries.toSet(),
     val waterGoalMl: Int = 2000,
     val glassMl: Int = 250,
@@ -222,6 +225,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             choice("photo_engine", { it.photoEngine }) { copy(photoEngine = it) },
             choice("claude_model", { it.claudeModel }) { copy(claudeModel = it) },
             Stored(intPreferencesKey("plate_cm"), { it.plateCm }) { copy(plateCm = it) },
+            Stored(stringPreferencesKey("tares"), { s -> s.tares.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) } }) { copy(tares = Json.decodeFromString(it)) },
             choices("trackers", { it.trackers }) { copy(trackers = it) },
             Stored(intPreferencesKey("water_goal_ml"), { it.waterGoalMl }) { copy(waterGoalMl = it) },
             Stored(intPreferencesKey("glass_ml"), { it.glassMl }) { copy(glassMl = it) },
