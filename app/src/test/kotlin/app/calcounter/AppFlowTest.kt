@@ -26,7 +26,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.db.ExerciseEntity
 import app.calcounter.data.settings.ViewStyle
 import app.calcounter.domain.Activity as HowActive
@@ -34,6 +36,7 @@ import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.Exercise
 import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasurePrecision
+import app.calcounter.domain.Nutrients
 import app.calcounter.domain.Pace
 import app.calcounter.domain.Sex
 import app.calcounter.domain.StateKind
@@ -373,6 +376,26 @@ class AppFlowTest : AppTest() {
             type("700", "Energy")
             tap("Save calories")
             await("diary change") { diary().single().nutrients.kcal == 700.0 }
+        }
+    }
+
+    @Test
+    fun `protein, carbs and fat are called a guess until one of them is typed`() {
+        skipSetup()
+        val fishAndChips = KnownCalories("Fish and chips", Nutrients(1240.0, 40.0, 130.0, 60.0), isRestGuessed = true)
+        launch().use {
+            runBlocking { app.diary.add(QuickCalories.entry(fishAndChips, LocalDate.now(), mealId = 2)) }
+            tap("Fish and chips")
+            type("620", "Energy")
+            see("Protein, carbs and fat are guessed from a typical dish.")
+            tap("Save calories")
+            await("diary change") { diary().single().nutrients.toDomain() == Nutrients(620.0, 20.0, 65.0, 30.0) }
+            see("Protein, carbs and fat guessed")
+            tap("Fish and chips")
+            type("35", "Protein")
+            tap("Save calories")
+            await("diary change") { diary().single().nutrients.toDomain() == Nutrients(620.0, 35.0, 65.0, 30.0) }
+            see("Your own figures")
         }
     }
 

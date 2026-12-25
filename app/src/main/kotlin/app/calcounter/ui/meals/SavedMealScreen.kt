@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.SavedMealRepository.Companion.toIngredients
@@ -37,7 +38,6 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.db.SavedMealItemEntity
 import app.calcounter.data.isQuick
 import app.calcounter.domain.Amounts
-import app.calcounter.domain.Nutrients
 import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.CardMargin
@@ -97,8 +97,8 @@ class SavedMealViewModel(private val app: AppContainer, private val id: Long) : 
         app.messages.show("Removed ${item.name}", "Undo") { app.savedMeals.addItems(id, listOf(item), before = item.position) }
     }
 
-    fun changeCalories(item: SavedMealItemEntity, name: String, nutrients: Nutrients) {
-        val changed = QuickCalories.entry(name, nutrients, LocalDate.now(), mealId = 0).toIngredients()
+    fun changeCalories(item: SavedMealItemEntity, known: KnownCalories) {
+        val changed = QuickCalories.entry(known, LocalDate.now(), mealId = 0).toIngredients()
         app.scope.launch { app.savedMeals.replaceItem(id, item.id, changed) }
     }
 
@@ -134,7 +134,7 @@ class SavedMealViewModel(private val app: AppContainer, private val id: Long) : 
 
 data class SavedMealActions(
     val setName: (String) -> Unit = {}, val setServings: (Double) -> Unit = {}, val setCookedGrams: (Double?) -> Unit = {},
-    val remove: (SavedMealItemEntity) -> Unit = {}, val changeAmount: (SavedMealItemEntity) -> Unit = {}, val changeCalories: (SavedMealItemEntity, String, Nutrients) -> Unit = { _, _, _ -> },
+    val remove: (SavedMealItemEntity) -> Unit = {}, val changeAmount: (SavedMealItemEntity) -> Unit = {}, val changeCalories: (SavedMealItemEntity, KnownCalories) -> Unit = { _, _ -> },
     val delete: () -> Unit = {}, val addItem: () -> Unit = {}, val log: () -> Unit = {}, val back: () -> Unit = {},
 )
 
@@ -196,9 +196,9 @@ fun SavedMealContent(state: SavedMealState, actions: SavedMealActions) {
         }
     }
     changingCalories?.let { item ->
-        QuickCaloriesSheet({ changingCalories = null }, item.name, item.nutrients.toDomain(), "Save calories") { newName, nutrients ->
+        QuickCaloriesSheet({ changingCalories = null }, QuickCalories.of(item), "Save calories") { known ->
             changingCalories = null
-            actions.changeCalories(item, newName, nutrients)
+            actions.changeCalories(item, known)
         }
     }
 }

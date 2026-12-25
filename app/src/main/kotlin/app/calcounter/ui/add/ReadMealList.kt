@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.calcounter.AppContainer
 import app.calcounter.R
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.Portion
 import app.calcounter.data.ReadItem
 import app.calcounter.domain.Amounts
@@ -194,8 +195,8 @@ fun ColumnScope.ReadItemEditor(item: ReadItem, actions: ReadActions, onDone: () 
         Unit
     }
     when {
-        item is ReadItem.Calories -> QuickCaloriesForm(item.name, item.nutrients, LocalEnergyUnit.current, action = "Save calories", justEnergy = true) { name, nutrients ->
-            actions.correct(item, item.copy(name = name.ifEmpty { item.name }).having(nutrients.kcal))
+        item is ReadItem.Calories -> QuickCaloriesForm(KnownCalories(item.name, item.nutrients), LocalEnergyUnit.current, action = "Save calories", justEnergy = true) { known ->
+            actions.correct(item, item.copy(name = known.name.ifEmpty { item.name }).having(known.nutrients.kcal))
             onDone()
         }
         item is ReadItem.Found && !looking -> AmountEditor(item, actions, { looking = true }, onDone)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.BodyDay
 import app.calcounter.data.GoalOffer
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffer
 import app.calcounter.data.QuickCalories
 import app.calcounter.data.Suggestions
@@ -142,9 +143,9 @@ class DiaryViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
         }
     }
 
-    fun changeCalories(entry: DiaryEntryEntity, name: String, nutrients: Nutrients) {
+    fun changeCalories(entry: DiaryEntryEntity, known: KnownCalories) {
         viewModelScope.launch {
-            val changed = QuickCalories.entry(name, nutrients, LocalDate.ofEpochDay(entry.date), entry.mealId, entry.loggedAt)
+            val changed = QuickCalories.entry(known, LocalDate.ofEpochDay(entry.date), entry.mealId, entry.loggedAt)
             diary.update(changed.copy(id = entry.id))
         }
     }

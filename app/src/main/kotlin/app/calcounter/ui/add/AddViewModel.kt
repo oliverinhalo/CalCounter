@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.calcounter.AppContainer
 import app.calcounter.data.Fits
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealOffer
 import app.calcounter.data.Portion
 import app.calcounter.data.QuickCalories
@@ -19,7 +20,6 @@ import app.calcounter.domain.EatingOut
 import app.calcounter.domain.Food
 import app.calcounter.domain.FoodState
 import app.calcounter.domain.HalfTyped
-import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
@@ -319,8 +319,8 @@ class AddViewModel(private val app: AppContainer, initial: Target, query: String
         save { addAll(offer.entries, it) }
     }
 
-    fun logCalories(name: String, nutrients: Nutrients) {
-        save { add(QuickCalories.entry(name, nutrients, it.day, it.mealId), it) }
+    fun logCalories(known: KnownCalories) {
+        save { add(QuickCalories.entry(known, it.day, it.mealId), it) }
     }
 
     /** Finishes even when the screen closes straight after the tap. */

@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import app.calcounter.data.MealOffer
 import app.calcounter.data.OfferKind
 import app.calcounter.data.Portion
+import app.calcounter.data.QuickCalories
 import app.calcounter.data.SavedMeal
 import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.isQuick
@@ -76,7 +77,7 @@ const val REST_GUESSED = "Protein, carbs and fat guessed"
 
 private fun DiaryEntryEntity.whatIsKnown() = when {
     nutrients.protein + nutrients.carbs + nutrients.fat <= 0 -> CALORIES_ONLY
-    provenance == Provenance.Estimated -> REST_GUESSED
+    QuickCalories.of(this).isRestGuessed -> REST_GUESSED
     else -> "Your own figures"
 }
 

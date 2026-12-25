@@ -55,7 +55,7 @@ sealed interface ReadItem {
     data class Calories(override val said: SaidFood, val name: String, override val nutrients: Nutrients) : ReadItem {
         val isRestGuessed: Boolean get() = nutrients.protein + nutrients.carbs + nutrients.fat > 0
 
-        fun having(kcal: Double): Calories = copy(nutrients = if (nutrients.kcal > 0) (nutrients * (kcal / nutrients.kcal)).copy(kcal = kcal) else Nutrients(kcal, 0.0, 0.0, 0.0))
+        fun having(kcal: Double): Calories = copy(nutrients = nutrients.having(kcal))
     }
 
     data class Unknown(override val said: SaidFood, val nearest: List<Food> = emptyList()) : ReadItem {
@@ -64,7 +64,7 @@ sealed interface ReadItem {
 
     fun toEntry(date: LocalDate, mealId: Long, now: Long): DiaryEntryEntity? = when (this) {
         is Found -> portion.toEntry(date, mealId, now)
-        is Calories -> QuickCalories.entry(name, nutrients, date, mealId, now, isOnlyEnergyKnown = isRestGuessed)
+        is Calories -> QuickCalories.entry(KnownCalories(name, nutrients, isRestGuessed), date, mealId, now)
         is Unknown -> null
     }
 }

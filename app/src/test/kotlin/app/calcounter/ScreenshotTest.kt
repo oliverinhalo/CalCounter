@@ -59,6 +59,7 @@ import app.calcounter.data.BodyDay
 import app.calcounter.data.Fits
 import app.calcounter.data.GoalCheck
 import app.calcounter.data.GoalOffer
+import app.calcounter.data.KnownCalories
 import app.calcounter.data.MealContents
 import app.calcounter.data.MealOffer
 import app.calcounter.data.OfferKind
@@ -394,8 +395,15 @@ class ScreenshotTest {
     )
 
     @Test
+    fun quickCaloriesGuessed() = shoot("quick-calories-guessed") {
+        Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm(fishAndChips, EnergyUnit.Kcal, action = "Save calories") {} }
+    }
+
+    private val fishAndChips = KnownCalories("Fish and chips", Nutrients(1240.0, 37.0, 127.0, 62.0), isRestGuessed = true)
+
+    @Test
     fun quickCalories() = shoot("quick-calories") {
-        Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0), EnergyUnit.Kcal) { _, _ -> } }
+        Column(Modifier.padding(top = 24.dp)) { QuickCaloriesForm(KnownCalories("Work canteen", Nutrients(640.0, 28.0, 0.0, 0.0)), EnergyUnit.Kcal) {} }
     }
 
     private val addNavigation = AddNavigation({}, { _, _, _ -> }, {}, {}, { _, _ -> })
