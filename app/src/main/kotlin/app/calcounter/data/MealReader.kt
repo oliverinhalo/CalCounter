@@ -246,7 +246,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     /** Shops sell "chicken and rice" too, but whoever says it has cooked both. A sandwich or pie is always one thing. */
     private suspend fun isOneFood(name: String): Boolean {
         val words = SearchText.queryWords(name)
-        if (CommonNames.likeliestKeys(words).isNotEmpty()) return true
+        if (CommonNames.likeliestKeys(words).isNotEmpty()) return CommonNames.isNameWithAnd(words) || !joinsTwoFoods(name)
         val found = search(name)
         val isAskedWithMilk = found.foods.firstOrNull()?.let { found.askedStates[it.key] }?.kind == StateKind.WithMilk
         if (isAskedWithMilk) return true
@@ -258,6 +258,15 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
             val isEveryday = food.key in found.everydayKeys && (!saysAnd || hasNoOtherWords(food, words))
             isEveryday || isNamedAfterItsBrand(name, food) && joinsTheSameWords(name, food) || isNameOfADish && FoodRanker.isThatKind(words, food.name)
         }
+    }
+
+    /** "Strawberries and ice cream" are two foods, although strawberry ice cream is one. "Macaroni and cheese" is no kind of cheese. */
+    private suspend fun joinsTwoFoods(name: String): Boolean {
+        val said = SearchText.words(name)
+        val at = said.indexOfLast { it in joiners }.takeIf { it in 1 until said.lastIndex } ?: return false
+        val (first, last) = said.take(at).joinToString(" ") to said.drop(at + 1).joinToString(" ")
+        val isKindOfTheLast = search(name).foods.firstOrNull()?.let { FoodKind.of(it.name) == FoodKind.of(last) } == true
+        return isKindOfTheLast && isEverydayName(first) && isEverydayName(last)
     }
 
     /** "Macaroni and cheese" is macaroni cheese, while "chicken and rice" isn't chicken fried rice. */

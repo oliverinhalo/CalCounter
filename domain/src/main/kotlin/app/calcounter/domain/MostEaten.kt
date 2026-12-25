@@ -118,10 +118,12 @@ object MostEaten {
     class Name internal constructor(text: String, key: String) {
         val words: List<String> = SearchText.queryWords(text)
 
-        val key: String = when {
-            ':' in key -> key
-            key.isNotEmpty() -> "cofid:$key"
-            else -> CommonNames.likeliestKeys(words).firstOrNull() ?: ("cofid:" + text.replace(' ', '-'))
+        val key: String by lazy {
+            when {
+                ':' in key -> key
+                key.isNotEmpty() -> "cofid:$key"
+                else -> CommonNames.likeliestKeys(words).firstOrNull() ?: ("cofid:" + text.replace(' ', '-'))
+            }
         }
 
         internal val canonicalWords = words.map(Synonyms::canonical)
@@ -139,8 +141,10 @@ object MostEaten {
     }
 
     /** Whether [typed] is the whole name of an everyday food, and not only the beginning of one. */
-    fun isWholeName(typed: List<String>): Boolean {
+    fun isWholeName(typed: List<String>): Boolean = CommonNames.likeliestKeys(typed).isNotEmpty() || called(typed) != null
+
+    internal fun called(typed: List<String>): Name? {
         val canonicalTyped = typed.map(Synonyms::canonical)
-        return CommonNames.likeliestKeys(typed).isNotEmpty() || names.any { it.canonicalWords == canonicalTyped }
+        return names.firstOrNull { it.canonicalWords == canonicalTyped }
     }
 }

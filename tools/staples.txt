@@ -6,6 +6,7 @@
 #   *131,2.8,...      kcal, protein, carbohydrate, fat, sugars, saturates, fibre, salt, for what CoFID leaves incomplete.
 #                     The water can follow, which says how much heavier something dry gets when it's cooked.
 #   ?219,11.1,...     the same, but worked out from a typical recipe by somebody else, or the middle of such products
+#   %red leicester, ...      the middle of all packs called that, every brand counting once. Without a name it's the food's own.
 #   308 milk + 42 espresso   the weights in one, worked out here from the @ingredients below
 # The app tells the user which foods were only worked out. Black pepper is from the USDA table that CoFID cites for it, and so
 # are lamb shank, ribeye steak, chicken thighs with their skin, roasted duck breast and leg, dry rice noodles
@@ -984,3 +985,266 @@ Soya milk, unsweetened | soy dairy free alternative | As eaten=12-524 | Splash i
 Soya milk, sweetened | soy dairy free alternative | As eaten=12-523 | Splash in tea=30; Glass=200
 Oat milk | barista drink dairy free alternative | As eaten=?58,0.9,7.1,2.8,3.4,0.3,0.7,0.1 | Splash in tea=30; Glass=200
 Almond milk | drink dairy free alternative | As eaten=?27,0.8,2.6,1.6,2.5,0.1,0.3,0.09 | Splash in tea=30; Glass=200
+
+# Foods that many brands sell and no food table lists. Each says what the middle one of their packs does.
+[AC]
+Golden vegetable rice | savoury rice | As eaten=% |
+[AF]
+Tiger bread | bloomer roll giraffe loaf | As eaten=%tiger bloomer, tiger bread, tiger bread bloomer | Slice=50; Roll=75
+Wholemeal pitta | pitta bread brown | As eaten=%wholemeal pitta, wholemeal pitta bread | Pitta=60
+Hot dog roll | finger bun | As eaten=% | Roll=63
+Garlic flatbread | pizza bread | As eaten=% |
+[AG]
+Pain au chocolat | chocolate croissant pastry | As eaten=% | Pastry=70; Mini pastry=30
+[AP]
+Cinnamon bun | roll swirl pastry | As eaten=%cinnamon bun, cinnamon roll, cinnamon swirl | Bun=95
+[AM]
+Bourbon biscuits (bourbon-creams) | chocolate creams | As eaten=%bourbon creams | Biscuit=14
+Coconut rings | biscuits | As eaten=% | Biscuit=8
+Wafer rolls | chocolate cigarillos | As eaten=% | Roll=10
+Shortcake biscuits | shorties | As eaten=% | Biscuit=11
+Chocolate rice cakes | milk dark | As eaten=%milk chocolate rice cakes, dark chocolate rice cakes, chocolate rice cakes | Rice cake=17; Mini rice cake=3
+Sea salt crackers | savoury black pepper rosemary cheese | As eaten=%sea salt crackers, black pepper sea salt crackers, rosemary crackers | Cracker=6
+[AN]
+Macarons | french almond | As eaten=% | Macaron=13
+Madeleine | french shell cake | As eaten=% | Madeleine=25
+Madeira cake | plain loaf sponge | As eaten=% | Slice=40
+School cake | sprinkles iced sponge | As eaten=% | Slice=60
+Red velvet cake | cream cheese | As eaten=% | Slice=80
+[AS]
+Rhubarb crumble | custard pudding | As eaten=%rhubarb crumble, rhubarb and custard crumble | Medium portion=170
+Lemon tart | tarte au citron | As eaten=%lemon tart, tarte au citron | Slice=85
+[AT]
+Roasted vegetable couscous | salad side | As eaten=% |
+[BR]
+Chocolate mousse | pot dessert | As eaten=% | Pot=60
+[BJC]
+Soured cream | sour | As eaten=%soured cream, sour cream |
+[BL]
+Mozzarella, grated | cheese pizza | As eaten=%grated mozzarella |
+Burrata | cheese italian creamy | As eaten=% | Ball=125; Large ball=150
+[BN]
+Greek style yogurt with honey | yoghurt | As eaten=% |
+[BP]
+Strawberry ice cream | raspberry ripple | As eaten=%strawberry ice cream, raspberry ripple ice cream | Scoop=60
+[CD]
+Cheese and onion quiche | tart | As eaten=% | Slice=100
+[DA]
+Potato waffle | birds eye waffles | As eaten=% | Waffle=50
+Potato dauphinoise | gratin sliced potatoes cream | As eaten=%potato dauphinoise, dauphinoise potatoes, potato gratin |
+Waffle fries | lattice chips | As eaten=% |
+[DB]
+Black beans, canned | tinned turtle bean | As eaten=%black beans, black beans in water |
+[DG]
+Passata | sieved tomatoes sauce | As eaten=% |
+Black olives | pitted | As eaten=%pitted black olives, black olives | Olive=4
+Mixed salad leaves | baby leaf salad bag italian | As eaten=%baby leaf salad, mixed leaf salad, italian style salad, mixed salad leaves | Handful=20
+Roasted red peppers | jar piquillo | As eaten=% |
+Crispy onions | fried topping hot dog | As eaten=% |
+[FA]
+Prunes, pitted | dried plums | As eaten=%pitted prunes, prunes | Prune=8
+Dried apricots | soft ready to eat | As eaten=%dried apricots, soft apricots, soft dried apricots, ready to eat apricots | Apricot=8
+Medjool dates | fresh pitted | As eaten=% | Date=20
+Dried mango | slices | As eaten=% |
+Dried cranberries | craisins sweetened | As eaten=% |
+Goji berries | dried | As eaten=% |
+Banana chips | dried fried | As eaten=% |
+[FC]
+Coconut water | vita coco | As eaten=% | Carton=330
+Tropical juice | fruit mango pineapple | As eaten=% | Small glass=150; Glass=250
+[GA]
+Chia seeds | pudding | As eaten=% |
+Almond butter | smooth crunchy nut butter | As eaten=%almond butter, smooth almond butter, crunchy almond butter |
+Cashew butter | smooth crunchy nut butter | As eaten=%cashew butter, smooth cashew butter, crunchy cashew butter |
+Pistachios, roasted and salted | nuts | As eaten=%roasted and salted pistachios, salted pistachios |
+Honey roasted peanuts | nuts sweet | As eaten=% |
+Ground almonds | flour almond meal | As eaten=%ground almonds, almond flour |
+[JC]
+Mackerel in tomato sauce | tinned canned fillets | As eaten=%mackerel fillets in tomato sauce, mackerel in tomato sauce | Tin=125
+[JR]
+Battered cod fillet | frozen beer batter | As eaten=%battered cod fillets, beer battered cod fillets | Fillet=125
+Tempura prawns | king prawn battered | As eaten=%tempura prawns, tempura king prawns | Prawn=16
+[MAA]
+Parma ham | prosciutto di crudo italian cured | As eaten=%prosciutto di parma, prosciutto crudo, prosciutto, parma ham | Slice=14
+[MBG]
+Lamb burger | mint quarter pounder | As eaten=% | Burger=100
+[MI]
+Beef meatballs | mince balls | As eaten=% | Meatball=30
+Chicken meatballs | mince balls turkey | As eaten=% | Meatball=20
+Chicken sausages | turkey heck | As eaten=%chicken sausages | Sausage=57; Chipolata=34
+Steak slice | puff pastry | As eaten=% | Slice=150
+Pastrami | cured beef deli | As eaten=% | Slice=15
+Garlic sausage | sliced deli | As eaten=% | Slice=10
+[MCA]
+Chicken skewers | kebab grilled sticks | As eaten=% | Skewer=75
+[MR]
+Chicken pakora | indian fried bhaji | As eaten=%chicken pakoras | Pakora=25
+Chicken parmigiana | parmesan breaded parmo | As eaten=% | Medium portion=350
+Prawn linguine | king prawn pasta seafood | As eaten=%king prawn linguine, prawn linguine | Medium portion=380
+Spinach and ricotta cannelloni | pasta baked | As eaten=% | Medium portion=400
+Turkey burger | patty | As eaten=%turkey burgers, turkey breast burgers | Burger=100
+Meat-free burger | vegan plant based patty | As eaten=%meat free burgers, plant based burgers, vegan burgers | Burger=113
+Meat-free mince | vegan plant based soya | As eaten=%meat free mince, plant based mince, vegan mince |
+[SC]
+Chilli jam | hot sweet relish | As eaten=% |
+[SEA]
+Easter egg | chocolate milk hollow | As eaten=% | Small egg=100; Medium egg=150; Large egg=200
+Mini eggs | chocolate cadbury easter sugar shell | As eaten=% | Egg=3; Bag=80
+Chocolate raisins | milk covered | As eaten=%milk chocolate raisins, chocolate raisins |
+Chocolate peanuts | milk covered | As eaten=%milk chocolate peanuts, chocolate peanuts |
+[SEC]
+Sprinkles | sugar strands hundreds and thousands cake decoration | As eaten=%sprinkles, sugar strands, hundreds and thousands, rainbow sprinkles, sugar sprinkles |
+Jelly beans | sweets | As eaten=% |
+Flying saucers | sherbet sweets | As eaten=% |
+Energy gel | running cycling sport | As eaten=% | Gel=60
+[SN]
+Cheese puffs | wotsits quavers curls balls | As eaten=% | Bag=20
+Wasabi peas | snack | As eaten=% |
+Popping corn | popcorn kernels unpopped | As eaten=% |
+[WAA]
+Chicken and vegetable soup | carton fresh | As eaten=% |
+Chicken and sweetcorn soup | chinese | As eaten=% |
+[WC]
+Sweet chilli sauce | dipping thai | As eaten=% |
+Teriyaki sauce | japanese stir fry marinade | As eaten=%teriyaki sauce, teriyaki stir fry sauce |
+Hoisin sauce | duck chinese plum | As eaten=% |
+Oyster sauce | chinese | As eaten=% |
+Fish sauce | nam pla thai | As eaten=% |
+Black bean sauce | chinese stir fry | As eaten=%black bean sauce, black bean stir fry sauce |
+Chow mein sauce | chinese stir fry | As eaten=%chow mein sauce, chow mein stir fry sauce |
+Gochujang | korean chilli paste | As eaten=%gochujang, gochujang paste |
+Burger sauce | big mac | As eaten=% |
+Peri peri sauce | piri piri nandos | As eaten=% |
+Peppercorn sauce | pepper steak | As eaten=%peppercorn sauce, pepper sauce |
+Katsu curry sauce | japanese | As eaten=% |
+Salsa | tomato dip mexican | As eaten=% |
+Tomato and mascarpone pasta sauce | creamy | As eaten=% |
+Houmous, reduced fat | hummus dip light | As eaten=%reduced fat houmous, light houmous | Quarter tub=50
+Sour cream and chive dip | soured | As eaten=% |
+Thai curry paste | green red | As eaten=%thai green curry paste, thai red curry paste |
+[WCG]
+Vegan mayonnaise | mayo plant based | As eaten=% |
+Caesar dressing | salad | As eaten=% |
+Honey and mustard dressing | salad | As eaten=% |
+Balsamic dressing | salad vinaigrette | As eaten=%balsamic dressing, balsamic vinaigrette |
+[WCN]
+Balsamic vinegar | modena | As eaten=%balsamic vinegar of modena, balsamic vinegar |
+Garlic puree | paste | As eaten=%garlic puree, garlic paste |
+[WY]
+Onion granules | powder | As eaten=%onion granules, onion powder |
+
+[P]
+Ginger shot | juice wellness | As eaten=% | Shot=60
+Collagen powder | peptides | As eaten=%collagen peptides, collagen powder | Scoop=10
+Creatine | monohydrate powder | As eaten=%creatine monohydrate, creatine | Scoop=5
+[PCA]
+Lemonade, diet | zero sugar free r whites | As eaten=%diet lemonade, sugar free lemonade | Can=330
+Ginger beer | fentimans old jamaica | As eaten=% | Can=330; Bottle=275
+
+[AF]
+Morning roll | scottish crispy bap | As eaten=% | Roll=60
+American pancakes | buttermilk blueberry thick | As eaten=%buttermilk pancakes, american pancakes, blueberry pancakes | Pancake=40
+Belgian bun | iced currant | As eaten=%belgian buns | Bun=110
+Iced finger bun | long | As eaten=%iced finger buns, iced fingers | Bun=45
+Croutons | salad soup | As eaten=%croutons, garlic herb croutons, sea salt black pepper croutons | Crouton=2
+Bao bun | steamed chinese | As eaten=%bao buns | Bun=30
+[AG]
+Pain aux raisins | swirl pastry | As eaten=%pain aux raisins, pains aux raisins | Pastry=85
+Yum yum | glazed twist doughnut | As eaten=%yum yums | Yum yum=55
+[AM]
+Malted milk biscuits | cow | As eaten=%malted milk, malted milk biscuits | Biscuit=9
+Nice biscuits | coconut | As eaten=% | Biscuit=8
+Caramelised biscuits | biscoff speculoos lotus | As eaten=%caramelised biscuits, speculoos, lotus biscoff caramelised biscuits | Biscuit=8
+Garibaldi biscuits | currant | As eaten=%garibaldi, garibaldi biscuits | Biscuit=10
+Mini cheddars | cheese baked snack biscuits | As eaten=% | Bag=25
+Pretzels | salted baked snack | As eaten=% |
+Sponge fingers | lady boudoir savoiardi tiramisu | As eaten=% | Finger=8
+Ice cream cone, empty | wafer waffle | As eaten=%waffle cones | Cone=14
+Wafers | vanilla | As eaten=% | Wafer=10
+[AT]
+Curly fries | seasoned | As eaten=% |
+[BAR]
+Banana milk | flavoured | As eaten=%banana milk, banana flavoured milk | Bottle=330
+[BL]
+Gouda | cheese slices | As eaten=%gouda, gouda slices | Slice=25
+[BN]
+Vanilla yogurt | yoghurt | As eaten=% | Pot=125
+[BP]
+Choc ice | vanilla ice cream chocolate coated | As eaten=%choc ice, choc ices, vanilla choc ice | Choc ice=60
+Mint choc chip ice cream | chocolate | As eaten=%mint choc chip ice cream, mint chocolate chip ice cream | Scoop=60
+Honeycomb ice cream | cinder toffee | As eaten=% | Scoop=60
+Cookie dough ice cream | chocolate chip | As eaten=% | Scoop=60
+[CD]
+Cheese and onion bake | slice pasty puff pastry | As eaten=%cheese and onion bake, cheese and onion slice | Bake=140
+[DB]
+Borlotti beans, canned | tinned | As eaten=%borlotti beans, borlotti beans in water |
+Mixed beans, canned | tinned salad | As eaten=%mixed beans, mixed beans in water, mixed bean salad |
+Refried beans | mexican | As eaten=% |
+[DG]
+Artichoke hearts | jar antipasti chargrilled | As eaten=% |
+Capers | jar brine | As eaten=% |
+Kalamata olives | black greek | As eaten=% | Olive=5
+Pickled red cabbage | jar | As eaten=% |
+Pickled beetroot, sliced | jar baby | As eaten=%sliced pickled beetroot, pickled beetroot | Slice=10
+Broccoli and cauliflower florets | mix | Raw=%broccoli cauliflower florets, broccoli and cauliflower |
+Peas and carrots | baby petit pois mix | As eaten=% |
+Microwave rice | cooked basmati long grain pouch ready | As eaten=%microwave rice, microwave basmati rice, microwavable basmati rice, microwave long grain rice | Half pouch=125; Whole pouch=250
+Quinoa, cooked | ready to eat pouch grains | As eaten=%red and white quinoa, quinoa red white |
+[FC]
+Clementine juice | mandarin | As eaten=% | Small glass=150
+Mango juice | drink | As eaten=% | Small glass=150; Glass=250
+Apple and mango juice | drink | As eaten=% | Small glass=150; Glass=250
+[GA]
+Coconut cream | carton tin | As eaten=% |
+Creamed coconut | block solid | As eaten=% |
+Pistachio spread | cream sweet | As eaten=%pistachio cream, pistachio spread |
+Roasted almonds, salted | nuts | As eaten=%roasted almonds, roasted salted almonds, salted almonds |
+Dark chocolate almonds | covered nuts | As eaten=% |
+Dark chocolate brazil nuts | covered | As eaten=% | Nut=8
+[MAA]
+Bacon medallions | lean smoked unsmoked back | Raw=%bacon medallions, smoked bacon medallions, unsmoked bacon medallions | Medallion=30
+Mortadella | italian deli bologna | As eaten=% | Slice=15
+Bresaola | italian cured beef | As eaten=% | Slice=9
+[MI]
+Pork meatballs | mince balls | As eaten=% | Meatball=25
+Pork sausage meat | sausagemeat stuffing | Raw=%pork sausage meat, sausage meat |
+Scotch pie | mutton mince | As eaten=% | Pie=130
+[MR]
+Massaman curry | thai beef chicken peanut potato | As eaten=%massaman beef curry, massaman curry, chicken massaman curry | Medium portion=350
+All day breakfast sandwich | egg bacon sausage | As eaten=% | Sandwich=220
+Coronation chicken sandwich | curry mayo | As eaten=% | Sandwich=190
+Cumberland pie | mince mash cheese crumb | As eaten=% | Medium portion=400
+Egg mayonnaise filling | sandwich filler mayo | As eaten=%egg mayonnaise, egg mayo, egg mayonnaise filler |
+Beef ragu | bolognese slow cooked | As eaten=% | Medium portion=250
+Four cheese pizza | quattro formaggi | As eaten=%four cheese pizza, quattro formaggi, quattro formaggi pizza | Half pizza=170; Whole pizza=340; Slice=60
+Roast chicken dinner | ready meal potatoes veg gravy | As eaten=%roast chicken dinner, chicken dinner | Medium portion=400
+Spaghetti and meatballs | pasta beef tomato | As eaten=%spaghetti and meatballs, spaghetti meatballs | Medium portion=400
+[OC]
+Avocado oil | cooking | As eaten=?899,0,0,99.9,0,11.6,0,0 |
+[SEA]
+Dubai chocolate | pistachio kadayif kunafa | As eaten=%dubai chocolate, dubai style chocolate | Square=20; Bar=100
+Fruit and nut chocolate | raisin almond dairy milk | As eaten=%fruit and nut chocolate, fruit nut milk chocolate, fruit and nut | Square=4; Bar=100
+Hazelnut chocolate | whole nut milk | As eaten=%hazelnut chocolate, hazelnut milk chocolate, whole hazelnut milk chocolate | Square=4; Bar=100
+Chocolate truffles | milk belgian | As eaten=%chocolate truffles, milk chocolate truffles, belgian chocolate truffles | Truffle=12
+Chocolate honeycomb | covered cinder toffee bites crunchie | As eaten=%milk chocolate honeycomb, chocolate honeycomb | Piece=8
+[SEC]
+Cola bottles | fizzy gummy sweets | As eaten=% | Sweet=5
+Strawberry laces | pencils sweets | As eaten=%strawberry laces, strawberry pencils |
+Sherbet lemons | boiled sweets | As eaten=% | Sweet=7
+Mint humbugs | boiled sweets | As eaten=% | Sweet=8
+Mint imperials | hard sweets | As eaten=% | Sweet=3
+[SN]
+Toffee popcorn | caramel butterkist | As eaten=%toffee popcorn, salted caramel popcorn |
+Corn cakes | puffed maize | As eaten=% | Cake=8
+Chilli rice crackers | oriental snack | As eaten=%chilli rice crackers, sweet chilli rice crackers |
+[WC]
+Hot sauce | franks tabasco cholula buffalo | As eaten=%hot sauce, hot pepper sauce |
+Sriracha | hot chilli sauce thai | As eaten=%sriracha, sriracha sauce, sriracha chilli sauce, sriracha hot chilli sauce |
+Pizza sauce | tomato topping | As eaten=% |
+Miso paste | white japanese | As eaten=%miso paste, white miso, white miso paste |
+Garlic and herb dip | sauce pizza dominos | As eaten=%garlic and herb dip, garlic and herb sauce |
+[WY]
+Garlic granules | powder | As eaten=%garlic granules, garlic powder |
+[PCA]
+Root beer | fizzy american | As eaten=% | Can=330
+Iced tea | peach lemon lipton | As eaten=%peach iced tea, peach ice tea, lemon iced tea, iced tea peach, ice tea peach | Bottle=500

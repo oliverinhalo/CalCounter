@@ -52,6 +52,8 @@ object CoffeeShop {
 
     val keys: Set<String> get() = drinks.keys
 
+    fun isNameWithAnd(words: List<String>): Boolean = drinks.isNameWithAnd(words)
+
     /** @return the likeliest first, and nothing when it's no drink that a coffee shop makes. */
     fun likeliestKeys(words: List<String>): List<String> =
         drinks.called(words).ifEmpty { drinks.called(words.filterNot { isShop(it) || it in wordsThatChangeNothing }) }

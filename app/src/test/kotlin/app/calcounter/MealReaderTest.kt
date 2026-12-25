@@ -60,7 +60,7 @@ class MealReaderTest {
         "crisps chocolate sausage roll" to "1 small bag of potato crisps; 1 small bar of milk chocolate; 1 medium roll of sausage roll",
         "sandwich crisps coke" to "1 sandwich of ham salad sandwich; 1 small bag of potato crisps; 1 can of cola",
         "2 eggs toast butter" to "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 thin spread per slice of butter",
-        "cheese and onion crisps" to "1 serving of cheese & onion crisps",
+        "cheese and onion crisps" to "1 small bag of potato crisps",
     )
 
     @Test
@@ -116,6 +116,17 @@ class MealReaderTest {
         "ham and cheese sandwich" to "1 sandwich of ham and cheese sandwich, buttered white bread",
         "3 egg omelette with cheese" to "1 omelette, 3 eggs of omelette, cheese",
         "chicken tikka masala with pilau rice" to "1 medium portion of chicken tikka masala; 1 takeaway tub of pilau rice",
+        "lemon and ginger tea" to "1 mug of herbal or fruit tea",
+    )
+
+    @Test
+    fun `a food that is also a flavour is still a food of its own after an and`() = check(
+        "strawberry ice cream" to "2 scoop of strawberry ice cream",
+        "strawberries and ice cream" to "80 g strawberries; 1 scoop of vanilla ice cream",
+        "chicken gravy" to "70 g gravy",
+        "roast chicken and gravy" to "120 g roast chicken, meat only (roasted); 70 g gravy",
+        "banana and milk" to "1 medium banana of banana; 150 g milk, semi-skimmed",
+        "greek yogurt with honey" to "150 g greek style yogurt with honey",
     )
 
     @Test
@@ -134,7 +145,7 @@ class MealReaderTest {
             "tomato, aubergine & basil pasta sauce" to "1 serving of tomato, aubergine & basil pasta sauce",
             "chicken and rice" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
             "chips with salt and vinegar" to "150 g oven chips; 1 pinch of salt; 15 g vinegar",
-            "salt and vinegar" to "1 portion of salt & vinegar crisps",
+            "salt and vinegar" to "1 small bag of potato crisps",
             "vegan sausages and mash" to "2 sausage of vegetarian sausages; 200 g mashed potato",
         )
     }
@@ -402,7 +413,7 @@ class MealReaderTest {
         "2 tbsp vegetable or sunflower oil" to "2 tablespoon of vegetable oil",
         "100g mature cheddar, grated" to "100 g cheddar cheese",
         "4 salmon fillets (about 120g each)" to "480 g salmon fillet (raw)",
-        "2 tbsp Thai green curry paste" to "2 tablespoon of thai green curry paste",
+        "2 tbsp Thai green curry paste" to "2 tablespoon of thai curry paste",
         "150g green beans, trimmed" to "150 g green beans (raw)",
         "200g dark chocolate, melted" to "200 g dark chocolate",
         "1 tin chickpeas" to "240 g chickpeas (canned, drained)",
@@ -438,7 +449,7 @@ class MealReaderTest {
         "200ml vegetable stock" to "200 g stock, chicken, ready made, retail",
         "7g sachet dried yeast" to "7 g yeast, dried",
         "3 tbsp Greek yogurt" to "3 tablespoon of greek yogurt",
-        "200g smoked haddock" to "200 g smoked haddock",
+        "200g smoked haddock" to "200 g haddock, flesh only, smoked (raw)",
         "half a savoy cabbage" to "0.5 whole cabbage of cabbage (raw)",
         "400g tin coconut milk" to "400 g coconut milk, retail",
         "400g tin tomatoes" to "400 g chopped tomatoes, canned",

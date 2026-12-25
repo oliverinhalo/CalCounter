@@ -12,6 +12,7 @@ object KnownPieces {
         one("potatoes-white", "Roast potato" to 85.0)
         one("oven-chips", "Chip" to 8.0)
         one("microwave-chips", "Chip" to 8.0)
+        one("dumplings-homemade", "Dumpling" to 50.0)
         one("chips-chip-shop", "Chip" to 12.0)
         one("potato-wedges", "Wedge" to 25.0)
         one("nectarines-flesh-and-skin", "Nectarine" to 130.0)

@@ -100,7 +100,7 @@ class VoiceTest : AppTest() {
 
     @Test
     fun `one product among many isn't taken without asking`() {
-        assertFalse(assertNotNull(understand("chicken tikka wrap")).isSafeUnasked)
+        assertFalse(assertNotNull(understand("hoisin duck wrap")).isSafeUnasked)
         assertFalse(assertNotNull(understand("an apple and a flurble")).isSafeUnasked)
     }
 
@@ -124,11 +124,11 @@ class VoiceTest : AppTest() {
         assertEquals("Took apple out again.", service.undoLast())
         assertTrue(diary().isEmpty())
 
-        val asked = service.logFood("chicken tikka wrap for lunch", false)
+        val asked = service.logFood("hoisin duck wrap for lunch", false)
         assertFalse(asked.isLogged)
         assertTrue(asked.message.endsWith("Is that right?"), asked.message)
         assertTrue(diary().isEmpty())
-        assertTrue(service.logFood("chicken tikka wrap for lunch", true).isLogged)
+        assertTrue(service.logFood("hoisin duck wrap for lunch", true).isLogged)
         assertEquals(1, service.getToday().foods.size)
 
         // Agreeing to what wasn't found would leave it out without a word.

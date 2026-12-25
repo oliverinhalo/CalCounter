@@ -71,6 +71,8 @@ NEEDED = {
     "Tuna in brine, drained": "tuna",
     "White roll, soft": "white roll",
     "Toffees": "toffees dairy",
+    "Bourbon biscuits": "bourbon cream",
+    "Tiger bread": "tiger",
 }
 
 # What a kind may add to the name of one particular staple.
@@ -86,6 +88,14 @@ ALLOWED = {
     "Milk, skimmed": "lactose fat",
     "Milk, whole": "lactose fat",
     "Potato crisps": "ready salted sea salt",
+    "Tiger bread": "bloomer roll loaf",
+    "Sea salt crackers": "black pepper rosemary",
+    "Chocolate rice cakes": "milk dark",
+    "Prawn linguine": "king",
+    "Battered cod fillet": "beer",
+    "Chow mein sauce": "stir fry",
+    "Black bean sauce": "stir fry",
+    "Teriyaki sauce": "stir fry",
 }
 
 
@@ -172,7 +182,7 @@ def spread(staple, kinds):
 def group_foods(db, verbose=False):
     nutrients = "kcal, protein, carbs, fat"
     staples = [Staple(id, name, category, tuple(n)) for id, name, category, *n in db.execute(
-        f"SELECT id, name, category, {nutrients} FROM food WHERE source = 0 AND is_primary = 1 AND rank >= 1 AND NOT is_worked_out")]
+        f"SELECT id, name, category, {nutrients} FROM food WHERE source = 0 AND is_primary = 1 AND rank >= 1 AND is_worked_out != 1")]
     products = [(id, name, is_drink, tuple(n)) for id, name, is_drink, *n in db.execute(
         f"SELECT id, name, is_liquid OR category = 'P', {nutrients} FROM food WHERE source = 1")]
     table_words = {w for name, in db.execute("SELECT name FROM food WHERE source = 0") for w in words(name)}

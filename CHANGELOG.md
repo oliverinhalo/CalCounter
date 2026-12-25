@@ -2,6 +2,16 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.44.0
+
+Search for a food by its name, and the food comes first instead of one shop's.
+
+- **Hundreds more names lead straight to the plain food:** fusilli, red leicester, passata, pitted dates or rich tea. One brand's used to come first, often with an odd serving. The shops' own are still there, behind "Brands".
+- **Nearly 200 new foods that don't need a brand,** such as macarons, gochujang, jelly beans, microwave rice, pretzels, turkey burgers and American pancakes. Each has the middle value of all packs called that, and starts with a sensible helping.
+- **"British", "organic", "sliced" or "free range" no longer change what you get.** Organic bananas are bananas, and thick cut back bacon is back bacon.
+- **"Fresh" is understood where it matters.** Fresh chilli is the pepper and not a bowl of chilli, and fresh tuna is a steak and not a tin.
+- **A pack of microwave rice is the whole pouch,** and half a pack is half of it.
+
 ## 1.43.0
 
 Leftovers in one tap, and the foods that count most.

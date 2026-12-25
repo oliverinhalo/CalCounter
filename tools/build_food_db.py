@@ -19,7 +19,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from statistics import median_low
+from statistics import median, median_low, quantiles
 
 import openpyxl
 
@@ -27,6 +27,7 @@ from add_menus import add_menus, plain
 from group_foods import group_foods, words
 
 SCHEMA_VERSION = 1
+FROM_A_RECIPE, FROM_PACKS = 1, 2
 SOURCE_COFID, SOURCE_OFF = 0, 1
 KIND_AS_EATEN, KIND_UNCOOKED, KIND_COOKED, KIND_WITH_MILK = 0, 1, 2, 3
 RICHEST_SOFT_DRINK = 75
@@ -62,7 +63,7 @@ CREATE TABLE food(
   serving_label TEXT, pack_g REAL,
   pieces TEXT,                      -- "Medium egg=50;Large egg=57"
   rank REAL NOT NULL,               -- 0..1 prior for search ranking
-  is_worked_out INTEGER NOT NULL DEFAULT 0  -- 1 when the values are added up from a typical recipe
+  is_worked_out INTEGER NOT NULL DEFAULT 0  -- 1 when the values are added up from a typical recipe, 2 when they are the middle of many packs
 );
 """
 
@@ -103,7 +104,7 @@ class Row:
     saturates: float = None
     fibre: float = None
     salt: float = None
-    is_worked_out: bool = False
+    is_worked_out: int = 0
 
 
 def label_carbohydrate(carbs, starch, sugars, disaccharides):
@@ -187,13 +188,53 @@ def add_up(name, category, parts):
     """The food made of [parts], which are grams and rows. Nutrients that one of them doesn't tell count as none of it."""
     total = sum(grams for grams, _ in parts)
     amounts = [sum(grams * (getattr(row, nutrient) or 0) for grams, row in parts) / total for nutrient in NUTRIENTS]
-    return Row("", name, category, 0, *amounts, is_worked_out=True)
+    return Row("", name, category, 0, *amounts, is_worked_out=FROM_A_RECIPE)
+
+
+class Packs:
+    """What the packs of all brands say that have the same name."""
+
+    SAYS_NOTHING = {"and", "the", "with", "of", "in", "british"}
+    FEWEST_BRANDS = 4
+    MOST_APART, HARDLY_ANY_KCAL = 1.9, 15
+
+    def __init__(self, products):
+        self.by_name = defaultdict(lambda: defaultdict(list))
+        for product in products:
+            brand = product["brand"] or ""
+            self.by_name[self.key(product["name"]) - self.key(brand)][brand].append(product)
+
+    def key(self, name):
+        return frozenset(word for word in words(name) if word not in self.SAYS_NOTHING and not word.isdigit())
+
+    def middle(self, name, category, names):
+        """Every brand counts once, however many of its packs were typed in."""
+        brands = defaultdict(list)
+        for key in {self.key(each) for each in names}:
+            for brand, products in self.by_name[key].items():
+                brands[brand] += products
+        if len(brands) < self.FEWEST_BRANDS:
+            raise ValueError(f"Only {len(brands)} brands sell {names}")
+
+        def said(nutrient):
+            known = [[p[nutrient] for p in products if p[nutrient] is not None] for products in brands.values()]
+            return [median(amounts) for amounts in known if amounts]
+
+        def middle_of(nutrient):
+            amounts = said(nutrient)
+            return median(amounts) if amounts else None
+
+        lower, _, upper = quantiles(said("kcal"), n=4, method="inclusive")
+        if upper > self.MOST_APART * (lower + self.HARDLY_ANY_KCAL):
+            raise ValueError(f"{name}: brands say anything from {lower:.0f} to {upper:.0f} kcal, so their middle would be neither")
+        return Row("", name, category, 0, *map(middle_of, NUTRIENTS), is_worked_out=FROM_PACKS)
 
 
 class StaplesReader:
     """Reads staples.txt, which says at its top how it is written."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, packs):
+        self.packs = packs
         self.by_code, self.by_name, self.ingredients = {}, {}, {}
         for row in rows:
             self.by_code.setdefault(row.code, row)
@@ -218,7 +259,9 @@ class StaplesReader:
         if values[0] in "*?":
             nutrients = [float(value) for value in values[1:].split(",")]
             water = nutrients.pop() if len(nutrients) > len(NUTRIENTS) else 0
-            return Row("", name, self.category, water, *nutrients, is_worked_out=values[0] == "?")
+            return Row("", name, self.category, water, *nutrients, is_worked_out=FROM_A_RECIPE if values[0] == "?" else 0)
+        if values[0] == "%":
+            return self.packs.middle(name, self.category, (values[1:] or name).split(", "))
         if PART_OF_RECIPE.match(values):
             return add_up(name, self.category, self.parts(values))
         return self.by_code[values]
@@ -547,11 +590,12 @@ def is_called_milk(product):
 
 def build(cofid_path, off_path, staples_path, out_path):
     rows = read_cofid(cofid_path)
-    staples = StaplesReader(rows).read(staples_path.read_text())
+    products = read_off(off_path) if off_path else []
+    staples = StaplesReader(rows, Packs(products)).read(staples_path.read_text())
     used = {(r.code, r.name) for g in staples for _, _, r in g.states}
     groups = unique_by_slug(staples + auto_group([r for r in rows if r.code not in REPLACED_BY_STAPLES], used))
     filling = filling_words(staples)
-    products = [p for p in read_off(off_path) if not lacks_nutrition(p, filling)] if off_path else []
+    products = [p for p in products if not lacks_nutrition(p, filling)]
 
     out_path.unlink(missing_ok=True)
     db = sqlite3.connect(out_path)
