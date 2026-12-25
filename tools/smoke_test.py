@@ -245,10 +245,9 @@ def cook_salmon(diary: str) -> None:
     tap("How many")
     type_text("180")
     shell("input keyevent BACK")  # closes the keyboard
-    tap("Use 180 g")
     scroll_to("Stainless steel pan")
     tap("Stainless steel pan")
-    scroll_to("Any butter or sauce?")
+    scroll_to("Butter for basting")
     shot("5-cooking")
     tap("Add,")
     eventually("180 g of salmon is in the diary", lambda: rows(diary, "SELECT grams FROM diary_entry WHERE name = 'Salmon fillet'") == [(180.0,)])

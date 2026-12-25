@@ -30,6 +30,7 @@ import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Piece
 import app.calcounter.domain.Provenance
 import app.calcounter.domain.StateKind
+import app.calcounter.domain.meantBy
 import app.calcounter.ui.Target
 import app.calcounter.ui.TargetWriter
 import kotlinx.coroutines.async
@@ -196,7 +197,10 @@ class PortionViewModel(
         switched.copy(measure = switched.measures.first(), amount = Amounts.grams(grams))
     }
 
-    fun setAmount(amount: String) = edit { it.copy(amount = amount) }
+    fun setAmount(amount: String) = edit { current ->
+        val typed = Amounts.sum(amount)
+        current.copy(amount = amount, measure = if (typed == null) current.measure else current.measures.meantBy(typed, current.measure))
+    }
 
     fun setMeasure(measure: Measure) = edit { current ->
         if (measure.id == current.measure.id) return@edit current

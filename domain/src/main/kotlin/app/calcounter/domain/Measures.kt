@@ -23,6 +23,12 @@ data class Measure(val id: String, val label: String, val grams: Double, val pre
 /** A weight says nothing about a food that can only be counted, so that is one helping. */
 fun List<Measure>.weighing(grams: Double): Counted = first().let { if (it.isWeight) Counted(it, grams) else Counted(it, 1.0) }
 
+/** Nobody eats 180 breasts or 60 spoons, so those are grams. 60 almonds may well be almonds. */
+fun List<Measure>.meantBy(typed: Double, chosen: Measure): Measure {
+    val isSurelyWeight = !chosen.isWeight && typed >= 50 && (!chosen.isPiece || typed * chosen.grams > 500)
+    return firstOrNull { isSurelyWeight && it.isWeight } ?: chosen
+}
+
 /** Decides how much of a food fits on a spoon, and which measures make sense for it. */
 enum class FoodForm(internal val density: Double) {
     Liquid(1.0),

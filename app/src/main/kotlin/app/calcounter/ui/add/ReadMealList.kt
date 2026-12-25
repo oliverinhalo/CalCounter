@@ -48,6 +48,7 @@ import app.calcounter.domain.Measure
 import app.calcounter.domain.MeasureCatalog
 import app.calcounter.domain.Nutrients
 import app.calcounter.domain.SaidFood
+import app.calcounter.domain.meantBy
 import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppField
 import app.calcounter.ui.components.BottomSheet
@@ -226,7 +227,7 @@ private fun ColumnScope.AmountEditor(item: ReadItem.Found, actions: ReadActions,
         SumField(
             amount, { typed ->
                 amount = typed
-                Amounts.sum(typed)?.let { change(portion.copy(quantity = it)) }
+                Amounts.sum(typed)?.let { change(portion.copy(measure = measures.meantBy(it, portion.measure), quantity = it)) }
             },
             "Amount", Modifier.fillMaxWidth(), suffix = if (portion.measure.isWeight) portion.measure.label else "× ${portion.measure.label.lowercaseFirst()}",
         )
