@@ -158,6 +158,38 @@ class EverydayFoodsTest {
     )
 
     @Test
+    fun `from the fish counter to the sweet shop`() = check(
+        """
+        crab 80-160, a tin of crab 60-140, a tin of salmon 150-270, a mozzarella ball 270-350, swiss cheese 75-120, philadelphia light 25-50, 2 slices of pepperoni 30-70, garlic butter 80-120
+        peppercorn sauce 40-110, mushroom sauce 50-120, parsley sauce 50-110, blue cheese dip 80-160, tabbouleh 130-280, dolmades 200-420, jollof rice 300-500, peri peri chips 400-500
+        banoffee pie 330-480, key lime pie 330-480, chocolate fudge cake 320-480, toffee apple 180-300, banana fritter 180-320, chia pudding 180-320, chewing gum 0-8, fried bread 140-250
+        horlicks 170-260, ovaltine 170-260, babyccino 30-80, a can of monster 220-250, white monster 5-20, frijj 220-380, a flake 160-175, a bar of dairy milk 200-260, a dairy milk bar 200-260, a galaxy bar 210-250
+        """,
+    )
+
+    @Test
+    fun `from all over the world`() = check(
+        """
+        laksa 500-800, poutine 600-900, banh mi 450-700, a summer roll 60-130, 2 summer rolls 120-260, bulgogi 250-450, huevos rancheros 450-700, tortilla de patatas 120-280, smashed avocado on sourdough 220-420
+        """,
+    )
+
+    @Test
+    fun `boards and teas`() = check(
+        """
+        cream tea 700-1100, afternoon tea 900-1400, charcuterie board 350-700, ploughmans 700-1100, a marmite sandwich 250-360, a banana sandwich 320-450, 2 banana sandwiches 640-900
+        """,
+    )
+
+    @Test
+    fun `shared, tasted or nearly finished`() = check(
+        """
+        shared a pizza with my wife 400-600, a bottle of wine between 2 250-320, family bag of crisps between 4 150-250, a bite of cake 35-80, a sip of wine 8-25, a row of dairy milk 130-220
+        half a tub of ben and jerrys 400-650, ben and jerrys cookie dough 180-280, most of a pizza 650-900, an entire bag of doritos 850-1150, double portion of rice 350-520
+        """,
+    )
+
+    @Test
     fun `counted by the piece`() = check(
         """
         2 hash browns 130-230, 2 potato waffles 180-240, 6 gyoza 180-330, 8 dough balls 220-350, 6 chicken nuggets 240-330, 3 birds eye fish fingers 150-210, 3 pigs in blankets 130-240

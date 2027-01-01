@@ -67,6 +67,13 @@ class HalfTypedTest {
     }
 
     @Test
+    fun `whom it was shared with can be typed letter by letter`() {
+        for (typed in listOf("shared a pizza with", "shared a pizza with my", "shared a pizza with my wi", "shared a pizza with fr", "split a pizza between me and", "split a pizza between me and my hus"))
+            assertEquals(typed.replace(Regex(" (with|between).*"), ""), HalfTyped.withoutSharersBegun(typed), typed)
+        for (typed in listOf("shared a pizza with my wife", "toast with h", "shared a pizza with olives")) assertEquals(typed, HalfTyped.withoutSharersBegun(typed))
+    }
+
+    @Test
     fun `everything has its usual ways of being counted`() {
         fun first(typed: String) = MostEaten.saidWith(assertNotNull(HalfTyped.amountAlone(typed), typed)).first().words.joinToString(" ")
         val likeliest = mapOf(

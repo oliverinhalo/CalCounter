@@ -114,6 +114,35 @@ class MealTextTest {
     )
 
     @Test
+    fun `the size can come last`() = check(
+        "fries large" to "large|fries", "latte grande" to "large|latte", "2 eggs large" to "2 large|eggs", "peas small portion" to "1 small portion|peas", "coke extra large" to "extra large|coke", "pizza large, a beer" to "large|pizza; 1|beer",
+    )
+
+    @Test
+    fun `big and small are said in many ways`() = check(
+        "huge portion of chips" to "1 extra large portion|chips", "massive bowl of pasta" to "1 extra large bowl|pasta", "tiny slice of cake" to "1 small slice|cake", "a good sized bowl of porridge" to "1 large bowl|porridge",
+        "a sliver of cake" to "1 small slice|cake", "double portion of rice" to "2 portion|rice", "most of a pizza" to "0.75|pizza", "regular cup of tea" to "1 medium cup|tea",
+    )
+
+    @Test
+    fun `a bite or a sip is only that`() = check(
+        "a bite of cake" to "15 g|cake", "two bites of brownie" to "30 g|brownie", "a sip of wine" to "20 g|wine", "mouthful of crisps" to "20 g|crisps", "frosted wheats bite size" to "frosted wheats bite size",
+    )
+
+    @Test
+    fun `chocolate by the row and bacon by the strip`() = check(
+        "a row of dairy milk" to "4 square|dairy milk", "2 rows of chocolate" to "8 square|chocolate", "2 strips of bacon" to "2 rasher|bacon", "sleeve of crackers" to "0.5 pack|crackers",
+    )
+
+    @Test
+    fun `a whole sentence is a meal too`() = check(
+        "i've just had two eggs" to "2|eggs", "i'm having a banana" to "1|banana", "we've just eaten fish and chips" to "fish and chips", "um a bowl of cornflakes please" to "1 bowl|cornflakes",
+        "for lunch today i had a banana" to "1|banana", "so for dinner i had steak" to "steak", "a banana for breakfast" to "1|banana", "toast with jam on" to "toast with jam", "apple pie with cream on top" to "apple pie with cream",
+        // Typed food goes to the day that is open, so that this mustn't be left out without a word.
+        "yesterday i had a banana" to "yesterday i had a banana",
+    )
+
+    @Test
     fun `glasses of wine are two at least`() = check(
         "glasses of wine" to "2 glass|wine", "a glass of wine" to "1 glass|wine", "glass of wine" to "1 glass|wine", "pints of lager" to "2 pint|lager", "thick slices of ham" to "2 thick slice|ham", "tbs of oil" to "1 tablespoon|oil",
     )

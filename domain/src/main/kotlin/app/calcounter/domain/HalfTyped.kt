@@ -45,7 +45,10 @@ object HalfTyped {
 
     /** "500 g mince betw" and "500 g mince between 4 pe" are on their way to "500 g mince between 4 people". A banana split isn't shared. */
     fun withoutSharersBegun(typed: String): String {
-        val words = typed.trim().lowercase().split(' ')
+        val said = typed.trim().lowercase()
+        val withoutCompany = SaidSums.withoutCompanyBegun(said)
+        if (withoutCompany != said) return withoutCompany
+        val words = said.split(' ')
         for (count in 4 downTo 1) {
             val begun = words.takeLast(count).joinToString(" ")
             val before = words.dropLast(count).joinToString(" ")
@@ -62,7 +65,7 @@ object HalfTyped {
     fun withoutAmountBegun(typed: String): String {
         val (before, joinedBy, last) = lastPart.matchEntire(typed.trim().lowercase())?.destructured ?: return typed
         val isWeightOfTheFoodBefore = joinedBy == "," && MealText.amountAlone(last) != null
-        return if (amountAlone(last) != null && !isWeightOfTheFoodBefore) before else typed
+        return if (amountAlone(last) != null && !isWeightOfTheFoodBefore && !CommonNames.isOnlyPints(last)) before else typed
     }
 
     fun endsWithAmount(typed: String): Boolean = MealText.amountAlone(lastPart.matchEntire(typed.trim().lowercase())?.groupValues?.last() ?: typed) != null

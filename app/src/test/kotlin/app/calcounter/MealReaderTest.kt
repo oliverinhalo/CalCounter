@@ -267,6 +267,57 @@ class MealReaderTest {
     )
 
     @Test
+    fun `a meat and its sauce are two foods`() = check(
+        "steak and peppercorn sauce" to "1 steak, raw of sirloin steak, lean (raw); 50 g peppercorn sauce",
+        "chicken in mushroom sauce" to "1 medium breast of chicken breast, skinless (raw); 75 g mushroom sauce",
+        "fish in parsley sauce" to "1 fillet, raw of cod fillet (raw); 75 g parsley sauce",
+        "tortellini with tomato sauce" to "300 g pasta, egg, fresh, filled with cheese only; 125 g tomato pasta sauce",
+    )
+
+    @Test
+    fun `a pint by itself is lager, unless it says how much there was`() = check(
+        "stew and a pint" to "350 g stew, beef, homemade; 1 pint of lager",
+        "3 pints" to "3 pint of lager",
+        "milk, 1 pint" to "568 g milk, semi-skimmed",
+        "stella, 2 pints" to "1136 g premium lager",
+    )
+
+    @Test
+    fun `several drinks have a mixer each`() = check(
+        "two double vodka cokes" to "2 double of spirits, 40%; 300 g cola",
+        "3 g&ts" to "3 single of spirits, 40%; 450 g tonic water",
+        "vodka coke" to "1 single of spirits, 40%; 150 g cola",
+    )
+
+    @Test
+    fun `slices have sizes`() = check(
+        "small slice of cake" to "0.7 slice of victoria sponge",
+        "2 large slices of bread" to "2 thick slice of white bread, sliced",
+        "black pudding slice" to "1 slice of black pudding (raw)",
+        "jacket potato cheese and beans large" to "1 large of jacket potato; 30 g cheddar cheese; 1 half tin of baked beans",
+    )
+
+    @Test
+    fun `where it was can come first`() = check(
+        "mcdonalds, big mac, fries" to "1 portion of big mac; 1 medium of fries",
+        "starbucks, grande latte" to "1 large cup of latte",
+        "chicken, rice" to "1 medium breast of chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
+    )
+
+    @Test
+    fun `a dish a chain's menu here doesn't have is that of anywhere, but not unseen`() {
+        val (pizza) = read("pizza hut stuffed crust pepperoni 2 slices").filterIsInstance<ReadItem.Found>()
+        assertEquals("2 slice of pizza, pepperoni or meat", pizza.short())
+        assertFalse(pizza.isSafeToLogUnseen)
+    }
+
+    @Test
+    fun `a brand that was said with its food is what was meant`() {
+        for (name in listOf("mcdonalds cheeseburger", "greggs sausage roll", "terrys chocolate orange")) assertTrue((read(name).single() as ReadItem.Found).isSafeToLogUnseen, name)
+        for (name in listOf("hoisin duck wrap", "ploughmans lunch")) assertTrue(read(name).none { (it as ReadItem.Found).isSafeToLogUnseen }, name)
+    }
+
+    @Test
     fun `a large or small one goes by the usual amount, unless the food comes in that size`() = check(
         "large bacon" to "3 rasher, raw of back bacon (raw)",
         "a large bacon sandwich" to "1 sandwich of bacon sandwich, buttered white bread",

@@ -63,7 +63,7 @@ object SaidMeasure {
         if (said.isEmpty) return null
 
         val nameWords = SearchText.words(name).map(FoodRanker::singular).toSet()
-        val size = if (said.size == EXTRA_LARGE && pieces.none { it.ownSize == EXTRA_LARGE }) "large" else said.size
+        val size = sizeAmong(pieces, said.size)
         fun List<Measure>.best() = maxByOrNull { score(it, size, nameWords, usualId, serving, UsualHelping.labelOfOne(food)) }
         val piece = pieces.filter { unit == null || !startsWithNumber.containsMatchIn(it.label) && it.words.any { word -> word in wordsForTheSame.getOrDefault(unit, setOf(unit)) } }.best()
         if (size == SHARING && piece?.ownSize != SHARING) {
@@ -74,12 +74,14 @@ object SaidMeasure {
             WholePacks.pieces(food)?.takeIf { unit in soldIn && piece == null }?.let { count -> pieces.best()?.let { return Counted(it, number * count) } }
             if (size == "whole" || unit == null && number < 1) WholePacks.gramsOfAllOfIt(food)?.let { return weightsFirst.weighing(number * it) }
         }
-        if (piece != null && unit != null) return if (unit in setOf("half", "quarter")) Counted(piece, number) else weightsFirst.countingWholes(piece, number * said.timesOf(piece))
+        if (piece != null && unit != null) return if (unit in setOf("half", "quarter")) Counted(piece, number) else weightsFirst.countingWholes(piece, number * said.copy(size = size).timesOf(piece))
         if (said.grams != null) return weightsFirst.weighing(said.grams)
         if (unit != null) {
             utensil(unit, size, food, state, weightsFirst)?.let { return Counted(it, number) }
             val pack = weightsFirst.find { it.id == Measure.PACK }
+            val isTubOfIceCream = unit == "pot" && FoodKind.of(food.name, food.category) == FoodKind.IceCream
             return when {
+                isTubOfIceCream -> pack?.let { Counted(it, number) } ?: weightsFirst.weighing(number * TUB_OF_ICE_CREAM)
                 unit in containers && food.isLiquid && pack?.let { it.grams in sizesOfDrinks.getOrDefault(unit, ANY_SIZE) } != true -> roughly(unit, food)?.let { weightsFirst.weighing(number * it) } ?: pack?.let { Counted(it, number) }
                 unit in containers -> (pack ?: serving)?.let { Counted(it, number) } ?: roughly(unit, food)?.let { weightsFirst.weighing(number * it) }
                 unit in servings -> serving?.let { Counted(it, helpingsIn(said)) }
@@ -98,6 +100,17 @@ object SaidMeasure {
             ?.let { best -> if (best == serving && !best.isPiece && !isBelievable(best.grams, number, state)) piece ?: best else best }
         val looksLikeGrams = number >= 10 && (number >= 50 || itself == null || number * itself.grams > 2_500)
         return if (looksLikeGrams) weightsFirst.weighing(number) else itself?.let { counting(it, food, state, said, SearchText.words(name), weightsFirst) }
+    }
+
+    /** A large slice of bread is a thick one, if there is no other. */
+    private fun sizeAmong(pieces: List<Measure>, said: String?): String? {
+        fun isSold(size: String) = pieces.any { it.ownSize == size }
+        val size = if (said == EXTRA_LARGE && !isSold(EXTRA_LARGE)) "large" else said
+        return when {
+            size == "large" && !isSold("large") && isSold("thick") -> "thick"
+            size == "small" && !isSold("small") && isSold("thin") -> "thin"
+            else -> size
+        }
     }
 
     /** @return null for "large chips", "a milk" and "a few fries", which are more or less than the usual helping. */
@@ -129,9 +142,9 @@ object SaidMeasure {
         }
     }
 
-    /** "A large muffin" is more than the medium one, which is the only one it has. */
+    /** "A large muffin" is more than the medium one, which is the only one it has, and "a small slice of cake" is less than the usual one. */
     private fun SaidAmount.timesOf(piece: Measure): Double {
-        val isUsualSize = piece.ownSize == "medium" || piece.ownSize == null && piece.words.any { it in servings }
+        val isUsualSize = piece.ownSize == "medium" || piece.ownSize == null && piece.words.any { it in servings || it in slices }
         return if (isUsualSize) helpingsBySize[size] ?: 1.0 else 1.0
     }
 
@@ -278,4 +291,5 @@ object SaidMeasure {
     private const val CEREAL_MILK = 125.0
     private const val SMALLEST_SHARING_BAG = 80.0
     private const val SHARING_BAG = 150.0
+    private const val TUB_OF_ICE_CREAM = 400.0
 }

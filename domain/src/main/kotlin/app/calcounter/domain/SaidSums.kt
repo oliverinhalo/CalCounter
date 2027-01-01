@@ -27,15 +27,50 @@ internal object SaidSums {
 
     val sharers = listOf("people", "persons", "of us", "adults", "ways", "portions", "servings")
     private val anySharers = "(?: (?:${sharers.joinToString("|")}))"
+    private const val AFTER_SHARERS = "(?= *(?:$|[,;.\\n])| (?:and|with|at|from|in|for|then|before|after|while|but|last|yesterday|today|tonight|this) ?)"
     private val shared = Regex(
-        " ?(?:(?:split|shared|divided) )?(?:(?:between|among|amongst) (?:the )?|(?<=divided |shared )by )($anyNumber|us)$anySharers?(?=$|[,;\\n]| and | with )" +
-            "| ?(?:split|shared|divided) (?:by |into |in )?($anyNumber)$anySharers(?=$|[,;\\n]| and | with )",
+        " ?(?:(?:split|shared|divided) )?(?:(?:between|among|amongst) (?:the )?|(?<=divided |shared )by )($anyNumber|us)$anySharers?$AFTER_SHARERS" +
+            "| ?(?:split|shared|divided) (?:by |into |in )?($anyNumber)$anySharers$AFTER_SHARERS",
     )
     private val foodsOfAPhrase = Regex("(?<= and | with | & )")
     private val weight = Regex("(?<![\\w./])($NUMBER)(?= ?$UNIT)")
     private val beforeAnAmount = setOf("i", "we", "had", "ate", "shared", "split", "and", "with", "then")
 
-    fun workedOut(text: String): String = shareOf(text.replace(sum) { resultOf(it, text) ?: it.value }.replace(range, ::higherEnd))
+    private const val WHOSE = "(?:(?:my|our|the|an?|some|one|his|her|their) )"
+    private val people = (
+        "wife husband partner girlfriend boyfriend fiancé fiancée fiance fiancee missus hubby friend mate colleague coworker co-worker flatmate housemate roommate neighbour guest " +
+            "mum mom dad mother father son daughter kid child brother sister cousin aunt auntie uncle grandma grandad granny gran"
+        ).split(' ')
+    private val groupsOfPeople = listOf("children", "family", "parents", "others", "people")
+
+    /** "A nan" is bread. */
+    private val person = people.joinToString("|") + "|(?<!\\ban? )nan"
+    private val oneCompanion = "(?:(?:$WHOSE(?:$NUMBER |two |three |four |five |six )?|(?:$NUMBER|two|three|four|five|six) )(?:(?:other|best|little|older|younger|work) )?(?:(?:$person)s?|${groupsOfPeople.joinToString("|")})|(?:mum|mom|dad|(?:friend|mate|colleague)s|family|someone(?: else)?|somebody(?: else)?))"
+    private val company = "($oneCompanion(?:(?:,? and|,|,? &) $oneCompanion)*)$AFTER_SHARERS"
+    private val companion = Regex(oneCompanion)
+    private val sharedWithCompany = Regex("\\b(?:shared|split|halved|sharing|splitting) ([^,;\\n]+?) (?:with|between me and) $company")
+    private val companySharedWith = Regex(" (?:(?:shared|split|halved) (?:with|between me and)|between me and) $company")
+    private val companyAtTheTable = Regex(" with $company")
+    private val sharedWithSomebody = Regex("(?<=^|[,;\\n]|[,;\\n] )((?:i|we) )?(?:shared|split|halved) (?=(?:an?|the|some|our|my|one|two|three|\\d+|half|\\w+ (?:bag|box|pack|bottle|tin|tub)) )((?!.*\\b(?:between|among|amongst|ways|people|by)\\b)[^,;\\n]+)")
+
+    fun workedOut(text: String): String = shareOf(withSharersCounted(text.replace(sum) { resultOf(it, text) ?: it.value }.replace(range, ::higherEnd)))
+
+    /** "Shared a pizza with my wife" as "a pizza between 2". Whoever was only there doesn't matter. */
+    private fun withSharersCounted(text: String): String = text
+        .replace(sharedWithCompany) { "${it.groupValues[1]} between ${sharersWith(it.groupValues[2])}" }
+        .replace(companySharedWith) { " between ${sharersWith(it.groupValues[1])}" }
+        .replace(companyAtTheTable, "")
+        .replace(sharedWithSomebody, "$2 between 2")
+
+    private fun sharersWith(company: String): String = Amounts.format(1 + companion.findAll(company).sumOf { said -> said.value.split(' ').firstNotNullOfOrNull { numberWords[it] ?: it.toDoubleOrNull() } ?: 1.0 })
+
+    private val companyBegun = Regex("^(.*\\b(?:shared|split|halved) .+?) (?:with|between)(?: me(?: and)?)?(?: (?:my|our|an?|the|two|three|\\d+))?(?: ([a-z-]+))?$")
+
+    /** @return [text] without the beginning of whom the food was shared with, as in "shared a pizza with my wi". */
+    fun withoutCompanyBegun(text: String): String {
+        val (before, begun) = companyBegun.matchEntire(text)?.destructured ?: return text
+        return if (begun.isEmpty() || (people + groupsOfPeople).any { it.length > begun.length && it.startsWith(begun) }) before else text
+    }
 
     fun withoutSignAtEnd(text: String): String = text.replace(signAtEnd, "")
 
@@ -76,7 +111,7 @@ internal object SaidSums {
         weight.find(food)?.let { return food.replaceRange(it.range, Amounts.format(it.value.toDouble() / sharers)) }
         val words = food.trimStart().split(' ').dropWhile { it in beforeAnAmount }.ifEmpty { return food }
         val (number, used) = MealText.numberAt(words)
-        if (number == null && words.none(MealText::isSize)) return food
+        if (number == null && words.none(MealText::isSize) && words.none(MealText::isAllOfIt)) return food
         val share = Amounts.format((number ?: 1.0) / sharers)
         return (listOf(share) + words.drop(used)).joinToString(" ", prefix = food.takeWhile { it == ' ' })
     }

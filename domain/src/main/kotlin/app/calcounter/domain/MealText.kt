@@ -69,6 +69,7 @@ object MealText {
 
     private fun weighing(number: Double, unit: String) = SaidAmount(grams = rounded(number * gramsOrMillilitres.getValue(unit)), isPoured = unit in poured)
 
+    private val tasted = mapOf("bite" to 15.0, "mouthful" to 20.0, "forkful" to 15.0, "sip" to 20.0, "gulp" to 30.0, "nibble" to 5.0, "taste" to 10.0)
 
     private val unitsBySpelling: Map<String, String> = buildMap {
         fun unit(name: String, vararg others: String) {
@@ -103,9 +104,14 @@ object MealText {
         "small" to "small", "little" to "small", "mini" to "mini", "medium" to "medium", "large" to "large", "big" to "large", "thin" to "thin", "thick" to "thick",
         "xl" to EXTRA_LARGE, "tall" to "large",
         "heaped" to "heaped", "heaping" to "heaped", "rounded" to "heaped", "generous" to "large", "level" to "level", "scant" to "level",
+        "huge" to EXTRA_LARGE, "massive" to EXTRA_LARGE, "enormous" to EXTRA_LARGE, "tiny" to "small", "wee" to "small",
     )
+    private val sizesSaidLast = setOf("small", "medium", "large", "big", "xl", "huge", "massive", "enormous", "tiny")
 
     fun isSize(word: String): Boolean = word in sizes
+
+    /** "Bottle of wine", "sharing bag of crisps" and "pizza" say how much there was, though without a number. */
+    internal fun isAllOfIt(word: String): Boolean = word == "whole" || word == "pizza" || word == SHARING || unitsBySpelling[word] in soldIn
 
     private val halfChicken = Regex("^(?:an? )?(?:half|quarter)(?: an?)?(?: nando'?s)? chicken(?:(?: from| at)? nando'?s)?$")
     private val namesStartingWithNumber = Regex("^(half (fat|and half)|quarter pounder|7 ?ups?|five (guys|alive)|three bean|\\d+ bean|a la)\\b.*")
@@ -128,7 +134,7 @@ object MealText {
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
     private val andAHalf = Regex("^a (half|quarter)\\b")
     private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
-    private val introductions = Regex("^(?:(?:i|we) (?:just )?(?:had|ate|drank|shared)|had|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
+    private val introductions = Regex("^(?:(?:i|we)(?:'ve| have)? ?(?:(?:just|also|then|already) )?(?:had|ate|eaten|eat|drank|drunk|drink|shared)|(?:i'm|i am|we're|we are) (?:just )?(?:having|eating|drinking)|had|having|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
     private val unitAndAHalfOf = Regex("\\b(?:an?|one|1) ([a-z]+) and a half of\\b")
 
@@ -258,7 +264,7 @@ object MealText {
         if (amountAlone(text) != null) return null
         val (first, rest) = leading(text)
         if (rest.isEmpty()) return SaidFood(text)
-        if (!first.isEmpty) return SaidFood(rest, first)
+        if (!first.isEmpty) return sizeAtTheEnd(rest)?.takeIf { first.size == null && first.grams == null }?.let { (size, food) -> SaidFood(food, first.copy(size = size)) } ?: SaidFood(rest, first)
         val (last, before) = trailing(text)
         return if (!last.isEmpty && before.length >= 2) SaidFood(before, last) else SaidFood(text)
     }
@@ -290,6 +296,9 @@ object MealText {
             val count = number ?: fewestOf(next)
             val amount = weighing(count, next)
             return if (rest.isEmpty()) nothing else (if (next.startsWith("pint")) amount.copy(number = count, unit = "pint") else amount) to rest
+        }
+        tasted[FoodRanker.singular(next)]?.takeIf { words.getOrNull(1) == "of" }?.let { grams ->
+            return withoutOf(words.drop(1)).let { food -> if (food.isEmpty()) nothing else SaidAmount(grams = (number ?: fewestOf(next)) * grams) to food }
         }
         if (next == "fl" && words.getOrNull(1) in setOf("oz", "ounce", "ounces")) return SaidAmount(grams = rounded((number ?: 1.0) * 28.4), isPoured = true) to withoutOf(words.drop(2))
         val isAmount = words.first().firstOrNull()?.isLetter() == true
@@ -334,7 +343,7 @@ object MealText {
     private fun trailing(text: String): Pair<SaidAmount, String> {
         val nothing = SaidAmount() to text
         val tidy = text.replace(brackets, " ").replace(dashBeforeAmount, " ").replace(spaces, " ").trim()
-        val match = amountAtEnd.matchEntire(tidy) ?: return nothing
+        val match = amountAtEnd.matchEntire(tidy) ?: return sizeAtTheEnd(tidy)?.let { (size, food) -> SaidAmount(size = size) to food } ?: sizedUnitAtTheEnd(tidy) ?: nothing
         val (food, times, digits, first, second) = match.destructured
         val number = numberWords[digits.substringBefore(' ')] ?: Amounts.parse(digits) ?: return nothing
         val words = listOf(first, second).map { it.trim() }.filter { it.isNotEmpty() }
@@ -352,6 +361,30 @@ object MealText {
             rest.isEmpty() && isCount -> SaidAmount(number) to food
             else -> nothing
         }
+    }
+
+    /** "Fries large" and "latte grande". */
+    private fun sizeAtTheEnd(text: String): Pair<String, String>? {
+        val (food, word) = text.substringBeforeLast(' ', "") to text.substringAfterLast(' ')
+        if (food.length < 2) return null
+        if (word == "large" && food.endsWith(" extra")) return EXTRA_LARGE to food.removeSuffix(" extra")
+        val size = CoffeeShop.cupSize(word, food.split(' ')) ?: word.takeIf { it in sizesSaidLast }?.let(sizes::get) ?: return null
+        return size to food
+    }
+
+    /** "Peas small portion". */
+    private fun sizedUnitAtTheEnd(text: String): Pair<SaidAmount, String>? {
+        val unit = unitsBySpelling[text.substringAfterLast(' ')] ?: return null
+        val (size, food) = sizeAtTheEnd(text.substringBeforeLast(' ')) ?: return null
+        return SaidAmount(1.0, unit, size) to food
+    }
+
+    /** "Black pudding slice" is one slice of black pudding, for whoever knows that it isn't called so. */
+    fun withUnitInFront(said: SaidFood): SaidFood? {
+        val (food, word) = said.name.substringBeforeLast(' ', "") to said.name.substringAfterLast(' ')
+        val unit = unitsBySpelling[word]?.takeIf { it in saidBehind } ?: return null
+        if (food.isEmpty() || said.amount.unit != null || said.amount.grams != null) return null
+        return said.copy(name = food, amount = said.amount.copy(number = said.amount.number ?: fewestOf(word), unit = unit))
     }
 
     private val fractions = Regex("[½¼¾⅓⅔]|[1-9]/[2-9]")
@@ -399,6 +432,7 @@ object MealText {
     }
 
     private val soldIn = setOf("tin", "bottle", "pack", "pot", "jar", "carton")
+    private val saidBehind = soldIn + setOf("slice", "rasher", "glass", "portion")
 
     /** Leaves "fillet steak" and "cup mushrooms" as they are. */
     private fun withoutContainer(rest: String): String {

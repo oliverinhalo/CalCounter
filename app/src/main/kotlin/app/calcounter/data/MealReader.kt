@@ -5,6 +5,7 @@ import app.calcounter.data.db.DiaryEntryEntity
 import app.calcounter.data.settings.SettingsStore
 import app.calcounter.domain.AdditionRole
 import app.calcounter.domain.CaloriesInText
+import app.calcounter.domain.CoffeeShop
 import app.calcounter.domain.CommonNames
 import app.calcounter.domain.Condition
 import app.calcounter.domain.CookedAs
@@ -123,7 +124,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val inFull = CommonNames.inFull(text)
         val foodsSaid = withBrandsInFrontOfAmounts(MealText.read(inFull.text)).flatMap { splitIntoFoods(it, inRecipe) }
         val asSaid = if (inFull.text.equals(text, ignoreCase = true)) oneIfNamedOnPack(MealText.readAsOneFood(text), foodsSaid) else foodsSaid
-        val (eaten, guessedDrinks) = if (inRecipe) asSaid to emptySet() else withFriesAndDrinks(asSaid)
+        val (eaten, guessedDrinks) = if (inRecipe) asSaid to emptySet() else withFriesAndDrinks(fromThePlaceSaidFirst(asSaid))
         for ((index, words) in eaten.withIndex()) {
             if (!inRecipe && addToCookingOfLastFood(items, words)) continue
             val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })
@@ -132,6 +133,18 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
             items += if (isGuess && item is ReadItem.Found) item.copy(isSafeToLogUnseen = false) else item
         }
         return items
+    }
+
+    /** "McDonald's, a cheeseburger and fries" are both from there, as far as their menu is known. */
+    private suspend fun fromThePlaceSaidFirst(said: List<SaidFood>): List<SaidFood> {
+        val place = said.firstOrNull()?.takeIf { said.size > 1 && it.amount.isEmpty && CommonNames.isPlace(it.name) }?.name ?: return said
+        return said.drop(1).map { food ->
+            val isFromTheBarista = CoffeeShop.likeliestKeys(SearchText.queryWords(food.name)).isNotEmpty()
+            if (isFromTheBarista) return@map food
+            val named = "$place ${food.name}"
+            val isOnTheirMenu = isKnown(named) && search(named).foods.firstOrNull()?.let { isNamedAfterItsBrand(named, it) } == true
+            if (isOnTheirMenu) food.copy(name = named) else food
+        }
     }
 
     /** @return the foods with every "Big Mac meal" as what comes with it, and which of them are drinks that nobody named. */
@@ -372,8 +385,19 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         return said.copy(name = "$place $food".takeIf { place in foods.brands() && isKnown(it) } ?: food)
     }
 
-    private suspend fun findAsEaten(wordsWithPlace: SaidFood, before: ReadItem?): ReadItem {
-        val words = withoutPlace(wordsWithPlace)
+    /** "Black pudding slice" is a slice of it. */
+    private suspend fun withUnitInFront(said: SaidFood): SaidFood =
+        MealText.withUnitInFront(said)?.takeIf { !isEverydayName(said.name) && isEverydayName(it.name) } ?: said
+
+    private suspend fun findAsEaten(said: SaidFood, before: ReadItem?): ReadItem {
+        val item = findWithPlace(said, before)
+        // A chain sells more than its menu in the database has, so that the same from anywhere is the next best.
+        val elsewhere = if (item is ReadItem.Unknown) CommonNames.withoutPlace(said.name)?.let { findWithPlace(said.copy(name = it), before) } else null
+        return (elsewhere as? ReadItem.Found)?.copy(said = said, isSafeToLogUnseen = false) ?: item
+    }
+
+    private suspend fun findWithPlace(wordsWithPlace: SaidFood, before: ReadItem?): ReadItem {
+        val words = withUnitInFront(withoutPlace(wordsWithPlace))
         val said = words.nameWithCooking?.takeIf { isEverydayName(it) }?.let { words.copy(name = it, cooking = null) } ?: cookedAtHome(words) ?: words
         val nameWithoutBrand = if (isKnown(said.name)) null else everydayNameWithoutBrand(said.name)
         val name = nameWithoutBrand ?: said.name
@@ -407,6 +431,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val words = SearchText.queryWords(name)
         if (food.key in CommonNames.likeliestKeys(words) || found.askedStates[food.key] != null) return true
         if (food.key in found.kindsByStaple && found.correctedQuery == null) return true
+        val isSaidWithItsBrand = food.brand?.let { FoodRanker.hasEveryWord(SearchText.queryWords(it), name) } == true
+        if (isSaidWithItsBrand && isFullName(name, food)) return true
         val isNamed = FoodRanker.hasEveryWord(words, "${food.name} ${food.brand.orEmpty()}")
         return isNamed && (food.key in found.everydayKeys && FoodRanker.isThatKind(words, food.name) || foods.lastUse(food.key) != null)
     }
