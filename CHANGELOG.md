@@ -2,6 +2,17 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.48.0
+
+Say more by voice: take a food out, or log a run by its distance.
+
+- **"Remove the banana" takes it out of the diary again.** So does "I didn't have the chips" or "take the coffee out of breakfast". You can put it back with a tap.
+- **"I ran 5k" is enough.** Kilometres, miles, steps and lengths of the pool are turned into calories, so the app no longer asks how long it took. "I burned 300 calories" works too. It used to add 300 calories of food.
+- **Exercise with somebody, or somewhere:** "badminton with Tom for an hour", "took the dog for a walk" or "a couple of hours of gardening".
+- **More ways to ask and to log:** "how much protein do I still need", "am I on track", "78.4 kg", "repeat yesterday's lunch" or "same breakfast as Monday".
+- **"Drank two coffees" is two coffees.** It used to add an energy drink as well, and "drank two glasses of water" wasn't counted as water.
+- **Tidier cards by voice and on the goals page.** The pictures line up with the title, and "12 st 4.8 lb" stays on one line.
+
 ## 1.47.0
 
 The app keeps itself up to date, and recipes are weighed better.

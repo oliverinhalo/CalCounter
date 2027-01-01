@@ -84,7 +84,12 @@ class VoiceLog(private val app: AppContainer) {
             }
             is SpokenRequest.Workout -> {
                 val day = notInTheFuture(request.day)
-                Asked(said, Change.Workout(request.kind, request.minutes, request.kcal, day, app.body.observeDay(day).first().latestWeight?.kg), request.minutes != null && request.minutes!! <= SURE_MINUTES)
+                val workout = Change.Workout(request.kind, request.minutes, request.kcal, day, app.body.observeDay(day).first().latestWeight?.kg, request.distance)
+                Asked(said, workout, !workout.needsMinutes && workout.likelyMinutes <= SURE_MINUTES)
+            }
+            is SpokenRequest.Remove -> {
+                val day = request.day ?: dayUnlessSaid
+                find(request, day, meals) ?: find(request.withoutDishes, day, meals) ?: NothingToRemove(request.withoutDishes.foods, day)
             }
             is SpokenRequest.Repeat -> {
                 val meal = meals.called(request.meal) ?: return null
@@ -95,6 +100,17 @@ class VoiceLog(private val app: AppContainer) {
                 val mealHasFood = app.diary.entriesOf(day, meal.id).isNotEmpty()
                 Asked(said, Change.Meal(offer, meal, day, mealHasFood), !mealHasFood && (from != null || offer.kind == OfferKind.Usual))
             }
+        }
+    }
+
+    /** Each food as it was last logged, in the latest meal that has all of them. */
+    private suspend fun find(request: SpokenRequest.Remove, day: LocalDate, meals: List<MealSlotEntity>): ToRemove? {
+        val keys = request.foods.associateWith { food -> (app.mealReader.read(food).singleOrNull() as? ReadItem.Found)?.portion?.food?.key }
+        val meal = request.meal?.let { meals.called(it) }
+        val latestFirst = app.diary.observeDay(day).first().filter { meal == null || it.mealId == meal.id }.sortedWith(compareByDescending<DiaryEntryEntity> { it.loggedAt }.thenByDescending { it.id })
+        return latestFirst.groupBy { it.mealId }.firstNotNullOfOrNull { (mealId, entries) ->
+            val meant = request.foods.map { food -> entries.find { request.means(food, it.name) } ?: entries.find { it.foodKey == keys[food] } ?: return@firstNotNullOfOrNull null }
+            meals.find { it.id == mealId }?.let { ToRemove(meant.distinct(), it, day) }
         }
     }
 
@@ -121,7 +137,7 @@ class VoiceLog(private val app: AppContainer) {
             }
             is Change.Weight -> app.body.logWeight(day, change.kg)
             is Change.Workout -> {
-                val id = app.body.saveExercise(ExerciseEntity(date = day.toEpochDay(), kind = change.kind, minutes = checkNotNull(change.minutes), kcal = change.kcal, startedAt = System.currentTimeMillis()))
+                val id = app.body.saveExercise(ExerciseEntity(date = day.toEpochDay(), kind = change.kind, minutes = change.likelyMinutes, kcal = change.kcal, startedAt = System.currentTimeMillis()))
                 suspend { app.body.deleteExercise(id) }
             }
         }
@@ -136,6 +152,13 @@ class VoiceLog(private val app: AppContainer) {
     suspend fun undo(logged: Logged) = turn.withLock { takeBack(logged) }
 
     suspend fun undoLast(): Logged? = turn.withLock { lastLogged?.also { takeBack(it) } }
+
+    /** As if it had been the last thing logged, so that it can be put back. */
+    suspend fun remove(found: ToRemove): LoggedFood = turn.withLock {
+        app.diary.deleteAll(found.entries.map { it.id }, found.day)
+        lastLogged = null
+        LoggedFood(emptyList(), found.entries, emptyList(), found.meal, found.day, app.whatFits.kcalLeft(found.day))
+    }
 
     suspend fun redo(logged: Logged): Logged = turn.withLock {
         when (logged) {

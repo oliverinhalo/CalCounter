@@ -65,6 +65,12 @@ class MealReaderTest {
     )
 
     @Test
+    fun `what was done with it isn't a food`() {
+        check("drank two coffees" to "2 mug of coffee with milk", "just drank a can of coke" to "1 can of cola")
+        assertEquals(emptyList(), read("I burned 300 calories").filterNot { it is ReadItem.Unknown })
+    }
+
+    @Test
     fun `raw or cooked is said beside an amount and not in it`() {
         val (sausages) = read("2 pork sausages").filterIsInstance<ReadItem.Found>()
         assertEquals("2 × sausage (114 g)" to "Raw", sausages.portion.amountText() to sausages.portion.state.label)

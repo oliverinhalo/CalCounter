@@ -40,7 +40,9 @@ import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.CheckMark
 import app.calcounter.ui.components.ChoiceChip
+import app.calcounter.ui.components.Detail
 import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.FoodLinePadding
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.Menu
 import app.calcounter.ui.components.MenuItem
@@ -48,6 +50,7 @@ import app.calcounter.ui.components.PrimaryButton
 import app.calcounter.ui.components.SecondaryButton
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.asTallAsPrimary
+import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
 import app.calcounter.ui.cookingText
@@ -55,7 +58,11 @@ import app.calcounter.ui.energy
 import app.calcounter.ui.foods
 import app.calcounter.ui.labelInSentence
 import app.calcounter.ui.theme.Figures
+import app.calcounter.ui.theme.LocalLook
 import java.time.LocalDate
+
+/** So that the plates start where the title does. */
+private val RowInset = Gutter - FoodLinePadding
 
 data class VoiceActions(
     val listen: () -> Unit = {},
@@ -79,7 +86,7 @@ fun ColumnScope.VoiceCard(state: VoiceState, meals: List<MealSlotEntity>, settin
         state.logged.takenBack(settings), if (state.logged == null) "This only takes back what was just added by voice. You can remove anything else in the diary." else null, null,
         { SecondaryButton("Open diary", actions.openDiary, it.asTallAsPrimary()) }, { if (state.logged != null) PrimaryButton("Put it back", actions.redo, it) else AddMore(actions, it) },
     )
-    is VoiceState.NoRepeat -> Message(state.nothing.title(), state.nothing.reason(), null, { SecondaryButton("Open diary", actions.openDiary, it.asTallAsPrimary()) }, { SayItAgain(actions, it) })
+    is VoiceState.NotInDiary -> Message(state.what.title(), state.what.reason(), null, { SecondaryButton("Open diary", actions.openDiary, it.asTallAsPrimary()) }, { SayItAgain(actions, it) })
     is VoiceState.NotUnderstood -> Message(
         "No food in that", "Say it as you would to somebody: “a red apple”, “a pint of water”, or “how much have I got left?”", state.said,
         { SecondaryButton("Type it", { actions.typeInstead(state.said) }, it.asTallAsPrimary()) }, { SayItAgain(actions, it) },
@@ -100,15 +107,16 @@ private fun ColumnScope.Added(logged: Logged, settings: Settings, actions: Voice
         TextAction("Undo", actions.undo)
     }
     if (logged is LoggedFood) {
+        val inset = if (LocalLook.current.isMinimal) 0.dp else RowInset
         LazyColumn(Modifier.weight(1f, fill = false)) {
             items(logged.entries) { entry ->
-                FoodLine(entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText(), tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(), onClick = change ?: actions.openDiary, clickLabel = if (change != null) "Change" else "Open diary")
+                FoodLine(entry.name, pictureOf(entry.name, entry.stateLabel), entry.amountText(), Modifier.padding(start = inset), tags = entry.tags(), kcal = entry.nutrients.kcal, note = entry.cookingText(), onClick = change ?: actions.openDiary, clickLabel = if (change != null) "Change" else "Open diary")
             }
         }
     }
     val result = logged.result(settings)
     val isOver = logged.kcalLeft < 0 && (logged is LoggedFood || settings.exerciseCounts && (logged as? LoggedChange)?.change is Change.Workout)
-    if (result.isNotEmpty()) Text(result, Modifier.padding(horizontal = Gutter, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge, color = if (isOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    if (result.isNotEmpty()) Detail(result, Modifier.padding(horizontal = Gutter, vertical = 12.dp), MaterialTheme.typography.bodyLarge, if (isOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     Buttons({ if (change != null) SecondaryButton("Change", change, it.asTallAsPrimary()) else SecondaryButton("Open diary", actions.openDiary, it.asTallAsPrimary()) }, { AddMore(actions, it) })
 }
 
@@ -116,7 +124,7 @@ private fun ColumnScope.Added(logged: Logged, settings: Settings, actions: Voice
 private fun SoFar(day: DaySoFar, settings: Settings, actions: VoiceActions) = Column(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(16.dp)) {
     Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(2.dp)) {
         Title(day.title(settings), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (day.kcalLeft < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
-        Text(day.result(settings), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Detail(day.result(settings), style = MaterialTheme.typography.bodyLarge)
     }
     if (day.kcalByMeal.isNotEmpty()) {
         Column(Modifier.padding(horizontal = Gutter), Arrangement.spacedBy(8.dp)) {
@@ -134,7 +142,7 @@ private fun SoFar(day: DaySoFar, settings: Settings, actions: VoiceActions) = Co
 @Composable
 private fun Asking(state: VoiceState.Asking, settings: Settings, actions: VoiceActions) = Column(Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = 6.dp), Arrangement.spacedBy(14.dp)) {
     val change = state.change
-    val needsMinutes = change is Change.Workout && change.minutes == null
+    val needsMinutes = change is Change.Workout && change.needsMinutes
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Title(if (needsMinutes) "How long was it?" else "Is this right?")
         Heard(state.said)
@@ -142,7 +150,7 @@ private fun Asking(state: VoiceState.Asking, settings: Settings, actions: VoiceA
     val what = change.asWords(settings).replaceFirstChar { it.uppercase() } + change.day.afterCommaUnlessToday()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(what, style = MaterialTheme.typography.titleMedium)
-        change.worthKnowingFirst(settings)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        change.worthKnowingFirst(settings)?.let { Detail(it, style = MaterialTheme.typography.bodyLarge) }
     }
     if (needsMinutes) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,7 +172,7 @@ private fun ColumnScope.Checking(state: VoiceState.Checking, meals: List<MealSlo
         if (state.said != null) Heard(state.said)
     }
     MealAndDay(state, meals, actions.setMeal)
-    ReadMealList(meal, state.draft.actions, Modifier.weight(1f, fill = false))
+    ReadMealList(meal, state.draft.actions, Modifier.weight(1f, fill = false), margin = RowInset)
     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         PrimaryButton("Add ${foods(meal.known.size)}, ${energy(meal.kcal)}", { actions.add(null) }, Modifier.fillMaxWidth(), enabled = meal.known.isNotEmpty())
         TextAction("Say it again", actions.listen)
@@ -205,10 +213,13 @@ private fun Buttons(first: @Composable (Modifier) -> Unit, second: @Composable (
     }
 
 @Composable
-private fun AddMore(actions: VoiceActions, modifier: Modifier, text: String = "Add more") = PrimaryButton(text, actions.listen, modifier, icon = R.drawable.ic_mic)
+private fun AddMore(actions: VoiceActions, modifier: Modifier, text: String = "Add more") = PrimaryButton(text, actions.listen, modifier, icon = micIfItFits())
 
 @Composable
-private fun SayItAgain(actions: VoiceActions, modifier: Modifier) = PrimaryButton("Say it again", actions.listen, modifier, icon = R.drawable.ic_mic)
+private fun SayItAgain(actions: VoiceActions, modifier: Modifier) = PrimaryButton("Say it again", actions.listen, modifier, icon = micIfItFits())
+
+@Composable
+private fun micIfItFits(): Int? = R.drawable.ic_mic.takeUnless { isRoomTight() }
 
 @Composable
 private fun Title(text: String, modifier: Modifier = Modifier, colour: Color = Color.Unspecified) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = colour)

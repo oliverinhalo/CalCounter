@@ -60,7 +60,7 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
     /**
      * Adds what the user ate or drank to their CalCounter food diary and counts its calories.
      *
-     * Use this when the user asks CalCounter, "Cal Add" or "cal add" to add, log or track food. The app looks up the foods, weights and calories itself. It also repeats meals, such as "my usual breakfast" or "the same lunch as yesterday".
+     * Use this when the user asks CalCounter, "Cal Add" or "cal add" to add, log or track food. The app looks up the foods, weights and calories itself. It also repeats meals, such as "my usual breakfast" or "the same lunch as yesterday", and takes foods out again, such as "remove the banana from breakfast".
      *
      * @param foods The foods in the user's own words, with everything that was said about amounts, sizes, how it was cooked, the meal and the day. For example "250 gram sirloin steak in frying pan with a large plate of chips" or "two eggs for yesterday's breakfast".
      * @param isConfirmed Whether the user has agreed to what an earlier reply said the foods were taken to be. False at first.
@@ -81,13 +81,14 @@ abstract class BaseDiaryFunctionService : AppFunctionService() {
             is Asked -> {
                 val change = heard.change
                 when {
-                    change is Change.Workout && change.minutes == null -> nothing("Nothing is logged yet. How long was it?")
+                    change is Change.Workout && change.needsMinutes -> nothing("Nothing is logged yet. How long was it?")
                     heard.isSafeUnasked || isConfirmed -> app.voiceLog.make(change).let { FoodLogReply(true, it.spoken(settings), (it as? LoggedFood)?.kcal ?: 0.0, it.kcalLeft) }
                     else -> nothing(listOfNotNull("Nothing is logged yet.", "CalCounter took it to be ${change.asWords(settings)}.", change.worthKnowingFirst(settings), "Is that right?").joinToString(" "))
                 }
             }
             is DaySoFar -> nothing(heard.spoken(settings))
-            is NothingToRepeat -> nothing("${heard.title()}. ${heard.reason()}")
+            is ToRemove -> nothing("${app.voiceLog.remove(heard).takenBack(settings)}.")
+            is NotThere -> nothing("${heard.title()}. ${heard.reason()}")
             Understood.UndoLast -> nothing(undoLast())
             Understood.SaidByMistake -> nothing("Nothing was changed.")
         }

@@ -134,7 +134,7 @@ object MealText {
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
     private val andAHalf = Regex("^a (half|quarter)\\b")
     private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
-    private val introductions = Regex("^(?:(?:i|we)(?:'ve| have)? ?(?:(?:just|also|then|already) )?(?:had|ate|eaten|eat|drank|drunk|drink|shared)|(?:i'm|i am|we're|we are) (?:just )?(?:having|eating|drinking)|had|having|ate|just had|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
+    private val introductions = Regex("^(?:(?:i|we)(?:'ve| have)? ?(?:(?:just|also|then|already) )?(?:had|ate|eaten|eat|drank|drunk|drink|shared)|(?:i'm|i am|we're|we are) (?:just )?(?:having|eating|drinking)|(?:just )?(?:had|having|ate|eaten|drank|drunk)|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
     private val unitAndAHalfOf = Regex("\\b(?:an?|one|1) ([a-z]+) and a half of\\b")
 

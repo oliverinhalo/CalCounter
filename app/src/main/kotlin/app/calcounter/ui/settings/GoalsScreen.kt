@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
 import app.calcounter.ui.components.ChoiceChip
+import app.calcounter.ui.components.Detail
 import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.Gutter
@@ -293,7 +295,7 @@ private fun FactsLine(facts: String, isOpen: Boolean, onToggle: () -> Unit) = Ro
     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (isOpen) "Show less" else "Change", role = Role.Button, onClick = onToggle).heightIn(min = 44.dp).padding(horizontal = 4.dp),
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
-    Text(facts, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Detail(facts, Modifier.weight(1f), MaterialTheme.typography.bodyLarge, LocalContentColor.current)
     if (!isOpen) Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 }
 
@@ -339,7 +341,7 @@ private fun WeekDays(chosen: Set<DayOfWeek>, onChange: (DayOfWeek, Boolean) -> U
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Hint(text: String) = Detail(text)
 
 @Composable
 private fun Options(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) = Labelled(title) {

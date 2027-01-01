@@ -89,7 +89,7 @@ fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
         listOf(
             "Protein ${Amounts.wholeNumber(total.protein)}/${goals.protein}", "Carbs ${Amounts.wholeNumber(total.carbs)}/${goals.carbs}",
             "Fat ${Amounts.wholeNumber(total.fat)}/${goals.fat} g",
-        ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        ).forEach { Detail(it) }
     }
 }
 

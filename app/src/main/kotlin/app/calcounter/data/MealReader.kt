@@ -79,6 +79,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     }
 
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
+        if (CaloriesInText.areBurned(text)) return listOf(ReadItem.Unknown(SaidFood(text)))
         val line = CaloriesInText.read(text)
         val items = mutableListOf<ReadItem>()
         for (said in line.counted) {

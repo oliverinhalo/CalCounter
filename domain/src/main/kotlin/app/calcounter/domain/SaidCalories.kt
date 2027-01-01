@@ -34,6 +34,11 @@ object CaloriesInText {
     private val endOfFoods = Regex("(?:^|[\\s,;:=(–-]|\\b(?:$JOIN|of|for|is|was|has|at|an?|the))+$")
     private val article = Regex("^(?:an?|the|my|some|one) (?!(?:few|couple|half|quarter|third|dozen)\\b)")
 
+    private val burned = Regex("\\bburn(?:ed|t) (?:(?:about|around|roughly|off|over|nearly|another) )?[\\d,.]+ ?(?:$KCAL|kj)\\b", RegexOption.IGNORE_CASE)
+
+    /** "Burned 300 calories" is the opposite of eating them. */
+    fun areBurned(text: String): Boolean = burned.containsMatchIn(text)
+
     fun read(text: String): LineWithCalories {
         val said = MealText.workedOut(text)
         val counted = mutableListOf<SaidCalories>()

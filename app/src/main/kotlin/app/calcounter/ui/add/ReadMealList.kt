@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.calcounter.AppContainer
 import app.calcounter.R
@@ -53,11 +56,13 @@ import app.calcounter.ui.CALORIES_ONLY
 import app.calcounter.ui.REST_GUESSED
 import app.calcounter.ui.amountText
 import app.calcounter.ui.components.AppField
+import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.BottomSheet
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.ChoiceChip
 import app.calcounter.ui.components.FoodLine
+import app.calcounter.ui.components.FoodLinePadding
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.Note
@@ -67,6 +72,7 @@ import app.calcounter.ui.components.SumField
 import app.calcounter.ui.components.asTallAsPrimary
 import app.calcounter.ui.components.pictureOf
 import app.calcounter.ui.components.tags
+import app.calcounter.ui.components.usualPlateSize
 import app.calcounter.ui.diary.QuickCaloriesForm
 import app.calcounter.ui.doubtText
 import app.calcounter.ui.energy
@@ -75,6 +81,7 @@ import app.calcounter.ui.foods
 import app.calcounter.ui.lowercaseFirst
 import app.calcounter.ui.sizeText
 import app.calcounter.ui.theme.LocalEnergyUnit
+import app.calcounter.ui.theme.LocalLook
 import app.calcounter.ui.title
 import kotlinx.coroutines.launch
 
@@ -129,12 +136,14 @@ class MealDraft(app: AppContainer, inRecipe: Boolean = false) {
 }
 
 @Composable
-fun ReadMealList(meal: ReadMeal, actions: ReadActions, modifier: Modifier = Modifier.fillMaxSize(), above: LazyListScope.() -> Unit = {}, below: LazyListScope.() -> Unit = {}) {
+fun ReadMealList(
+    meal: ReadMeal, actions: ReadActions, modifier: Modifier = Modifier.fillMaxSize(), margin: Dp = CardMargin, above: LazyListScope.() -> Unit = {}, below: LazyListScope.() -> Unit = {},
+) {
     var changing by remember { mutableStateOf<SaidFood?>(null) }
     LazyColumn(modifier, contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)) {
         above()
         itemsIndexed(meal.items) { index, item ->
-            CardPiece(index, meal.items.size) { ReadRow(item, { changing = item.said }) { actions.remove(item) } }
+            CardPiece(index, meal.items.size, margin = margin) { ReadRow(item, { changing = item.said }) { actions.remove(item) } }
         }
         below()
     }
@@ -156,9 +165,10 @@ private fun ReadRow(item: ReadItem, onOpen: () -> Unit, onRemove: () -> Unit) {
         }
         is ReadItem.Calories -> FoodLine(item.name, pictureOf(item.name), if (item.isRestGuessed) REST_GUESSED else CALORIES_ONLY, kcal = item.kcal, onClick = onOpen, clickLabel = "Change") { remove(item.name) }
         is ReadItem.Unknown -> Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 64.dp).padding(start = Gutter, end = 4.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 64.dp).padding(start = if (LocalLook.current.isMinimal) Gutter else FoodLinePadding, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (!LocalLook.current.isMinimal) Box(Modifier.padding(end = FoodLinePadding).size(usualPlateSize()), Alignment.Center) { AppIcon(R.drawable.ic_search, null, tint = muted) }
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text("“${item.said.name}” wasn't found", style = MaterialTheme.typography.bodyLarge)
                 Text("Tap to choose a food", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

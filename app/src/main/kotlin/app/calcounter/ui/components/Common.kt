@@ -68,13 +68,13 @@ import app.calcounter.ui.theme.LocalLook
 
 val Gutter = 18.dp
 
-private val numberWithUnit = Regex("(?<=\\d) (?=(?:g|ml|kg|kcal|kJ|st|lb)\\b)")
+private val numberWithUnit = Regex("(?<=\\d) (?=(?:g|ml|kg|kcal|kJ|st|lb|ft|cm)\\b|in(?:,|$))|(?<=\\d (?:st|ft)) (?=\\d)")
 
-/** Muted text in which "(100 g)" never ends a line with "(100". Whatever reads the screen still gets the plain text. */
+/** Text, muted unless it has a [colour], in which "(100 g)" never ends a line with "(100". Whatever reads the screen still gets the plain text. */
 @Composable
-fun Detail(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium, maxLines: Int = Int.MAX_VALUE) = Text(
+fun Detail(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium, colour: Color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines: Int = Int.MAX_VALUE) = Text(
     text.replace(numberWithUnit, "\u00A0"), modifier.semantics { this.text = AnnotatedString(text) },
-    style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+    style = style, color = colour, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
 )
 
 /** Few words fit beside each other when the text is large, or the window narrow. A phone's own "Screen zoom" goes down to 320 dp. */
@@ -142,7 +142,7 @@ fun StateTag(label: String, kind: StateKind, modifier: Modifier = Modifier) {
 fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Column(modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(body, Modifier.widthIn(max = 420.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Detail(body, Modifier.widthIn(max = 420.dp), MaterialTheme.typography.bodyLarge)
         Box(Modifier.padding(top = 8.dp)) { action() }
     }
 }
@@ -206,7 +206,7 @@ fun Expander(text: String, isOpen: Boolean, onToggle: () -> Unit, modifier: Modi
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         start()
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Detail(text, Modifier.weight(1f))
         Chevron(isOpen)
     }
 }

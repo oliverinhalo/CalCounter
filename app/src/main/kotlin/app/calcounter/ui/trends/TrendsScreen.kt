@@ -77,6 +77,7 @@ import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.Detail
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.Expander
 import app.calcounter.ui.components.FoldedRow
@@ -261,7 +262,7 @@ private fun OtherAverages(state: TrendsState, modifier: Modifier) {
         state.water.filter { it.ml > 0 }.takeIf { it.isNotEmpty() && Tracker.Water in state.settings.trackers }?.let { days -> "Water ${Amounts.wholeNumber(days.sumOf { it.ml }.toDouble() / days.size)} ml" },
         state.exerciseKcal.takeIf { it > 0 && Tracker.Exercise in state.settings.trackers }?.let { "Exercise ${energy(it / state.span.days)}" },
     )
-    if (said.isNotEmpty()) Text(said.joinToString("   "), modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (said.isNotEmpty()) Detail(said.joinToString("   "), modifier)
 }
 
 @Composable
