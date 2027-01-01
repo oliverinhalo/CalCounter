@@ -73,6 +73,7 @@ import app.calcounter.ui.components.CardPiece
 import app.calcounter.ui.components.Chevron
 import app.calcounter.ui.components.ChipRow
 import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.Detail
 import app.calcounter.ui.components.EmptyState
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.Gutter
@@ -405,7 +406,7 @@ private fun Room(fits: Fits) {
     Column(Modifier.fillMaxWidth().padding(horizontal = if (LocalLook.current.isMinimal) Gutter else PageGutter).padding(top = 4.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
         // Rounded down, as it's a limit.
         Text("Up to ${energy(floor(fits.budget / 10) * 10)} for $meal", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Text(left + protein, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Detail(left + protein)
     }
 }
 
@@ -426,7 +427,7 @@ private fun LazyListScope.remark(search: SearchState) {
         else -> return
     }
     item(key = "remark") {
-        Text(text, Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Detail(text, Modifier.padding(horizontal = PageGutter).padding(bottom = 10.dp))
     }
 }
 

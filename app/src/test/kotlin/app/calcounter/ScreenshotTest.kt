@@ -100,6 +100,7 @@ import app.calcounter.domain.Cooking
 import app.calcounter.domain.CookingGuide
 import app.calcounter.domain.CookingGuide.asAddition
 import app.calcounter.domain.CookingMethod
+import app.calcounter.domain.Distance
 import app.calcounter.domain.EnergyNeed
 import app.calcounter.domain.Exercise
 import app.calcounter.domain.Food
@@ -218,6 +219,7 @@ import app.calcounter.voice.DaySoFar
 import app.calcounter.voice.Heard
 import app.calcounter.voice.LoggedChange
 import app.calcounter.voice.LoggedFood
+import app.calcounter.voice.NothingToRemove
 import app.calcounter.voice.VoiceActions
 import app.calcounter.voice.VoiceCard
 import app.calcounter.voice.VoiceState
@@ -935,6 +937,14 @@ class ScreenshotTest {
 
     @Test
     fun voiceTookBack() = shootVoice("voice-took-back", VoiceState.TookBack(LoggedChange(Change.Water(568, today), BodyDay(), 512.0) {}))
+
+    @Test
+    fun voiceNotInDiary() = shootVoice("voice-not-in-diary", VoiceState.NotInDiary(NothingToRemove(listOf("banana"), today)))
+
+    @Test
+    fun voiceRan() = shootVoice(
+        "voice-ran", VoiceState.Added(LoggedChange(Change.Workout(Exercise.Running, null, null, today, 78.4, Distance("5 km", 5.0)), BodyDay(), 512.0) {}),
+    )
 
     @Test
     fun voiceNoFood() = shootVoice("voice-nothing", VoiceState.NotUnderstood("what is the weather like"))

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
 import app.calcounter.ui.components.Choice
+import app.calcounter.ui.components.Detail
 import app.calcounter.ui.components.FormCard
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.NumberField
@@ -239,7 +241,7 @@ private fun SaveFood(draft: FoodDraft, onSave: () -> Unit) {
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 AppIcon(R.drawable.ic_info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(message, style = MaterialTheme.typography.bodyMedium)
+                Detail(message, colour = LocalContentColor.current)
             }
         }
         PrimaryButton("Save food", onSave, Modifier.fillMaxWidth(), enabled = draft.firstProblem == null)

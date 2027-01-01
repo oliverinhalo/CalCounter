@@ -1,20 +1,24 @@
 package app.calcounter.domain
 
-/** The [met] values, energy as a multiple of resting, are from the 2024 Adult Compendium of Physical Activities. */
-enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = false) {
-    Walking("Walking", 3.8, true),
-    BriskWalking("Brisk walking", 4.8, true),
-    Running("Running", 8.0, true),
-    Cycling("Cycling", 7.0, true),
+/**
+ * The [met] values, energy as a multiple of resting, are from the 2024 Adult Compendium of Physical Activities.
+ *
+ * @property kmPerHour how fast most people are, for what is often measured by its distance.
+ */
+enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = false, val kmPerHour: Double? = null) {
+    Walking("Walking", 3.8, true, kmPerHour = 5.0),
+    BriskWalking("Brisk walking", 4.8, true, kmPerHour = 6.0),
+    Running("Running", 8.0, true, kmPerHour = 9.5),
+    Cycling("Cycling", 7.0, true, kmPerHour = 18.0),
     Strength("Weights", 3.5, true),
-    Swimming("Swimming", 5.8, true),
+    Swimming("Swimming", 5.8, true, kmPerHour = 2.2),
     Yoga("Yoga", 2.3, true),
     Hiit("HIIT", 7.0, true),
     Football("Football", 7.0, true),
-    Hiking("Hiking", 6.0),
-    ExerciseBike("Exercise bike", 6.8),
+    Hiking("Hiking", 6.0, kmPerHour = 4.5),
+    ExerciseBike("Exercise bike", 6.8, kmPerHour = 20.0),
     CrossTrainer("Cross trainer", 5.0),
-    RowingMachine("Rowing machine", 5.0),
+    RowingMachine("Rowing machine", 5.0, kmPerHour = 10.0),
     StairMachine("Stair machine", 9.3),
     Stairs("Climbing stairs", 6.8),
     Circuits("Circuit training", 5.0),
@@ -31,7 +35,7 @@ enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = 
     Golf("Golf", 4.5),
     IceSkating("Ice skating", 7.0),
     MartialArts("Martial arts", 10.3),
-    Paddling("Kayaking", 5.0),
+    Paddling("Kayaking", 5.0, kmPerHour = 5.0),
     HorseRiding("Horse riding", 5.5),
     Rugby("Rugby", 6.3),
     Skiing("Skiing", 6.3),
@@ -50,10 +54,16 @@ enum class Exercise(val label: String, val met: Double, val isCommon: Boolean = 
     /** Leaves out resting, which a daily goal already covers around the clock. */
     fun extraKcal(minutes: Double, kg: Double): Double = (met - 1) * restingKcal(minutes, kg)
 
+    /** A kilometre takes about the same however fast it was, which makes this closer than going by the time. Null where distance says nothing. */
+    fun extraKcalOver(km: Double, kg: Double): Double? = kmPerHour?.let { speed -> km * if (this == Running) RUNNING_KCAL_PER_KG_AND_KM * kg else extraKcal(60.0, kg) / speed }
+
     companion object {
         const val KG_WHEN_UNKNOWN = 75.0
 
         private const val RESTING_KCAL_PER_KG_AND_HOUR = 1.0
+
+        /** The same from 8 to 12 km an hour in the Compendium. */
+        private const val RUNNING_KCAL_PER_KG_AND_KM = 0.92
 
         fun restingKcal(minutes: Double, kg: Double): Double = RESTING_KCAL_PER_KG_AND_HOUR * kg * minutes / 60
     }

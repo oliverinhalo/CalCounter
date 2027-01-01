@@ -33,6 +33,7 @@ fun Change.asWords(settings: Settings): String = when (this) {
     is Change.Workout -> {
         val name = kind.inSentence
         when {
+            distance != null -> "${distance.said} of $name"
             minutes == null -> name
             kind == Exercise.Other -> "$minutes minute $name"
             else -> "$minutes ${if (minutes == 1) "minute" else "minutes"} of $name"
@@ -73,7 +74,7 @@ fun Logged.result(settings: Settings): String = when (this) {
                 else -> "${settings.weightUnit.changeWithoutSign(more)} ${if (more > 0) "more" else "less"} than ${onDay(before.date)}"
             }
         }.orEmpty()
-        is Change.Workout -> listOfNotNull("${settings.energyUnit.text(change.kcal)} burned", settings.left(kcalLeft, day).takeIf { settings.exerciseCounts }).joinToString(", ")
+        is Change.Workout -> listOfNotNull("${settings.energyUnit.text(change.kcal)} burned" + if (change.minutes == null) " in about ${change.likelyMinutes} ${if (change.likelyMinutes == 1) "minute" else "minutes"}" else "", settings.left(kcalLeft, day).takeIf { settings.exerciseCounts }).joinToString(", ")
         is Change.Meal -> ""
     }
 }
@@ -93,10 +94,15 @@ fun Logged?.takenBack(settings: Settings): String = when (this) {
     is LoggedChange -> "Took ${change.asWords(settings)} out again"
 }
 
-fun NothingToRepeat.title(): String = "No ${meal.name.lowercaseFirst()} to repeat"
+fun NotThere.title(): String = when (this) {
+    is NothingToRepeat -> "No ${meal.name.lowercaseFirst()} to repeat"
+    is NothingToRemove -> "No ${foods.inWords()} to take out"
+}
 
-fun NothingToRepeat.reason(): String =
-    if (from != null) "Nothing was logged for it ${onDay(from.toEpochDay())}." else "What's usual shows after you've had the same a few times."
+fun NotThere.reason(): String = when (this) {
+    is NothingToRepeat -> if (from != null) "Nothing was logged for it ${onDay(from.toEpochDay())}." else "What's usual shows after you've had the same a few times."
+    is NothingToRemove -> "${if (foods.size == 1) "It isn't" else "They aren't all"} in the diary ${onDay(day.toEpochDay())}."
+}
 
 private val ReadMeal.protein: Double get() = known.sumOf { it.nutrients?.protein ?: 0.0 }
 

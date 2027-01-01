@@ -21,6 +21,7 @@ import app.calcounter.domain.Exercise
 import app.calcounter.ui.Target
 import app.calcounter.ui.add.AddViewModel
 import app.calcounter.voice.Asked
+import app.calcounter.voice.Change
 import app.calcounter.voice.DiaryFunctionService
 import app.calcounter.voice.Heard
 import app.calcounter.voice.NothingToRepeat
@@ -297,6 +298,70 @@ class VoiceTest : AppTest() {
             see("Added 30 minutes of running")
             with(body().exercise.single()) { assertEquals(Exercise.Running to 30, kind to minutes) }
         }
+    }
+
+    @Test
+    fun `a distance says enough, and so does the energy`() {
+        runBlocking { app.body.logWeight(today, 80.0) }
+        open().use {
+            it.say("I ran 5k")
+            see("Added 5 km of running")
+            see(hasText("368 kcal burned in about 32 minutes", substring = true))
+            with(body().exercise.single()) { assertEquals(Triple(Exercise.Running, 32, 368), Triple(kind, minutes, kcal.roundToInt())) }
+            tap("Undo")
+        }
+        // With both, the energy still goes by the distance.
+        val both = (ask("I ran 5k in 25 minutes") as Asked).change as Change.Workout
+        assertEquals(25 to 368, both.likelyMinutes to both.kcal.roundToInt())
+        val burned = ask("I burned 300 calories") as Asked
+        assertTrue(burned.isSafeUnasked)
+        assertEquals(300.0, (burned.change as Change.Workout).kcal)
+        assertFalse((ask("I walked 90 miles") as Asked).isSafeUnasked)
+    }
+
+    @Test
+    fun `a food is taken out of the diary by its name, and put back`() {
+        log("a banana for breakfast")
+        log("a coffee and a banana for lunch")
+        log("fish and chips for dinner")
+        val breakfast = runBlocking { app.diary.meals() }.first { it.name == "Breakfast" }.id
+        fun names() = diary().map { it.name.lowercase() }
+        open().use {
+            it.say("remove the banana")
+            see("Took banana out again")
+            assertEquals(1, names().count { name -> "banana" in name })
+            assertEquals(listOf(breakfast), diary().filter { "banana" in it.name.lowercase() }.map { it.mealId })
+            tap("Put it back")
+            await("the banana") { names().count { name -> "banana" in name } == 2 }
+        }
+        open().use {
+            it.say("take out the banana from breakfast")
+            await("one banana") { names().count { name -> "banana" in name } == 1 }
+            assertTrue(diary().none { it.mealId == breakfast })
+        }
+        open().use {
+            it.say("remove the coffee and the banana")
+            see("Took coffee with milk and banana out again")
+            assertTrue(names().none { "banana" in it || "coffee" in it })
+        }
+        open().use {
+            it.say("I didn't have the pizza")
+            see("No pizza to take out")
+            assertTrue(diary().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `an assistant takes a food out too, and another app doesn't`() = runBlocking {
+        log("an apple")
+        open("remove the apple").use {
+            see("No food in that")
+            assertEquals(1, diary().size)
+        }
+        val service = Robolectric.buildService(DiaryFunctionService::class.java).create().get()
+        assertEquals("Took apple out again.", service.logFood("remove the apple", false).message)
+        assertTrue(diary().isEmpty())
+        assertEquals("No apple to take out. It isn't in the diary today.", service.logFood("remove the apple", false).message)
     }
 
     @Test

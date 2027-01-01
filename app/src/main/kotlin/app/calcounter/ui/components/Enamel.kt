@@ -243,7 +243,7 @@ fun FormCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 
 /** For a card inside a lazy list, which lays its rows out one by one. */
 @Composable
-fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, margin: Dp = CardMargin, content: @Composable ColumnScope.() -> Unit) {
     if (LocalLook.current.isMinimal) {
         Column(modifier.fillMaxWidth(), content = content)
         return
@@ -252,7 +252,7 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
     val bottom = if (index == count - 1) 22.dp else 0.dp
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
-            modifier.fillMaxWidth().padding(horizontal = CardMargin).clip(RoundedCornerShape(top, top, bottom, bottom)).background(MaterialTheme.colorScheme.surface),
+            modifier.fillMaxWidth().padding(horizontal = margin).clip(RoundedCornerShape(top, top, bottom, bottom)).background(MaterialTheme.colorScheme.surface),
         ) {
             if (index > 0) FoodRowLine()
             content()

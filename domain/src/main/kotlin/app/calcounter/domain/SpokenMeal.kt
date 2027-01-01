@@ -45,7 +45,7 @@ data class SpokenMeal(val foods: String, val meal: String? = null, val day: Loca
             Phrase("(?:(?:for|earlier) )?(?:this afternoon|today(?:'s)?)|earlier|just now|right now"),
         ) + DayOfWeek.entries.map { weekday ->
             val name = weekday.name.lowercase()
-            Phrase("(?:for |from )?(?:on |last )$name(?:'s)?|(?:for|to|from) $name(?:'s)?") { it.with(TemporalAdjusters.previousOrSame(weekday)) }
+            Phrase("(?:for |from )?(?:on |last )$name(?:'s)?|(?:for|to|from) $name(?:'s)?|(?<=\\bas )$name(?:'s)?") { it.with(TemporalAdjusters.previousOrSame(weekday)) }
         }
 
         private val spaces = Regex("\\s+")

@@ -33,7 +33,7 @@ fun VoiceHelpScreen(onBack: () -> Unit, onTry: () -> Unit) = Screen("Your diary 
             FoldedRow("More to say") {
                 Said(
                     "Chicken breast in the air fryer and rice for yesterday's dinner", "Lunch out, 650 calories", "My usual breakfast", "The same lunch as yesterday",
-                    "How many calories are in a flat white?", "A pint of water", "I weigh 78.4 kilos", "I ran for half an hour", "Undo that",
+                    "How many calories are in a flat white?", "A pint of water", "I weigh 78.4 kilos", "I ran for half an hour", "I walked 3 miles", "How much protein do I still need?", "Remove the banana", "Undo that",
                 )
             }
         }

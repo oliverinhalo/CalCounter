@@ -35,7 +35,7 @@ sealed interface VoiceState {
 
     data class SoFar(val day: DaySoFar) : VoiceState
 
-    data class NoRepeat(val nothing: NothingToRepeat) : VoiceState
+    data class NotInDiary(val what: NotThere) : VoiceState
 
     data class NotUnderstood(val said: String) : VoiceState
 
@@ -69,7 +69,8 @@ class VoiceViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
             is Heard -> if (!isFromAnotherApp && heard.isSafeUnasked) VoiceState.Added(app.voiceLog.log(heard.items, heard.meal, heard.day)) else check(heard.items, heard.meal, heard.day, heard.said, heard.onlyAsksWhatIsInIt)
             is Asked -> if (!isFromAnotherApp && heard.isSafeUnasked) VoiceState.Added(app.voiceLog.make(heard.change)) else VoiceState.Asking(heard.change, heard.said)
             is DaySoFar -> VoiceState.SoFar(heard)
-            is NothingToRepeat -> VoiceState.NoRepeat(heard)
+            is NotThere -> VoiceState.NotInDiary(heard)
+            is ToRemove -> if (!isFromAnotherApp) VoiceState.TookBack(app.voiceLog.remove(heard)) else VoiceState.NotUnderstood(first)
             Understood.UndoLast -> if (!isFromAnotherApp) VoiceState.TookBack(app.voiceLog.undoLast()) else VoiceState.NotUnderstood(first)
             Understood.SaidByMistake -> VoiceState.Over
         }.also { if (isFromAnotherApp) answeredQuery = it }
@@ -84,7 +85,7 @@ class VoiceViewModel(private val app: AppContainer) : ViewModel(app.screenScope(
             is VoiceState.Checking -> shown.draft.meal.known.takeIf { it.isNotEmpty() }?.let { items -> work { VoiceState.Added(app.voiceLog.log(items, shown.meal, shown.day)) } }
             is VoiceState.Asking -> {
                 val change = shown.change.let { if (it is Change.Workout && missingMinutes != null) it.copy(minutes = missingMinutes) else it }
-                if (change !is Change.Workout || change.minutes != null) work { VoiceState.Added(app.voiceLog.make(change)) }
+                if (change !is Change.Workout || !change.needsMinutes) work { VoiceState.Added(app.voiceLog.make(change)) }
             }
             else -> Unit
         }
