@@ -4,6 +4,9 @@ package app.calcounter.domain
 internal object SmallTalk {
     private const val START = "(?<=^|[,;\\n]|[,;\\n] |\\b(?:and|with|plus|then|had|ate|drank) |& )"
     private const val END = "(?= *(?:$|[,;.\\n]))"
+    private const val NUMBER = "(?:\\d|(?:an?|half|quarter|one|two|three|four|five|six|eight|ten|twelve)\\b)"
+    private const val ROUGHLY = "\\b(?:approx\\.?|approximately|circa|about|around|roughly|nearly|almost|like|maybe|perhaps|probably|only|a good|at least|just (?:over|under)|" +
+        "(?:a (?:bit|little) )?(?:over|under|more than|less than)|up to)"
     private const val WHOSE = "(?:(?:the|my|our|a|an|that|those) )"
     private const val COUNT = "\\d+|an?|one|two|three|four|five|six|(?:a )?few|(?:a )?couple(?: of)?|a little|(?:an? )?(?:handful|glass|cup|slice|piece|spoonful)"
     private const val HOLDS_SEVERAL = "(?:tin|can|tub|pot|jar|bottle|pack|packet|bag|box|bar|loaf|pint|pizza|cake|pie|trifle)\\b"
@@ -23,7 +26,17 @@ internal object SmallTalk {
 
     private val replacements = listOf(
         "\\b(?:um+|uh+|erm*)\\b,? ?" to "",
+        "(?:,? (?:i think|i guess|i reckon|i suppose|or so|or something(?: like that)?|or thereabouts|give or take|if that|at most|at the most))+(?= of\\b|$END)" to "",
+        "$START(?:(?:i think|i guess|i reckon|probably|maybe) )?(?:it|that|there) was (?=\\w)|$START(?:i think|i guess|i reckon) (?=\\w)" to "",
+        "$START(?:something like|(?:some|an?) (?:kind|sort|type) of|(?:some|an?) random|random) (?=\\w)" to "",
+        "$ROUGHLY (?=$NUMBER)|~ ?(?=\\d)" to "",
         "(?<=^|[;\\n])(?:(?:so|ok|okay|hi|hey),? )?(?:$WHEN,? )+(?=(?:i|we)\\b)" to "",
+        "(?<=^|[;\\n])(?:(?:so|ok|okay|well|yeah|yes|right|hi|hey),? )+(?=(?:i|we|i'm|i've|we've|just|for|this|today)\\b)" to "",
+        "$START(?:it's|it is|that's|that is) (?=\\w)" to "",
+        "$START(?:just|only|nothing but) (?=\\w)(?!eat\\b)" to "",
+        ",? but (?=(?:with|without|no)\\b)" to " ",
+        ",? but (?=\\w)" to ", ",
+        "\\b(?:my|our|his|her|their|the) (?:(?:best|little|older|younger|other) )?(?:wife|husband|partner|girlfriend|boyfriend|son|daughter|kid|child|friend|mate|mum|dad|brother|sister|flatmate|colleague)(?:'s|s'|s) (?=\\w)" to "",
         "(?<=\\w)(?:,? (?:please|thanks|thank you|$WHEN))+$END" to "",
         "(?<=\\w) (?:on|in)(?: (?:it|them|top|the side))?$END" to "",
         "(?:$WITH+|,) ice(?: cubes?)?(?:,? (?:and|&) (?:a )?(?:slice(?: of $LEMON)?|$LEMON)$END|(?= *(?:$|[,;.\\n]|(?:and|with|in|plus|then|&) )))" to "",
@@ -52,7 +65,7 @@ internal object SmallTalk {
         "\\bstrip(s?) of (?=(?:[a-z]+ )?bacon\\b)" to "rasher$1 of ",
         "$START(?:an? |one )?sleeve of (?=\\w)" to "half a pack of ",
         "$START(?:lots|loads|a lot|a load|plenty|tons|masses) of (?=\\w)" to "a large portion of ",
-        "${START}an? (?:tiny|little|small|wee) bit of (?=\\w)" to "a small portion of ",
+        "$START(?:an? )?(?:(?:tiny|little|small|wee) )?bit of (?=\\w)" to "a small portion of ",
     ).map { (pattern, instead) -> Regex(pattern) to instead }
 
     fun removedFrom(text: String): String = replacements.fold(text) { said, (pattern, instead) -> said.replace(pattern, instead) }

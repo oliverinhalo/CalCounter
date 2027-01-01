@@ -298,6 +298,7 @@ Fillet steak, lean | beef steak tenderloin | Raw=18-016; Grilled=18-020 | Steak,
 Stewing beef, lean | diced braising casserole steak | Raw=18-076; Stewed=18-080 |
 Roast beef, topside, lean | beef joint silverside | Raw=18-084; Roasted medium-rare=18-088; Roasted well done=18-090 | Slice=45
 Beef burger | burger patty quarter pounder hamburger | Raw=19-651; Grilled=19-546 | Patty, raw=113
+Turkey mince | minced ground turkey breast thigh | Raw=?124,20.2,0.2,4.8,0,1.4,0,0.19; Stewed=18-354 | Quarter of 500 g pack=125
 Lamb mince | minced ground lamb | Raw=18-481; Stewed=18-159 | Quarter of 500 g pack=125
 Lamb chops, loin | lamb chop cutlet | Raw=18-476; Grilled=18-477 | Chop, raw=90; Chop, no bone=60
 Lamb steak, leg | lamb leg steaks | Grilled=18-134 | Steak, cooked=90

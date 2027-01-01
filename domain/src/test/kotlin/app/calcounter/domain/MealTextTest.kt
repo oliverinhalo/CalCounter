@@ -110,7 +110,10 @@ class MealTextTest {
         "second helping of roast potatoes" to "1 portion|roast potatoes", "seconds of turkey" to "turkey", "a second coffee" to "1|coffee", "a third glass of wine" to "1 glass|wine", "a third of a pizza" to "0.33|pizza",
         "the last mince pie" to "1|mince pie", "last slice of pizza" to "1 slice|pizza", "the rest of the turkey" to "turkey", "the rest of a bottle of wine" to "0.5 bottle|wine", "last night's curry" to "curry",
         "burger with extra cheese" to "burger with cheese", "an extra egg" to "1|egg", "extra mature cheddar" to "extra mature cheddar", "extra virgin olive oil" to "extra virgin olive oil",
-        "lots of gravy" to "1 large portion|gravy", "a tiny bit of butter" to "1 small portion|butter",
+        "lots of gravy" to "1 large portion|gravy", "a tiny bit of butter" to "1 small portion|butter", "a bit of rice" to "1 small portion|rice",
+        "about 200g chicken" to "200 g|chicken", "roughly 2 slices of bread" to "2 slice|bread", "maybe half a pizza" to "0.5|pizza", "just under 200ml of milk" to "200 g|milk",
+        "chicken breast, about 200g" to "200 g|chicken breast", "200 grams or so of rice" to "200 g|rice", "i think it was 100g of pasta" to "100 g|pasta", "a good 200g of rice i think" to "200 g|rice",
+        "some kind of chicken curry" to "chicken curry", "a random biscuit" to "biscuit", "like 4 chips" to "4|chips", "something like butter" to "butter",
     )
 
     @Test
