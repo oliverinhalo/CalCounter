@@ -2,6 +2,17 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.50.0
+
+The food search puts what you mean first more often.
+
+- **Just type the chain.** "Greggs" starts with a sausage roll and a steak bake, "McDonald's" with a Big Mac and fries, and "Domino's" with a pizza instead of a dip. Fifteen chains have their best-known foods on top.
+- **Misspelling is fine.** "Mozarella", "capuccino", "lasanga", "weetbix", "ceasar salad" and "cous cous" find the everyday food. Before, you only got the packs with the same mistake on them.
+- **Plain names find plain foods:** strawberry jam, pine nuts, ricotta, bacon rashers, stock, icing sugar and about 80 more used to start with some brand's.
+- **22 new everyday foods:** quark, seitan, labneh, nduja, guanciale, lorne sausage, sausage and mash, hoisin duck wrap, salmon poke bowl, butternut squash soup, bone broth, protein pancakes, lasagne sheets, cream of rice, coffee syrup and more.
+- **"Subway and a coke" asks what you had at Subway.** It used to log the coke and say nothing of the rest.
+- **Recipes** understand "1 tbsp cornflour mixed with 2 tbsp water", and vegetable stock is no longer called chicken stock.
+
 ## 1.49.0
 
 Meals you type or say are read the way people talk.

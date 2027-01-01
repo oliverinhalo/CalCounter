@@ -125,7 +125,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val inFull = CommonNames.inFull(text)
         val foodsSaid = withBrandsInFrontOfAmounts(MealText.read(inFull.text)).flatMap { splitIntoFoods(it, inRecipe) }
         val asSaid = if (inFull.text.equals(text, ignoreCase = true)) oneIfNamedOnPack(MealText.readAsOneFood(text), foodsSaid) else foodsSaid
-        val (eaten, guessedDrinks) = if (inRecipe) asSaid to emptySet() else withFriesAndDrinks(fromThePlaceSaidFirst(asSaid))
+        val (eaten, guessedDrinks) = if (inRecipe) asSaid to emptySet() else withFriesAndDrinks(if (CommonNames.beginsWithPlaceAsFood(inFull.text)) asSaid else fromThePlaceSaidFirst(asSaid))
         for ((index, words) in eaten.withIndex()) {
             if (!inRecipe && addToCookingOfLastFood(items, words)) continue
             val said = words.copy(timesSaidBefore = items.count { it.said.copy(timesSaidBefore = 0) == words })

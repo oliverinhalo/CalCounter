@@ -23,7 +23,7 @@ enum class OwnPicture(internal val names: String) : FoodPicture {
     Meatballs("meatball|kofta"),
     NutRoast("nut roast"),
     HotDog("hot dog|hotdog"),
-    Salami("salami|pepperoni|chorizo|salchichon"),
+    Salami("salami|pepperoni|chorizo|salchichon|nduja"),
     BlackPudding("black pudding"),
     Skewer("seekh kebab|shish kebab|kofta kebab|chicken skewer|chicken satay|chicken shish|beef skewer|lamb skewer|lamb kofta|beef kofta|prawn skewer"),
     OnionRings("onion ring"),
