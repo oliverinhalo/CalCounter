@@ -1254,3 +1254,60 @@ Garlic granules | powder | As eaten=%garlic granules, garlic powder |
 [PCA]
 Root beer | fizzy american | As eaten=% | Can=330
 Iced tea | peach lemon lipton | As eaten=%peach iced tea, peach ice tea, lemon iced tea, iced tea peach, ice tea peach | Bottle=500
+
+# Foods that were missing, or that only came up as something else.
+@gravy = 17-725
+@digestive = ~Biscuits, digestive, plain
+@condensed milk = 12-520
+@canned coconut milk = 14-889
+@pineapple = 14-376
+@banana = 14-318
+@apple = 14-319
+@beansprouts = 13-426
+@kidney beans = 13-660
+@baguette = 11-978
+@tortilla = 11-925
+@chia seeds = *440,19.8,7.7,31,0.5,3.3,34,0.04
+@rice paper = *340,1.5,82,0.3,0.3,0.1,1,1
+
+[JK]
+Crab meat (crab-purchased-cooked) | dressed cooked white brown | As eaten=16-441 | Dressed crab=100
+Tinned salmon (salmon-pink-canned-in-brine-drained) | canned pink | As eaten=16-420 | Small tin, drained=80; Tin, drained=160
+Emmental (cheese-emmental) | swiss cheese | As eaten=12-493 | Slice=25
+Tabbouleh (tabouleh) | tabouli bulgur parsley salad | As eaten=15-885 | Medium portion=150
+Stuffed vine leaves (vine-leaves-stuffed-with-rice) | dolmades dolma greek | As eaten=15-823 | Vine leaf=30
+Banoffee pie (pie-banoffee) | banana toffee | As eaten=12-394 | Slice=110
+Ginger, fresh (ginger-fresh) | root | As eaten=13-890 | Inch=10; Thumb=20; Slice=2
+Fried bread (bread-white-sliced) | fried slice breakfast | As eaten=11-1137 | Slice=40
+Chocolate fudge cake (cake-chocolate-fudge) | gateau | As eaten=11-527 | Slice=100
+Horlicks, made with milk (horlicks-powder-made-up-with-semi-skimmed-milk) | malted drink bedtime | As eaten=17-801 | Mug=250
+Ovaltine, made with milk (ovaltine-powder-made-up-with-semi-skimmed-milk) | malted drink bedtime | As eaten=17-818 | Mug=250
+
+[BAR]
+Babyccino | frothy milk kids | Milk=100 milk + 2 chocolate powder | Small cup
+[BR]
+Chia pudding | overnight chia seeds | Milk=170 milk + 30 chia seeds + 10 honey | Bowl
+[AS]
+Key lime pie | tart | As eaten=50 digestive + 22 butter + 80 condensed milk + 25 lime juice + 30 double cream | Slice=110
+Pineapple fritter | chinese takeaway battered | As eaten=65 pineapple + 20 flour + 10 oil + 3 syrup | Fritter
+Banana fritter | chinese takeaway battered | As eaten=70 banana + 20 flour + 10 oil + 5 syrup | Fritter
+[OA]
+Garlic butter | garlic herb | As eaten=?700,0.9,2.5,76,0.7,48,0.2,1.3 |
+[SEC]
+Toffee apple | candy apple caramel bonfire | As eaten=130 apple + 38 sugar | Apple
+Chewing gum, sugar free | wrigleys extra orbit airwaves | As eaten=?155,0,62,0.2,0,0,0,0 | Piece=1.5; Stick=2.7
+[MR]
+Poutine | canadian chips cheese curds gravy | As eaten=220 chip shop chips + 60 cheddar + 90 gravy | Medium portion
+Laksa | malaysian coconut curry noodle soup | As eaten=180 boiled rice noodles + 130 canned coconut milk + 60 prawns + 40 fried tofu + 30 beansprouts + 10 oil + 130 water | Medium bowl
+Beef bulgogi | korean bbq barbecue | As eaten=120 grilled steak + 40 pepper and onion + 12 sugar + 8 oil | Medium portion
+Huevos rancheros | mexican eggs tortilla beans | As eaten=60 tortilla + 120 fried egg + 100 tomato pasta sauce + 60 kidney beans + 20 cheddar | Medium portion
+Summer roll | vietnamese fresh rice paper prawn | As eaten=10 rice paper + 30 boiled rice noodles + 25 prawns + 25 lettuce | Roll
+Banh mi | vietnamese baguette sandwich pork | As eaten=100 baguette + 80 roast pork + 40 cucumber + 20 boiled carrots + 20 mayonnaise | Sandwich
+Jollof rice | west african nigerian ghanaian tomato | As eaten=% | Medium portion=250
+[WC]
+Mushroom sauce | creamy steak | As eaten=% |
+Parsley sauce | white fish | As eaten=% |
+[MI]
+Pepperoni | sliced pizza topping salami | As eaten=%pepperoni, pepperoni slices, sliced pepperoni | Slice=5
+[JK]
+Tinned crab (crab-canned-in-brine-drained) | canned crab meat | As eaten=16-452 | Tin, drained=120

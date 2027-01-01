@@ -14,9 +14,18 @@ internal object SmallTalk {
     private const val PART = "(?:half|quarter|third)"
     private const val STARTS_PRODUCT_NAMES = "(?:virgin|matured?|large|small|special|lean|strong|thick|thin|fine|dark|hot|cold|smooth|fruity|creamy|crunchy|crispy|spicy|tasty|firm|long|trimmed|light|mild|dry|juicy|tender|buttery|cheesy|chewy|sweet|sharp)"
     private const val WITH = "(?:,? (?:and|with|on|over|in|without|no|plus|some|lots of|&))"
+    private const val CHOCOLATE = "(?:[a-z]+ ){0,2}(?:chocolate|dairy milk|galaxy|green & black|lindt|milka|toblerone)\\b"
     private const val LEMON = "(?:lemon|lime|orange|cucumber)"
 
+    private const val MEALS = "(?:breakfast|brekkie|brunch|lunch|dinner|tea|supper|pudding|dessert|afters|starters?|(?:a |my )?snack)"
+    /** Without yesterday, because what is typed is added to the day that is open. */
+    private const val WHEN = "(?:today|tonight|earlier|just now|this (?:morning|afternoon|evening)|(?:for|at) (?:my |our )?$MEALS(?: ?time)?)"
+
     private val replacements = listOf(
+        "\\b(?:um+|uh+|erm*)\\b,? ?" to "",
+        "(?<=^|[;\\n])(?:(?:so|ok|okay|hi|hey),? )?(?:$WHEN,? )+(?=(?:i|we)\\b)" to "",
+        "(?<=\\w)(?:,? (?:please|thanks|thank you|$WHEN))+$END" to "",
+        "(?<=\\w) (?:on|in)(?: (?:it|them|top|the side))?$END" to "",
         "(?:$WITH+|,) ice(?: cubes?)?(?:,? (?:and|&) (?:a )?(?:slice(?: of $LEMON)?|$LEMON)$END|(?= *(?:$|[,;.\\n]|(?:and|with|in|plus|then|&) )))" to "",
         "(?<=tonic|coke|water|soda|lemonade|gin|vodka)$WITH (?:a )?slice(?: of $LEMON)?$END" to "",
         " (?:on the rocks|neat)$END" to "",
@@ -30,6 +39,18 @@ internal object SmallTalk {
         "$START(?:some )?extra (?!$STARTS_PRODUCT_NAMES\\b)(?=\\w)" to "",
         "$START($COUNT) more (?:of )?$WHOSE?(?=\\w)" to "$1 ",
         "$START(?:(?:some|a bit|a little bit|lots|loads|a lot|even|any) )?more (?:of )?$WHOSE?(?=\\w)" to "",
+        "\\b(small|medium|large|big|normal|average)[- ]sized?\\b" to "$1",
+        "\\b(?:good|decent)[- ]sized?\\b|\\b(?:good|decent|hearty|hefty)(?= (?:portion|helping|serving|bowl|plate|plateful|slice|chunk|glass|handful)\\b)" to "large",
+        "\\b(?:normal|average|regular|standard) (?=(?:portion|helping|serving|bowl|plate|slice|glass|mug|cup)\\b)" to "medium ",
+        "$START(?:an? )?double (?=(?:portion|helping|serving)\\b)" to "2 ",
+        "$START$WHOSE?entire (?=\\w)" to "a whole ",
+        "$START(?:most|nearly all|almost all) of (?:an?|the|my|our|his|her|their) (?=\\w)" to "three quarters of a ",
+        "$START(?:an? )?(?:thin )?sliver of (?=\\w)" to "a small slice of ",
+        "$START(?:an? |one )?(?:row|strip) of (?=$CHOCOLATE)" to "4 squares of ",
+        "$START(?:2|two|a couple of) (?:row|strip)s of (?=$CHOCOLATE)" to "8 squares of ",
+        "$START(?:3|three) (?:row|strip)s of (?=$CHOCOLATE)" to "12 squares of ",
+        "\\bstrip(s?) of (?=(?:[a-z]+ )?bacon\\b)" to "rasher$1 of ",
+        "$START(?:an? |one )?sleeve of (?=\\w)" to "half a pack of ",
         "$START(?:lots|loads|a lot|a load|plenty|tons|masses) of (?=\\w)" to "a large portion of ",
         "${START}an? (?:tiny|little|small|wee) bit of (?=\\w)" to "a small portion of ",
     ).map { (pattern, instead) -> Regex(pattern) to instead }

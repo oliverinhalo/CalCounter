@@ -87,7 +87,9 @@ object UsualHelping {
         grams(20, "cashew-butter pistachio-spread gochujang")
         grams(15, "chia-seeds croutons crispy-onions")
         grams(3, "garlic-granules onion-granules")
-        grams(5, "sprinkles")
+        grams(5, "sprinkles ginger-fresh")
+        grams(75, "mushroom-sauce parsley-sauce")
+        grams(15, "garlic-butter")
     }
 
     private val pieces: Map<String, Pieces> = buildMap {
@@ -113,9 +115,11 @@ object UsualHelping {
         several(5, "cooking-spray-1-cal tempura-prawns beef-meatballs pork-meatballs chocolate-honeycomb")
         several(6, "chicken-meatballs fruit-and-nut-chocolate hazelnut-chocolate kalamata-olives")
         several(8, "black-olives cola-bottles")
+        several(2, "summer-roll")
+        several(5, "vine-leaves-stuffed-with-rice")
         several(10, "mini-eggs")
         several(4, "dried-apricots prunes-pitted apricots-ready-to-eat-semi-dried prunes-ready-to-eat-semi-dried")
-        several(5, "salami chorizo chicken-wings-barbecued")
+        several(5, "salami chorizo pepperoni chicken-wings-barbecued")
         several(6, "breaded-chicken fruit-gums-jellies fruit-pastilles")
         several(8, "sushi-vegetable")
         several(5, "gyoza mozzarella-sticks")
@@ -164,6 +168,7 @@ object UsualHelping {
         "\\bfrench fanc(y|ies)\\b" to OfItsKind(28.0),
         "\\b(ginger|turmeric|energy|gut health|wellness|vitality) shots?\\b" to OfItsKind(60.0),
         "\\byakult\\b" to OfItsKind(65.0),
+        "\\bpetits? filous\\b" to OfItsKind(47.0),
         "\\bactimel\\b" to OfItsKind(100.0),
     ).map { (pattern, usual) -> Regex(pattern) to usual }
 
@@ -228,6 +233,9 @@ object UsualHelping {
         Pudding -> OfItsKind(110.0, 80.0)
         Plate -> OfItsKind(150.0, 50.0)
     }
+
+    /** Their "Cookie Dough" is one of their flavours. */
+    private val iceCreamMakers = Regex("^(ben (&|and) jerry|h[aä]agen)", RegexOption.IGNORE_CASE)
 
     /** "Pepperoni pizza" isn't pepperoni. */
     private val namedAfterTheirFilling = setOf(Pizza, Pasta, Rice, Salad, Soup, Curry, Pan, Pie, Sandwich, Noodles)
@@ -348,7 +356,7 @@ object UsualHelping {
     private fun ofItsKind(food: Food, state: FoodState): Double {
         val name = food.name.split(',', '(').first().lowercase().replace("&", "and").trim()
         val kcal = state.per100.kcal
-        val kind = FoodKind.of(food.name, food.category)
+        val kind = if (iceCreamMakers.containsMatchIn(food.brand.orEmpty())) IceCream else FoodKind.of(food.name, food.category)
         if (kcal > LEANEST_FAT) return SPOONFUL
         if (kcal > RICHEST_MEAL && kind in meals) return SNACK
         if (kind !in namedAfterTheirFilling) byName.firstOrNull { (pattern, _) -> pattern.containsMatchIn(name) }?.let { (_, usual) -> return usual.at(kcal) }

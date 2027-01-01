@@ -28,7 +28,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - **Products:** Open Food Facts, UK products with complete and self-consistent nutrition (ODbL). Live lookup covers anything missing.
 - **Restaurant chains:** what 20 UK chains published online in 2024, collected by the University of Oxford (CC BY). `tools/read_menus.py` turns the dataset into `tools/menus.tsv`, and `tools/add_menus.py` adds that to the database.
 - `tools/build_food_db.py` builds `app/src/main/assets/foods.db` reproducibly. Search sorts by its small table `search_order`, and reads only the foods it shows from the large one.
-- `tools/group_foods.py` finds the 14,600 products that are just another brand or kind of an everyday food. They share its row in searches, and the food counts towards the higher end of them.
+- `tools/group_foods.py` finds the 14,700 products that are just another brand or kind of an everyday food. They share its row in searches, and the food counts towards the higher end of them.
 
 ## Structure
 
@@ -71,7 +71,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Meal reminders that log the usual meal, the same in the widget, and Quick Settings tiles for the scanner and the microphone
 - [x] How the week is going, and what evens it out
 - [x] Sums wherever a weight is typed, and changing the amount of several foods at once
-- [x] Pans and plates are remembered from those sums, and the search understands sums, ranges and shared food
+- [x] Pans and plates are remembered from those sums, and the search understands sums, ranges and shared food, also by whom it was shared with
 - [x] Backup and restore, also by itself every day to a file in Google Drive or elsewhere
 - [x] Updates from inside the app, or by themselves, with a test that nothing is lost
 - [x] A report to share after a crash or a freeze, and background failures that say so instead of closing the app

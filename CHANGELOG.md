@@ -2,6 +2,20 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.46.0
+
+Say it the way you would tell a friend.
+
+- **"Shared a pizza with my wife" counts half of it.** So does "a bottle of wine between 2", and "split a pizza with two friends" is a third. Before, a pizza or a bottle that nobody had counted was added whole. Friends who were only there change nothing.
+- **Whole sentences are understood:** "for lunch today I had a tuna sandwich and an apple", "I've just had two eggs" or "a bowl of cornflakes, please".
+- **Sizes are understood wherever you put them:** "fries large", "a huge portion of chips", "a tiny slice of cake" or "most of a pizza". A small slice is now less than a usual one.
+- **Just a bite or a sip is only that.** "Two bites of brownie" is 30 g, and "a row of Dairy Milk" is four squares.
+- **Steak in peppercorn sauce is a steak and a sauce.** It used to add only the sauce, and "beef with horseradish sauce" came out as a pub's whole roast.
+- **Name the place first and then what you had:** "McDonald's, Big Mac, fries". If a chain sells something that isn't on its menu here, you get the typical dish instead of nothing.
+- **Rounds of drinks:** "burger and a pint", "3 G&Ts" or "two double vodka cokes", each with its mixer.
+- **About 30 new foods,** such as crab, pepperoni, tabbouleh, jollof rice, laksa, banh mi, poutine, banoffee pie, chocolate fudge cake, Horlicks and chia pudding. Cream tea, a ploughman's and a charcuterie board are listed with everything on them.
+- **Right at last:** Monster, Huel, a Flake, a bar of Dairy Milk, a mozzarella ball and Ben & Jerry's came out as something else or in an odd amount.
+
 ## 1.45.0
 
 Eating out counts in one line, with or without a menu.

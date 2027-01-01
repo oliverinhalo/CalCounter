@@ -45,7 +45,7 @@ object WholePacks {
 
     private val eatenInParts: Map<String, Double> = mapOf(
         "victoria-sponge" to 500.0, "chocolate-cake" to 500.0, "carrot-cake" to 500.0, "lemon-drizzle-cake" to 450.0, "fruit-cake" to 500.0,
-        "cake-fruit-rich-iced-homemade" to 900.0, "cheesecake" to 600.0, "apple-pie" to 550.0,
+        "cake-fruit-rich-iced-homemade" to 900.0, "cheesecake" to 600.0, "apple-pie" to 550.0, "watermelon" to 2_400.0,
         "whole-roast-chicken-with-skin" to 600.0, "roast-chicken-meat-only" to 500.0,
     ).mapKeys { (slug, _) -> "cofid:$slug" }
 

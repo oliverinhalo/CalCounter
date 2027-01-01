@@ -30,6 +30,23 @@ class SaidSumsTest {
     )
 
     @Test
+    fun `a bottle or a pizza is divided too, though nobody counted it`() = assertWorkedOut(
+        "bottle of wine between 2" to "0.5 bottle of wine", "pizza between 4" to "0.25 pizza", "sharing bag of crisps between 4" to "0.25 sharing bag of crisps", "whole chicken between 4" to "0.25 whole chicken",
+        "a pizza between 2 at home" to "0.5 pizza at home",
+    )
+
+    @Test
+    fun `whoever it was shared with is counted`() = assertWorkedOut(
+        "shared a pizza with my wife" to "0.5 pizza", "a pizza shared with my wife and two kids" to "0.25 pizza", "we shared a pizza" to "0.5 pizza", "split a bottle of wine with a friend" to "0.5 bottle of wine",
+        "a pizza between me and 2 friends" to "0.33 pizza", "shared a pizza with mum and dad" to "0.33 pizza",
+    )
+
+    @Test
+    fun `whoever was only there doesn't change how much it was`() = assertWorkedOut(
+        "chips with friends" to "chips", "a pizza with my husband" to "a pizza", "curry with a nan" to "curry with a nan", "split pea soup" to "split pea soup",
+    )
+
+    @Test
     fun `other numbers stay as they are`() {
         val texts = listOf(
             "7-up", "50-50 bread", "80-20 beef mince", "80/20 mince", "1/2 a pizza", "1 1/2 pints of milk", "3/4 pint milk", "semi-skimmed milk", "omega 3-6 capsules", "2 eggs + 1 toast", "vitamin b6-12",
