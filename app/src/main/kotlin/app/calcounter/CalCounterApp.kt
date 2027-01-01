@@ -24,7 +24,8 @@ class CalCounterApp : Application() {
         container.scope.launch { container.reminders.keepAlarmInStep() }
         container.scope.launch { writeHealthLeftFromEarlierRuns() }
         container.scope.launch { container.settings.follow({ it.backupFile != null }, { BackupWorker.schedule(this@CalCounterApp) }, { BackupWorker.cancel(this@CalCounterApp) }) }
-        container.scope.launch { container.settings.follow({ it.installUpdates }, { UpdateWorker.schedule(this@CalCounterApp) }, { UpdateWorker.cancel(this@CalCounterApp) }) }
+        // To Android a debug build is another app, which no release can update.
+        container.scope.launch { container.settings.follow({ it.installsUpdates && !BuildConfig.DEBUG }, { UpdateWorker.schedule(this@CalCounterApp) }, { UpdateWorker.cancel(this@CalCounterApp) }) }
     }
 
     private suspend fun writeHealthLeftFromEarlierRuns() {

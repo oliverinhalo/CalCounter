@@ -82,6 +82,7 @@ object UsualHelping {
         grams(100, "pork-sausage-meat")
         grams(75, "black-bean-sauce")
         grams(50, "peppercorn-sauce pizza-sauce salsa pickled-red-cabbage")
+        grams(90, "ham-hock")
         grams(40, "mozzarella-grated roasted-red-peppers")
         grams(30, "jelly-beans pretzels")
         grams(20, "cashew-butter pistachio-spread gochujang")

@@ -108,12 +108,12 @@ class BackupTest {
     fun `a backup from another phone doesn't bring that phone's file and permissions`() = runBlocking {
         opens(drive) { ByteArrayOutputStream() }
         auto.startWith(drive)
-        settings.update { it.copy(goalKcal = 1850, installUpdates = true, healthSync = true) }
+        settings.update { it.copy(goalKcal = 1850, installUpdates = false, healthSync = true) }
         val fromOldPhone = backup.export()
         val newPhone = settingsIn("new")
         Backup(database, newPhone, context.contentResolver).import(fromOldPhone)
         val restored = newPhone.current()
         assertEquals(1850, restored.goalKcal)
-        assertEquals(listOf(null, false, false, 0L), listOf(restored.backupFile, restored.installUpdates, restored.healthSync, restored.lastBackup))
+        assertEquals(listOf(null, true, false, 0L), listOf(restored.backupFile, restored.installUpdates, restored.healthSync, restored.lastBackup))
     }
 }

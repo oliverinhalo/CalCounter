@@ -44,12 +44,12 @@ fun UpdateSheet(app: AppContainer) {
     val step by app.updater.step.collectAsStateWithLifecycle()
     val update = offer?.takeIf { isShown } ?: return
     BottomSheet({ app.updater.isShown.value = false }, scrolls = false) {
-        UpdateContent(update, step) { app.scope.launch { app.updater.installAskingFirst() } }
+        UpdateContent(update, step, mayInstall = app.updater.mayInstall) { app.scope.launch { app.updater.installAskingFirst() } }
     }
 }
 
 @Composable
-fun UpdateContent(update: AppUpdate, step: UpdateStep, onInstall: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(14.dp)) {
+fun UpdateContent(update: AppUpdate, step: UpdateStep, mayInstall: Boolean, onInstall: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), Arrangement.spacedBy(14.dp)) {
     val browser = LocalUriHandler.current
     var isInFull by rememberSaveable { mutableStateOf(false) }
     Text("Version ${update.version} is ready", style = MaterialTheme.typography.titleLarge)
@@ -64,7 +64,7 @@ fun UpdateContent(update: AppUpdate, step: UpdateStep, onInstall: () -> Unit) = 
         when (step) {
             UpdateStep.HandedToAndroid -> "Android asks you to confirm. If it says that CalCounter can't install apps, tap Settings there and allow it."
             UpdateStep.Failed -> "That didn't work. Check that you're online and try again, or download it in your browser."
-            else -> "Your diary, foods and settings stay as they are."
+            else -> "Your diary, foods and settings stay as they are." + if (mayInstall) "" else " Android asks once whether CalCounter may install apps. After that, updates can install by themselves."
         },
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

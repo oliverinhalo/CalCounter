@@ -30,9 +30,9 @@ fun GoalCard(offer: GoalOffer, settings: Settings, onAnswer: (GoalOffer.Option?)
             val goal = energy(option.goals.kcal.toDouble())
             SecondaryButton(if (offer.options.size > 1) "${option.activity.label(!settings.exerciseCounts)}: $goal" else "Change to $goal", { onAnswer(option) }, Modifier.fillMaxWidth())
         }
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            if (offer.options.none { it.goals.kcal == settings.goalKcal }) TextAction("Keep ${energy(settings.goalKcal.toDouble())}", { onAnswer(null) }, Modifier.offset(x = -TextInset))
-            TextAction("How it's worked out", onDetails, Modifier.offset(x = TextInset), colour = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(Modifier.offset(x = -TextInset)) {
+            if (offer.options.none { it.goals.kcal == settings.goalKcal }) TextAction("Keep ${energy(settings.goalKcal.toDouble())}", { onAnswer(null) })
+            TextAction("How it's worked out", onDetails, colour = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

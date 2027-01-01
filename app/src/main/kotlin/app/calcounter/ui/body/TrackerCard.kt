@@ -49,12 +49,14 @@ import app.calcounter.data.settings.Tracker
 import app.calcounter.ui.components.AppIcon
 import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.CardMargin
+import app.calcounter.ui.components.Detail
+import app.calcounter.ui.components.FoodLinePadding
+import app.calcounter.ui.components.FoodRowLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
 import app.calcounter.ui.components.NameAndDetail
 import app.calcounter.ui.components.Plate
-import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.isRoomTight
 import app.calcounter.ui.components.softShadow
 import app.calcounter.ui.components.usualPlateSize
@@ -92,7 +94,7 @@ fun TrackerCard(date: LocalDate, today: LocalDate, body: BodyDay, settings: Sett
     }
     if (LocalLook.current.isMinimal || isRoomTight() || trackers.size == 1) Card(modifier) {
         trackers.forEachIndexed { index, tracker ->
-            if (index > 0 && !LocalLook.current.isMinimal) RowLine(Modifier.padding(start = 52.dp))
+            if (index > 0 && !LocalLook.current.isMinimal) FoodRowLine()
             TrackerRow(tracker)
         }
     } else Row(modifier.fillMaxWidth().padding(horizontal = CardMargin).height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
@@ -136,16 +138,16 @@ private fun TrackerRow(tracker: TrackerLook) {
     val minimal = LocalLook.current.isMinimal
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Change", role = Role.Button, onClick = tracker.onOpen).heightIn(min = if (minimal) 48.dp else 64.dp)
-            .padding(start = if (minimal) Gutter else 12.dp, end = 4.dp),
+            .padding(start = if (minimal) Gutter else FoodLinePadding, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (minimal) {
             NameAndDetail(tracker.name, tracker.inFull, Modifier.weight(1f))
         } else {
             tracker.picture()
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = FoodLinePadding), Arrangement.spacedBy(2.dp)) {
                 Text(tracker.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-                Text(tracker.inFull, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Detail(tracker.inFull)
             }
         }
         tracker.action()

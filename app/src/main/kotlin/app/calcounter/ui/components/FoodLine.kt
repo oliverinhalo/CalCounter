@@ -63,6 +63,9 @@ fun pictureOf(portion: Portion): FoodPicture = pictureOf(portion.food, portion.s
 @Composable
 fun pictureOf(name: String, state: String? = null): FoodPicture = remember(name, state) { FoodPicture.of(name, state = state) }
 
+/** On both sides of the plate. */
+internal val FoodLinePadding = 12.dp
+
 data class Tag(val label: String, val kind: StateKind)
 
 /**
@@ -77,7 +80,6 @@ fun FoodLine(
     name: String, picture: FoodPicture, amount: String, modifier: Modifier = Modifier, tags: List<Tag> = emptyList(), kcal: Double? = null, source: String? = null, note: String? = null,
     besideAmount: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, clickLabel: String? = null, onLongClick: (() -> Unit)? = null, chosen: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val minimal = LocalLook.current.isMinimal
     val flight = LocalPlateFlight.current
     var plate by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -95,7 +97,7 @@ fun FoodLine(
             )
             .semantics { if (chosen != null) toggleableState = ToggleableState(chosen) }
             .heightIn(min = if (minimal) 48.dp else 64.dp)
-            .padding(start = if (minimal) Gutter else 12.dp, end = if (end == null) Gutter else 4.dp, top = if (minimal) 4.dp else 7.dp, bottom = if (minimal) 4.dp else 7.dp),
+            .padding(start = if (minimal) Gutter else FoodLinePadding, end = if (end == null) Gutter else 4.dp, top = if (minimal) 4.dp else 7.dp, bottom = if (minimal) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (minimal) {
@@ -107,14 +109,14 @@ fun FoodLine(
                 FoodPlate(picture, Modifier.onPlaced { plate = it })
                 if (chosen != null) CheckMark(chosen, Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp))
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f).padding(start = FoodLinePadding, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = if (isRoomTight()) 8 else 3, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (amount.isNotEmpty()) Text(listOfNotNull(amount, source).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = if (isRoomTight()) 5 else 2, overflow = TextOverflow.Ellipsis)
+                    if (amount.isNotEmpty()) Detail(listOfNotNull(amount, source).joinToString(", "), maxLines = if (isRoomTight()) 5 else 2)
                     tags.forEach { StateTag(it.label, it.kind) }
                     besideAmount?.invoke()
                 }
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (isRoomTight()) 4 else 2, overflow = TextOverflow.Ellipsis)
+                if (note != null) Detail(note, style = MaterialTheme.typography.bodySmall, maxLines = if (isRoomTight()) 4 else 2)
             }
         }
         if (kcal != null) Energy(kcal)
@@ -128,7 +130,7 @@ internal fun NameAndDetail(name: String, detail: String, modifier: Modifier = Mo
     {
         Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(detail, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Detail(detail, Modifier.alignByBaseline(), maxLines = 3)
             if (besideDetail != null) Box(Modifier.alignByBaseline()) { besideDetail() }
         }
     },

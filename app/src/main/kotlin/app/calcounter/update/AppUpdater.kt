@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.Lifecycle
@@ -43,6 +44,7 @@ class AppUpdater(private val context: Context, private val updates: Updates, pri
     private val packages: PackageManager get() = context.packageManager
     private val folder get() = File(context.cacheDir, "updates")
     private val turn = Mutex()
+    private val installing = Mutex()
 
     private val found = MutableStateFlow<AppUpdate?>(null)
     val offer: StateFlow<AppUpdate?> = found
@@ -59,6 +61,13 @@ class AppUpdater(private val context: Context, private val updates: Updates, pri
         found.value = updates.newerVersion()
         settings.update { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
         return found.value
+    }
+
+    /** Otherwise somebody has to be asked: on mobile data, without Android's permission, or after it didn't work. */
+    suspend fun willInstallByItself(update: AppUpdate): Boolean {
+        val settings = settings.current()
+        val isMetered = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+        return settings.installsUpdates && mayInstall && !isMetered && settings.triedToInstall != update.version
     }
 
     suspend fun installAskingFirst() {
@@ -81,14 +90,21 @@ class AppUpdater(private val context: Context, private val updates: Updates, pri
 
     /**
      * Android allows this without a question, because it's the app's own update. It ends the app, so it waits until nobody is using it.
-     * If Android wants to ask after all, nothing happens, and the app offers the update the next time it's opened.
+     * If Android wants to ask after all, nothing happens, and the app offers the update the next time it's opened. That is why this
+     * doesn't count as having looked.
      */
     suspend fun installWhileNotInUse() {
-        if (!settings.current().installUpdates || !mayInstall) return
-        val apk = download(look() ?: return)
-        autoBackup.saveIfOn()
-        waitUntilNotInUse()
-        installWithoutAsking(apk)
+        if (!settings.current().installsUpdates || !mayInstall || !installing.tryLock()) return
+        try {
+            val update = updates.newerVersion().also { found.value = it } ?: return
+            val apk = download(update)
+            autoBackup.saveIfOn()
+            waitUntilNotInUse()
+            settings.update { it.copy(triedToInstall = update.version) }
+            installWithoutAsking(apk)
+        } finally {
+            installing.unlock()
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

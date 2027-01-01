@@ -35,7 +35,16 @@ internal object IngredientWeights {
         "pur[eé]e|mashed|crushed|passata|apple ?sauce|canned|tinned" to 240,
     )
 
-    private val packets = gramsByName("yeast" to 7, "vanilla sugar" to 8, "gelatine?" to 12, "(?:gravy|sauce) mix" to 25, "seasoning|spice mix" to 30, "soup mix|onion soup" to 45, "cooked|microwave" to 250)
+    private val packets = gramsByName("yeast" to 7, "vanilla sugar" to 8, "gelatine?" to 12, "(?:gravy|sauce) mix" to 25, "seasoning|spice mix" to 30, "soup mix|onion soup" to 45, "cooked|microwave|puy lentil" to 250)
+
+    /** Without the brine or the oil, where that is poured away. */
+    private val jars = gramsByName(
+        "pesto" to 190, "passata" to 680, "tahini" to 300, "caper" to 60, "gherkin|cornichon|pickle" to 190, "sauerkraut" to 650, "chickpea|(?:butter|cannellini|haricot|black|white|queen) bean" to 420,
+        "mincemeat" to 410, "jam|marmalade|honey|curd|syrup|peanut butter|almond butter" to 340, "olive" to 160, "artichokes?(?: hearts?)?" to 170, "pepper" to 290, "sun ?-?dried tomato(?:es)?" to 150,
+        "curry paste|harissa|paste" to 180, "mustard" to 185, "mayonnaise" to 400, "salsa" to 300, "chutney" to 320, "red cabbage|beetroot" to 250, "cherr(?:y|ie)" to 210, "sauce" to 500,
+    )
+
+    private val cartons = gramsByName("passata|custard|stock" to 500, "tomato(?:es)?" to 390, "coconut (?:milk|cream)" to 250, "chickpea|lentil|bean" to 230)
 
     /** @param printed the weight that stands on each tin, or on all of them together. */
     fun ofTins(name: String, count: Double, printed: Double?, isOfEach: Boolean): Double {
@@ -53,6 +62,10 @@ internal object IngredientWeights {
     fun ofBunch(name: String, size: String): Double = (bunches.of(name) ?: USUAL_BUNCH) * when (size) { "small" -> SMALL; "" -> 1.0; else -> LARGE }
 
     fun ofCup(name: String): Double? = cups.of(name)
+
+    fun ofJar(name: String): Double? = jars.of(name)
+
+    fun ofCarton(name: String): Double? = cartons.of(name)
 
     fun ofPacket(name: String): Double? = packets.of(name)
 }

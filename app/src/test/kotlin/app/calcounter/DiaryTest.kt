@@ -282,7 +282,7 @@ class DiaryTest {
             voiceReply = false, photoEngine = PhotoEngine.Claude, claudeModel = ClaudeModel.Haiku, plateCm = 25, tares = listOf(Tare(380.0, isSure = true)), trackers = setOf(Tracker.Water), waterGoalMl = 2500,
             glassMl = 300, weightUnit = WeightUnit.Stones, goalWeightKg = 70.5, exerciseCounts = true, goalIncludesExercise = true, sex = Sex.Female, birthYear = 1990, heightCm = 171.5,
             activity = Activity.entries.last(), pace = Pace.entries.first(), healthSync = true, healthBody = true, healthExercise = true, lastHealthRead = 2,
-            checkUpdates = false, lastUpdateCheck = 3, installUpdates = true, openedVersion = "1.0", backupFile = "content://drive/1", lastBackup = 4, backupFailed = true,
+            checkUpdates = false, lastUpdateCheck = 3, installUpdates = false, triedToInstall = "1.1", openedVersion = "1.0", backupFile = "content://drive/1", lastBackup = 4, backupFailed = true,
         )
         val everything = Json { encodeDefaults = true }
         val untouched = everything.encodeToJsonElement(Settings()).jsonObject
