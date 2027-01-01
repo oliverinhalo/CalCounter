@@ -17,7 +17,7 @@ object SaidMeasure {
     private val buttered = setOf("slice", "roll", "bagel", "crumpet", "muffin", "scone", "teacake", "bun", "croissant", "pancake")
     private val butteredThinly = setOf("cracker", "oatcake", "crispbread")
 
-    private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "portion", "tablespoon")
+    private val unitsForCookedFood = setOf("spoon", "ladle", "bowl", "cup", "portion", "tablespoon")
     private val servedBySpoon = setOf(FoodForm.DryGrain, FoodForm.DryPasta, FoodForm.Vegetables, FoodForm.Mince, FoodForm.Beans)
     private val carved = setOf(FoodKind.Chicken, FoodKind.Steak)
 

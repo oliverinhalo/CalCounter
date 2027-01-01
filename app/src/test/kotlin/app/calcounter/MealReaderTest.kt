@@ -65,6 +65,72 @@ class MealReaderTest {
     )
 
     @Test
+    fun `an amount before the next food is that of the last one`() = check(
+        "porridge 50g with honey" to "50 g porridge oats (dry); 15 g honey",
+        "steak 200g and chips" to "200 g sirloin steak, lean (raw); 150 g oven chips",
+        "sausages 3 with mash" to "3 sausage, raw of pork sausages (raw); 200 g mashed potato",
+        "2 chicken breasts 300g with rice" to "300 g chicken breast, skinless (raw); 60 g white rice, basmati (dry)",
+        "cheese 30g on toast" to "30 g cheddar cheese; 2 medium slice of white bread, sliced (toasted)",
+        "mushroom omelette 3 eggs" to "1 omelette, 3 eggs of omelette, plain",
+        "scrambled eggs made with 2 eggs" to "2 egg of scrambled egg with milk",
+        "about a cup of rice" to "1 cup of white rice, basmati (boiled)", "half a cup of oats" to "0.5 cup of porridge oats (dry)",
+        "turkey mince 200g" to "200 g turkey mince (raw)", "5% fat turkey mince 250g" to "250 g turkey mince (raw)",
+    )
+
+    @Test
+    fun `a pizza is as large as its inches`() = check(
+        "pepperoni pizza 12 inch" to "1 large whole pizza of pizza, pepperoni or meat", "12\" pepperoni pizza" to "1 large whole pizza of pizza, pepperoni or meat",
+        "half a 12 inch margherita" to "0.5 large whole pizza of pizza, cheese and tomato", "9 inch pizza" to "1 small whole pizza of pizza, cheese and tomato",
+        "margherita 10\"" to "1 large whole pizza of pizza, cheese and tomato",
+    )
+
+    @Test
+    fun `what was left out isn't a food, nor part of the name`() {
+        check(
+            "tea no sugar" to "1 mug of tea with milk", "tea no milk" to "1 mug of tea, black", "chips no salt" to "150 g oven chips",
+            "burger without cheese" to "1 burger of burger in a bun", "no added sugar squash" to "1 glass of squash, no added sugar", "a cheeky pint" to "1 pint of lager",
+        )
+        fun isSafe(text: String) = (read(text).single() as ReadItem.Found).isSafeToLogUnseen
+        assertEquals(listOf(true, false), listOf(isSafe("tea no sugar"), isSafe("burger without cheese")))
+    }
+
+    @Test
+    fun `notes of a whole day are read without their headings`() = check(
+        "Breakfast: 2 eggs, toast. Lunch: ham sandwich, crisps. Dinner: pie and mash" to
+            "2 medium egg of egg (raw); 1 medium slice of white bread, sliced (toasted); 1 sandwich of ham sandwich, buttered white bread; 1 small bag of potato crisps; " +
+            "1 individual pie of steak pie; 200 g mashed potato",
+        "approx. 200g chicken" to "200 g chicken breast, skinless (raw)",
+    )
+
+    @Test
+    fun `nothing is counted twice`() = check(
+        "tesco meal deal chicken sandwich, crisps and a coke" to "1 sandwich of chicken mayonnaise sandwich, white bread; 1 small bag of potato crisps; 1 can of cola",
+        "porridge made with milk 40g oats" to "40 g porridge oats (dry); 150 g milk, semi-skimmed",
+        "porridge with milk and banana" to "40 g porridge oats (dry); 150 g milk, semi-skimmed; 1 medium banana of banana",
+    )
+
+    @Test
+    fun `it's read the way people talk`() = check(
+        "so I had just a coffee" to "1 mug of coffee with milk", "I've only had a banana" to "1 medium banana of banana", "nothing but a coffee" to "1 mug of coffee with milk",
+        "2 eggs, one fried one boiled" to "1 medium egg of egg (fried in oil); 1 medium egg of egg (boiled)", "20% of a pizza" to "0.2 large whole pizza of pizza, cheese and tomato",
+        "sandwich with ham" to "1 sandwich of ham sandwich, buttered white bread",
+        "a sandwich with ham cheese and tomato" to "2 medium slice of white bread, sliced; 3 wafer-thin slice of ham; 30 g cheddar cheese; 1 medium tomato of tomatoes (raw)",
+        "a burger but without the bun" to "1 patty, raw of beef burger (raw)", "my mum's lasagne" to "1 medium portion of lasagne", "vodka lime and soda" to "1 single of spirits, 40%",
+        "cup of tea, splash of milk" to "1 cup of tea with milk", "a pint and a half of bitter" to "1.5 pint of bitter",
+    )
+
+    @Test
+    fun `a meal that was skipped is no food`() = listOf("I skipped breakfast", "nothing for lunch", "didn't have any lunch", "no lunch").forEach {
+        assertTrue(read(it).single() is ReadItem.Unknown, it)
+    }
+
+    @Test
+    fun `a place alone says nothing about the food`() = listOf("nandos", "mcdonalds", "greggs").forEach { place ->
+        val item = read(place).single()
+        assertTrue(item is ReadItem.Unknown && item.nearest.isNotEmpty(), place)
+    }
+
+    @Test
     fun `what was done with it isn't a food`() {
         check("drank two coffees" to "2 mug of coffee with milk", "just drank a can of coke" to "1 can of cola")
         assertEquals(emptyList(), read("I burned 300 calories").filterNot { it is ReadItem.Unknown })

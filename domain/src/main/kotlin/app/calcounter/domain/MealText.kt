@@ -133,14 +133,23 @@ object MealText {
     private val hardBreaks = Regex("[,;\\n]|\\s\\+\\s|\\s(?:then|plus|as well as|followed by)\\s")
     private val softBreaks = Regex("\\s(?:and|with|&|on)\\s")
     private val andAHalf = Regex("^a (half|quarter)\\b")
+    private val joinsNextFood = setOf("and", "with", "on", "&")
     private val joiningWords = setOf("and", "with", "on", "in", "of", "then", "plus", "a", "an", "the", "some")
-    private val introductions = Regex("^(?:(?:i|we)(?:'ve| have)? ?(?:(?:just|also|then|already) )?(?:had|ate|eaten|eat|drank|drunk|drink|shared)|(?:i'm|i am|we're|we are) (?:just )?(?:having|eating|drinking)|(?:just )?(?:had|having|ate|eaten|drank|drunk)|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
+    private val introductions = Regex("^(?:(?:i|we)(?:'ve| have)? ?(?:(?:just|only|also|then|already) )?(?:had|ate|eaten|eat|drank|drunk|drink|shared)|(?:i'm|i am|we're|we are) (?:just )?(?:having|eating|drinking)|(?:just )?(?:had|having|ate|eaten|drank|drunk)|for (?:breakfast|lunch|dinner|tea|a snack)(?: i had)?|and|with|also|some|then|plus)\\s+")
 
     private val unitAndAHalfOf = Regex("\\b(?:an?|one|1) ([a-z]+) and a half of\\b")
 
+    private val percentOf = Regex("\\b(\\d{1,2}) ?% of (?:an? |the |my |that )(?=\\w)")
+    private val nothingEaten = Regex(
+        "^(?:(?:i|we)(?:'ve| have)? )?(?:just )?(?:skipped|missed|(?:had |ate |eaten )?nothing(?! but)|(?:had )?no (?:breakfast|lunch|dinner|tea|food)$|(?:didn't|did not) (?:have|eat|drink)|(?:haven't|have not) (?:had|eaten)|(?:never|not) (?:had|ate|eaten))\\b.*",
+    )
+
+    /** "I skipped lunch" is no lunch. */
+    fun saysNothingWasEaten(text: String): Boolean = nothingEaten.matches(tidy(text).trim())
+
     internal fun tidy(text: String): String =
         text.lowercase().replace('’', '\'').replace('×', 'x').replace("⁄", "/").replace(thousands, "").replace(decimalComma, ".")
-            .replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
+            .replace(percentOf) { "${it.groupValues[1].toInt() / 100.0} " }.replace(unitAndAHalfOf) { match -> match.groupValues[1].let { if (it in gramsOrMillilitres || it in unitsBySpelling) "one and a half $it of" else match.value } }
             .replace(drinkBeforeShot, "$2 of $1")
 
     internal fun workedOut(text: String) = SaidSums.workedOut(tidy(text))
@@ -192,7 +201,7 @@ object MealText {
         return if (amount.isEmpty || !phrase.endsWith(food)) null else "${phrase.removeSuffix(food)}$name $food"
     }
 
-    /** Splits "two eggs two slices of toast" before the second amount, and "chicken 200g rice 150g" behind the first. */
+    /** Splits "two eggs two slices of toast" before the second amount, and "chicken 200g rice 150g" or "chicken 200g with rice" behind the first. */
     private fun splitRun(phrase: String): List<String> {
         val (first, rest) = leading(phrase.trim())
         val words = rest.split(' ')
@@ -207,6 +216,11 @@ object MealText {
             val countsWhatCameBefore = food.split(' ').all { it in unitsBySpelling || it in sizes }
             val isPartOfTheName = food.substringBefore(' ') in setOf("inch", "inches", "cm", "seed", "seeds", "grain", "pack")
             if (countsWhatCameBefore || isPartOfTheName) continue
+            if (food.substringBefore(' ') in joinsNextFood && word !in setOf("a", "an")) {
+                val whatCameBefore = words.take(index).joinToString(" ")
+                val weighed = "${tail.removeSuffix(food)}$whatCameBefore".takeIf { first.isEmpty || amount.grams != null } ?: continue
+                return listOf(weighed) + splitRun(food.substringAfter(' '))
+            }
             if (amount.isEmpty || food.length < 2) continue
             val name = words.take(index).joinToString(" ")
             val amountText = tail.removeSuffix(food)
@@ -386,6 +400,12 @@ object MealText {
         if (food.isEmpty() || said.amount.unit != null || said.amount.grams != null) return null
         return said.copy(name = food, amount = said.amount.copy(number = said.amount.number ?: fewestOf(word), unit = unit))
     }
+
+    private val leftOut = Regex("^(.{3,}?),? (?:with(?: no|out)(?: any)?|no|minus|hold the) (?!added\\b)(.+)$")
+    private val barelyCounts = Regex("^(?:(?:added |extra )?(?:salt|pepper|vinegar|ice|lemon|lettuce|onions?|gherkins?|pickles?|sugar|sweeteners?)(?: or | and |, )?)+$")
+
+    /** @return the food in "burger without cheese", and whether that is as good as the one with it. */
+    fun withWhatIsLeftOut(name: String): Pair<String, Boolean>? = leftOut.matchEntire(name)?.let { it.groupValues[1] to barelyCounts.matches(it.groupValues[2]) }
 
     private val fractions = Regex("[½¼¾⅓⅔]|[1-9]/[2-9]")
 

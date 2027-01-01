@@ -1343,12 +1343,34 @@ object CommonNames {
     private const val KINDS_OF_OIL = "(?:cooking|low|calorie|light|olive|sunflower|rapeseed|vegetable|coconut|avocado)"
 
     internal const val OMELETTE = "((?:(?:cheese|ham|bacon|mushroom|onion|tomato|spinach|plain|and|&) )*omelet(?:te)?s?)"
+    private const val PIZZAS = "margh?[ae]rita|pepperoni|hawaiian|meat feast|four cheese|veggie supreme"
+    private const val MEALS = "(?:breakfast|brekkie|brunch|lunch|dinner|tea|supper|snacks?|dessert|pudding|elevenses)"
+    private const val COOKED = "fried|boiled|poached|scrambled|grilled|baked|raw|roasted"
+    private const val FILLINGS = "(?:ham|cheese|cheddar|tuna|chicken|egg|bacon|turkey|beef|salmon|prawns?|houmous|hummus|falafel|halloumi|sausages?)"
     private const val START_OF_FOOD = "(?<=^|, |\\b(?:and|an?|my|the|with|had|\\d|two|three) )"
     private const val AND = "(?:(?:and|&|n|'n'?) )"
 
     private const val WITH_SKIN = "with (?:(?:the|its|their) )?(?:crispy )?skins?(?: (?:left )?on)?"
 
     private val dishesInFull = listOf(
+        Regex("\\bveggies\\b") to "vegetables",
+        Regex("\\b(tea|coffee),? (?:with |and )?(?:an? |some |just an? )?(?:splash|dash|drop)(?: of)? milk\\b") to "$1 with milk",
+        Regex(" (?:with|in) (?:an? |some )?creamy sauce\\b") to ", white sauce",
+        Regex("\\b(vodka|gin|$GINS)s?(?:,? (?:and |with )?(?:fresh )?(?:lime|sodas?(?: water)?)\\b){1,2}") to "$1",
+        Regex("\\b2 ([a-z]+s|slices of toast),? (?:one|1) ($COOKED) (?:and )?(?:one|1) ($COOKED)\\b|\\btwo ([a-z]+s),? one ($COOKED) (?:and )?one ($COOKED)\\b") to "1 $2$5 $1$4, 1 $3$6 $1$4",
+        Regex("$ONE(?:sandwich|sarnie|butty) (?:with|of) ($FILLINGS(?: (?:and|&) $FILLINGS)?)$") to "$1 sandwich",
+        Regex("$ONE(?:sandwich|sarnie|butty) (?:with|of) (?=$FILLINGS\\b)") to "2 slices of bread, ",
+        Regex("(?<=slices of bread, )([a-z]+) ([a-z]+) (?=(?:and |with )?(?:lettuce|tomato|salad)\\b)") to "$1, $2, ",
+        Regex("$ONE(?:tortilla )?wrap (?:with|of) (?=$FILLINGS\\b)") to "tortilla wrap, ",
+        Regex("\\bmilk and (?=(?:banana|strawberr|chocolate|cookie|honey))") to "milk, ",
+        Regex("(?<=[a-z]{4}|\\d)(?<!\\bapprox)\\.\\s+(?=[a-z\\d])") to ", ",
+        Regex("(?<=^|[,;] |\\n)$MEALS ?(?::|-(?= )) *") to "",
+        Regex("\\bcheeky (?=\\w)") to "",
+        Regex("\\bporridge,? (?:made )?(?:with |from |using )?\\(?(\\d+ ?g) (?:of )?(?:porridge |rolled )?oats\\b\\)?") to "$1 porridge oats",
+        Regex("\\bporridge (?:made )?with ((?:[a-z-]+ )?(?:milk|water)),? (?:and )?\\(?(\\d+ ?g) (?:of )?(?:porridge |rolled )?oats\\b\\)?") to "$2 porridge oats with $1",
+        Regex("\\b(\\d+ ?g) (?:beef )?burger(s?)\\b") to "$1 burger patty",
+        Regex("\\b\\d+ ?% (?:fat )?(?=(?:turkey|lamb) (?:breast |thigh )?mince\\b)") to "",
+        Regex("\\b(?:(?:normal|regular) )?(teas?|coffees?),? (?:with no|without(?: any)?|no) milk\\b") to "black $1",
         Regex("\\b(tortellini|tortelloni|ravioli|gnocchi) (?:in|with|and) (?:an? |some )?tomato sauce\\b") to "$1, tomato pasta sauce",
         Regex("\\bmozzarella ball(s?)\\b") to "ball$1 of mozzarella",
         Regex("\\b(tin|can)(s?) of (?=(?:salmon|crab)\\b)") to "$1$2 of tinned ",
@@ -1359,6 +1381,8 @@ object CommonNames {
         Regex("\\b(chicken (?:breast|thigh)s?(?: fillets?)?|roast(?:ed)? chicken),? \\(?(?:$WITH_SKIN\\b|skin[- ]on\\b)\\)?") to "skin-on $1",
         Regex("\\bskin on (?=chicken (?:breast|thigh))") to "skin-on ",
         Regex(",? \\(?(?:$WITH_SKIN|(?:without|no) (?:the )?skin|skins? (?:off|removed))\\b\\)?") to "",
+        Regex("\\b$OMELETTE,? \\(?(\\d|two|three|four) eggs?\\b\\)?") to "$2 egg $1",
+        Regex("\\bscrambled eggs?,? (?:(?:made )?(?:with|from|of|using) )?\\(?(\\d|two|three|four) eggs?\\b\\)?") to "$1 scrambled eggs",
         Regex("\\b$OMELETTE (?:made )?(?:with|from|of|using) (\\d|two|three|four) eggs?,? and ") to "$2 egg $1 with ",
         Regex("\\b$OMELETTE (?:made )?(?:with|from|of|using) (\\d|two|three|four) eggs?\\b") to "$2 egg $1",
         Regex("(?<=omelettes? with )ham cheese\\b") to "ham, cheese",
@@ -1408,7 +1432,7 @@ object CommonNames {
         Regex("\\b(?:toasted|grilled) (ham (?:and|&) cheese|cheese (?:and|&) ham|tuna (?:and|&) cheese) (?:sandwich|sarnie)") to "$1 toastie",
         Regex("$START_OF_FOOD(?:bbq|barbecue|barbeque)(?:'?d)? (?=(?:(?:$MEATS|sirloin|rump|fillet|ribeye|halloumi|king) )*(?:$PUT_ON_A_BARBECUE)(?=$|,| and | with ))") to "barbecued ",
         Regex("\\bdippy (?=eggs?\\b)") to "boiled ",
-        Regex("\\bburger (?:with )?(?:no|without)(?: an?| the)? bun\\b") to "burger patty",
+        Regex("\\bburger,? (?:but )?(?:with )?(?:no|without)(?: an?| the)? bun\\b") to "burger patty",
         Regex("\\bpb ?(?:&|and|n)? ?j\\b(?: (?:sandwich|sarnie))?(?! on\\b)") to "peanut butter and jam sandwich",
         Regex("\\b(?:(?:toast|toasted|buttered) )?soldiers\\b") to "toast with butter",
         Regex("\\b(?:beans and cheese|cheese and beans|cheesy beans) on\\b") to "cheese, beans on",
@@ -1437,16 +1461,24 @@ object CommonNames {
         Regex("\\bchips (?:and|&|n|with|in) (curry sauce|gravy)\\b") to "chip shop chips, $1",
         Regex("\\bitalian b\\.?m\\.?t\\b") to "classic bmt",
         Regex("\\b(subway|footlong|(?:6|six)[- ]inch)\\b([^,]*?) chicken teriyaki\\b") to "$1$2 legendary teriyaki",
+        Regex("(?<=\\d) ?(?:\"|”|″|'')(?=[ ,]|$)") to " inch",
+        Regex("\\bfoot long\\b") to "footlong",
+        Regex("\\b(\\d+[- ]?inch (?:$PIZZAS))(?! pizza)\\b") to "$1 pizza",
+        Regex("\\b(domino'?s|papa john'?s|pizza hut) ($PIZZAS)(?= *(?:$|[,;.\\n]|(?:and|with) ))") to "$1 $2 pizza",
+        Regex("\\b(pizza|$PIZZAS),? \\(?1\\d[- ]?inch(?:es)?\\b\\)?") to "$1 large",
+        Regex("\\b(pizza|$PIZZAS),? \\(?[6-9][- ]?inch(?:es)?\\b\\)?") to "$1 small",
+        Regex("\\b(subway[^,]*?|subs?),? (?:6|six)[- ]inch\\b") to "$1",
         Regex("\\b1\\d[- ]?inch (?=[^,]*\\bpizza)") to "large ",
         Regex("\\b[6-9][- ]?inch (?=[^,]*\\bpizza)") to "small ",
         Regex("\\b(?:6|six)[- ]inch (?:subway )?") to "subway ",
-        Regex("$ONE(?:(?:$SHOPS) )?meal deal(?: (?:with|of)|:)") to "",
+        Regex("$ONE(?:(?:$SHOPS) )?meal deal(?: (?:with|of)|:| -| (?=(?!(?:and|plus|for|from|at|then)\\b)\\w))") to "",
         Regex("$LISTED_DINNER (?=(?:$MEATS)(?:,| and |$))") to "roast ",
         Regex(LISTED_DINNER) to "",
         Regex("$ONE(?:$CHRISTMAS_DINNER|$SUNDAY_ROAST) (?:with|of) (?:roast )?($MEATS)\\b") to "roast $1 dinner",
     )
 
     private val mealsAsMostPeopleHaveThem = listOf(
+        Regex("^(?:(?:an?|the) )?roast$") to "roast dinner",
         Regex("^(ready salted|salt $AND?vinegar|cheese $AND?onion)$") to "$1 crisps",
         Regex("$ONE(?:full |cooked )?(?:vegan (?:breakfast|full english|fry[- ]?up)|vegan english breakfast)\\b") to
             "2 vegan sausages, 2 hash browns, baked beans, mushrooms, tomato, 2 slices of toast",
@@ -1495,7 +1527,7 @@ object CommonNames {
 
     private const val PINTS = "(?:(?:\\d+|an?|one|two|three|four|five|six|a few|(?:a )?couple of|half an?|(?:an? )?half) )?pints?"
     private val onlyPints = Regex(PINTS)
-    private val pintsOfNothing = Regex("(^|[,;\\n] ?|\\b(?:and|with|plus|then|had|drank) |& )($PINTS)(?= *(?:$|[,;.\\n])| (?:and|with|at|after|in|then) )")
+    private val pintsOfNothing = Regex("(^|[,;\\n] ?|\\b(?:and|with|plus|then|had|drank) |& )($PINTS)(?! and a half)(?= *(?:$|[,;.\\n])| (?:and|with|at|after|in|then) )")
     private val drinksByThePint = setOf(FoodKind.Beer, FoodKind.Milk, FoodKind.Water, FoodKind.Juice, FoodKind.Cola, FoodKind.Shake, FoodKind.Plate)
 
     internal fun isOnlyPints(said: String): Boolean = onlyPints.matches(said)

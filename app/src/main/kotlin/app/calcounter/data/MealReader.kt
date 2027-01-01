@@ -79,7 +79,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     }
 
     suspend fun read(text: String, inRecipe: Boolean = false): List<ReadItem> {
-        if (CaloriesInText.areBurned(text)) return listOf(ReadItem.Unknown(SaidFood(text)))
+        if (CaloriesInText.areBurned(text) || MealText.saysNothingWasEaten(text)) return listOf(ReadItem.Unknown(SaidFood(text)))
         val line = CaloriesInText.read(text)
         val items = mutableListOf<ReadItem>()
         for (said in line.counted) {
@@ -328,13 +328,13 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         }
     }
 
-    /** "Strawberries and ice cream" are two foods, although strawberry ice cream is one. "Macaroni and cheese" is no kind of cheese. */
+    /** "Strawberries and ice cream" are two foods, although strawberry ice cream is one, and so are "milk and banana". "Macaroni and cheese" is no kind of cheese. */
     private suspend fun joinsTwoFoods(name: String): Boolean {
         val said = SearchText.words(name)
         val at = said.indexOfLast { it in joiners }.takeIf { it in 1 until said.lastIndex } ?: return false
         val (first, last) = said.take(at).joinToString(" ") to said.drop(at + 1).joinToString(" ")
-        val isKindOfTheLast = search(name).foods.firstOrNull()?.let { FoodKind.of(it.name) == FoodKind.of(last) } == true
-        return isKindOfTheLast && isEverydayName(first) && isEverydayName(last)
+        val isOnlyAKindOfOne = search(name).foods.firstOrNull()?.let { FoodKind.of(it.name) in setOf(FoodKind.of(first), FoodKind.of(last)) } == true
+        return isOnlyAKindOfOne && isEverydayName(first) && isEverydayName(last)
     }
 
     /** "Macaroni and cheese" is macaroni cheese, while "chicken and rice" isn't chicken fried rice. */
@@ -390,7 +390,13 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
     private suspend fun withUnitInFront(said: SaidFood): SaidFood =
         MealText.withUnitInFront(said)?.takeIf { !isEverydayName(said.name) && isEverydayName(it.name) } ?: said
 
-    private suspend fun findAsEaten(said: SaidFood, before: ReadItem?): ReadItem {
+    private suspend fun findAsEaten(words: SaidFood, before: ReadItem?): ReadItem {
+        val (withIt, isAlike) = MealText.withWhatIsLeftOut(words.name)?.takeIf { (food, _) -> !isEverydayName(words.name) && isKnown(food) } ?: return findAnywhere(words, before)
+        val found = findAnywhere(words.copy(name = withIt, nameWithCooking = null), before)
+        return if (found is ReadItem.Found) found.copy(said = words, isSafeToLogUnseen = found.isSafeToLogUnseen && isAlike) else found
+    }
+
+    private suspend fun findAnywhere(said: SaidFood, before: ReadItem?): ReadItem {
         val item = findWithPlace(said, before)
         // A chain sells more than its menu in the database has, so that the same from anywhere is the next best.
         val elsewhere = if (item is ReadItem.Unknown) CommonNames.withoutPlace(said.name)?.let { findWithPlace(said.copy(name = it), before) } else null
@@ -404,7 +410,8 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         val name = nameWithoutBrand ?: said.name
         val found = search(name)
         val food = found.foods.firstOrNull()
-        if (food == null || found.hasOnlyNearMatches) return ReadItem.Unknown(said, found.foods.take(OTHERS))
+        val saysOnlyWhere = CommonNames.isPlace(name) && !isEverydayName(name)
+        if (food == null || found.hasOnlyNearMatches || saysOnlyWhere) return ReadItem.Unknown(said, found.foods.take(OTHERS))
         val portion = portion(food, said.copy(name = name), found.askedStates[food.key], before as? ReadItem.Found)
         return ReadItem.Found(said, portion, found.foods.drop(1).take(OTHERS), isSafeToLogUnseen = nameWithoutBrand == null && isSafeToLogUnseen(name, food, found))
     }

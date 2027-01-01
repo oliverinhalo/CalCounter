@@ -2,6 +2,19 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.49.0
+
+Meals you type or say are read the way people talk.
+
+- **Weights go to the right food.** "Porridge 50g with honey" was 50 g of honey, and "steak 200g and chips" was 200 g of chips.
+- **"About 200g chicken" is just chicken.** Words like about, roughly, maybe, "I think" and "so I had" no longer bring up foods of their own.
+- **Pizzas by the inch:** "pepperoni pizza 12 inch" is a large pizza. It used to be 12 g of pizza and a pint of cider.
+- **What you left out stays out:** "tea no milk" is black tea, "burger but without the bun" is the patty, and "chips no salt" is chips.
+- **Nothing is counted twice** in "meal deal chicken sandwich, crisps and a coke", "porridge made with milk 40g oats" or "2 eggs, one fried one boiled".
+- **Paste notes of a whole day.** Headings like "Breakfast:" and "Lunch:" are skipped. So is "I skipped lunch".
+- **Raw turkey mince** has its own values. 200 g was counted as if it had been weighed after cooking, 100 kcal too many.
+- **"A cup of rice" is cooked rice**, unless it's in a recipe.
+
 ## 1.48.0
 
 Say more by voice: take a food out, or log a run by its distance.
