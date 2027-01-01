@@ -103,6 +103,33 @@ class MealReaderTest {
     )
 
     @Test
+    fun `what comes after a meal's name was eaten then`() = check(
+        "lunch with Sarah, a burger and fries" to "1 burger of burger in a bun; 1 medium fries of fries, fast food",
+        "breakfast at work, toast" to "1 medium slice of white bread, sliced (toasted)",
+        "breakfast was toast" to "1 medium slice of white bread, sliced (toasted)",
+        "tea, toast" to "1 mug of tea with milk; 1 medium slice of white bread, sliced (toasted)",
+    )
+
+    @Test
+    fun `what something is stirred into has a weight of its own`() = check(
+        "30g whey in 300ml milk" to "30 g protein powder; 300 g milk, semi-skimmed",
+        "1 scoop whey mixed with 250ml whole milk" to "1 scoop of protein powder; 250 g milk, whole",
+        "40g oats in 200ml milk" to "40 g porridge oats (dry); 200 g milk, semi-skimmed",
+        "a teaspoon of honey in a mug of tea" to "1 teaspoon of honey; 1 mug of tea with milk",
+        "200g pasta in 100g tomato sauce" to "200 g white pasta (dry); 100 g tomato pasta sauce",
+        "coke in a 330ml can" to "330 g cola",
+    )
+
+    @Test
+    fun `it is clear what was eaten, whatever else is said about it`() = check(
+        "buttered crumpets" to "2 crumpet of crumpets; 2 thin spread per slice of butter",
+        "a few chips off my wife's plate" to "4 chip of oven chips",
+        "cottage pie ready meal 400g" to "400 g cottage pie",
+        "12 inch pizza cut into 8 slices" to "1 large whole pizza of pizza, cheese and tomato",
+        "1 sugar in my tea" to "1 mug of tea with milk; 1 cube of white sugar",
+    )
+
+    @Test
     fun `nothing is counted twice`() = check(
         "tesco meal deal chicken sandwich, crisps and a coke" to "1 sandwich of chicken mayonnaise sandwich, white bread; 1 small bag of potato crisps; 1 can of cola",
         "porridge made with milk 40g oats" to "40 g porridge oats (dry); 150 g milk, semi-skimmed",
@@ -631,7 +658,8 @@ class MealReaderTest {
         "3 spring onions" to "3 spring onion of spring onions, bulbs and tops",
         "2 red chillies, deseeded" to "2 chilli of red chilli",
         "400g diced lamb" to "400 g lamb, stewing, lean and fat (raw)",
-        "1 whole chicken (about 1.5kg)" to "1500 g roast chicken, meat only (raw)",
+        "1 whole chicken (about 1.5kg)" to "1020 g whole roast chicken, with skin (raw)", "1 medium chicken" to "1020 g whole roast chicken, with skin (raw)",
+        "500g chicken" to "500 g chicken breast, skinless (raw)",
         "500g pork shoulder" to "500 g pork, shoulder joint (collar), lean and fat (raw)",
         "2 tbsp crème fraîche" to "2 tablespoon of crème fraîche",
         "100g light brown soft sugar" to "100 g brown sugar",

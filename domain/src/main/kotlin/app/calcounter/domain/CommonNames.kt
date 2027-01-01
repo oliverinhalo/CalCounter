@@ -241,6 +241,7 @@ object CommonNames {
         name("belgian bun", "belgian-bun")
         name("iced finger, iced bun, iced finger bun", "iced-finger-bun")
         name("crouton", "croutons")
+        name("crusty roll, crusty white roll, white crusty roll, crusty bread roll, crusty bap, crusty cob", "bread-rolls-white-crusty")
         name("wholemeal bap, brown bap, brown roll, wholemeal roll, wholemeal bread roll", "bread-rolls-wholemeal")
         name("wholemeal farmhouse, medium sliced wholemeal, wholemeal loaf", "wholemeal-bread-sliced")
         name("white farmhouse, white farmhouse loaf, white bloomer, medium sliced white, white loaf", "white-bread-sliced")
@@ -1273,7 +1274,7 @@ object CommonNames {
         name("chicken thigh fillet, skinless chicken thigh, boneless chicken thigh, chicken thigh", "chicken-thighs-skinless chicken-thighs-with-skin")
         name("chicken wing", "chicken-wing-quarter-meat-and-skin")
         name("duck, whole duck", "duck-meat-fat-and-skin")
-        name("whole chicken", "roast-chicken-meat-only whole-roast-chicken-with-skin")
+        name("whole chicken", "whole-roast-chicken-with-skin roast-chicken-meat-only")
         name("white cabbage, green cabbage, savoy cabbage", "cabbage")
         name("turkey mince, minced turkey, ground turkey, turkey", "turkey-meat-average turkey-breast")
         name("turkey steak, turkey escalope, turkey fillet, turkey breast steak, diced turkey", "turkey-breast")
@@ -1454,7 +1455,26 @@ object CommonNames {
 
     private const val WITH_SKIN = "with (?:(?:the|its|their) )?(?:crispy )?skins?(?: (?:left )?on)?"
 
+    private const val STIRRED = "(?:(?:mixed|stirred|shaken|blended|dissolved|whisked|dipped|dunked)(?: up| together)?)"
+    private const val MEASURED =
+        "(?:\\d+(?:\\.\\d+)? ?(?:ml|g|grams?|l|litres?|tbsps?|tsps?|tablespoons?|teaspoons?|cups?|pints?)|(?:an?|one) (?:(?:small|large|big) )?(?:glass|mug|cup|pint|tablespoon|teaspoon|tbsp|tsp)|half a pint)"
+    private const val VESSEL = "(?:can|tin|bottle|glass|cup|mug|carton|bowl|jar|pot|pan)"
+    private const val BUTTERED = "toast|bread|rolls?|baps?|barms?|cobs?|buns?|baguettes?|bagels?|crumpets?|muffins?|scones?|teacakes?|pikelets?|potato(?:es)?|corn(?: on the cob)?|peas|noodles|rice|pasta|cabbage|leeks"
+
     private val dishesInFull = listOf(
+        // Each with its own weight, so that 300 ml milk doesn't become 300 g whey.
+        Regex("(?<!\\b(?:fried|cooked|roasted|baked|browned|poached|scrambled|boiled|grilled|sliced|cut))(?<=[a-z]),?(?: $STIRRED)? (?:in|into) (?=$MEASURED (?:of )?(?!$VESSEL\\b)[a-z])") to ", ",
+        Regex("(?<=[a-z]),? $STIRRED with (?=$MEASURED (?:of )?[a-z])") to ", ",
+        Regex("\\b$STIRRED (?:in|into|with) (?=(?:[a-z-]+ ){0,2}(?:milk|water|yogh?urt|juice)\\b)") to "with ",
+        Regex(",? (?:cut|sliced) (?:in|into) (?:\\d+|two|three|four|six|eight) (?:slices|pieces|wedges)\\b") to "",
+        Regex(" (?:dipped|dunked|smothered|drenched) (?:in|into|with) ") to " with ",
+        Regex("\\b(strawberries|raspberries|berries|pancakes?|waffles?|french toast) in (?=(?:[a-z]+ )?(?:cream|syrup|custard|chocolate|honey|yogh?urt)\\b)") to "$1 with ",
+        Regex("\\b(\\d|an?|one|two|three|four) sugars? in (?:(?:my|the|a|an|each) )?(tea|coffee)\\b") to "$2 with $1 sugar",
+        Regex("\\b(pasta|spaghetti|penne|fusilli|macaroni|noodles)(,| with| and) ($MEASURED (?:of )?)tomato sauce\\b") to "$1$2 $3tomato pasta sauce",
+        Regex("^(?:an? )?(?:$SHOPS) (?=ready[- ]meal)") to "",
+        Regex("(?<=[a-z]{3})(?<!\\blasagn[ea]|\\b(?:and|with|the|one|microwave|frozen)) ready[- ]meals?\\b") to "",
+        Regex("\\bbuttered ((?:[a-z-]+ )?(?:$BUTTERED))\\b") to "$1 with butter",
+        Regex("\\bcinema popcorn,? (small|medium|large),? (sweet|salted)\\b") to "$1 $2 popcorn at the cinema",
         Regex("\\bveggies\\b") to "vegetables",
         Regex("\\bcocktail sausage roll") to "mini sausage roll",
         Regex("\\b(tea|coffee),? (?:with |and )?(?:an? |some |just an? )?(?:splash|dash|drop)(?: of)? milk\\b") to "$1 with milk",
@@ -1604,6 +1624,7 @@ object CommonNames {
         Regex("$ONE(?:(?:$SHOPS) )?meal deals?\\b") to "sandwich, $CRISPS_AND_DRINK",
         Regex("$ONE$SUNDAY_ROAST$WITH_TRIMMINGS?$NOT_PART_OF_A_NAME") to "roast chicken, $TRIMMINGS",
         Regex("${ONE}cheese ?board$NOT_PART_OF_A_NAME") to "cheese, crackers, grapes",
+        Regex("${ONE}mezz?e(?: (?:platter|plate|board|selection))?$NOT_PART_OF_A_NAME") to "houmous, pitta bread, 3 falafel, olives, feta",
         Regex("${ONE}ploughman'?s(?: (?:lunch|platter|board|salad))?$NOT_PART_OF_A_NAME") to "60g cheddar, 2 slices of ham, 100g baguette, butter, 30g pickle, pickled onion, apple, side salad",
         Regex("^(?:an? indian|(?:an? )?indian takeaway)$") to "chicken tikka masala, pilau rice, half a naan",
         Regex("^(?:an? chinese|(?:an? )?chinese takeaway)$") to "sweet and sour chicken, egg fried rice, prawn crackers",

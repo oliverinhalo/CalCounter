@@ -24,7 +24,11 @@ internal object SmallTalk {
     /** Without yesterday, because what is typed is added to the day that is open. */
     private const val WHEN = "(?:today|tonight|earlier|just now|this (?:morning|afternoon|evening)|(?:for|at) (?:my |our )?$MEALS(?: ?time)?)"
 
+    /** "Tea, toast" is a drink too, and a dessert may be all there is to know about it. */
+    private const val MEAL_BEFORE_ITS_FOODS = "(?:(?:my|our) )?(?:breakfast|brekkie|brunch|lunch|dinner)(?: (?:at|in) (?:home|work|school|uni|college|(?:the|my) (?:office|desk|canteen)|bed))?"
+
     private val replacements = listOf(
+        "(?<=^|[,;\\n]|[,;\\n] )$MEAL_BEFORE_ITS_FOODS(?: ?[:,]| was| is) (?=\\w)" to "",
         "\\b(?:um+|uh+|erm*)\\b,? ?" to "",
         "(?:,? (?:i think|i guess|i reckon|i suppose|or so|or something(?: like that)?|or thereabouts|give or take|if that|at most|at the most))+(?= of\\b|$END)" to "",
         "$START(?:(?:i think|i guess|i reckon|probably|maybe) )?(?:it|that|there) was (?=\\w)|$START(?:i think|i guess|i reckon) (?=\\w)" to "",
@@ -36,6 +40,7 @@ internal object SmallTalk {
         "$START(?:just|only|nothing but) (?=\\w)(?!eat\\b)" to "",
         ",? but (?=(?:with|without|no)\\b)" to " ",
         ",? but (?=\\w)" to ", ",
+        " (?:off|from) (?:(?:my|our|his|her|their) )?(?:[a-z]+ )?[a-z]+(?:'s|s') plate\\b" to "",
         "\\b(?:my|our|his|her|their|the) (?:(?:best|little|older|younger|other) )?(?:wife|husband|partner|girlfriend|boyfriend|son|daughter|kid|child|friend|mate|mum|dad|brother|sister|flatmate|colleague)(?:'s|s'|s) (?=\\w)" to "",
         "(?<=\\w)(?:,? (?:please|thanks|thank you|$WHEN))+$END" to "",
         "(?<=\\w) (?:on|in)(?: (?:it|them|top|the side))?$END" to "",

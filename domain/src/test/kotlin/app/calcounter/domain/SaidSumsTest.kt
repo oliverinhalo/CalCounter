@@ -39,11 +39,12 @@ class SaidSumsTest {
     fun `whoever it was shared with is counted`() = assertWorkedOut(
         "shared a pizza with my wife" to "0.5 pizza", "a pizza shared with my wife and two kids" to "0.25 pizza", "we shared a pizza" to "0.5 pizza", "split a bottle of wine with a friend" to "0.5 bottle of wine",
         "a pizza between me and 2 friends" to "0.33 pizza", "shared a pizza with mum and dad" to "0.33 pizza",
+        "shared a pizza with tom" to "0.5 pizza", "split a pizza with anna and my brother" to "0.33 pizza", "split a pizza with him" to "0.5 pizza", "shared nachos with ben and amy" to "nachos", "shared a pizza with her mum" to "0.5 pizza",
     )
 
     @Test
     fun `whoever was only there doesn't change how much it was`() = assertWorkedOut(
-        "chips with friends" to "chips", "a pizza with my husband" to "a pizza", "curry with a nan" to "curry with a nan", "split pea soup" to "split pea soup",
+        "chips with friends" to "chips", "a pizza with my husband" to "a pizza", "curry with a nan" to "curry with a nan", "half a pizza with tom" to "half a pizza", "toast with tom's jam" to "toast with tom's jam", "split pea soup" to "split pea soup",
     )
 
     @Test

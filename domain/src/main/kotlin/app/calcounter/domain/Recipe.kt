@@ -159,6 +159,7 @@ object IngredientText {
         val besides = inBrackets + listOfNotNull(atEnd?.groupValues?.get(1))
         val weight = if (said.amount.grams == null) weightAmong(besides, isBehindCount = sizeBehindCount.containsMatchIn(tidy)) else null
         val withoutRemarks = tidy.replace(remarks, " ")
+        IngredientWeights.ofWholeBird(said, weight?.of(said.amount.number ?: 1.0), isCalledWhole = "whole" in tidy)?.let { grams -> return Ingredient(SaidFood(said.name, SaidAmount(grams = grams)), listOf("whole ${said.name}") + names(said.name)) }
         return Ingredient(SaidFood(said.name, amount(said, weight, withoutRemarks)), names(said.name, tidy), tinned.containsMatchIn(withoutRemarks) || pouch.containsMatchIn(withoutRemarks))
     }
 
@@ -266,7 +267,7 @@ object IngredientText {
     private fun names(name: String, line: String): List<String> {
         val inTin = tinned.containsMatchIn(line) && name.endsWith("tomatoes")
         val haveSkin = chickenThighs.containsMatchIn(name) && (withSkin.containsMatchIn(line) || !withoutSkin.containsMatchIn(line))
-        return listOfNotNull("chopped tomatoes".takeIf { inTin }, "whole chicken".takeIf { it in line }, "chicken thighs with skin".takeIf { haveSkin }, if (beefMince.containsMatchIn(name)) mince(line) else null) + names(name)
+        return listOfNotNull("chopped tomatoes".takeIf { inTin }, "chicken thighs with skin".takeIf { haveSkin }, if (beefMince.containsMatchIn(name)) mince(line) else null) + names(name)
     }
 
     private fun names(name: String): List<String> {

@@ -102,7 +102,8 @@ object EatingOut {
         val food = tidied(withoutChain.replace(placeBehind, "").replace(placeInFront, "")).let { if (cinema.containsMatchIn(said)) it.replace(popcorn, "cinema popcorn") else it }
         if (food == tidied(said)) return null
         val isHomeMade = from == null && atHome.containsMatchIn(said)
-        return Order(if (isHomeMade) food else food.replace(breakfast, "full english breakfast").replace(roast, "roast dinner").replace(friedInKitchens, "chip shop chips"), from?.first)
+        val withBreakfast = if (atWork.containsMatchIn(said)) food else food.replace(breakfast, "full english breakfast")
+        return Order(if (isHomeMade) food else withBreakfast.replace(roast, "roast dinner").replace(friedInKitchens, "chip shop chips"), from?.first)
     }
 
     /** "Dinner at the pub" and "dessert" don't tell what was on the plate. */
@@ -116,6 +117,9 @@ object EatingOut {
     fun foodAndPlace(name: String): Pair<String, String>? = anyPlace.matchEntire(name)?.let { it.groupValues[1] to it.groupValues[2] }
 
     private val atHome = Regex("$FROM $WHOSE?(?:home|(?:mum|dad|nan|gran|grandma|granny|friend|mate|neighbour|sister|brother|auntie?)'?s?)\\b")
+
+    /** Where breakfast is rarely a cooked one. */
+    private val atWork = Regex("$FROM $WHOSE?(?:work|school|uni|university|college|office)\\b")
 
     private fun tidied(text: String) = text.replace(gaps, " ").replace(gapBeforeBreak, "").trim(' ', ',')
 }

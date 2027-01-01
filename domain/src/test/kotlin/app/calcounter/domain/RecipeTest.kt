@@ -114,7 +114,7 @@ class RecipeTest {
         "butter, 100g" to "100 g butter",
         "onions, 2 large, finely chopped" to "2 large onions",
         "potatoes, 1cm dice" to "- potatoes",
-        "1 whole chicken, about 1.5kg" to "1500 g chicken",
+        "1 whole chicken, about 1.5kg" to "1020 g chicken",
         "2 salmon fillets, about 150g each" to "300 g salmon fillets",
     )
 
