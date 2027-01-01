@@ -12,6 +12,7 @@ The food search puts what you mean first more often.
 - **22 new everyday foods:** quark, seitan, labneh, nduja, guanciale, lorne sausage, sausage and mash, hoisin duck wrap, salmon poke bowl, butternut squash soup, bone broth, protein pancakes, lasagne sheets, cream of rice, coffee syrup and more.
 - **"Subway and a coke" asks what you had at Subway.** It used to log the coke and say nothing of the rest.
 - **Recipes** understand "1 tbsp cornflour mixed with 2 tbsp water", and vegetable stock is no longer called chicken stock.
+- **Tidier with large text:** protein, carbs and fat all begin on the left when they don't fit on one line.
 
 ## 1.49.0
 

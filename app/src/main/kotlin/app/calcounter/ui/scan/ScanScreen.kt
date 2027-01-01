@@ -439,7 +439,7 @@ fun BarcodePanel(state: ScanState, basket: ReadMeal, actions: BarcodeActions) {
                     Text("Read its nutrition label once and it will be found every time after that.", style = MaterialTheme.typography.bodyMedium)
                     PrimaryButton("Read the label", actions.readLabel, Modifier.fillMaxWidth(), icon = R.drawable.ic_document_scanner)
                 } else {
-                    Text("Leave it for now. Scanned by itself later, you can read its label.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Leave it for now. Scan it by itself later to read its label.", style = MaterialTheme.typography.bodyMedium)
                 }
                 alternatives()
             }
