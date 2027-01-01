@@ -57,6 +57,21 @@ internal object IngredientWeights {
         }
     }
 
+    private class Bird(val grams: Double, val shareWithoutBones: Double)
+
+    private val birds = mapOf("chicken" to Bird(1500.0, 0.68), "turkey" to Bird(5000.0, 0.6), "duck" to Bird(2000.0, 0.64))
+    private const val SMALLER_BIRD = 0.8
+    private const val LARGER_BIRD = 1.25
+
+    /** @param bought what the bird weighs with its bones, if it says. @return what can be eaten of "1 medium chicken", and null if it is no whole bird, as in "500 g chicken". */
+    fun ofWholeBird(said: SaidFood, bought: Double?, isCalledWhole: Boolean): Double? {
+        val bird = birds[said.name.removePrefix("whole ").removeSuffix("s")] ?: return null
+        val (count, unit) = said.amount
+        if (unit != null || !isCalledWhole && (count == null || said.amount.grams != null)) return null
+        val each = bird.grams * when (said.amount.size) { "small" -> SMALLER_BIRD; "large" -> LARGER_BIRD; else -> 1.0 }
+        return (bought ?: said.amount.grams ?: ((count ?: 1.0) * each)) * bird.shareWithoutBones
+    }
+
     fun isWeightOfWholeTins(grams: Double): Boolean = grams % USUAL_TIN == 0.0
 
     fun ofBunch(name: String, size: String): Double = (bunches.of(name) ?: USUAL_BUNCH) * when (size) { "small" -> SMALL; "" -> 1.0; else -> LARGE }

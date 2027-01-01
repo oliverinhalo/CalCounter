@@ -27,7 +27,7 @@ internal object SaidSums {
 
     val sharers = listOf("people", "persons", "of us", "adults", "ways", "portions", "servings")
     private val anySharers = "(?: (?:${sharers.joinToString("|")}))"
-    private const val AFTER_SHARERS = "(?= *(?:$|[,;.\\n])| (?:and|with|at|from|in|for|then|before|after|while|but|last|yesterday|today|tonight|this) ?)"
+    private const val AFTER_SHARERS = "(?= *(?:$|[,;:.\\n])| (?:and|with|at|from|in|for|then|before|after|while|but|last|yesterday|today|tonight|this) ?)"
     private val shared = Regex(
         " ?(?:(?:split|shared|divided) )?(?:(?:between|among|amongst) (?:the )?|(?<=divided |shared )by )($anyNumber|us)$anySharers?$AFTER_SHARERS" +
             "| ?(?:split|shared|divided) (?:by |into |in )?($anyNumber)$anySharers$AFTER_SHARERS",
@@ -41,11 +41,20 @@ internal object SaidSums {
         "wife husband partner girlfriend boyfriend fiancé fiancée fiance fiancee missus hubby friend mate colleague coworker co-worker flatmate housemate roommate neighbour guest " +
             "mum mom dad mother father son daughter kid child brother sister cousin aunt auntie uncle grandma grandad granny gran"
         ).split(' ')
+
+    /** Without the names that are foods or brands too, such as Olive, Rosemary, Ginger and Jack. */
+    private val firstNames = (
+        "tom thomas sam samantha sarah sara anna anne emma emily james john joe joseph david dave daniel michael mike matt matthew chris christopher paul mark luke adam alex alexander andrew andy " +
+            "robert rob steve steven stephen simon peter richard nick nicholas tim kevin gary ian neil stuart craig lee liam callum connor josh joshua jake jacob ethan noah ben benjamin oliver ollie charlie harry " +
+            "william george oscar archie alfie freddie theo max leo lewis ryan nathan aaron laura lauren lucy lily amy amelia ava isla mia ella sophie sophia grace chloe charlotte hannah holly jess jessica " +
+            "kate katie katherine catherine claire clare rachel rebecca becky helen julie karen lisa louise michelle nicola natalie victoria vicky zoe megan molly ellie eleanor alice beth elizabeth " +
+            "jane jenny jennifer joanna joanne maria marie susan sue tracy wendy fiona gemma kelly kirsty leanne stacey tina priya mohammed muhammad ahmed ali omar fatima aisha"
+        ).split(' ')
     private val groupsOfPeople = listOf("children", "family", "parents", "others", "people")
 
     /** "A nan" is bread. */
     private val person = people.joinToString("|") + "|(?<!\\ban? )nan"
-    private val oneCompanion = "(?:(?:$WHOSE(?:$NUMBER |two |three |four |five |six )?|(?:$NUMBER|two|three|four|five|six) )(?:(?:other|best|little|older|younger|work) )?(?:(?:$person)s?|${groupsOfPeople.joinToString("|")})|(?:mum|mom|dad|(?:friend|mate|colleague)s|family|someone(?: else)?|somebody(?: else)?))"
+    private val oneCompanion = "(?:(?:$WHOSE(?:$NUMBER |two |three |four |five |six )?|(?:$NUMBER|two|three|four|five|six) )(?:(?:other|best|little|older|younger|work) )?(?:(?:$person)s?|${groupsOfPeople.joinToString("|")})|(?:mum|mom|dad|(?:friend|mate|colleague)s|family|someone(?: else)?|somebody(?: else)?|him|her|them|${firstNames.joinToString("|")})(?!'s))"
     private val company = "($oneCompanion(?:(?:,? and|,|,? &) $oneCompanion)*)$AFTER_SHARERS"
     private val companion = Regex(oneCompanion)
     private val sharedWithCompany = Regex("\\b(?:shared|split|halved|sharing|splitting) ([^,;\\n]+?) (?:with|between me and) $company")

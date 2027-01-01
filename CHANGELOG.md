@@ -2,6 +2,16 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.51.0
+
+Meals you type or say are counted right in more cases.
+
+- **Stirred into something:** "30g whey in 300ml milk" used to count 300 g of whey, which is over 1,100 kcal. Now it's 30 g of whey and 300 ml of milk, and the same goes for oats in milk, honey in tea or tuna in mayo.
+- **Shared with Tom:** "shared a pizza with Tom" halves the pizza, as it did for "my wife". Before, Tom became a tomato.
+- **Lunch, a burger:** "Lunch with Sarah, a burger and fries" and "breakfast was toast" only add what you ate, and no typical lunch on top.
+- **A whole chicken in a recipe:** "1 medium chicken" is a whole bird instead of a chicken breast, and a bird's weight is counted without the bones.
+- **Small things people say:** "buttered crumpets", "cottage pie ready meal", "chips off my wife's plate", "1 sugar in my tea", "mezze platter" and "pizza cut into 8 slices" are understood.
+
 ## 1.50.0
 
 The food search puts what you mean first more often.
