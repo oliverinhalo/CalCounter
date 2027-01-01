@@ -1317,6 +1317,7 @@ Tinned crab (crab-canned-in-brine-drained) | canned crab meat | As eaten=16-452 
 # The raw chicken drumstick and cooked soba noodles are from the USDA table.
 [WY]
 Stock cube | oxo knorr bouillon chicken beef vegetable | As eaten=?286,10,30,14,7,6,2.5,35 | Cube=10
+Stock, ready made (stock-chicken-ready-made-retail) | chicken beef vegetable fish lamb broth bouillon | As eaten=17-681 |
 Stock pot (stock-gel) | knorr jelly melt chicken beef vegetable | As eaten=17-680 | Pot=28
 [WC]
 Sweet soy sauce | kecap ketjap manis indonesian | As eaten=?252,3.4,58,0.5,47,0.1,0.6,9.9 |
@@ -1334,3 +1335,42 @@ Ham hock | pulled shredded knuckle | As eaten=%shredded ham hock, pulled ham hoc
 Quail egg (eggs-quail-whole) | quails eggs | Raw=12-815; Boiled=12-815 | Egg=10
 [FA]
 Preserved lemon | salted moroccan beldi | As eaten=?23,0.6,2.2,0.4,0.8,0.1,4,9 | Lemon=30
+[BN]
+Quark | low fat soft cheese plain | As eaten=%quark, fat free quark, quark fat free, natural quark | Small pot=125; Tablespoon=30
+[BL]
+Labneh | strained yogurt soft cheese | As eaten=%labneh | Tablespoon=30
+[DB]
+Tempeh | fermented soya beans block | As eaten=~Tempeh | Half block=100
+Seitan | wheat gluten vegan meat | As eaten=?220,30,11,6.5,0.2,1,0.6,1.5 | Medium portion=100
+Soya mince, dried | chunks tvp textured protein | Dry=%soya chunks, soya mince, dried soya mince | Medium portion=50
+[GA]
+Honey roasted cashews | honey roast nuts | As eaten=%honey roasted cashews, honey roasted cashew nuts, honey roast cashews | Handful=30
+[DG]
+Creamed spinach | side steakhouse | As eaten=%creamed spinach | Medium portion=100
+[MI]
+Lorne sausage | square slice scottish | As eaten=%lorne sausage, beef lorne sausage, lorne sausages | Slice=50
+Guanciale | cured pork cheek bacon carbonara | As eaten=%guanciale | Medium portion=30
+Nduja | 'nduja spicy spreadable salami | As eaten=?520,12,5.5,50,1,20,1,3 | Tablespoon=15
+[AD]
+Lasagne sheets | dried pasta | Dry=11-716; Boiled=11-1129 | Sheet=18
+[MR]
+Sausage and mash | bangers gravy | As eaten=%sausage and mash, sausage & mash, sausages & mash, sausages and mash | Medium portion=400
+Hoisin duck wrap | lunch peking | As eaten=%hoisin duck wrap | Wrap=170
+Salmon poke bowl | rice hawaiian | As eaten=%salmon poke bowl, salmon & tuna poke bowl | Medium bowl=350
+[AS]
+Protein pancakes | pancake high protein | As eaten=%protein pancakes, protein pancake | Pancake=40
+[BP]
+Salted caramel ice cream | caramel | As eaten=?215,3.2,27,10.3,23,6.8,0.3,0.3 | Scoop=60
+[A]
+Cream of rice | rice porridge hot cereal | Dry=%cream of rice | Medium portion=50
+[WAA]
+Butternut squash soup | carton fresh | As eaten=%butternut squash soup | Medium bowl=300
+Bone broth | chicken beef stock | As eaten=?24,4.1,1,0.5,0.5,0.2,0,0.9 | Mug=250
+[WC]
+Garlic sauce | garlic mayo kebab dip | As eaten=%garlic sauce | Tablespoon=15
+[SC]
+Flavoured syrup | coffee syrup caramel hazelnut vanilla gingerbread | As eaten=%caramel syrup, hazelnut syrup, vanilla syrup | Pump=10; Tablespoon=20
+[PCC]
+Elderflower cordial, diluted | squash drink | As eaten=?20,0,4.9,0,4.8,0,0,0 | Glass=250
+[PCA]
+Cream soda | vanilla fizzy pop | As eaten=%cream soda | Can=330

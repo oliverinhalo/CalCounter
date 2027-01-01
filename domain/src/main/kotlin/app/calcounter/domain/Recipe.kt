@@ -99,7 +99,7 @@ object IngredientText {
     private val weightAtEnd = Regex("(?:,|\\b(?:weighing|about|approx\\.?|approximately|around|roughly)) (?:(?:weighing|about|approx\\.?|approximately|around|roughly) )*($WEIGHT(?: each)?)(?: (?:in )?total)?(?: weight)?$")
     private val amountAfterName = Regex("^([a-z][^,\\d]*), (?!\\d+ ?(?:cm|mm|inch|%))((?:\\d|[½¼¾⅓⅔])[^,]*)(,.*)?$")
     private val asides = Regex(
-        "(?:\\s|^)(?:plus|for (?!example)|to (?:serve|taste|garnish|decorate|finish|cover|glaze|drizzle|sprinkle)|optional|such as|like|preferably|depending|if (?:you|using|needed|necessary)|cut (?:into|in)|" +
+        "(?:\\s|^)(?:plus|for (?!example)|to (?:serve|taste|garnish|decorate|finish|cover|glaze|drizzle|sprinkle)|optional|such as|like|preferably|depending|(?:mixed|dissolved|blended|whisked|slaked) (?:to a paste )?(?:with|in|into) (?=[^,]*\\bwater)|if (?:you|using|needed|necessary)|cut (?:into|in)|" +
             "at room temperature|from (?:a|the)|with (?:skin|the|their)|as needed|we used|i used|e\\.?g\\.?)\\b.*$",
     )
     private val citrus = Regex("(?:finely grated )?(zest|juice|zest and juice|juice and zest|zest & juice|grated zest|grated zest and juice)(?: of)? ($FIGURE|half|an?|one|two)?(?: ?a)? ?(?:large |small |unwaxed )*(lemon|lime|orange)s?\\b.*")

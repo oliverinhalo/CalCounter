@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.calcounter.data.settings.ExtraNutrient
 import app.calcounter.domain.Amounts
@@ -97,10 +99,20 @@ fun MacroText(total: Nutrients, goals: Goals, modifier: Modifier) {
 fun MacroLine(n: Nutrients, modifier: Modifier = Modifier) {
     val macros = LocalMacroColours.current
     val leastGap = Modifier.padding(end = 12.dp)
-    FlowRow(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp)) {
+    FlowRow(modifier.fillMaxWidth(), AcrossIfAllFit, Arrangement.spacedBy(4.dp)) {
         MacroValue("Protein", n.protein, macros.protein, leastGap)
         MacroValue("Carbs", n.carbs, macros.carbs, leastGap)
         MacroValue("Fat", n.fat, macros.fat)
+    }
+}
+
+/** With large text, two macros at opposite edges above a third look lost. Then they all begin on the left. */
+private object AcrossIfAllFit : Arrangement.Horizontal {
+    private const val MACROS = 3
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+        val arrangement = if (sizes.size == MACROS) Arrangement.SpaceBetween else Arrangement.Start
+        with(arrangement) { arrange(totalSize, sizes, layoutDirection, outPositions) }
     }
 }
 

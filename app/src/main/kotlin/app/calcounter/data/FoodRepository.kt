@@ -121,7 +121,9 @@ class FoodRepository(
     private suspend fun find(words: List<String>, uses: Map<String, FoodUse>): SearchResults {
         val catalogue = catalog.search(words)
         val rankingWords = catalogue.corrected ?: words
-        val common = CommonNames.likeliestKeys(rankingWords)
+        val isNameOfEverydayFood = catalogue.hits.any { it.likelihood >= 1.0 && FoodRanker.hasEveryWord(rankingWords, it.food.name) && FoodRanker.isThatKind(rankingWords, it.food.name) }
+        val common = CommonNames.likeliestKeys(rankingWords).ifEmpty { CommonNames.knownFor(rankingWords) }
+            .ifEmpty { if (isNameOfEverydayFood) emptyList() else CommonNames.likeliestKeysInRecipes(rankingWords) }
         val expected = expectedFrom(rankingWords, uses)
         val expectations = expected.withIndex().associate { (place, it) -> it.food.key to Expectation(place, isBehindFoodsOfThatName = !it.isWordFinished && common.isEmpty()) }
 

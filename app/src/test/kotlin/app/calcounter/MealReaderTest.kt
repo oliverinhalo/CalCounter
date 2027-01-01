@@ -125,6 +125,31 @@ class MealReaderTest {
     }
 
     @Test
+    fun `what even packs misspell is still the everyday food`() = mapOf(
+        "mozarella" to "Mozzarella", "capuccino" to "Cappuccino", "ceasar salad" to "Chicken Caesar salad", "lasanga" to "Lasagne", "yoghert" to "Natural yogurt, whole milk", "weetbix" to "Wheat biscuits, Weetabix type",
+        "cous cous" to "Couscous", "spagetti bolognaise" to "Spaghetti bolognese", "expresso" to "Espresso",
+    ).forEach { (typed, food) -> assertEquals(food, runBlocking { reader.search(typed) }.foods.first().name, typed) }
+
+    @Test
+    fun `a chain alone finds what it is known for`() = mapOf(
+        "greggs" to "Sausage roll", "mcdonalds" to "Big Mac", "dominos" to "Pepperoni passion pizza", "nandos" to "Quarter chicken", "costa" to "Latte", "papa johns" to "Double pepperoni pizza",
+    ).forEach { (typed, food) -> assertEquals(food, runBlocking { reader.search(typed) }.foods.first().name, typed) }
+
+    @Test
+    fun `food from a place that isn't named is asked about`() {
+        val (fromThere, drink) = read("subway and a coke")
+        assertTrue(fromThere is ReadItem.Unknown)
+        assertEquals("Cola", (drink as ReadItem.Found).portion.food.name)
+        assertEquals(listOf("Big Mac", "Fries"), read("mcdonalds, big mac and fries").map { (it as ReadItem.Found).portion.food.name })
+    }
+
+    @Test
+    fun `plain names find the everyday food before any brand`() = mapOf(
+        "strawberry jam" to "Jam", "pine nuts" to "Pine nuts, kernel only", "quark" to "Quark", "lasagne sheets" to "Lasagne sheets", "raisins" to "Raisins", "mango chunks" to "Mango", "jasmine rice" to "Jasmine rice",
+        "organic chia seeds" to "Chia seeds", "drinking chocolate" to "Hot chocolate", "bacon rashers" to "Back bacon",
+    ).forEach { (typed, food) -> assertEquals(food, runBlocking { reader.search(typed) }.foods.first().name, typed) }
+
+    @Test
     fun `a place alone says nothing about the food`() = listOf("nandos", "mcdonalds", "greggs").forEach { place ->
         val item = read(place).single()
         assertTrue(item is ReadItem.Unknown && item.nearest.isNotEmpty(), place)
@@ -386,7 +411,7 @@ class MealReaderTest {
     @Test
     fun `a brand that was said with its food is what was meant`() {
         for (name in listOf("mcdonalds cheeseburger", "greggs sausage roll", "terrys chocolate orange")) assertTrue((read(name).single() as ReadItem.Found).isSafeToLogUnseen, name)
-        for (name in listOf("hoisin duck wrap", "ploughmans lunch")) assertTrue(read(name).none { (it as ReadItem.Found).isSafeToLogUnseen }, name)
+        for (name in listOf("chicken bacon caesar wrap", "ploughmans lunch")) assertTrue(read(name).none { (it as ReadItem.Found).isSafeToLogUnseen }, name)
     }
 
     @Test
@@ -573,7 +598,7 @@ class MealReaderTest {
         "1 tsp ground cumin" to "1 teaspoon of ground cumin",
         "2 tbsp tomato purée" to "2 tablespoon of tomato puree",
         "1 beef stock cube" to "1 cube of stock cube",
-        "300ml hot chicken stock" to "300 g stock, chicken, ready made, retail",
+        "300ml hot chicken stock" to "300 g stock, ready made",
         "200g long grain rice" to "200 g white rice, long grain (dry)",
         "4 skinless, boneless chicken breasts (about 600g)" to "600 g chicken breast, skinless (raw)",
         "250g plain flour, plus extra for dusting" to "250 g plain flour",
@@ -630,7 +655,7 @@ class MealReaderTest {
         "1 lemon" to "35 g lemon juice, fresh",
         "150ml soured cream" to "150 g soured cream",
         "100g breadcrumbs" to "100 g white bread, sliced",
-        "200ml vegetable stock" to "200 g stock, chicken, ready made, retail",
+        "200ml vegetable stock" to "200 g stock, ready made",
         "7g sachet dried yeast" to "7 g yeast, dried",
         "3 tbsp Greek yogurt" to "3 tablespoon of greek yogurt",
         "200g smoked haddock" to "200 g haddock, flesh only, smoked (raw)",
@@ -693,7 +718,8 @@ class MealReaderTest {
         "1 level tsp baking powder" to "1 teaspoon of baking powder",
         "4 level tablespoons cornflour" to "4 tablespoon of cornflour",
         "6 sheets filo pastry" to "6 sheet of pastry, filo, retail (raw)",
-        "12 lasagne sheets" to "12 lasagne sheet of lasagne sheets (dry)",
+        "1 tbsp cornflour mixed with 2 tbsp water" to "1 tablespoon of cornflour",
+        "12 lasagne sheets" to "12 sheet of lasagne sheets (dry)",
         "1 bulb of garlic" to "1 bulb of garlic",
         "1 head of lettuce" to "1 whole lettuce of lettuce",
         "2 fennel bulbs" to "2 bulb of fennel, florence (raw)",
