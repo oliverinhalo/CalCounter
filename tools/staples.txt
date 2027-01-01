@@ -215,7 +215,7 @@ Carrot and swede mash | mashed roast christmas | As eaten=50 boiled carrots + 45
 Brussels sprouts | sprout | Raw=13-177; Boiled=13-630 | Sprout=15
 Courgette | zucchini | Raw=13-627; Boiled=13-628; Roasted in oil=13-629; Fried in oil=13-587 | Medium courgette=200
 Aubergine | eggplant | Raw=13-161; Boiled=13-651; Roasted in oil=~Aubergine, flesh and skin, roasted in rapeseed oil; Fried in oil=13-577 | Medium aubergine=300
-Mushrooms | white button chestnut mushroom | Raw=13-505; Fried in oil=13-507; Stewed=13-506 | Button mushroom=10; Medium mushroom=18; Portobello=85
+Mushrooms | white button chestnut mushroom | Raw=13-505; Fried in oil=13-507; Stewed=13-506 | Button mushroom=10; Medium mushroom=18; Portobello mushroom=85
 Onions | onion brown white red | Raw=13-499; Fried in oil=13-591; Boiled=13-500; Baked=13-589 | Small onion=80; Medium onion=150; Large onion=230
 Leeks | leek | Raw=13-624; Boiled=13-625; Roasted in oil=13-626 | Medium leek=150
 Red pepper | bell pepper capsicum sweet | Raw=13-524; Boiled=13-525 | Half=80; Whole pepper=160
@@ -280,7 +280,7 @@ Dates, dried | medjool | As eaten=14-394 | Date=16
 Chicken breast, skinless | chicken breasts fillet mini fillets | Raw=18-290; Grilled=18-323; Roasted or baked=18-330; Casseroled=18-307; Stir-fried in oil=18-326 | Mini fillet=45; Small breast=125; Medium breast=165; Large breast=220
 Chicken breast, with skin | chicken breasts | Grilled=18-325; Casseroled=18-308 | Medium breast=175
 Chicken thighs, skinless | chicken thigh fillets dark meat boneless | Raw=18-289; Roasted=18-329; Casseroled=18-319 | Boneless thigh=90
-Chicken drumsticks | chicken leg drumstick | Roasted, meat and skin=18-335; Roasted, meat only=18-334; Casseroled, meat and skin=18-311 | Drumstick, no bone=60
+Chicken drumsticks | chicken leg drumstick | Raw=*161,18.1,0.1,9.2,0,2.46,0,0.27; Roasted, meat and skin=18-335; Roasted, meat only=18-334; Casseroled, meat and skin=18-311 | Drumstick, raw, no bone=75; Drumstick, cooked, no bone=60
 Whole roast chicken, with skin | roast chicken | Raw=18-297; Roasted=18-341 | Slice=30
 Roast chicken, meat only | sunday roast rotisserie | Raw=18-488; Roasted=18-331 | Slice=30
 Chicken slices | sandwich chicken cooked wafer deli | As eaten=19-538 | Slice=15
@@ -1311,3 +1311,25 @@ Parsley sauce | white fish | As eaten=% |
 Pepperoni | sliced pizza topping salami | As eaten=%pepperoni, pepperoni slices, sliced pepperoni | Slice=5
 [JK]
 Tinned crab (crab-canned-in-brine-drained) | canned crab meat | As eaten=16-452 | Tin, drained=120
+
+# What recipes are made of, which came up as a product that is already made up with water, or as something else.
+# The raw chicken drumstick and cooked soba noodles are from the USDA table.
+[WY]
+Stock cube | oxo knorr bouillon chicken beef vegetable | As eaten=?286,10,30,14,7,6,2.5,35 | Cube=10
+Stock pot (stock-gel) | knorr jelly melt chicken beef vegetable | As eaten=17-680 | Pot=28
+[WC]
+Sweet soy sauce | kecap ketjap manis indonesian | As eaten=?252,3.4,58,0.5,47,0.1,0.6,9.9 |
+[AD]
+Soba noodles | japanese buckwheat | Dry=*348,12.6,69,1.4,3,0.3,4.5,1.2,12; Boiled=*99,5.1,21.4,0.1,0.5,0,1.2,0.15,73 | Medium portion, cooked=180; Bundle, dry=90
+[AT]
+Polenta (polenta-hydrated) | cornmeal | Dry=*356,7.2,76.5,1.6,0.6,0.3,2.7,0.01,12; Cooked=11-905 | Medium portion, cooked=200
+[QF]
+Rice wine | sake shaoxing chinese cooking wine | As eaten=*134,0.5,5,0,0,0,0,0.01 | Small cup=50; Carafe=180
+[MAE]
+Rack of lamb (lamb-rack-of-lean-and-fat) | best end cutlets | Raw=18-166; Roasted=18-169 | Rack, raw, no bone=270; Cutlet, cooked, no bone=35
+[MAA]
+Ham hock | pulled shredded knuckle | As eaten=%shredded ham hock, pulled ham hock, outdoor bred pulled ham hock, slow cooked shredded ham hock | Hock, no bone=350
+[CA]
+Quail egg (eggs-quail-whole) | quails eggs | Raw=12-815; Boiled=12-815 | Egg=10
+[FA]
+Preserved lemon | salted moroccan beldi | As eaten=?23,0.6,2.2,0.4,0.8,0.1,4,9 | Lemon=30

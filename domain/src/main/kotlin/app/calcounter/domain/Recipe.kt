@@ -71,7 +71,7 @@ internal object HtmlText {
     }
 }
 
-data class Ingredient(val said: SaidFood, val namesMostExactFirst: List<String>, val isTinned: Boolean = false) {
+data class Ingredient(val said: SaidFood, val namesMostExactFirst: List<String>, val isReadyCooked: Boolean = false) {
     val hasEnergyWorthCounting: Boolean get() = !said.amount.isEmpty && said.amount.unit !in IngredientText.traces && !IngredientText.isFlavouring(said.name)
 }
 
@@ -94,6 +94,7 @@ object IngredientText {
     private val hyphenBeforeUnit = Regex("(?<=\\d)-(?=(?:ounces?|oz|pounds?|lb|grams?|g|kg|ml|inch|cm)\\b)")
     private val countedPacks = Regex("^($NUMBER) (?=$WEIGHT\\b)")
     private val pack = Regex("^($NUMBER x $WEIGHT|$WEIGHT|$NUMBER x) $CONTAINER (?:of )?")
+    private val loaf = Regex("^((?:$FIGURE|an?|half an?) (?:small |large )?loa(?:f|ves)) (?!of |tin|cake)")
     private val sizeBehindCount = Regex("^\\d+ \\(")
     private val weightAtEnd = Regex("(?:,|\\b(?:weighing|about|approx\\.?|approximately|around|roughly)) (?:(?:weighing|about|approx\\.?|approximately|around|roughly) )*($WEIGHT(?: each)?)(?: (?:in )?total)?(?: weight)?$")
     private val amountAfterName = Regex("^([a-z][^,\\d]*), (?!\\d+ ?(?:cm|mm|inch|%))((?:\\d|[½¼¾⅓⅔])[^,]*)(,.*)?$")
@@ -121,7 +122,7 @@ object IngredientText {
     )
 
     private val flavourings = Regex(
-        "^(?:(?:just|freshly|boiling|boiled|just-boiled|cold|ice-cold|iced|warm|lukewarm|tepid|hot|tap|pasta|cooking) )*water$|\\b(?:ice|ice cubes|zest|parsley|coriander|basil|thyme|rosemary|mint|dill|chives?|tarragon|chervil|sage|oregano|marjoram|bay (?:leaf|leaves)|lemongrass|(?:vanilla|almond) (?:extract|essence)|" +
+        "^(?:(?:just|freshly|boiling|boiled|just-boiled|cold|ice-cold|iced|warm|lukewarm|tepid|hot|tap|pasta|cooking) )*water$|\\b(?:ice|ice cubes|zest|parsley|coriander|basil|thyme|rosemary|mint|dill|chives?|tarragon|chervil|sage|oregano|marjoram|(?:bay|lime) lea(?:f|ves)|lemongrass|(?:vanilla|almond) (?:extract|essence)|" +
             "vanilla pods?|curry leaves|cinnamon sticks?|star anise|food colouring|cilantro|saffron|(?:cardamom|cardamon) pods?|peppercorns?|allspice berries|" +
             "(?:chill?i|red pepper) flakes|crushed chill?ies|dried chill?ies)(?: leaves| leaf| sprigs?| stalks?)?$",
     )
@@ -134,6 +135,8 @@ object IngredientText {
 
     private val tinned = Regex("\\b(?:tins?|(?<!you |we |i )cans?|tinned|canned)\\b")
     private val tin = Regex("\\b(?:tins?|(?<!you |we |i )cans?)\\b")
+    /** Rice and lentils in them are cooked. */
+    private val pouch = Regex("\\bpouch(?:es)?\\b")
     private val soldByThePint = Regex("(?:tomato(?:es)?|berr(?:y|ies))$")
     private const val DRY_PINT = 300.0
 
@@ -150,13 +153,13 @@ object IngredientText {
         text = range.replace(text) { match -> average(match.groupValues[1], match.groupValues[2]) ?: match.value }
         val atEnd = weightAtEnd.find(text)
         text = (if (atEnd == null) text else text.removeRange(atEnd.range)).replace(amountAfterName, "$2 $1$3")
-        text = withoutPreparation(text.replace(asides, ""))
+        text = withoutPreparation(text.replace(asides, "")).replace(loaf, "$1 of ")
         text = text.replace(countedPacks, "$1 x ").replace(pack) { match -> match.groupValues[1].removeSuffix(" x") + " " + (if (match.groupValues[1].endsWith(" x")) match.value.substringAfter("x ") else "") }
         val said = MealText.food(text.trim()) ?: return null
         val besides = inBrackets + listOfNotNull(atEnd?.groupValues?.get(1))
         val weight = if (said.amount.grams == null) weightAmong(besides, isBehindCount = sizeBehindCount.containsMatchIn(tidy)) else null
         val withoutRemarks = tidy.replace(remarks, " ")
-        return Ingredient(SaidFood(said.name, amount(said, weight, withoutRemarks)), names(said.name, tidy), tinned.containsMatchIn(withoutRemarks))
+        return Ingredient(SaidFood(said.name, amount(said, weight, withoutRemarks)), names(said.name, tidy), tinned.containsMatchIn(withoutRemarks) || pouch.containsMatchIn(withoutRemarks))
     }
 
     private data class PrintedWeight(val grams: Double, val isOfEach: Boolean, val isDrained: Boolean) {
@@ -172,6 +175,8 @@ object IngredientText {
             isInTins && weight?.isDrained != true && "dried" !in name -> IngredientWeights.ofTins(name, count, weight?.grams ?: amount.grams, weight?.isOfEach == true)
             weight != null -> weight.of(count)
             amount.unit == "cup" -> IngredientWeights.ofCup(name)?.times(count)
+            amount.unit == "jar" -> IngredientWeights.ofJar(name)?.times(count)
+            amount.unit == "carton" -> IngredientWeights.ofCarton(name)?.times(count)
             amount.unit == "pack" -> IngredientWeights.ofPacket(name)?.times(count)
             amount.unit == "pint" && soldByThePint.containsMatchIn(name) -> count * DRY_PINT
             else -> null

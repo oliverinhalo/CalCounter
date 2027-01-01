@@ -114,7 +114,7 @@ object MealText {
     internal fun isAllOfIt(word: String): Boolean = word == "whole" || word == "pizza" || word == SHARING || unitsBySpelling[word] in soldIn
 
     private val halfChicken = Regex("^(?:an? )?(?:half|quarter)(?: an?)?(?: nando'?s)? chicken(?:(?: from| at)? nando'?s)?$")
-    private val namesStartingWithNumber = Regex("^(half (fat|and half)|quarter pounder|7 ?ups?|five (guys|alive)|three bean|\\d+ bean|a la)\\b.*")
+    private val namesStartingWithNumber = Regex("^(half (fat|and half)|quarter pounder|7 ?ups?|five (guys|alive|spice)|three bean|\\d+ bean|a la)\\b.*")
 
     private val namesStartingWithMeasure = Regex(
         "^(pot (noodle|roast|pie|sticker)|cup ?a ?soup|cup cake|square (crisps|sausage)|glass noodle|big mac|mini (egg|roll|cheddar|babybel|milk)|thin crust|thick cut|bar snack|" +

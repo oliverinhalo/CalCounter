@@ -2,8 +2,12 @@ package app.calcounter
 
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.net.ConnectivityManager
+import android.net.NetworkInfo
 import android.os.Looper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import app.calcounter.data.AutoBackup
 import app.calcounter.data.Backup
 import app.calcounter.data.db.DiaryDatabase
@@ -20,6 +24,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -39,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetworkInfo
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateTest {
@@ -140,11 +146,13 @@ class UpdateTest {
     fun `by itself it only installs when that is on and allowed, and nobody is using the app`() {
         downloadIs(BuildConfig.VERSION_CODE + 1L)
         val installer = context.packageManager.packageInstaller
+        packages.setCanRequestPackageInstalls(false)
         runBlocking { updater.installWhileNotInUse() }
-        runBlocking { settings.update { it.copy(installUpdates = true) } }
+        packages.setCanRequestPackageInstalls(true)
+        runBlocking { settings.update { it.copy(installUpdates = false) } }
         runBlocking { updater.installWhileNotInUse() }
         assertEquals(0, downloads)
-        packages.setCanRequestPackageInstalls(true)
+        runBlocking { settings.update { it.copy(installUpdates = true) } }
         val installing = scope.async { updater.installWhileNotInUse() }
         val deadline = System.currentTimeMillis() + 10_000
         while (downloads == 0 && System.currentTimeMillis() < deadline) Thread.sleep(20)
@@ -156,5 +164,37 @@ class UpdateTest {
         }
         assertTrue(installing.isCompleted)
         assertEquals(context.packageName, installer.mySessions.single().appPackageName)
+        assertEquals("99.0.0", runBlocking { settings.current() }.triedToInstall)
+        assertEquals(0, runBlocking { settings.current() }.lastUpdateCheck, "the app still looks when it's opened, in case Android said no")
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `an update is only promised when nothing stands in its way`() = runBlocking {
+        fun isOn(type: Int) = shadowOf(context.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, type, 0, true, NetworkInfo.State.CONNECTED))
+        isOn(ConnectivityManager.TYPE_WIFI)
+        packages.setCanRequestPackageInstalls(false)
+        val update = assertNotNull(updater.look())
+        assertFalse(updater.willInstallByItself(update), "Android hasn't allowed it")
+        packages.setCanRequestPackageInstalls(true)
+        assertTrue(updater.willInstallByItself(update))
+        isOn(ConnectivityManager.TYPE_MOBILE)
+        assertFalse(updater.willInstallByItself(update), "on mobile data")
+        isOn(ConnectivityManager.TYPE_WIFI)
+        settings.update { it.copy(triedToInstall = "99.0.0") }
+        assertFalse(updater.willInstallByItself(update), "it didn't work before")
+        settings.update { it.copy(triedToInstall = "98.0.0") }
+        assertTrue(updater.willInstallByItself(update))
+        settings.update { it.copy(checkUpdates = false) }
+        assertFalse(updater.willInstallByItself(update), "turned off")
+    }
+
+    @Test
+    fun `updates install by themselves where that was off only because nobody had turned it on`() = runBlocking {
+        val store = PreferenceDataStoreFactory.create { File(folder.root, "old.preferences_pb") }
+        store.edit { it[booleanPreferencesKey("install_updates")] = false }
+        assertTrue(SettingsStore(store).current().installsUpdates)
+        store.edit { it[booleanPreferencesKey("check_updates")] = false }
+        assertFalse(SettingsStore(store).current().installsUpdates)
     }
 }

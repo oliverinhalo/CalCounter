@@ -2,6 +2,18 @@
 
 Newest first. The release notes are the sections since the last version that was published. The app shows only the bold words of each point at first, so they have to make sense by themselves.
 
+## 1.47.0
+
+The app keeps itself up to date, and recipes are weighed better.
+
+- **Updates install by themselves.** On Wi-Fi the app looks for a new version every few hours and installs it after you leave the app. This used to be a switch in Settings that was off. Android asks once whether CalCounter may install apps, when you tap "Update now" for the first time. If an update can't install by itself, the app offers it as before. You can turn this off under Settings, Updates and about.
+- **Dry noodles, lentils and polenta in recipes count as dry.** 200 g of soba noodles, Puy lentils or polenta in a recipe was counted as if it were cooked, which was less than half the calories. Lentils from a pouch still count as cooked.
+- **Jars, cartons and loaves have a weight.** A jar of passata, butter beans or roasted peppers, a carton of tomatoes or a loaf of ciabatta in a recipe no longer comes out as 100 g or one slice.
+- **Ingredients that were taken for something else:** quail eggs weighed 100 g each, vermicelli was Singapore noodles, rice wine was vinegar and five spice was tofu.
+- **Stock cubes and stock pots count as they are,** and not made up with water.
+- **New foods:** soba noodles, rice wine, sweet soy sauce (kecap manis), ham hock, stock cubes and raw chicken drumsticks.
+- **Tidier with large text.** Amounts such as "100 g" stay on one line, and the lines between foods start where the names do.
+
 ## 1.46.0
 
 Say it the way you would tell a friend.

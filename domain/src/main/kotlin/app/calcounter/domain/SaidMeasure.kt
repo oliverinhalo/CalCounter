@@ -197,6 +197,7 @@ object SaidMeasure {
         "slice" -> if ("pizza" in food.wordsOnThePack) 80.0 else 40.0
         "rasher" -> 25.0
         "square" -> 9.0
+        "loaf" -> 500.0
         "tin" -> if (!food.isLiquid) 400.0 else if (FoodKind.of(food.name, food.category) == FoodKind.Beer) 440.0 else 330.0
         "bottle" -> if (food.isLiquid) bottle(food) else null
         "stick" -> if (FoodKind.of(food.name, food.category) == FoodKind.Butter) AMERICAN_STICK_OF_BUTTER else null

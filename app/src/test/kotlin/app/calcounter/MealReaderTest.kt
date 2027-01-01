@@ -500,7 +500,7 @@ class MealReaderTest {
         "1 heaped tsp hot chilli powder" to "1 heaped teaspoon of hot chilli powder",
         "1 tsp ground cumin" to "1 teaspoon of ground cumin",
         "2 tbsp tomato purée" to "2 tablespoon of tomato puree",
-        "1 beef stock cube" to "1 serving of beef stock cube",
+        "1 beef stock cube" to "1 cube of stock cube",
         "300ml hot chicken stock" to "300 g stock, chicken, ready made, retail",
         "200g long grain rice" to "200 g white rice, long grain (dry)",
         "4 skinless, boneless chicken breasts (about 600g)" to "600 g chicken breast, skinless (raw)",
@@ -566,8 +566,44 @@ class MealReaderTest {
         "400g tin coconut milk" to "400 g coconut milk, retail",
         "400g tin tomatoes" to "400 g chopped tomatoes, canned",
         "1 pack of tofu (about 280g), drained" to "280 g tofu",
-        "250g pouch cooked puy lentils" to "250 g puy lentils (boiled)",
+        "250g pouch cooked puy lentils" to "250 g green lentils (boiled)",
         "100g chorizo, sliced" to "100 g chorizo",
+    )
+
+    @Test
+    fun `ingredients that shops sell ready to eat too are the dry ones`() = checkIngredients(
+        "200g soba noodles" to "200 g soba noodles (dry)",
+        "200g vermicelli noodles" to "200 g rice noodles (dry)",
+        "100g polenta" to "100 g polenta (dry)",
+        "200g puy lentils" to "200 g green lentils (dry)",
+        "1 pouch puy lentils" to "250 g green lentils (boiled)",
+        "8 chicken drumsticks" to "8 drumstick, raw, no bone of chicken drumsticks (raw)",
+        "2 vegetable stock pots" to "2 pot of stock pot",
+        "1 tbsp instant coffee" to "1 tablespoon of coffee, powder, instant",
+    )
+
+    @Test
+    fun `ingredients that were taken for something else`() = checkIngredients(
+        "6 quails' eggs" to "6 egg of quail egg (raw)",
+        "100ml rice wine" to "100 g rice wine",
+        "1 tbsp kecap manis" to "1 tablespoon of sweet soy sauce",
+        "1 tsp Chinese five spice" to "1 teaspoon of chinese five spice",
+        "1 tbsp doubanjiang" to "1 tablespoon of toban djan",
+        "2 preserved lemons" to "2 lemon of preserved lemon",
+        "1 ham hock" to "1 hock, no bone of ham hock",
+        "1 whole sea bass" to "180 g sea bass fillet (raw)",
+        "2 kaffir lime leaves" to "",
+    )
+
+    @Test
+    fun `jars, cartons and loaves in recipes`() = checkIngredients(
+        "1 jar passata" to "680 g passata",
+        "1 jar roasted red peppers, drained" to "290 g roasted red peppers",
+        "1 jar butter beans" to "420 g butter beans (canned, drained)",
+        "1 x 190g jar pesto" to "190 g pesto, green",
+        "1 carton chopped tomatoes" to "390 g chopped tomatoes, canned",
+        "1 loaf ciabatta" to "1 loaf of ciabatta",
+        "half a loaf of sourdough" to "250 g sourdough bread",
     )
 
     @Test

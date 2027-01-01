@@ -836,7 +836,7 @@ class ScreenshotTest {
 
     private fun shootUpdate(name: String, step: UpdateStep, first: () -> Unit = {}) = shoot(name, first = first) {
         val notes = File("../CHANGELOG.md").readText().substringAfter("## 1.25.0").substringBefore("\n## ")
-        InSheet { UpdateContent(AppUpdate("1.25.0", notes, "", "", 41_600_000, null), step) {} }
+        InSheet { UpdateContent(AppUpdate("1.25.0", notes, "", "", 41_600_000, null), step, mayInstall = false) {} }
     }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)

@@ -29,6 +29,8 @@ object KnownPieces {
         one("spring-onions-bulbs-and-tops", "Spring onion" to 15.0)
 
         one("swede-flesh-only", "Whole swede" to 500.0)
+        one("turnip", "Medium turnip" to 110.0)
+        one("turnip-flesh-only", "Medium turnip" to 110.0)
         one("celeriac", "Whole celeriac" to 600.0)
         one("fennel-florence", "Bulb" to 235.0)
         one("shallots", "Shallot" to 25.0, "Banana shallot" to 50.0)

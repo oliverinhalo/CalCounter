@@ -15,7 +15,7 @@ object WholePacks {
         grams(320, "vegetables-mixed-stir-fry-type-frozen")
         grams(300, "back-bacon back-bacon-fat-trimmed cream-crackers rich-tea-biscuits oat-biscuits fresh-egg-pasta quorn-pieces coleslaw mushrooms cherry-tomatoes double-cream single-cream")
         grams(270, "vegetarian-sausages chocolate-digestive")
-        grams(250, "streaky-bacon ginger-nuts butter salmon-fillet cheese-mascarpone cheese-ricotta")
+        grams(250, "egg-noodles streaky-bacon ginger-nuts butter salmon-fillet cheese-mascarpone cheese-ricotta")
         grams(240, "spinach")
         grams(200, "custard-creams luncheon-meat-chinese parmesan prawns-small-cooked fig-rolls chocolate-chip-cookies cr-me-fra-che cr-me-fra-che-half-fat orange-juice apple-juice")
         grams(190, "pesto-green")
@@ -27,7 +27,7 @@ object WholePacks {
         grams(110, "jaffa-cakes")
         grams(100, "smoked-salmon dark-chocolate")
         grams(90, "sardines-canned-in-sunflower-oil-drained")
-        grams(80, "salami")
+        grams(80, "salami parma-ham")
         grams(50, "peanuts-roasted-and-salted peanuts-plain mixed-nuts cashew-nuts")
     }
 
@@ -46,7 +46,7 @@ object WholePacks {
     private val eatenInParts: Map<String, Double> = mapOf(
         "victoria-sponge" to 500.0, "chocolate-cake" to 500.0, "carrot-cake" to 500.0, "lemon-drizzle-cake" to 450.0, "fruit-cake" to 500.0,
         "cake-fruit-rich-iced-homemade" to 900.0, "cheesecake" to 600.0, "apple-pie" to 550.0, "watermelon" to 2_400.0,
-        "whole-roast-chicken-with-skin" to 600.0, "roast-chicken-meat-only" to 500.0,
+        "whole-roast-chicken-with-skin" to 600.0, "roast-chicken-meat-only" to 500.0, "sea-bass-fillet" to 180.0,
     ).mapKeys { (slug, _) -> "cofid:$slug" }
 
     private val largePots = setOf("cofid:greek-yogurt", "cofid:natural-yogurt-whole-milk", "cofid:natural-yogurt-low-fat").associateWith { 500.0 } +

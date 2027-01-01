@@ -20,7 +20,7 @@ BUILT = Path("build/update")
 DIARY = f"/data/data/{APP}/databases/diary.db"
 SETTINGS = f"/data/data/{APP}/files/datastore/settings.preferences_pb"
 LATER = "99.0.0"
-CHANGES_BY_ITSELF = {"opened_version", "last_update_check", "reminded_until", "install_updates"}
+CHANGES_BY_ITSELF = {"opened_version", "last_update_check", "reminded_until", "install_updates", "updates_by_themselves", "tried_to_install"}
 
 
 def last_releases_test() -> ModuleType:
@@ -182,6 +182,9 @@ def update_by_itself(before: Content) -> None:
     open_app()
     tap("Settings")
     tap("Updates and about")
+    # It is on from the start. Turning it off and on again makes it look right away.
+    tap("Install updates by itself")
+    time.sleep(2)
     tap("Install updates by itself")
     time.sleep(2)
     shot("32-by-itself")

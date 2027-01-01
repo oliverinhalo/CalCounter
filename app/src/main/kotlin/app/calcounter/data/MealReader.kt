@@ -194,7 +194,7 @@ class MealReader(private val foods: FoodRepository, private val settings: Settin
         // Plain butter by a shorter name is a better answer than one brand's "unsalted butter".
         val found = complete.firstOrNull { it.foods.first().key in it.everydayKeys } ?: complete.firstOrNull() ?: return ReadItem.Unknown(said, results.firstOrNull()?.foods.orEmpty().take(OTHERS))
         val food = found.foods.first()
-        val asked = results.firstNotNullOfOrNull { it.askedStates[food.key] } ?: food.states.takeIf { ingredient.isTinned && food.hasCookingChoice }?.firstOrNull { it.kind != StateKind.Uncooked }
+        val asked = results.firstNotNullOfOrNull { it.askedStates[food.key] } ?: food.states.takeIf { ingredient.isReadyCooked && food.hasCookingChoice }?.firstOrNull { it.kind != StateKind.Uncooked }
         return measured(food, said, asked).copy(othersLikeliestFirst = found.foods.drop(1).take(OTHERS))
     }
 

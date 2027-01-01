@@ -98,6 +98,7 @@ import app.calcounter.ui.components.Card
 import app.calcounter.ui.components.DayBar
 import app.calcounter.ui.components.FoodLine
 import app.calcounter.ui.components.FoodPlate
+import app.calcounter.ui.components.FoodRowLine
 import app.calcounter.ui.components.Gutter
 import app.calcounter.ui.components.IconAction
 import app.calcounter.ui.components.LogButton
@@ -108,7 +109,6 @@ import app.calcounter.ui.components.MenuItem
 import app.calcounter.ui.components.PageGutter
 import app.calcounter.ui.components.Panel
 import app.calcounter.ui.components.RollingFigure
-import app.calcounter.ui.components.RowLine
 import app.calcounter.ui.components.TextAction
 import app.calcounter.ui.components.extra
 import app.calcounter.ui.components.fadesBelow
@@ -349,7 +349,7 @@ private fun MealCard(
             if (selection == null) MealHeader(meal, state, actions, onAdd) else SelectionHeader(meal, selection)
             meal.entries.forEachIndexed { index, entry ->
                 key(entry.id) {
-                    if (index > 0 && !LocalLook.current.isMinimal) RowLine(Modifier.padding(start = 52.dp))
+                    if (index > 0 && !LocalLook.current.isMinimal) FoodRowLine()
                     EntryRow(entry, state, actions, selection, { onSelect(entry) }) { onOpen(entry) }
                 }
             }

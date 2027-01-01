@@ -112,7 +112,9 @@ data class Settings(
     val lastHealthRead: Long = 0,
     val checkUpdates: Boolean = true,
     val lastUpdateCheck: Long = 0,
-    val installUpdates: Boolean = false,
+    val installUpdates: Boolean = true,
+    /** The version that Android was last asked to install. Still being offered that one means that it didn't work. */
+    val triedToInstall: String? = null,
     /** The version that was last opened, to say so once after an update. */
     val openedVersion: String? = null,
     /** The address of the file that [app.calcounter.data.AutoBackup] keeps up to date. */
@@ -121,6 +123,8 @@ data class Settings(
     val backupFailed: Boolean = false,
 ) {
     val goals: Goals get() = Goals(goalKcal, goalProtein, goalCarbs, goalFat)
+
+    val installsUpdates: Boolean get() = installUpdates && checkUpdates
 
     fun goalsOn(day: LocalDate): Goals = (earlierGoals.firstOrNull { day.toEpochDay() <= it.until } ?: goalUntil(day.toEpochDay())).on(day)
 
@@ -156,7 +160,7 @@ data class Settings(
     /** For settings out of a backup: permissions, and the file it is kept in, don't come along to another phone. */
     fun withWhatOnlyFits(thisPhone: Settings) = copy(
         healthSync = thisPhone.healthSync, healthBody = thisPhone.healthBody, healthExercise = thisPhone.healthExercise, lastHealthRead = 0,
-        installUpdates = thisPhone.installUpdates, openedVersion = thisPhone.openedVersion,
+        installUpdates = thisPhone.installUpdates, triedToInstall = thisPhone.triedToInstall, openedVersion = thisPhone.openedVersion,
         backupFile = thisPhone.backupFile, lastBackup = thisPhone.lastBackup, backupFailed = thisPhone.backupFailed,
     )
 
@@ -244,7 +248,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             Stored(longPreferencesKey("last_health_read"), { it.lastHealthRead }) { copy(lastHealthRead = it) },
             Stored(booleanPreferencesKey("check_updates"), { it.checkUpdates }) { copy(checkUpdates = it) },
             Stored(longPreferencesKey("last_update_check"), { it.lastUpdateCheck }) { copy(lastUpdateCheck = it) },
-            Stored(booleanPreferencesKey("install_updates"), { it.installUpdates }) { copy(installUpdates = it) },
+            // Until 1.46.0 this was "install_updates", which was off unless somebody had found it, and is stored as off on every phone.
+            Stored(booleanPreferencesKey("updates_by_themselves"), { it.installUpdates }) { copy(installUpdates = it) },
+            Stored(stringPreferencesKey("tried_to_install"), { it.triedToInstall }) { copy(triedToInstall = it) },
             Stored(stringPreferencesKey("opened_version"), { it.openedVersion }) { copy(openedVersion = it) },
             Stored(stringPreferencesKey("backup_file"), { it.backupFile }) { copy(backupFile = it) },
             Stored(longPreferencesKey("last_backup"), { it.lastBackup }) { copy(lastBackup = it) },

@@ -294,8 +294,8 @@ private fun About(state: SettingsState, actions: SettingsActions, navigation: Se
         SwitchRow("Look for updates every day", settings.checkUpdates, { on -> actions.change { it.copy(checkUpdates = on, installUpdates = on && it.installUpdates) } }, icon = R.drawable.ic_schedule)
         RowLine()
         SwitchRow(
-            "Install updates by itself", settings.installUpdates && state.canInstallUpdates, actions.installUpdates, icon = R.drawable.ic_download,
-            body = "On Wi-Fi, while you aren't using the app. Android asks you to allow this once.",
+            "Install updates by itself", settings.installsUpdates && state.canInstallUpdates, actions.installUpdates, icon = R.drawable.ic_download,
+            body = if (state.canInstallUpdates) "On Wi-Fi, after you leave the app." else "On Wi-Fi, after you leave the app. Turn this on and allow it once in Android.",
         )
     }
     Card {

@@ -5,9 +5,12 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import app.calcounter.CalCounterApp
 import java.io.IOException
@@ -24,18 +27,27 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
     }
 
     companion object {
-        private const val WORK = "update"
+        private const val REGULARLY = "update"
+        private const val SOON = "update_soon"
+        private const val HOURS_BETWEEN = 6L
         private val LESS_THAN_ANDROID_ALLOWS = 9.minutes
 
+        /** Updates what an earlier version has scheduled. */
         fun schedule(context: Context) {
-            val daily = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS)
-                .setConstraints(Constraints(requiredNetworkType = NetworkType.UNMETERED, requiresBatteryNotLow = true))
-                .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.MINUTES).build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, daily)
+            val regularly = PeriodicWorkRequestBuilder<UpdateWorker>(HOURS_BETWEEN, TimeUnit.HOURS).onWiFi().build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(REGULARLY, ExistingPeriodicWorkPolicy.UPDATE, regularly)
+        }
+
+        /** For a version that was just found while the app is open. */
+        fun installSoon(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(SOON, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<UpdateWorker>().onWiFi().build())
         }
 
         fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+            listOf(REGULARLY, SOON).forEach(WorkManager.getInstance(context)::cancelUniqueWork)
         }
+
+        private fun <B : WorkRequest.Builder<B, *>> B.onWiFi(): B =
+            setConstraints(Constraints(requiredNetworkType = NetworkType.UNMETERED, requiresBatteryNotLow = true)).setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.MINUTES)
     }
 }

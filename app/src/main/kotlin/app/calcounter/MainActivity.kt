@@ -30,6 +30,7 @@ import app.calcounter.ui.settings.AfterAProblemScreen
 import app.calcounter.ui.settings.FirstRunScreen
 import app.calcounter.ui.settings.momentText
 import app.calcounter.ui.theme.CalCounterTheme
+import app.calcounter.update.UpdateWorker
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -136,7 +137,9 @@ class MainActivity : ComponentActivity() {
         } catch (_: IOException) {
             return // The next start tries again.
         } ?: return
-        app.messages.show("Version ${update.version} is ready", "Show") { app.updater.isShown.value = true }
+        val isOnItsWay = app.updater.willInstallByItself(update)
+        if (isOnItsWay) UpdateWorker.installSoon(this)
+        app.messages.show(if (isOnItsWay) "Version ${update.version} installs when you leave the app" else "Version ${update.version} is ready", "Show") { app.updater.isShown.value = true }
     }
 
     private fun isOver(since: Long, days: Long) = System.currentTimeMillis() - since >= TimeUnit.DAYS.toMillis(days)

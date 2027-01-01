@@ -23,7 +23,7 @@ A fast, accurate calorie tracker for Android, made for the Galaxy S26 Ultra and 
 2. Open it. The first time, Android asks you to allow installs from your browser.
 3. For Samsung Health, open CalCounter's **Settings**, then **Samsung Health and Google**, and turn on **Send what I eat**. Then in Samsung Health open Settings, Health Connect, and allow nutrition. **Show my workouts here** and **Share weight and water** work the same way.
 
-The app looks for a new release once a day and installs it when you tap **Update now**, or by itself if you turn on **Install updates by itself** under Settings, **Updates and about**. Updates keep your diary.
+The app updates itself: on Wi-Fi it looks for a new release every few hours and installs it after you leave the app. Android asks once whether CalCounter may install apps, when you tap **Update now** for the first time. To be asked every time instead, turn off **Install updates by itself** under Settings, **Updates and about**. Updates keep your diary.
 
 Turn on **Back up every day** under Settings, **Backup**, too, and choose Google Drive: everything is then in one file there, and **I have a backup** on the first screen brings it back on another phone.
 

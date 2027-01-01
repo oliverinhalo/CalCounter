@@ -73,7 +73,7 @@ A fast, accurate calorie tracker for Android, designed around the Galaxy S26 Ult
 - [x] Sums wherever a weight is typed, and changing the amount of several foods at once
 - [x] Pans and plates are remembered from those sums, and the search understands sums, ranges and shared food, also by whom it was shared with
 - [x] Backup and restore, also by itself every day to a file in Google Drive or elsewhere
-- [x] Updates from inside the app, or by themselves, with a test that nothing is lost
+- [x] Updates by themselves on Wi-Fi, or from inside the app where that isn't possible, with a test that nothing is lost
 - [x] A report to share after a crash or a freeze, and background failures that say so instead of closing the app
 - [x] Body weight and trend, water, and exercise by hand or from Health Connect
 - [x] Energy use measured from the diary and the weight trend, and a goal set from it, without the first week, when it's mostly water that changes

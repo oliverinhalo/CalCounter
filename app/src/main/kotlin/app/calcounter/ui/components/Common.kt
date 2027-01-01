@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +67,15 @@ import app.calcounter.domain.StateKind
 import app.calcounter.ui.theme.LocalLook
 
 val Gutter = 18.dp
+
+private val numberWithUnit = Regex("(?<=\\d) (?=(?:g|ml|kg|kcal|kJ|st|lb)\\b)")
+
+/** Muted text in which "(100 g)" never ends a line with "(100". Whatever reads the screen still gets the plain text. */
+@Composable
+fun Detail(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium, maxLines: Int = Int.MAX_VALUE) = Text(
+    text.replace(numberWithUnit, "\u00A0"), modifier.semantics { this.text = AnnotatedString(text) },
+    style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+)
 
 /** Few words fit beside each other when the text is large, or the window narrow. A phone's own "Screen zoom" goes down to 320 dp. */
 @Composable
@@ -80,7 +90,7 @@ fun ActionName(text: String, lines: Int = text.count { it == ' ' } + 1) {
 }
 
 @Composable
-fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Note(text: String, modifier: Modifier = Modifier) = Detail(text, modifier)
 
 /** Lines text on the page up with the text inside cards. */
 val PageGutter = CardMargin + 10.dp
@@ -109,6 +119,10 @@ fun TextCard(title: String, content: @Composable ColumnScope.() -> Unit) = Card 
 
 @Composable
 fun RowLine(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(horizontal = Gutter).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)))
+
+/** Begins where the names do, beside the plates. */
+@Composable
+fun FoodRowLine() = RowLine(Modifier.padding(start = FoodLinePadding + usualPlateSize() + FoodLinePadding - Gutter))
 
 /** Uncooked is an outline and cooked is filled, so the two can be told apart without reading or relying on colour. */
 @Composable
@@ -201,7 +215,7 @@ fun Expander(text: String, isOpen: Boolean, onToggle: () -> Unit, modifier: Modi
 fun Labelled(label: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (note != null) Detail(note)
     }
     content()
 }
@@ -210,7 +224,7 @@ fun Labelled(label: String, note: String? = null, content: @Composable ColumnSco
 private fun RowScope.Words(title: String, body: String?) {
     Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (body != null) Detail(body)
     }
 }
 

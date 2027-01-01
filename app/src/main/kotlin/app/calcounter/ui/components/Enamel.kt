@@ -254,7 +254,7 @@ fun CardPiece(index: Int, count: Int, modifier: Modifier = Modifier, content: @C
         Column(
             modifier.fillMaxWidth().padding(horizontal = CardMargin).clip(RoundedCornerShape(top, top, bottom, bottom)).background(MaterialTheme.colorScheme.surface),
         ) {
-            if (index > 0) RowLine(Modifier.padding(start = 52.dp))
+            if (index > 0) FoodRowLine()
             content()
         }
     }
